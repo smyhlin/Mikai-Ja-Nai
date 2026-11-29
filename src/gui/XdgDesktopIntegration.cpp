@@ -68,14 +68,29 @@ QString desktopContents(Entry entry, const QString& executable) {
     QString text = QStringLiteral("[Desktop Entry]\nType=Application\nVersion=1.0\nName=Mikai Ja Nai\nX-Mikai-Managed=true\nX-Mikai-Executable=")
         + QString::fromLatin1(executable.toUtf8().toBase64()) + QStringLiteral("\nExec=") + exec;
     if (entry == Entry::Startup) return text + QStringLiteral("\nTerminal=false\n");
-    return text + QStringLiteral(" --open-video %f\nIcon=mikai\nTerminal=false\nCategories=AudioVideo;Video;Player;\nMimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;\nStartupNotify=true\nStartupWMClass=mikai\n");
+    return text + QStringLiteral(" --open-video %u\nIcon=mikai\nTerminal=false\nCategories=AudioVideo;Video;Player;\nMimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;x-scheme-handler/mikai-janai;\nStartupNotify=true\nStartupWMClass=mikai\n");
 }
 
 namespace {
+// Recognize only the exact older generated forms when upgrading registration.
+QString fileOnlyContents(QString contents) {
+    contents.replace(QStringLiteral(" --open-video %u\n"),
+                     QStringLiteral(" --open-video %f\n"));
+    contents.remove(QStringLiteral("x-scheme-handler/mikai-janai;"));
+    return contents;
+}
+
+void removeMimeAdvertisement(QString& contents) {
+    const qsizetype start = contents.indexOf(QStringLiteral("\nMimeType="));
+    if (start < 0) return;
+    const qsizetype end = contents.indexOf(QLatin1Char('\n'), start + 1);
+    if (end >= 0) contents.remove(start + 1, end - start);
+}
+
 QString retainedContents(const QString& base, bool advertised) {
     QString result = base;
     if (!advertised) {
-        result.remove(QStringLiteral("MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;\n"));
+        removeMimeAdvertisement(result);
         result += QStringLiteral("NoDisplay=true\n");
     }
     return result + QStringLiteral("X-Mikai-DefaultRegistration=true\n");
@@ -84,7 +99,7 @@ QString retainedContents(const QString& base, bool advertised) {
 // Exact legacy-named retained form; foreign edits still fail full-file equality.
 QString legacyHiddenContents(const QString& legacyBase) {
     QString result = legacyBase;
-    result.remove(QStringLiteral("MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;\n"));
+    removeMimeAdvertisement(result);
     return result + QStringLiteral("X-Mikai-DefaultRegistration=true\n");
 }
 
@@ -126,14 +141,17 @@ ManagedEntry managedEntry(Entry entry, const QByteArray& bytes) {
             return ManagedEntry::Foreign;
     }
 #endif
-    for (const QString& base : {currentBase, legacyBase}) {
+    for (const QString& base : {currentBase, legacyBase,
+                                 fileOnlyContents(currentBase), fileOnlyContents(legacyBase)}) {
         if (bytes == base.toUtf8()) return ManagedEntry::Ordinary;
         if (entry != Entry::VideoPlayer) continue;
         if (bytes == retainedContents(base, true).toUtf8()) return ManagedEntry::Retained;
         if (bytes == retainedContents(base, false).toUtf8()) return ManagedEntry::Hidden;
     }
     if (entry == Entry::VideoPlayer &&
-        bytes == legacyHiddenContents(legacyBase).toUtf8()) return ManagedEntry::Hidden;
+        (bytes == legacyHiddenContents(legacyBase).toUtf8() ||
+         bytes == legacyHiddenContents(fileOnlyContents(legacyBase)).toUtf8()))
+        return ManagedEntry::Hidden;
     return ManagedEntry::Foreign;
 }
 
@@ -143,13 +161,15 @@ bool packagedEntry(const QByteArray& bytes) {
     const QByteArray packaged =
         "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Mikai Ja Nai\n"
         "GenericName=Video Player\nComment=Watch video with optional Anime4K processing\n"
-        "Exec=mikai --open-video %f\nTryExec=mikai\nIcon=mikai\nTerminal=false\n"
+        "Exec=mikai --open-video %u\nTryExec=mikai\nIcon=mikai\nTerminal=false\n"
         "Categories=AudioVideo;Video;Player;\n"
-        "MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;\n"
+        "MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;x-scheme-handler/mikai-janai;\n"
         "StartupNotify=true\nStartupWMClass=mikai\nKeywords=video;player;anime;Anime4K;\n";
     QByteArray legacyPackaged = packaged;
     legacyPackaged.replace("Name=Mikai Ja Nai\n", "Name=Mikai\n");
-    if (bytes != packaged && bytes != legacyPackaged) return false;
+    if (bytes != packaged && bytes != legacyPackaged &&
+        bytes != fileOnlyContents(QString::fromUtf8(packaged)).toUtf8() &&
+        bytes != fileOnlyContents(QString::fromUtf8(legacyPackaged)).toUtf8()) return false;
     const QString executable = QStandardPaths::findExecutable(QStringLiteral("mikai"));
     const QString actual = QFileInfo(executable).canonicalFilePath();
     return !actual.isEmpty() && actual == QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath();

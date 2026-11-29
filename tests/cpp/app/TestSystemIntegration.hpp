@@ -13,11 +13,13 @@ private slots:
   void contextMenuPartialFailureRestoresPriorValues();
   void defaultPlayerRefusesForeignOwnerWithoutOpeningSettings();
   void defaultPlayerPartialFailureRollsBackOwnedValues();
+  void defaultPlayerPreservesForeignPlaybackHandler();
   void defaultPlayerSettingsLaunchFailureRetainsRegistration();
   void xdgRegistrationsRoundTrip();
   void xdgForeignEntriesArePreserved();
   void xdgExecEscapingAndDefaultChoice();
   void xdgReusesVerifiedPackageEntry();
+  void xdgPlaybackLinksLaunchAsOneLiteralArgument();
   void xdgRecognizesAndRemovesLegacyGeneratedEntries();
   void xdgRefreshesOnlyMissingOwnedInstallations();
   void idleInhibitorIsHeldUntilTheLastPlaybackOwnerReleases();

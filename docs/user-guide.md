@@ -16,6 +16,20 @@ Published artifacts are unsigned and each release provides `SHA256SUMS`. Release
 
 The original Windows v0.1.0 packages can fail on startup with `__cxa_call_terminate` missing from `Qt6Core.dll`. The [player and usability update](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.1.0-update-20261101) includes the fix.
 
+## Open a shared playback link
+
+A `mikai-janai://play?...` link opens the referenced title and preserves its provider,
+team, episode and optional timecode. The application validates the URI through the
+same parser used by **Video URL…**; it is never sent to a command shell.
+
+Linux packages advertise the scheme in `mikai.desktop`; portable copies advertise
+it when their **Open With** integration is enabled. Windows setup registers a
+per-user handler, and portable users can register it through the existing default
+player registration action. Video defaults remain the user's choice. A foreign
+handler is preserved, and uninstall removes the handler only when its owner and
+executable still match that installation. Older Linux registrations are upgraded
+only when their full contents match a recognized application-owned entry.
+
 ## Start here
 
 Launch the installed or portable application. The left sidebar provides **Home**, **Filters** (with an active filter count badge when criteria are applied) and **Teams…**, with **Open video**, **Shortcuts**, **Settings** and **Check for updates** rows at the bottom. In narrower windows the sidebar becomes an icon rail: the brand name is hidden and tooltips name each action. **Home** returns to discovery, **Filters** opens the **Catalogue filters** dialog, and **Teams…** opens the **Teams Directory**.

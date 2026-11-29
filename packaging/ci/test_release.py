@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -194,6 +195,31 @@ class ReleaseContractTests(unittest.TestCase):
         with mock.patch.dict(os.environ, manual_environment, clear=False):
             release.validate('v0.1.0')
 
+
+
+class InstallerOwnershipContractTests(unittest.TestCase):
+    """Static guard for the destructive boundary; native registry tests cover registration."""
+
+    def test_uninstall_recursive_cleanup_is_limited_to_application_settings(self):
+        script = (SCRIPT.parents[2] / 'packaging/windows/mikai.iss').read_text(encoding='utf-8')
+        self.assertNotRegex(script, r'Flags:[^\n]*\buninsdeletekey\b')
+        targets = re.findall(r"RegDeleteKeyIncludingSubkeys\(HKCU,\s*'([^']+)'\)", script)
+        self.assertEqual(targets, [r'Software\Mikai\Mikai Wrapper'])
+
+    def test_installed_protocol_registration_requires_ownership_and_literal_uri(self):
+        script = (SCRIPT.parents[2] / 'packaging/windows/mikai.iss').read_text(encoding='utf-8')
+        section = script.split('[Registry]', 1)[1].split('[Code]', 1)[0]
+        entries = [line for line in section.splitlines() if line.startswith('Root:')]
+        self.assertEqual(len(entries), 10)
+        for entry in entries:
+            self.assertIn('Check: CanRegisterPlaybackLinks', entry)
+            self.assertNotIn('uninsdelete', entry)
+        commands = [line for line in entries if r'\shell\open\command' in line]
+        self.assertEqual(len(commands), 2)
+        for command in commands:
+            self.assertIn('""{app}\\mikai.exe"" -- ""%1""', command)
+        self.assertIn("RemovePlaybackLinkRegistration(PlaybackProgIdKey, LinkCommand, Icon)", script)
+        self.assertIn("RemovePlaybackLinkRegistration(PlaybackProtocolKey, LinkCommand, Icon)", script)
 
 if __name__ == '__main__':
     unittest.main()

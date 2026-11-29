@@ -31,6 +31,8 @@ constexpr auto applicationDisplayName = L"Mikai Ja Nai";
 constexpr auto applicationKey = L"Software\\Mikai\\DefaultVideoPlayer";
 constexpr auto capabilitiesKey = L"Software\\Mikai\\DefaultVideoPlayer\\Capabilities";
 constexpr auto progIdKey = L"Software\\Classes\\Mikai.Video";
+constexpr auto playbackProgIdKey = L"Software\\Classes\\Mikai.Playback";
+constexpr auto playbackProtocolKey = L"Software\\Classes\\mikai-janai";
 constexpr auto registeredApplicationsKey = L"Software\\RegisteredApplications";
 constexpr auto ownerValue = L"MikaiRegistrationOwner";
 constexpr auto ownerId = L"{7D1829D9-6F44-47BA-B79B-871D57145C86}";
@@ -199,7 +201,11 @@ bool writeRegistration(QList<RegistrationValue>& values, QString* error) {
         const QString root = path.startsWith(QString::fromWCharArray(applicationKey))
             ? QString::fromWCharArray(applicationKey)
             : path.startsWith(QString::fromWCharArray(progIdKey))
-                ? QString::fromWCharArray(progIdKey) : path;
+                ? QString::fromWCharArray(progIdKey)
+                : path.startsWith(QString::fromWCharArray(playbackProgIdKey))
+                    ? QString::fromWCharArray(playbackProgIdKey)
+                    : path.startsWith(QString::fromWCharArray(playbackProtocolKey))
+                        ? QString::fromWCharArray(playbackProtocolKey) : path;
         for (;;) {
             RegistryKey key;
             const LSTATUS keyStatus = RegOpenKeyExW(HKEY_CURRENT_USER, wide(path), 0,
@@ -265,6 +271,7 @@ bool registerApplication(QString* error) {
     // writing anything. No extension defaults, UserChoice, hashes, OpenWith
     // lists, machine keys, or other applications' registrations are touched.
     if (!checkOwnedKey(applicationKey, error) || !checkOwnedKey(progIdKey, error)
+        || !checkOwnedKey(playbackProgIdKey, error) || !checkOwnedKey(playbackProtocolKey, error)
         || !checkRegisteredApplication(error)) return false;
 
     const QString app = QString::fromWCharArray(applicationKey);
@@ -282,6 +289,8 @@ bool registerApplication(QString* error) {
     // Literal file argument, including spaces and leading dashes; never a shell.
     const QString command = QStringLiteral("\"%1\" --open-video \"%2\"")
         .arg(executable, QStringLiteral("%1"));
+    const QString protocolCommand = QStringLiteral("\"%1\" -- \"%2\"")
+        .arg(executable, QStringLiteral("%1"));
     const QString owner = QString::fromWCharArray(ownerId);
     QList<RegistrationValue> values;
     values.append({app, QString::fromWCharArray(ownerValue), owner});
@@ -298,6 +307,19 @@ bool registerApplication(QString* error) {
     for (const char* extension : videoExtensions) {
         values.append({associations, QString::fromLatin1(extension), QStringLiteral("Mikai.Video")});
     }
+    // A custom URI is a single literal argument to the existing strict CLI parser.
+    // The protocol key makes installed/portable copies discoverable; the distinct
+    // ProgID lets Windows offer the same handler through Default Apps.
+    for (const wchar_t* key : {playbackProgIdKey, playbackProtocolKey}) {
+        const QString protocol = QString::fromWCharArray(key);
+        values.append({protocol, QString::fromWCharArray(ownerValue), owner});
+        values.append({protocol, {}, QStringLiteral("URL:Mikai Ja Nai playback link")});
+        values.append({protocol, QStringLiteral("URL Protocol"), {}});
+        values.append({protocol + QStringLiteral("\\DefaultIcon"), {}, icon});
+        values.append({protocol + QStringLiteral("\\shell\\open\\command"), {}, protocolCommand});
+    }
+    values.append({capabilities + QStringLiteral("\\UrlAssociations"),
+                   QStringLiteral("mikai-janai"), QStringLiteral("Mikai.Playback")});
     // Publish last; if any step fails, restore the exact previous registration.
     values.append({QString::fromWCharArray(registeredApplicationsKey),
                    QString::fromWCharArray(applicationName), capabilities});

@@ -66,11 +66,22 @@ Name: "{autodesktop}\Mikai Ja Nai"; Filename: "{app}\mikai.exe"; WorkingDir: "{a
 Filename: "{app}\mikai.exe"; Description: "Launch Mikai Ja Nai"; Flags: nowait postinstall skipifsilent unchecked
 
 [Registry]
-Root: HKCU; Subkey: "Software\Mikai"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Mikai.Video"; Flags: uninsdeletekey
+; URI registration uses no unconditional uninstall flags: the owner and
+; executable must still match when the uninstall code removes each value.
+Root: HKCU; Subkey: "Software\Classes\Mikai.Playback"; ValueType: string; ValueName: "MikaiRegistrationOwner"; ValueData: "{{7D1829D9-6F44-47BA-B79B-871D57145C86}"; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\Mikai.Playback"; ValueType: string; ValueName: ""; ValueData: "URL:Mikai Ja Nai playback link"; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\Mikai.Playback"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\Mikai.Playback\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\mikai.exe"",0"; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\Mikai.Playback\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\mikai.exe"" -- ""%1"""; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\mikai-janai"; ValueType: string; ValueName: "MikaiRegistrationOwner"; ValueData: "{{7D1829D9-6F44-47BA-B79B-871D57145C86}"; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\mikai-janai"; ValueType: string; ValueName: ""; ValueData: "URL:Mikai Ja Nai playback link"; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\mikai-janai"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\mikai-janai\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\mikai.exe"",0"; Check: CanRegisterPlaybackLinks
+Root: HKCU; Subkey: "Software\Classes\mikai-janai\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\mikai.exe"" -- ""%1"""; Check: CanRegisterPlaybackLinks
 
-; Integrations are opt-in within the application. Their cleanup is constrained
-; below to the exact executable AND ownership marker, never by product name.
+; Video/default/startup integrations remain opt-in within the application.
+; Playback links are advertised at install. Cleanup requires the exact executable
+; AND ownership marker, never only a product or protocol name.
 [Code]
 const
   CurrentVersion = '{#AppVersion}';
@@ -81,6 +92,8 @@ const
   OwnerValue = 'MikaiRegistrationOwner';
   AppKey = 'Software\Mikai\DefaultVideoPlayer';
   ProgIdKey = 'Software\Classes\Mikai.Video';
+  PlaybackProgIdKey = 'Software\Classes\Mikai.Playback';
+  PlaybackProtocolKey = 'Software\Classes\mikai-janai';
   CapabilitiesKey = 'Software\Mikai\DefaultVideoPlayer\Capabilities';
   RegisteredAppsKey = 'Software\RegisteredApplications';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
@@ -252,6 +265,17 @@ begin
     (CompareText(Actual, Expected) = 0);
 end;
 
+function CanRegisterPlaybackLinks(): Boolean;
+begin
+  Result :=
+    ((not RegKeyExists(HKCU, PlaybackProgIdKey)) or
+      SameRegistryString(PlaybackProgIdKey, OwnerValue, RegistrationOwner)) and
+    ((not RegKeyExists(HKCU, PlaybackProtocolKey)) or
+      SameRegistryString(PlaybackProtocolKey, OwnerValue, RegistrationOwner));
+  if not Result then
+    Log('Preserving a playback-link registration not owned by Mikai Ja Nai');
+end;
+
 procedure DeleteValue(const Key, Name: String);
 begin
   if RegValueExists(HKCU, Key, Name) then
@@ -294,6 +318,26 @@ begin
   PruneKey(Key);
 end;
 
+procedure RemovePlaybackLinkRegistration(const Key, Command, Icon: String);
+begin
+  if not SameRegistryString(Key, OwnerValue, RegistrationOwner) or
+     not SameRegistryString(Key + '\shell\open\command', '', Command) then
+    exit;
+  DeleteValue(Key + '\shell\open\command', '');
+  if SameRegistryString(Key, '', 'URL:Mikai Ja Nai playback link') then
+    DeleteValue(Key, '');
+  if SameRegistryString(Key, 'URL Protocol', '') then
+    DeleteValue(Key, 'URL Protocol');
+  if SameRegistryString(Key + '\DefaultIcon', '', Icon) then
+    DeleteValue(Key + '\DefaultIcon', '');
+  DeleteValue(Key, OwnerValue);
+  PruneKey(Key + '\shell\open\command');
+  PruneKey(Key + '\shell\open');
+  PruneKey(Key + '\shell');
+  PruneKey(Key + '\DefaultIcon');
+  PruneKey(Key);
+end;
+
 procedure RemoveDefaultRegistration(const Command, Icon: String);
 var
   Associations: String;
@@ -333,6 +377,10 @@ begin
     'Відеофайл Mikai Ja Nai', 'Mikai video file',
     'Відеофайл Mikai') then DeleteValue(ProgIdKey, '');
   DeleteValue(ProgIdKey, OwnerValue);
+  if SameRegistryString(CapabilitiesKey + '\UrlAssociations',
+    'mikai-janai', 'Mikai.Playback') then
+    DeleteValue(CapabilitiesKey + '\UrlAssociations', 'mikai-janai');
+  PruneKey(CapabilitiesKey + '\UrlAssociations');
   PruneKey(Associations);
   PruneKey(CapabilitiesKey);
   PruneKey(AppKey);
@@ -345,13 +393,14 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Exe, Command, Icon: String;
+  Exe, Command, LinkCommand, Icon: String;
   Extensions: TArrayOfString;
   I: Integer;
 begin
   if CurUninstallStep <> usUninstall then exit;
   Exe := ExpandConstant('{app}\mikai.exe');
   Command := '"' + Exe + '" --open-video "%1"';
+  LinkCommand := '"' + Exe + '" -- "%1"';
   Icon := '"' + Exe + '",0';
   if SameRegistryString(RunKey, 'Mikai', '"' + Exe + '"') then
     DeleteValue(RunKey, 'Mikai');
@@ -360,7 +409,10 @@ begin
   for I := 0 to GetArrayLength(Extensions) - 1 do
     RemoveContextVerb(Extensions[I], Command, Icon);
   RemoveDefaultRegistration(Command, Icon);
-  // Clear all application settings and state from registry on uninstall
-  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Mikai');
-  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Mikai.Video');
+  RemovePlaybackLinkRegistration(PlaybackProgIdKey, LinkCommand, Icon);
+  RemovePlaybackLinkRegistration(PlaybackProtocolKey, LinkCommand, Icon);
+  // Retain the existing settings-reset policy within this application's exact
+  // QSettings namespace. Other Mikai products and moved registrations survive.
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Mikai\Mikai Wrapper');
+  PruneKey('Software\Mikai');
 end;
