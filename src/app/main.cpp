@@ -307,6 +307,8 @@ int main(int argc, char** argv) {
         qCritical("mikai: cannot set LC_NUMERIC to C; libmpv playback is unavailable");
         return 1;
     }
+    // Identity must precede every QSettings/QStandardPaths lookup and native-root cache.
+    app.setOrganizationName(QStringLiteral("Mikai"));
     app.setApplicationName(QStringLiteral("Mikai Wrapper"));
     app.setApplicationDisplayName(QStringLiteral("Mikai Ja Nai"));
     app.setApplicationVersion(QStringLiteral("%1 (%2)").arg(QStringLiteral(MIKAI_PROJECT_VERSION),
@@ -320,7 +322,6 @@ int main(int argc, char** argv) {
     if (const QStringList pruned = mplayer::native::pruneNativeStore(); !pruned.isEmpty()) {
         qInfo("mikai: removed %lld abandoned native entries", static_cast<long long>(pruned.size()));
     }
-    app.setOrganizationName(QStringLiteral("Mikai"));
     app.setWindowIcon(QIcon(QStringLiteral(":/app/mikai.png")));
     app.setDesktopFileName(QStringLiteral("mikai"));
     if (const QStringList prunedUpdates = mikai::backend::pruneStagedUpdates();
