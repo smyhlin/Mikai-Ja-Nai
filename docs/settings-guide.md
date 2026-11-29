@@ -8,7 +8,7 @@ Open **Settings** from the main window. The settings window has these pages:
 |---|---|---|
 | **Customization** | **General** | Site theme, content/name language, cover display, 18+ display, and system integrations |
 | **Customization** | **Appearance** | Accent, corner radius and background gradient |
-| **Application** | **Access** | Mikai and OpenSubtitles API keys, home-page feed sections, interface language, HDR playback and video scaling |
+| **Application** | **Access** | Mikai and OpenSubtitles API keys, home-page feed sections, interface language, HDR playback, playback behavior, updates and video scaling |
 | **Application** | **Keyboard shortcuts** | Anime4K preset key bindings |
 | **Playback** | **Processing** | Runtime module selection and the Standard and Native processing workflows |
 | **Playback** | **Components** | Downloadable backend components, models and their install state |
@@ -107,9 +107,18 @@ The **HDR playback** controls are on **Application → Access**:
 
 These settings are separate: HDR tone mapping describes how HDR video is mapped to a display, while Native enhancement is a processing choice. Saved HDR changes reach a running player shortly after saving.
 
+## Playback and updates
+
+The **Playback** card under **Application → Access** groups **Debanding** and
+**Automatically play the next episode**. **HDR playback** contains only tone mapping
+and the HDR enhancement override. The separate **Updates** card contains automatic
+checks, verified automatic downloads and the Stable/Nightly channel. These groups
+use the existing preferences; opening or cancelling Settings does not migrate or
+reset them.
+
 ## Video scaling
 
-**Video scaling** is the card immediately after **HDR playback**, on the same page. It controls how the picture is mapped into the window and which mpv scalers resample it. It does not change AnimeJaNai's own resolution.
+**Video scaling** is on the same page as **HDR playback**, **Playback** and **Updates**. It controls how the picture is mapped into the window and which mpv scalers resample it. It does not change AnimeJaNai's own resolution.
 
 - **Native (fit to window)** is the default and preserves the video's display aspect ratio, including in fullscreen. Existing scaling-mode preferences are reset once to Native; a later explicit choice is saved. **Fill (crop edges)** crops to fill the picture area. **Stretch** distorts to fill it and ignores the stored zoom while it is selected. **16:9** and **4:3** force that aspect. **Original size (1:1)** shows physical pixels, centered and cropped when they do not fit.
 - **Zoom** runs from −50% to +100%. It is a viewing preference and is not reset when the source changes. Stretch and original size keep the stored percentage but do not apply it.

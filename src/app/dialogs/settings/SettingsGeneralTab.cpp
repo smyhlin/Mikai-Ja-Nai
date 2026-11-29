@@ -318,6 +318,7 @@ QWidget* SettingsDialog::buildGeneralTab() {
     // ── Card 4: HDR playback (T-101/T-104) ─────────────────────────────
     QVBoxLayout* hdrLayout = nullptr;
     QFrame* hdrCard = makeSettingsCard(page, &hdrLayout);
+    hdrCard->setObjectName(QStringLiteral("hdrPlaybackCard"));
     hdrCard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     hdrLayout->setSpacing(theme::kSpacingSmall);
 
@@ -346,24 +347,6 @@ QWidget* SettingsDialog::buildGeneralTab() {
     hdrPolicy_->setAccessibleName(tr("HDR tone mapping"));
     hdrLayout->addWidget(hdrPolicy_);
 
-    debandCaption_ = new QLabel(tr("Debanding"), hdrCard);
-    styleMutedCaption(debandCaption_);
-    hdrLayout->addWidget(debandCaption_);
-
-    debandPreset_ = new QComboBox(hdrCard);
-    debandPreset_->setObjectName(QStringLiteral("debandPresetCombo"));
-    polishInteractiveControl(debandPreset_, theme::kSettingsControlSize);
-    debandPreset_->addItem(tr("Off"), 0);
-    debandPreset_->addItem(tr("Light"), 1);
-    debandPreset_->addItem(tr("Medium"), 2);
-    debandPreset_->addItem(tr("Strong"), 3);
-    const int storedDeband =
-        static_cast<int>(mplayer::VideoSession::debandPreset());
-    const int debandIndex = debandPreset_->findData(storedDeband);
-    debandPreset_->setCurrentIndex(debandIndex >= 0 ? debandIndex : 0);
-    debandPreset_->setAccessibleName(tr("Debanding"));
-    hdrLayout->addWidget(debandPreset_);
-
     nativeHdrOverride_ = new QCheckBox(tr("Native enhancement for HDR"), hdrCard);
     nativeHdrOverride_->setObjectName(QStringLiteral("nativeHdrOverrideCheck"));
     polishInteractiveControl(nativeHdrOverride_, theme::kSettingsControlSize);
@@ -378,36 +361,79 @@ QWidget* SettingsDialog::buildGeneralTab() {
     styleMutedCaption(nativeHdrOverrideHint_);
     hdrLayout->addWidget(nativeHdrOverrideHint_);
 
-    // P0-08: the one auto-advance setting, default ON, in the existing
-    // playback card - no new settings page.
-    autoAdvance_ = new QCheckBox(tr("Automatically play the next episode"), hdrCard);
+    root->addWidget(hdrCard);
+
+    QVBoxLayout* playbackLayout = nullptr;
+    QFrame* playbackCard = makeSettingsCard(page, &playbackLayout);
+    playbackCard->setObjectName(QStringLiteral("playbackOptionsCard"));
+    playbackCard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    playbackLayout->setSpacing(theme::kSpacingSmall);
+    playbackOptionsTitle_ = new QLabel(tr("Playback"), playbackCard);
+    styleSectionHeading(playbackOptionsTitle_);
+    playbackLayout->addWidget(playbackOptionsTitle_);
+    playbackOptionsHint_ = new QLabel(
+        tr("Reduce visible color banding and choose whether episodes advance automatically."),
+        playbackCard);
+    styleMutedCaption(playbackOptionsHint_);
+    playbackLayout->addWidget(playbackOptionsHint_);
+
+    debandCaption_ = new QLabel(tr("Debanding"), playbackCard);
+    styleMutedCaption(debandCaption_);
+    playbackLayout->addWidget(debandCaption_);
+
+    debandPreset_ = new QComboBox(playbackCard);
+    debandPreset_->setObjectName(QStringLiteral("debandPresetCombo"));
+    polishInteractiveControl(debandPreset_, theme::kSettingsControlSize);
+    debandPreset_->addItem(tr("Off"), 0);
+    debandPreset_->addItem(tr("Light"), 1);
+    debandPreset_->addItem(tr("Medium"), 2);
+    debandPreset_->addItem(tr("Strong"), 3);
+    const int storedDeband =
+        static_cast<int>(mplayer::VideoSession::debandPreset());
+    const int debandIndex = debandPreset_->findData(storedDeband);
+    debandPreset_->setCurrentIndex(debandIndex >= 0 ? debandIndex : 0);
+    debandPreset_->setAccessibleName(tr("Debanding"));
+    playbackLayout->addWidget(debandPreset_);
+
+    autoAdvance_ = new QCheckBox(tr("Automatically play the next episode"), playbackCard);
     autoAdvance_->setObjectName(QStringLiteral("autoAdvanceCheck"));
     polishInteractiveControl(autoAdvance_, theme::kSettingsControlSize);
     QSettings playbackSettings;
     autoAdvance_->setChecked(playbackSettings.value(
         QString::fromLatin1(mplayer::VideoSession::kAutoAdvanceSettingKey), true).toBool());
-    hdrLayout->addWidget(autoAdvance_);
+    playbackLayout->addWidget(autoAdvance_);
+
+    root->addWidget(playbackCard);
+
+    QVBoxLayout* updatesLayout = nullptr;
+    QFrame* updatesCard = makeSettingsCard(page, &updatesLayout);
+    updatesCard->setObjectName(QStringLiteral("updatesCard"));
+    updatesCard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    updatesLayout->setSpacing(theme::kSpacingSmall);
+    updatesTitle_ = new QLabel(tr("Updates"), updatesCard);
+    styleSectionHeading(updatesTitle_);
+    updatesLayout->addWidget(updatesTitle_);
 
     updateNotifications_ =
-        new QCheckBox(tr("Check for updates automatically"), hdrCard);
+        new QCheckBox(tr("Check for updates automatically"), updatesCard);
     updateNotifications_->setObjectName(QStringLiteral("updateNotificationsCheck"));
     polishInteractiveControl(updateNotifications_, theme::kSettingsControlSize);
     updateNotifications_->setChecked(
         QSettings().value(QString::fromLatin1(kUpdateNotificationsEnabled), true).toBool());
-    hdrLayout->addWidget(updateNotifications_);
+    updatesLayout->addWidget(updateNotifications_);
 
     updateAutoDownload_ =
-        new QCheckBox(tr("Download verified updates automatically"), hdrCard);
+        new QCheckBox(tr("Download verified updates automatically"), updatesCard);
     updateAutoDownload_->setObjectName(QStringLiteral("updateAutoDownloadCheck"));
     polishInteractiveControl(updateAutoDownload_, theme::kSettingsControlSize);
     updateAutoDownload_->setChecked(
         QSettings().value(QString::fromLatin1(kUpdateAutoDownloadEnabled), false).toBool());
-    hdrLayout->addWidget(updateAutoDownload_);
+    updatesLayout->addWidget(updateAutoDownload_);
 
     auto* channelRow = new QHBoxLayout();
     channelRow->setSpacing(theme::kSpacingSmall);
-    updateChannelLabel_ = new QLabel(tr("Release channel"), hdrCard);
-    updateChannel_ = new QComboBox(hdrCard);
+    updateChannelLabel_ = new QLabel(tr("Release channel"), updatesCard);
+    updateChannel_ = new QComboBox(updatesCard);
     updateChannel_->setObjectName(QStringLiteral("updateChannelCombo"));
     polishInteractiveControl(updateChannel_, theme::kSettingsControlSize);
     updateChannel_->addItem(tr("Stable"), QStringLiteral("stable"));
@@ -418,16 +444,16 @@ QWidget* SettingsDialog::buildGeneralTab() {
     updateChannel_->setCurrentIndex(channelIdx >= 0 ? channelIdx : 0);
     channelRow->addWidget(updateChannelLabel_);
     channelRow->addWidget(updateChannel_, 1);
-    hdrLayout->addLayout(channelRow);
+    updatesLayout->addLayout(channelRow);
 
     updateNotificationsHint_ = new QLabel(
         tr("Checks for newer releases on GitHub and verifies SHA-256 checksums before applying any update."),
-        hdrCard);
+        updatesCard);
     styleMutedCaption(updateNotificationsHint_);
     updateNotificationsHint_->setWordWrap(true);
-    hdrLayout->addWidget(updateNotificationsHint_);
+    updatesLayout->addWidget(updateNotificationsHint_);
 
-    root->addWidget(hdrCard);
+    root->addWidget(updatesCard);
 
     // ── Card 5: Video scaling (GOAL-H2) ─────────────────────────────────
     QVBoxLayout* scalingLayout = nullptr;
@@ -898,6 +924,10 @@ void SettingsDialog::retranslateGeneralTab() {
     restateLanguage(QStringLiteral("uk"), tr("Ukrainian"));
     language_->setAccessibleName(tr("Interface language"));
 
+    playbackOptionsTitle_->setText(tr("Playback"));
+    playbackOptionsHint_->setText(
+        tr("Reduce visible color banding and choose whether episodes advance automatically."));
+    updatesTitle_->setText(tr("Updates"));
     updateNotifications_->setText(tr("Check for updates automatically"));
     if (updateAutoDownload_ != nullptr) {
         updateAutoDownload_->setText(tr("Download verified updates automatically"));

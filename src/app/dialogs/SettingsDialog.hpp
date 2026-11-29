@@ -375,6 +375,9 @@ private:
     // ── HDR playback (T-101/T-104) ───────────────────────────────────────
     QLabel* playbackTitle_ = nullptr;
     QLabel* playbackHint_ = nullptr;
+    QLabel* playbackOptionsTitle_ = nullptr;
+    QLabel* playbackOptionsHint_ = nullptr;
+    QLabel* updatesTitle_ = nullptr;
     QComboBox* hdrPolicy_ = nullptr;
     QLabel* debandCaption_ = nullptr;
     QComboBox* debandPreset_ = nullptr;
