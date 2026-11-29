@@ -46,6 +46,11 @@ inline bool isReservedPresetShortcut(const QKeySequence& sequence) {
         case Qt::Key_T:
         case Qt::Key_C:
         case Qt::Key_Q:
+        case Qt::Key_K:
+        case Qt::Key_P:
+        case Qt::Key_N:
+        case Qt::Key_PageUp:
+        case Qt::Key_PageDown:
             return true;
         default:
             return false;

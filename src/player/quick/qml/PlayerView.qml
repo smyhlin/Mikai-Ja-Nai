@@ -88,6 +88,11 @@ Item {
                 event.accepted = true
                 return
             }
+            if (controller.pipActive) {
+                controller.leavePip()
+                event.accepted = true
+                return
+            }
             if (controller.fullscreen) {
                 controller.toggleFullscreen()
                 event.accepted = true
@@ -800,11 +805,11 @@ Item {
     }
 
     // ── drop target ───────────────────────────────────────────────────
-    function acceptedLocalUrls(urls) {
+    function acceptedDropUrls(urls) {
         const accepted = []
         for (let i = 0; i < urls.length; ++i) {
             const url = urls[i]
-            if (/^file:/i.test(String(url))) accepted.push(url)
+            if (/^(file|mikai-janai):/i.test(String(url))) accepted.push(url)
         }
         return accepted
     }
@@ -817,8 +822,11 @@ Item {
         onEntered: root.controller.noteUserActivity()
         onPositionChanged: root.controller.noteUserActivity()
         onDropped: drop => {
-            const urls = root.acceptedLocalUrls(drop.urls)
-            if (urls.length === 0) return
+            const urls = root.acceptedDropUrls(drop.urls)
+            if (urls.length === 0) {
+                root.controller.handleDroppedUrls(drop.urls)
+                return
+            }
             drop.acceptProposedAction()
             root.controller.noteUserActivity()
             root.controller.handleDroppedUrls(urls)

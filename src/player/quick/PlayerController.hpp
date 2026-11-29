@@ -40,7 +40,6 @@
 QT_BEGIN_NAMESPACE
 class QEvent;
 class QScreen;
-class QTemporaryDir;
 class QTimer;
 class QWidget;
 QT_END_NAMESPACE
@@ -57,6 +56,7 @@ namespace quick {
 class PlayerWindow;
 class PreparationWindow;
 class ClipWindow;
+class DownloadedSubtitleStore;
 
 class PlayerController : public QObject {
     Q_OBJECT
@@ -230,6 +230,9 @@ public:
     /// Stored offset for the next episode; raises at most one offer, after the
     /// length is known. 0 means nothing to offer.
     void setEpisodeResumePoint(double seconds);
+    /// Explicit playback-link time for the next episode. Zero is meaningful;
+    /// it bypasses history and never raises the Continue sheet.
+    void setEpisodeStartPoint(double seconds);
     void setVariants(const QVector<QVariantMap>& variants, const QString& currentEmbed);
     /// `type` is the provider id; forward intervals only; the clock decides
     /// which are offered.
@@ -516,6 +519,9 @@ public:
     bool menuStackVisible() const { return menuStackVisible_; }
 
 signals:
+    /// Application layer validates and opens the custom scheme. It must never
+    /// be passed to libmpv as a media source.
+    void playbackLinkRequested(const QString& url);
     void episodePlaybackStarted(int playlistIndex);
     void episodePlaybackFinished(int playlistIndex);
     void episodeProgress(int playlistIndex, double position, double duration);
@@ -676,6 +682,7 @@ private:
     static VariantInfo variantFromMap(const QVariantMap& map);
 
     void onMediaDropped(const QString& path);
+    void attachPendingDroppedTracks();
     void copyStreamUrl();
     void openMediaFolder();
     void openMediaInformationWindow();
@@ -702,6 +709,7 @@ private:
     void onEnginePosition(double seconds);
     void onEnginePlaying(bool playing);
     bool openStream(const QString& url, int height, bool resume = true);
+    void seekToInternal(double seconds, bool exact);
     void restoreResumePoint();
     void applyPendingPause();
     void goToEpisode(int position, bool closeList = false);
@@ -850,6 +858,8 @@ private:
     bool resumeSheetWasPlaying_ = false;
     quint64 resumeSheetToken_ = 0;
     double episodeResumeSeconds_ = 0.0;
+    std::optional<double> episodeStartSeconds_;
+    std::optional<double> episodeStartPending_;
     double episodeSeekPending_ = 0.0;
     /// Media token whose resume box was already offered; direct media is 0.
     quint64 resumeOfferedToken_ = static_cast<quint64>(-1);
@@ -906,7 +916,10 @@ private:
     int audioTrackCount_ = 0;
     int subtitleTrackCount_ = 0;
     double subtitleDelay_ = 0.0;
-    std::unique_ptr<QTemporaryDir> subtitleTempDir_;
+    std::unique_ptr<DownloadedSubtitleStore> subtitleStore_;
+    QStringList pendingDroppedSubtitles_;
+    QStringList pendingDroppedAudio_;
+    uint64_t pendingDroppedTracksEpoch_ = 0;
     int videoScaleMode_ = 0;
     int debandPreset_ = 0;
 

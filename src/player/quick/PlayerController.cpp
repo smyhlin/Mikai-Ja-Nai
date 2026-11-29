@@ -1,5 +1,6 @@
 #include "PlayerController.hpp"
 #include "ClipWindow.hpp"
+#include "DownloadedSubtitleStore.hpp"
 
 #include "PlayerMenuModel.hpp"
 #include "PlayerWindow.hpp"
@@ -31,7 +32,6 @@
 #include <QSettings>
 #include <QShortcut>
 #include <QTimer>
-#include <QTemporaryDir>
 #include <QUrl>
 #include <QWidget>
 #include <QWindow>
@@ -266,6 +266,13 @@ void PlayerController::connectSession() {
         cumulativeSeekDelta_ = 0.0;
         cumulativeSeekAnchor_ = -1.0;
         if (closed_ || session_ == nullptr || !session_->hasVideo() || qFuzzyIsNull(delta)) return;
+        const double limit = duration_ > 0.0 ? duration_ : session_->duration();
+        if (!std::isfinite(limit) || limit <= 0.0) {
+            // Live and still-opening streams have no absolute timeline yet.
+            // Let the core resolve the step; clamping against zero rewinds it.
+            session_->seekRelative(delta);
+            return;
+        }
         const double base = anchor >= 0.0 ? anchor : position_;
         seekTo(base + delta);
     });
@@ -309,6 +316,9 @@ void PlayerController::connectSession() {
         cumulativeSeekAnchor_ = -1.0;
         seekGateTimer_.invalidate();
         seekGateTarget_.reset();
+        pendingDroppedSubtitles_.clear();
+        pendingDroppedAudio_.clear();
+        pendingDroppedTracksEpoch_ = 0;
         endHoldSpeed();
         cancelPendingReferenceCapture(
             QStringLiteral("native.reference.sourceChanged"),
@@ -533,8 +543,11 @@ bool PlayerController::requestClose() {
     if (shuttingDown_) return shutdownComplete_;
     if (window_ == nullptr) return true;
 
-    if (session_->hasVideo() && session_->duration() > 0.0 && episodeIndex_ >= 0) {
-        emit episodeProgress(episodeIndex_, session_->position(), session_->duration());
+    if (session_->hasVideo() && session_->duration() > 0.0 && episodeIndex_ >= 0 &&
+        !resumePending_ && episodeSeekPending_ <= 0.0 && !episodeStartPending_.has_value() &&
+        !resumeSheetVisible_) {
+        emit episodeProgress(episodeIndex_, seekGateTarget_.value_or(session_->position()),
+                             session_->duration());
     }
 
     const bool pauseIntentAtClose = session_->playbackPauseIntent();
@@ -629,15 +642,24 @@ void PlayerController::togglePlayPause() {
 }
 
 void PlayerController::seekTo(double seconds) {
-    if (closed_ || session_ == nullptr || !session_->hasVideo()) return;
+    if (closed_ || session_ == nullptr || !session_->hasVideo() || !std::isfinite(seconds)) return;
+    episodeSeekPending_ = 0.0;
+    episodeStartPending_.reset();
+    seekToInternal(seconds, /*exact=*/false);
+}
+
+void PlayerController::seekToInternal(double seconds, bool exact) {
+    if (closed_ || session_ == nullptr || !std::isfinite(seconds)) return;
     cumulativeSeekTimer_.stop();
     cumulativeSeekDelta_ = 0.0;
     cumulativeSeekAnchor_ = -1.0;
     const double limit = duration_ > 0.0 ? duration_ : session_->duration();
-    const double target = std::clamp(std::isfinite(seconds) ? seconds : 0.0, 0.0, std::max(0.0, limit));
+    const double target = std::isfinite(limit) && limit > 0.0
+        ? std::clamp(seconds, 0.0, limit) : std::max(0.0, seconds);
     seekGateTarget_ = target;
     seekGateTimer_.restart();
-    session_->seek(target);
+    if (exact) session_->seekExact(target);
+    else session_->seek(target);
     if (std::abs(position_ - target) > 0.001) {
         position_ = target;
         emit positionChanged();
@@ -648,6 +670,8 @@ void PlayerController::seekTo(double seconds) {
 void PlayerController::seekBy(double seconds) {
     if (closed_ || session_ == nullptr || !session_->hasVideo()) return;
     if (!std::isfinite(seconds) || qFuzzyIsNull(seconds)) return;
+    episodeSeekPending_ = 0.0;
+    episodeStartPending_.reset();
     if (!cumulativeSeekTimer_.isActive()) {
         cumulativeSeekAnchor_ = position_;
         cumulativeSeekDelta_ = 0.0;
@@ -695,7 +719,11 @@ void PlayerController::skipForward() {
         flashStatus(tr("No media loaded — drop a file to begin"));
         return;
     }
-    seekTo(position_ + static_cast<double>(skipForwardSeconds()));
+    if (duration_ <= 0.0 && session_->duration() <= 0.0) {
+        seekBy(static_cast<double>(skipForwardSeconds()));
+    } else {
+        seekTo(position_ + static_cast<double>(skipForwardSeconds()));
+    }
 }
 
 void PlayerController::skipBackward() {
@@ -703,15 +731,29 @@ void PlayerController::skipBackward() {
         flashStatus(tr("No media loaded — drop a file to begin"));
         return;
     }
-    seekTo(std::max(0.0, position_ - 10.0));
+    if (duration_ <= 0.0 && session_->duration() <= 0.0) {
+        seekBy(-10.0);
+    } else {
+        seekTo(std::max(0.0, position_ - 10.0));
+    }
 }
 
 void PlayerController::setVolume(double volume) {
-    const double value = std::clamp(std::isfinite(volume) ? volume : volume_, 0.0, 1.0);
-    if (qFuzzyCompare(value + 1.0, volume_ + 1.0)) return;
-    volume_ = value;
-    if (session_ != nullptr) session_->setVolume(volume_ * 100.0);
-    emit volumeChanged();
+    if (!std::isfinite(volume)) return;
+    const double value = std::clamp(volume, 0.0, 1.0);
+    const bool unmute = value > 0.0 && muted_;
+    if (unmute) {
+        muted_ = false;
+        if (session_ != nullptr) session_->setMuted(false);
+        emit mutedChanged();
+    }
+    const bool changed = !qFuzzyCompare(value + 1.0, volume_ + 1.0);
+    if (!changed && !unmute) return;
+    if (changed) {
+        volume_ = value;
+        if (session_ != nullptr) session_->setVolume(volume_ * 100.0);
+        emit volumeChanged();
+    }
     flashStatus(tr("Volume %1%").arg(int(std::lround(volume_ * 100.0))));
 }
 
@@ -807,7 +849,7 @@ void PlayerController::retryPlayback() {
         emit runtimeRequested();
         return;
     }
-    if (!openStream(url_, currentHeight_, /*resume=*/false)) ensureOpenFailureVisible();
+    if (!openStream(url_, currentHeight_, /*resume=*/true)) ensureOpenFailureVisible();
 }
 
 // ── presentation state / idle ────────────────────────────────────────────
@@ -967,11 +1009,13 @@ void PlayerController::leavePip() {
 void PlayerController::enterPip() {
     if (closed_ || pipActive_ || window_ == nullptr) return;
     pipWasFullscreen_ = fullscreen_;
+    // Window-mode changes synchronously emit fullscreenChanged. Preserve the
+    // restore intent before asking the platform for a windowed PiP surface.
+    pipActive_ = true;
     emit menusCloseRequested();
     window_->setCompactPip(true);
     window_->showWindowed();
     window_->raiseWindow();
-    pipActive_ = true;
     publishPipState();
     setChromeState(ChromeState::DefaultFit);
     flashStatus(tr("Picture in picture"));
@@ -1257,7 +1301,16 @@ bool PlayerController::onShellKey(int key, int modifiers) {
     const bool alt = (modifiers & Qt::AltModifier) != 0;
 
     if (key == Qt::Key_Escape) {
-        return dismissOverlay();
+        if (dismissOverlay()) return true;
+        if (pipActive_) {
+            leavePip();
+            return true;
+        }
+        if (fullscreen_) {
+            toggleFullscreen();
+            return true;
+        }
+        return false;
     }
     if (control || alt) {
         const QVariantMap bindings = property(kPresetShortcutsProperty).toMap();
@@ -1292,6 +1345,7 @@ bool PlayerController::onShellKey(int key, int modifiers) {
             adjustVolume(-0.1);
             return true;
         case Qt::Key_F:
+        case Qt::Key_F11:
             noteUserActivity();
             toggleFullscreen();
             return true;
@@ -1305,6 +1359,19 @@ bool PlayerController::onShellKey(int key, int modifiers) {
         case Qt::Key_S:
             if (!playlist_.isEmpty()) {
                 toggleSeries();
+                return true;
+            }
+            break;
+        case Qt::Key_N:
+        case Qt::Key_PageDown:
+        case Qt::Key_PageUp:
+            if (!playlist_.isEmpty()) {
+                noteUserActivity();
+                if (key == Qt::Key_PageUp || (key == Qt::Key_N && shift)) {
+                    goToPreviousEpisode();
+                } else {
+                    goToNextEpisode();
+                }
                 return true;
             }
             break;

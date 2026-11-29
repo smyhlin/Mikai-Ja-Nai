@@ -392,6 +392,7 @@ Item {
             event.accepted = true
             break
         case Qt.Key_F:
+        case Qt.Key_F11:
             root.controller.leavePip()
             event.accepted = true
             break

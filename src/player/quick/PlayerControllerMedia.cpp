@@ -1,6 +1,7 @@
 #include "PlayerController.hpp"
 
 #include "PlayerMenuModel.hpp"
+#include "DownloadedSubtitleStore.hpp"
 #include "PlayerWindow.hpp"
 
 #include "../compare/CompareWindow.hpp"
@@ -21,14 +22,12 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDir>
-#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QLocale>
 #include <QMetaObject>
 #include <QRunnable>
 #include <QSettings>
-#include <QTemporaryDir>
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
@@ -37,6 +36,7 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 namespace mplayer {
 namespace quick {
@@ -65,7 +65,20 @@ bool isSubtitleFile(const QString& path) {
     const QString suffix = QFileInfo(path).suffix().toLower();
     return suffix == QLatin1String("srt") || suffix == QLatin1String("ass") ||
            suffix == QLatin1String("ssa") || suffix == QLatin1String("vtt") ||
-           suffix == QLatin1String("sub");
+           suffix == QLatin1String("sub") || suffix == QLatin1String("sup") ||
+           suffix == QLatin1String("idx") || suffix == QLatin1String("smi") ||
+           suffix == QLatin1String("mks");
+}
+
+bool isAudioFile(const QString& path) {
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    static const QStringList supported = {
+        QStringLiteral("m4a"), QStringLiteral("aac"), QStringLiteral("mp3"),
+        QStringLiteral("opus"), QStringLiteral("flac"), QStringLiteral("wav"),
+        QStringLiteral("ac3"), QStringLiteral("eac3"), QStringLiteral("dts"),
+        QStringLiteral("ogg"), QStringLiteral("aiff"), QStringLiteral("aif"),
+        QStringLiteral("wma")};
+    return supported.contains(suffix);
 }
 
 }  // namespace
@@ -95,10 +108,13 @@ PlayerController::VariantInfo PlayerController::variantFromMap(const QVariantMap
 
 void PlayerController::startPlayer() {
     if (closed_ || url_.isEmpty()) return;
-    episodeSeekPending_ = episodeResumeSeconds_;
+    episodeStartPending_ = episodeStartSeconds_;
+    episodeStartSeconds_.reset();
+    episodeSeekPending_ = episodeStartPending_.has_value() ? 0.0 : episodeResumeSeconds_;
     episodeResumeSeconds_ = 0.0;
     if (!openStream(url_, 0, /*resume=*/false)) {
         episodeSeekPending_ = 0.0;
+        episodeStartPending_.reset();
         ensureOpenFailureVisible();
     }
 }
@@ -154,6 +170,11 @@ int PlayerController::episodeIndexFromToken(quint64 mediaToken) const {
 
 void PlayerController::setEpisodeResumePoint(double seconds) {
     episodeResumeSeconds_ = (std::isfinite(seconds) && seconds > 0.0) ? seconds : 0.0;
+}
+
+void PlayerController::setEpisodeStartPoint(double seconds) {
+    episodeStartSeconds_ = (std::isfinite(seconds) && seconds >= 0.0)
+        ? std::optional<double>(seconds) : std::nullopt;
 }
 
 void PlayerController::setPlaylist(const QVector<QVariantMap>& playlist, int index) {
@@ -254,10 +275,13 @@ void PlayerController::applyEpisodeInternal(const QString& label, const QString&
 void PlayerController::applyEpisode(const QString& label, const QString& embed, int index,
                                     const QList<shell::QualityEntry>& qualities,
                                     const QVector<QVariantMap>& variants) {
-    episodeSeekPending_ = episodeResumeSeconds_;
+    episodeStartPending_ = episodeStartSeconds_;
+    episodeStartSeconds_.reset();
+    episodeSeekPending_ = episodeStartPending_.has_value() ? 0.0 : episodeResumeSeconds_;
     episodeResumeSeconds_ = 0.0;
     if (closed_ || directMedia_ || qualities.isEmpty()) {
         episodeSeekPending_ = 0.0;
+        episodeStartPending_.reset();
         return;
     }
     setSkipSegments({});
@@ -312,10 +336,10 @@ void PlayerController::applyRefreshedStreams(const QList<shell::QualityEntry>& q
         currentHeight_ = target;
         qualityLabel_ = target > 0 ? QStringLiteral("%1p").arg(target) : QString();
         emit qualityChanged();
-        if (entry.url == url_ && session_ != nullptr && session_->hasVideo()) {
+        if (entry.url == url_ && session_ != nullptr && session_->hasVideo() && !errorActive_) {
             return;
         }
-        if (!openStream(entry.url, target, /*resume=*/false)) {
+        if (!openStream(entry.url, target, /*resume=*/true)) {
             ensureOpenFailureVisible();
             return;
         }
@@ -392,12 +416,17 @@ bool PlayerController::openStream(const QString& url, int height, bool resume) {
 
     const bool rearmPreparationAfterOpen = enginePreparationActive_;
     const bool carriedPausedIntent = session_->playbackPauseIntent();
-    resumePending_ = resume && session_->hasVideo();
+    // A playback error can clear the core's has-video/clock before recovery.
+    // The last published playhead (or the viewer's pending seek) is still ours.
+    const double carriedPosition = seekGateTarget_.value_or(
+        session_->hasVideo() ? session_->position() : position_);
+    resumePending_ = resume && std::isfinite(carriedPosition) && carriedPosition > 0.0;
+    pauseAfterLoad_ = false;
     if (resumePending_) {
-        resumePosition_ = session_->position();
+        resumePosition_ = carriedPosition;
         resumePaused_ = carriedPausedIntent;
     } else {
-        pauseAfterLoad_ = session_->hasVideo() && carriedPausedIntent;
+        pauseAfterLoad_ = (resume || session_->hasVideo()) && carriedPausedIntent;
     }
     if (height > 0) {
         currentHeight_ = height;
@@ -430,11 +459,7 @@ bool PlayerController::openStream(const QString& url, int height, bool resume) {
 
 void PlayerController::restoreResumePoint() {
     resumePending_ = false;
-    const double limit = session_->duration();
-    const double position = std::clamp(resumePosition_, 0.0, limit > 0.0 ? limit : resumePosition_);
-    session_->seek(position);
-    position_ = position;
-    emit positionChanged();
+    seekToInternal(resumePosition_, /*exact=*/true);
     if (resumePauseGeneration_ != session_->pauseRequestGeneration()) return;
     if (resumePaused_) session_->setPaused(true);
 }
@@ -451,6 +476,7 @@ void PlayerController::applyPendingPause() {
 void PlayerController::onMediaLoaded(quint64 mediaToken) {
     if (closed_ || session_ == nullptr) return;
     if (mediaToken != episodeMediaToken()) return;
+    attachPendingDroppedTracks();
     if (errorActive_) {
         errorActive_ = false;
         retryOffered_ = false;
@@ -489,36 +515,53 @@ void PlayerController::showError(const QString& message) {
 }
 
 void PlayerController::onEngineDuration(double seconds) {
-    if (closed_) return;
+    if (closed_ || !std::isfinite(seconds) || seconds < 0.0) return;
     const bool changed = !qFuzzyCompare(duration_ + 1.0, seconds + 1.0);
     duration_ = seconds;
     if (changed) emit durationChanged();
-    if (resumePending_ && seconds > 0.0) restoreResumePoint();
-    if (episodeSeekPending_ > 0.0 && seconds > 0.0) {
-        const double target = std::min(episodeSeekPending_, seconds - 5.0);
-        episodeSeekPending_ = 0.0;
+    constexpr double kEndMargin = 0.25;
+    if (resumePending_ && seconds > 0.0 && seconds + kEndMargin >= resumePosition_) {
+        restoreResumePoint();
+    }
+    if (episodeStartPending_.has_value() && seconds > 0.0 &&
+        seconds + kEndMargin >= *episodeStartPending_) {
+        const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
+        episodeStartPending_.reset();
+        seekToInternal(target, /*exact=*/true);
+    }
+    if (episodeSeekPending_ > 0.0 && seconds > 0.0 &&
+        seconds + kEndMargin >= episodeSeekPending_) {
+        const double target = std::min(episodeSeekPending_, std::max(0.0, seconds - kEndMargin));
         if (target > 0.0) {
             const quint64 token = episodeMediaToken();
+            const uint64_t epoch = session_->sourceEpoch();
             QMetaObject::invokeMethod(
                 this,
-                [this, target, token] {
-                    if (closed_ || token != episodeMediaToken()) return;
-                    if (resumeOfferedToken_ == token) return;
+                [this, target, token, epoch] {
+                    if (closed_ || token != episodeMediaToken() ||
+                        epoch != session_->sourceEpoch() || episodeSeekPending_ <= 0.0) return;
+                    if (resumeOfferedToken_ == token) {
+                        episodeSeekPending_ = 0.0;
+                        return;
+                    }
+                    // A partial HLS duration must not consume the saved point.
+                    // Consume only when this source can actually show the offer.
+                    episodeSeekPending_ = 0.0;
                     resumeOfferedToken_ = token;
                     offerResume(target);
                 },
                 Qt::QueuedConnection);
         }
     }
-    if (changed && position_ > duration_ && duration_ > 0.0) {
+    if (changed && !seekGateTarget_.has_value() && position_ > duration_ && duration_ > 0.0) {
         position_ = duration_;
         emit positionChanged();
     }
 }
 
 void PlayerController::onEnginePosition(double seconds) {
-    if (closed_) return;
-    if (resumePending_ || session_->duration() <= 0.0) return;
+    if (closed_ || !std::isfinite(seconds) || seconds < 0.0) return;
+    if (resumePending_ || episodeStartPending_.has_value()) return;
     if (seekGateTarget_.has_value()) {
         constexpr double kSeekGateToleranceSec = 0.5;
         constexpr qint64 kSeekGateTimeoutMs = 1500;
@@ -535,7 +578,10 @@ void PlayerController::onEnginePosition(double seconds) {
     if (changed) emit positionChanged();
     if (!timelineMarks_.isEmpty()) rebuildSkipOffers();
     const double total = session_->duration();
-    if (total <= 0.0 || episodeIndex_ < 0) return;
+    // Startup samples and the paused Continue sheet are not a decision to
+    // restart. Publishing them would erase the saved offset in WatchHistory.
+    if (total <= 0.0 || episodeIndex_ < 0 || episodeSeekPending_ > 0.0 ||
+        resumeSheetVisible_) return;
     if (episodeIndex_ != lastProgressEpisode_) {
         lastProgressEpisode_ = episodeIndex_;
         lastProgressSeconds_ = -1.0;
@@ -548,7 +594,8 @@ void PlayerController::onEnginePosition(double seconds) {
 
 void PlayerController::onEnginePlaying(bool playing) {
     if (closed_) return;
-    if (resumePending_ && session_->duration() > 0.0) restoreResumePoint();
+    if (resumePending_ && session_->duration() > 0.0 &&
+        session_->duration() + 0.25 >= resumePosition_) restoreResumePoint();
     if (playing_ != playing) {
         playing_ = playing;
         emit playingChanged();
@@ -576,9 +623,7 @@ void PlayerController::raiseResumeSheet(double seconds) {
     if (closed_ || resumeSheetVisible_) return;
     if (!std::isfinite(seconds) || seconds <= 0.0) return;
     if (alwaysResume() && session_ != nullptr) {
-        session_->seekExact(seconds);
-        position_ = seconds;
-        emit positionChanged();
+        seekToInternal(seconds, /*exact=*/true);
         flashStatus(tr("Continued from %1").arg(formatTime(seconds)));
         return;
     }
@@ -622,9 +667,7 @@ void PlayerController::answerResume(quint64 generation, ResumeChoice choice) {
     emit resumeSheetAttentionRequested(false);
     if (!closed_ && token == episodeMediaToken()) {
         if (choice == ResumeChoice::Continue) {
-            session_->seekExact(seconds);
-            position_ = seconds;
-            emit positionChanged();
+            seekToInternal(seconds, /*exact=*/true);
             flashStatus(tr("Continued from %1").arg(label));
         } else if (choice == ResumeChoice::StartOver) {
             emit episodeResumeDeclined(episodeIndex_);
@@ -669,6 +712,11 @@ bool PlayerController::hasVideo() const {
 void PlayerController::onMediaDropped(const QString& path) {
     if (closed_ || path.isEmpty()) return;
     directMedia_ = true;
+    episodeSeekPending_ = 0.0;
+    episodeResumeSeconds_ = 0.0;
+    episodeStartPending_.reset();
+    episodeStartSeconds_.reset();
+    closeResumeSheet();
     leavePip();
     qualities_.clear();
     currentHeight_ = 0;
@@ -698,33 +746,69 @@ void PlayerController::onMediaDropped(const QString& path) {
 }
 
 void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
-    if (closed_ || urls.isEmpty()) return;
+    if (closed_) return;
+    // The application owns custom-link validation and catalogue routing.
+    // A protocol URI must never reach libmpv's generic source loader.
+    for (const QUrl& url : urls) {
+        if (url.scheme().compare(QStringLiteral("mikai-janai"), Qt::CaseInsensitive) == 0) {
+            emit playbackLinkRequested(url.toString(QUrl::FullyEncoded));
+            return;
+        }
+    }
     QString mediaPath;
     QStringList subtitles;
+    QStringList audio;
     for (const QUrl& url : urls) {
-        const QString local = url.isLocalFile() ? url.toLocalFile() : url.toString();
-        if (local.isEmpty()) continue;
-        if (isSubtitleFile(local)) {
-            subtitles.append(local);
-        } else if (mediaPath.isEmpty()) {
-            mediaPath = local;
-        }
+        if (!url.isLocalFile()) continue;
+        const QString local = url.toLocalFile();
+        if (local.isEmpty() || !QFileInfo(local).isFile()) continue;
+        if (isSubtitleFile(local)) subtitles.append(local);
+        else if (isAudioFile(local)) audio.append(local);
+        else if (mediaPath.isEmpty()) mediaPath = local;
     }
-    if (mediaPath.isEmpty() && subtitles.isEmpty()) return;
-    if (!mediaPath.isEmpty()) onMediaDropped(mediaPath);
-    for (const QString& subtitle : subtitles) {
-        if (session_ == nullptr || !session_->hasVideo()) {
-            flashStatus(tr("The subtitle could not be loaded."), true);
-            continue;
-        }
-        QString reason;
-        if (!session_->addExternalTrack(subtitle, true, &reason)) {
-            flashStatus(reason.isEmpty() ? tr("The subtitle could not be loaded.") : reason, true);
-        } else {
-            flashStatus(tr("Subtitle attached"));
-        }
+    // Audio dropped into an existing player is a sidecar. Without a source it
+    // remains valid standalone media; a real video in the drop takes priority.
+    if (mediaPath.isEmpty() && !hasVideo() && !audio.isEmpty()) mediaPath = audio.takeFirst();
+    if (mediaPath.isEmpty() && subtitles.isEmpty() && audio.isEmpty()) {
+        flashStatus(tr("Drop a local video, subtitle or audio file, or a Mikai playback link."), true);
+        return;
     }
-    if (!subtitles.isEmpty()) refreshTrackMenus();
+    if (!mediaPath.isEmpty()) {
+        onMediaDropped(mediaPath);
+        if (!engineReady_) return;
+    }
+    pendingDroppedSubtitles_ = subtitles;
+    pendingDroppedAudio_ = audio;
+    pendingDroppedTracksEpoch_ = session_ != nullptr ? session_->sourceEpoch() : 0;
+    // loadfile is asynchronous. Sidecars in a multi-file drop belong to the new
+    // file and are attached only once its FILE_LOADED notification arrives.
+    if (mediaPath.isEmpty() || hasVideo()) attachPendingDroppedTracks();
+}
+
+void PlayerController::attachPendingDroppedTracks() {
+    if (pendingDroppedSubtitles_.isEmpty() && pendingDroppedAudio_.isEmpty()) return;
+    if (session_ == nullptr || pendingDroppedTracksEpoch_ != session_->sourceEpoch()) {
+        pendingDroppedSubtitles_.clear();
+        pendingDroppedAudio_.clear();
+        return;
+    }
+    const auto attach = [this](const QStringList& paths, bool subtitle) {
+        for (const QString& path : paths) {
+            QString reason;
+            if (session_->sourceUrl().isEmpty() || !session_->addExternalTrack(path, subtitle, &reason)) {
+                flashStatus(reason.isEmpty()
+                    ? (subtitle ? tr("The subtitle could not be loaded.")
+                                : tr("The audio track could not be loaded.")) : reason, true);
+            } else {
+                flashStatus(subtitle ? tr("Subtitle attached") : tr("Audio track attached"));
+            }
+        }
+    };
+    const QStringList subtitles = std::exchange(pendingDroppedSubtitles_, {});
+    const QStringList audio = std::exchange(pendingDroppedAudio_, {});
+    attach(subtitles, true);
+    attach(audio, false);
+    refreshTrackMenus();
 }
 
 void PlayerController::copyStreamUrl() {
@@ -1127,11 +1211,7 @@ void PlayerController::activateSkipOffer(int row) {
     if (!std::isfinite(end) || end <= 0.0) return;
     const double limit = duration_ > 0.0 ? duration_ : session_ != nullptr ? session_->duration() : 0.0;
     const double target = limit > 0.0 ? std::min(end, limit) : end;
-    if (session_ != nullptr) {
-        session_->seek(target);
-        position_ = target;
-        emit positionChanged();
-    }
+    seekToInternal(target, /*exact=*/false);
     noteUserActivity();
 }
 
@@ -1340,21 +1420,18 @@ void PlayerController::applySubtitleDownloadReply(const QByteArray& bytes, const
         publishSubtitleSearch();
         return;
     }
-    subtitleTempDir_ = std::make_unique<QTemporaryDir>();
-    if (!subtitleTempDir_->isValid()) {
+    if (!subtitleStore_) subtitleStore_ = std::make_unique<DownloadedSubtitleStore>();
+    if (!subtitleStore_->isValid()) {
         subtitleSearchStatus_ = tr("No temporary folder for the subtitle.");
         publishSubtitleSearch();
         return;
     }
-    const QString path = subtitleTempDir_->filePath(QStringLiteral("opensubtitles.srt"));
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || bytes.isEmpty() ||
-        file.write(bytes) != bytes.size()) {
+    const QString path = subtitleStore_->save(bytes);
+    if (path.isEmpty()) {
         subtitleSearchStatus_ = tr("The subtitle could not be written.");
         publishSubtitleSearch();
         return;
     }
-    file.close();
     QString reason;
     if (session_ == nullptr || !session_->addExternalTrack(path, true, &reason)) {
         subtitleSearchStatus_ =

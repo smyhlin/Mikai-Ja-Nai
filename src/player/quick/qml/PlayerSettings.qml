@@ -160,14 +160,19 @@ PlayerPanel {
 
         Slider {
             id: speedSlider
+            objectName: "player.speed.slider"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.topMargin: 18
             from: 0.25
-            to: 4.0
+            to: 2.0
             stepSize: 0.05
-            value: panel.controller.rate
+            Binding on value {
+                when: !speedSlider.pressed
+                value: panel.controller.rate
+                restoreMode: Binding.RestoreNone
+            }
             activeFocusOnTab: true
             Accessible.name: qsTr("Playback speed")
             onMoved: {
@@ -175,7 +180,7 @@ PlayerPanel {
                 panel.controller.setRate(value)
             }
             Keys.onTabPressed: event => {
-                list.forceActiveFocus()
+                speedPresets.itemAt(0).forceActiveFocus()
                 event.accepted = true
             }
             Keys.onBacktabPressed: event => {
@@ -219,15 +224,29 @@ PlayerPanel {
             spacing: 4
 
             Repeater {
+                id: speedPresets
                 model: [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
                 delegate: Button {
                     id: speedPreset
                     required property real modelData
+                    required property int index
+                    activeFocusOnTab: true
                     objectName: "player.speed." + modelData
                     width: Math.max(1, (parent.width - 8) / 3)
                     height: 32
                     text: Number(modelData).toFixed(2).replace(/0+$/, "").replace(/\.$/, "") + "×"
                     Accessible.name: text
+                    Keys.onTabPressed: event => {
+                        if (index + 1 < speedPresets.count)
+                            speedPresets.itemAt(index + 1).forceActiveFocus()
+                        else list.forceActiveFocus()
+                        event.accepted = true
+                    }
+                    Keys.onBacktabPressed: event => {
+                        if (index > 0) speedPresets.itemAt(index - 1).forceActiveFocus()
+                        else speedSlider.forceActiveFocus()
+                        event.accepted = true
+                    }
                     onClicked: {
                         panel.controller.noteUserActivity()
                         panel.controller.setRate(modelData)
@@ -267,6 +286,7 @@ PlayerPanel {
 
     ListView {
         id: list
+        objectName: "player.settings.list"
         y: speedControl.height + 8
         width: panel.width - panel.padding * 2
         height: list.count > 0 ? Math.min(contentHeight, panel.maxBodyHeight)
@@ -308,8 +328,10 @@ PlayerPanel {
             case Qt.Key_Escape:
                 panel.dismissKey(); event.accepted = true; break;
             case Qt.Key_Tab:
-            case Qt.Key_Backtab:
                 speedSlider.forceActiveFocus(); event.accepted = true; break;
+            case Qt.Key_Backtab:
+                speedPresets.itemAt(speedPresets.count - 1).forceActiveFocus();
+                event.accepted = true; break;
             }
         }
 

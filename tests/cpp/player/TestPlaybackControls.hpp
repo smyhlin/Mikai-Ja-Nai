@@ -21,7 +21,15 @@ private slots:
     void quickTimelinePointerSeeksAndTimeLabelsFormat();
     void variantTransitionPreservesPositionPauseRateAndFirstReport();
     void episodeRestartRetainsExplicitPauseIntent();
-    void refreshedStreamStartsAtBeginningWithoutResuming();
+    void refreshedStreamAndRetryPreservePositionAndPause();
+    void keyboardEpisodeAndFullscreenShortcutsReachScene();
+    void speedSliderTracksPresetsAndTabOrder();
+    void pendingResumeSurvivesPartialDurationAndSuppressesProgress();
+    void unknownDurationKeepsClockAndDoesNotRewindOnKeyboardSeek();
+    void skipAndResumeIgnoreStalePositionReports();
+    void explicitStartBypassesHistoryAtZeroAndShortOffsets();
+    void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp();
+    void downloadedSubtitlesRemainAvailableUntilStoreDestruction();
     void skipForwardUsesEightyFiveSecondsWhenReachable();
     void skipAtEndDoesNotRestartTheSource();
     void eofEmitsFinishedOnceWithoutSteppingTheHost();
