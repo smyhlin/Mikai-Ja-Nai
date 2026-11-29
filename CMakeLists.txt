@@ -758,7 +758,11 @@ qt_add_translations(mikai
   LRELEASE_OPTIONS -nounfinished
 )
 
-set(MIKAI_QTBASE_UK_CATALOG "${MIKAI_QT_PREFIX}/translations/qtbase_uk.qm")
+# Qt's distribution layout is not always <prefix>/translations (for example,
+# Arch installs catalogs in share/qt6/translations). Use the selected Qt's paths.
+get_filename_component(MIKAI_QT_TRANSLATIONS_DIR "${QT6_INSTALL_TRANSLATIONS}"
+  ABSOLUTE BASE_DIR "${QT6_INSTALL_PREFIX}")
+set(MIKAI_QTBASE_UK_CATALOG "${MIKAI_QT_TRANSLATIONS_DIR}/qtbase_uk.qm")
 if(EXISTS "${MIKAI_QTBASE_UK_CATALOG}")
   add_custom_command(TARGET mikai POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:mikai>/translations"
