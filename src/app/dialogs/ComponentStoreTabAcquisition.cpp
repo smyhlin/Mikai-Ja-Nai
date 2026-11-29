@@ -387,6 +387,7 @@ void ComponentStoreTab::downloadAnimeJanaiRuntime() {
     ProgressPublisher publish{runner_->post(), this, alive_, generation};
     runner_->runTransfer(
         [backend, cancelFlag, publish]() -> QVariant {
+            const backend::WorkCancellationScope tabCancel(cancelFlag.get());
             const native::ComponentProvisionResult result = native::provisionAnimeJanaiRuntime(
                 backend,
                 [publish](const native::ComponentProvisionProgress& progress) {
@@ -638,7 +639,7 @@ void ComponentStoreTab::downloadNextModel() {
                             tab.applyDownloadProgress(progress);
                         });
                     },
-                    backend::MikaiClient::Redirects::FollowSafe);
+                    backend::MikaiClient::Redirects::FollowSafe, asset.bytes);
                 if (cancelFlag->load()) return QVariant{};
                 const native::ComponentProvisionProgress installing{
                     asset.id, static_cast<qint64>(bytes.size()), asset.bytes,
@@ -1121,7 +1122,7 @@ void ComponentStoreTab::downloadNextUpscaler() {
                         tab.applyDownloadProgress(progress);
                     });
                 },
-                backend::MikaiClient::Redirects::FollowSafe);
+                backend::MikaiClient::Redirects::FollowSafe, model.bytes);
             if (cancelFlag != nullptr && cancelFlag->load()) return QVariant{};
             const native::ComponentProvisionProgress installing{
                 model.sha256, static_cast<qint64>(bytes.size()), model.bytes,

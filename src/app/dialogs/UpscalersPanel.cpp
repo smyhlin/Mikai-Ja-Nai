@@ -312,7 +312,7 @@ void UpscalersPanel::startDownload(Row& row) {
             // report its total would otherwise sit at a stalled percentage.
             const QByteArray bytes =
                 client->fetchBytes(model.url, kDownloadTimeoutMs, {},
-                                   backend::MikaiClient::Redirects::FollowSafe);
+                                   backend::MikaiClient::Redirects::FollowSafe, model.bytes);
             if (cancelFlag && cancelFlag->load(std::memory_order_acquire)) {
                 throw std::runtime_error(
                     QCoreApplication::translate("UpscalersPanel", "Download cancelled.").toStdString());

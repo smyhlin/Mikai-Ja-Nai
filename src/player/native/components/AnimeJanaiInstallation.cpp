@@ -506,11 +506,22 @@ bool publishStage(const QString& stage, Backend backend, QString* error) {
         !pathHasNoReparsePoints(nativeRoot(), backup))) {
         *error = QStringLiteral("the previous runtime backup is not a safe app-owned directory"); return false;
     }
-    QDir(backup).removeRecursively();
+    // An earlier interrupted transaction may own this backup. Never delete it
+    // merely to make room for a new install; without a verified replacement it
+    // can be the user's last working runtime.
+    if (QFileInfo::exists(backup)) {
+        *error = QStringLiteral("an interrupted runtime installation requires recovery; "
+                                "the previous runtime backup has been preserved");
+        return false;
+    }
     const bool hadTarget = QFileInfo::exists(target);
     if (hadTarget && !QDir().rename(target, backup)) { *error = QStringLiteral("the previous runtime could not be preserved"); return false; }
     if (!QDir().rename(stage, target)) {
-        if (hadTarget) QDir().rename(backup, target);
+        if (hadTarget && !QDir().rename(backup, target)) {
+            *error = QStringLiteral("the runtime could not be published or restored; "
+                                    "the previous runtime backup has been preserved");
+            return false;
+        }
         *error = QStringLiteral("the verified runtime could not be atomically published"); return false;
     }
     if (hadTarget) QDir(backup).removeRecursively();
@@ -532,18 +543,23 @@ bool validateSafeArchive(const QString& sevenZip, const QString& archive, QStrin
                          bool allowInternalSymlinks = false,
                          const std::function<bool()>& cancelled = {},
                          const QSet<QString>& expectedFiles = {}) {
+    const mikai::backend::WorkCancellationScope operationCancel(cancelled);
     const auto finish = [&](QProcess& process) {
-        if (!process.waitForStarted()) return false;
-        while (!process.waitForFinished(100)) {
-            if (cancelled && cancelled()) {
-                process.kill();
-                process.waitForFinished();
-                *error = QStringLiteral("AnimeJaNai installation was cancelled.");
-                return false;
-            }
-            if (process.state() == QProcess::NotRunning) break;
+        using mikai::backend::ProcessWaitResult;
+        ProcessWaitResult outcome = mikai::backend::waitForProcessStarted(process, 5000);
+        if (outcome == ProcessWaitResult::Finished) {
+            outcome = mikai::backend::waitForProcessFinished(process, 300000);
         }
-        return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+        if (outcome == ProcessWaitResult::Cancelled) {
+            *error = QStringLiteral("AnimeJaNai installation was cancelled.");
+            return false;
+        }
+        if (outcome == ProcessWaitResult::TimedOut) {
+            *error = QStringLiteral("AnimeJaNai archive validation timed out after 300 seconds.");
+            return false;
+        }
+        return outcome == ProcessWaitResult::Finished &&
+               process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
     };
     // A .tar.zst listing describes the compressed stream, not the tar members.
     // Decompress only to a private temporary tar and inspect that before either
@@ -599,42 +615,19 @@ bool validateArchiveListing(const QString& sevenZip, const QString& archive, con
     }
     process.setProcessEnvironment(env);
     process.start(sevenZip, {QStringLiteral("l"), QStringLiteral("-slt"), archive});
-    if (!process.waitForStarted()) {
-        *error = QStringLiteral("The verified runtime archive listing could not be read (%1).")
-                     .arg(processFailureDetails(process));
+    using mikai::backend::ProcessWaitResult;
+    ProcessWaitResult outcome = mikai::backend::waitForProcessStarted(process, 5000);
+    if (outcome == ProcessWaitResult::Finished) {
+        outcome = mikai::backend::waitForProcessFinished(process, 60000);
+    }
+    if (outcome == ProcessWaitResult::Cancelled || outcome == ProcessWaitResult::TimedOut) {
+        *error = outcome == ProcessWaitResult::Cancelled
+                     ? QStringLiteral("The verified runtime archive listing was cancelled.")
+                     : QStringLiteral("The verified runtime archive listing timed out after 60 seconds.");
         return false;
     }
-    // X-H6: was waitForFinished(-1) — unbounded, and a hung archive tool
-    // blocked a transferPool_ thread forever. 100 ms slices, 60 s cap,
-    // honouring the surrounding cancellation scope; the child is killed
-    // on cancel or timeout.
-    {
-        QElapsedTimer deadline;
-        deadline.start();
-        bool cancelled = false;
-        bool timedOut = false;
-        while (!process.waitForFinished(100)) {
-            if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
-                cancelled = true;
-                break;
-            }
-            if (deadline.elapsed() >= 60000) {
-                timedOut = true;
-                break;
-            }
-            if (process.state() == QProcess::NotRunning) break;
-        }
-        if (cancelled || timedOut) {
-            process.kill();
-            process.waitForFinished();
-            *error = cancelled
-                         ? QStringLiteral("The verified runtime archive listing was cancelled.")
-                         : QStringLiteral(
-                               "The verified runtime archive listing timed out after 60 seconds.");
-            return false;
-        }
-    }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+    if (outcome != ProcessWaitResult::Finished ||
+        process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         *error = QStringLiteral("The verified runtime archive listing could not be read (%1).")
                      .arg(processFailureDetails(process));
         return false;
@@ -855,7 +848,7 @@ ComponentProvisionResult provisionSharedRuntime(
             return failed(QStringLiteral("animejanai.installation.download"), error, isCancelled());
         const QSet<QString> members{QStringLiteral("aji_trtrtx.dll")};
         if (!validateArchiveListing(sevenZip, archive, QString(), members, 1, &error))
-            return failed(QStringLiteral("animejanai.installation.archive"), error);
+            return failed(QStringLiteral("animejanai.installation.archive"), error, isCancelled());
         backendRoot = QDir(scratchDir).filePath(QStringLiteral("rtx-backend-extract"));
         if (!QDir().mkpath(backendRoot) ||
             !mikai::backend::extractArchive(sevenZip, archive, backendRoot, &error))
@@ -1218,6 +1211,7 @@ ComponentProvisionResult importAnimeJanaiRuntime(const QString& sourceDir, Backe
 ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
     const std::function<void(const ComponentProvisionProgress&)>& progress,
     const std::function<bool()>& cancelled) {
+    const mikai::backend::WorkCancellationScope operationCancel(cancelled);
     {
         QMutexLocker lock(&g_installMutex);
         if (g_installRunning)
@@ -1302,7 +1296,7 @@ ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
             QStringLiteral("aji_encode.exe"), QStringLiteral("aji_harness_dml.exe"),
             QStringLiteral("aji_harness.exe"), QStringLiteral("aji_kernel_test.exe")};
         if (!validateArchiveListing(sevenZip, archive, QString(), members, 8, &error))
-            return failed(QStringLiteral("animejanai.installation.archive"), error);
+            return failed(QStringLiteral("animejanai.installation.archive"), error, isCancelled());
 #else
         const QSet<QString> members{QStringLiteral("libaji.so"), QStringLiteral("libaji_trt.so"),
             QStringLiteral("libaji_vk.so"), QStringLiteral("aji_harness"),

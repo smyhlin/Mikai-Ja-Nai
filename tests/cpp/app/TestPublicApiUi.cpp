@@ -1184,6 +1184,15 @@ void TestPublicApiUi::decodedPosterScalesAfterExifRotation() {
   QVERIFY(bottom.blue() > bottom.red() + 100);
 }
 
+void TestPublicApiUi::oversizedPosterDimensionsAreRefusedBeforeDecode() {
+  // PPM exposes dimensions before pixel allocation; this tiny header must not
+  // trigger a 100,000 x 100,000 image allocation even for a small thumbnail.
+  const QByteArray payload("P6\n100000 100000\n255\n");
+  const auto decoded = mikai::gui::decodeImage(payload, QSize(80, 120));
+  QVERIFY(decoded.image.isNull());
+  QVERIFY2(decoded.error.contains(QStringLiteral("artwork limit")), qPrintable(decoded.error));
+}
+
 void TestPublicApiUi::titleSectionHeadersLetTheGradientThrough() {
   IsolatedSettings settings;
   const auto saved = mikai::app::currentAppearance();

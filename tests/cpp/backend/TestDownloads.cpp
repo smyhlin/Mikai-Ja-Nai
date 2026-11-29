@@ -79,6 +79,7 @@ class LoopbackServer : public QObject {
   void setChunkBytes(int bytes) { chunkBytes_ = qMax(1, bytes); }
   void setStatus(int status) { status_ = status; }
   void setDelayMs(int ms) { delayMs_ = ms; }
+  void setOmitContentLength(bool omit) { omitLength_ = omit; }
 
   int chunksServed() const { return chunks_; }
   int requestsServed() const { return requests_; }
@@ -124,9 +125,9 @@ class LoopbackServer : public QObject {
     const QByteArray header = QByteArrayLiteral("HTTP/1.1 ") + QByteArray::number(status_) + " " +
                               reason + QByteArrayLiteral("\r\n") +
                               QByteArrayLiteral("Content-Type: application/octet-stream\r\n") +
-                              QByteArrayLiteral("Content-Length: ") +
-                              QByteArray::number(body_.size()) +
-                              QByteArrayLiteral("\r\nConnection: close\r\n\r\n");
+                              (omitLength_ ? QByteArray() : QByteArrayLiteral("Content-Length: ") +
+                                  QByteArray::number(body_.size()) + QByteArrayLiteral("\r\n")) +
+                              QByteArrayLiteral("Connection: close\r\n\r\n");
     socket->write(header);
     if (delayMs_ <= 0) {
       socket->write(body_);
@@ -180,6 +181,7 @@ class LoopbackServer : public QObject {
   int status_ = 200;
   int chunkBytes_ = 1024;
   int delayMs_ = 0;
+  bool omitLength_ = false;
   int chunks_ = 0;
   int requests_ = 0;
   QList<QTcpSocket*> sockets_;
@@ -528,6 +530,88 @@ void TestDownloads::aCancelledDownloadReportsThatItWasCancelled() {
   QVERIFY2(reason.contains(QStringLiteral("cancel"), Qt::CaseInsensitive),
            qPrintable(QStringLiteral("a cancelled transfer is reported as: %1").arg(reason)));
   QVERIFY2(!QFileInfo::exists(destination), "cancelling left the partial file behind");
+}
+
+void TestDownloads::anOversizedStreamStopsBeforeTheWholeBodyArrives() {
+  const QByteArray body(64 * 1024, 'x');
+  LoopbackServer server(body);
+  server.setOmitContentLength(true);
+  server.setChunkBytes(512);
+  server.setDelayMs(10);
+  QString error;
+  QVERIFY2(server.start(&error), qPrintable(error));
+  QTemporaryDir directory;
+  QVERIFY(directory.isValid());
+  const QString destination = directory.filePath(QStringLiteral("bounded.onnx"));
+  QString reason;
+  QVERIFY(!downloadToFile(server.url(), destination, 2048, sha256Of(body.left(2048)),
+                          {}, {}, &reason));
+  QVERIFY2(reason.contains(QStringLiteral("size mismatch")), qPrintable(reason));
+  QVERIFY(server.chunksServed() < body.size() / 512);
+  QVERIFY(!QFileInfo::exists(destination));
+  QVERIFY(QDir(directory.path()).entryList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+namespace {
+void startSleepingHelper(QProcess& process) {
+#ifdef Q_OS_WIN
+  process.start(QStringLiteral("powershell.exe"),
+                {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                 QStringLiteral("-Command"), QStringLiteral("Start-Sleep -Seconds 30")});
+#else
+  process.start(QStringLiteral("sleep"), {QStringLiteral("30")});
+#endif
+}
+}
+
+void TestDownloads::cancellationPredicatesReachSharedProcessWaits() {
+  using namespace mikai::backend;
+  QElapsedTimer elapsed;
+  elapsed.start();
+  const std::function<bool()> cancelOperation = [&] { return elapsed.elapsed() >= 150; };
+  const WorkCancellationScope operation(cancelOperation);
+  QProcess process;
+  startSleepingHelper(process);
+  QCOMPARE(waitForProcessStarted(process, 3000), ProcessWaitResult::Finished);
+  QCOMPARE(waitForProcessFinished(process, 5000), ProcessWaitResult::Cancelled);
+  QCOMPARE(process.state(), QProcess::NotRunning);
+  QVERIFY(elapsed.elapsed() < 2500);
+}
+
+void TestDownloads::aHungProcessIsKilledAtItsDeadline() {
+  using namespace mikai::backend;
+  QProcess process;
+  startSleepingHelper(process);
+  QCOMPARE(waitForProcessStarted(process, 3000), ProcessWaitResult::Finished);
+  QElapsedTimer elapsed;
+  elapsed.start();
+  QCOMPARE(waitForProcessFinished(process, 150), ProcessWaitResult::TimedOut);
+  QCOMPARE(process.state(), QProcess::NotRunning);
+  QVERIFY(elapsed.elapsed() < 2500);
+}
+
+void TestDownloads::nestedCancellationPredicatesPreserveOuterScopes() {
+  using mikai::backend::WorkCancellationScope;
+  QVERIFY(!WorkCancellationScope::cancellationRequested());
+  std::atomic_bool outerCancelled{false};
+  {
+    const WorkCancellationScope outer(&outerCancelled);
+    bool operationCancelled = false;
+    const std::function<bool()> predicate = [&] {
+      return operationCancelled || WorkCancellationScope::cancellationRequested();
+    };
+    {
+      const WorkCancellationScope inner(predicate);
+      QVERIFY(!WorkCancellationScope::cancellationRequested());
+      outerCancelled = true;
+      QVERIFY(WorkCancellationScope::cancellationRequested());
+      outerCancelled = false;
+      operationCancelled = true;
+      QVERIFY(WorkCancellationScope::cancellationRequested());
+    }
+    QVERIFY(!WorkCancellationScope::cancellationRequested());
+  }
+  QVERIFY(!WorkCancellationScope::cancellationRequested());
 }
 
 void TestDownloads::cancellingTheFinalLocalChunkRemovesTheCopy() {

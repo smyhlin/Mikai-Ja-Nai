@@ -55,25 +55,7 @@ QString computeOpenSubtitlesMovieHash(const QString& localPath) {
 constexpr qint64 kMaxSubtitleResponseBytes = 10 * 1024 * 1024;
 
 bool isSafeOpenSubtitlesDownloadUrl(const QUrl& url) {
-    if (!url.isValid() || url.isRelative()) return false;
-    if (url.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) != 0) return false;
-    if (!url.userInfo().isEmpty()) return false;
-    const QString host = url.host().trimmed().toLower();
-    if (host.isEmpty()) return false;
-    if (host == QLatin1String("localhost") || host.endsWith(QLatin1String(".localhost")) ||
-        host.endsWith(QLatin1String(".local")) || host.endsWith(QLatin1String(".internal"))) {
-        return false;
-    }
-    QHostAddress addr;
-    if (addr.setAddress(host)) {
-        if (addr.isNull() || addr.isLoopback() || addr.isLinkLocal() || addr.isPrivateUse() ||
-            addr.isUniqueLocalUnicast() || addr.isMulticast() || addr.isBroadcast() ||
-            addr == QHostAddress::Any || addr == QHostAddress::AnyIPv4 ||
-            addr == QHostAddress::AnyIPv6) {
-            return false;
-        }
-    }
-    return true;
+    return mikai::backend::isPublicHttpsUrl(url);
 }
 
 QNetworkRequest makeRequest(const QString& path, const QString& apiKey) {
@@ -291,9 +273,11 @@ QByteArray downloadOpenSubtitles(const QString& apiKey, int fileId, QString* err
     fileRequest.setRawHeader("User-Agent", QByteArray(kUserAgent));
     fileRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                              QNetworkRequest::NoLessSafeRedirectPolicy);
+    mikai::backend::HttpFetchOptions options{timeoutMs, false, {}, kMaxSubtitleResponseBytes};
+    options.acceptUrl = isSafeOpenSubtitlesDownloadUrl;
     const mikai::backend::HttpFetchResult fetch = mikai::backend::runBlockingFetch(
-        mikai::backend::transportManagerForThread(), fileRequest,
-        mikai::backend::HttpFetchOptions{timeoutMs, false, {}, kMaxSubtitleResponseBytes});
+        mikai::backend::transportManagerForThread(), fileRequest, options);
+    if (fetch.redirectRejected) return fail(QStringLiteral("the service offered an unsafe download URL"));
     if (fetch.cancelled) return fail(QStringLiteral("cancelled"));
     if (fetch.timedOut) return fail(QStringLiteral("the download timed out"));
     if (fetch.responseTooLarge) return fail(QStringLiteral("the subtitle file exceeded the size limit"));

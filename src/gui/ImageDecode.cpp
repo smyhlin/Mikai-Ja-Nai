@@ -32,11 +32,25 @@ DecodedImage decodeImage(const QByteArray& bytes, const QSize& target) {
     QImageReader reader(&buffer);
     reader.setAutoTransform(true);
     const QSize source = reader.effectiveSize();
+    // Encoded artwork has its own transport budget. Bound decoded pixels too:
+    // a tiny compressed image can otherwise expand to hundreds of megabytes.
+    constexpr qint64 kMaxDecodedPixels = 32 * 1024 * 1024;
+    constexpr int kMaxDimension = 32768;
+    const auto withinBudget = [](const QSize& size) {
+        return size.isValid() && size.width() <= kMaxDimension && size.height() <= kMaxDimension &&
+               qint64(size.width()) * size.height() <= kMaxDecodedPixels;
+    };
+    if (!withinBudget(source)) {
+        return {{}, QStringLiteral("the image dimensions exceed the artwork limit")};
+    }
     if (source.isValid() && !target.isEmpty() &&
         (source.width() > target.width() || source.height() > target.height())) {
         QSize scaled = source.scaled(target, Qt::KeepAspectRatioByExpanding);
         if (reader.transformation().testFlag(QImageIOHandler::TransformationRotate90)) {
             scaled.transpose();
+        }
+        if (!withinBudget(scaled)) {
+            return {{}, QStringLiteral("the scaled image exceeds the artwork limit")};
         }
         reader.setScaledSize(scaled);
     }

@@ -32,6 +32,8 @@ class TestNativeBundle : public QObject {
   // anything the viewer installed, is left alone.
   void pruningRemovesAbandonedStagingAndKeepsInstalledState();
   void pruningKeepsAStageYoungEnoughToBelongToALiveInstall();
+  void nativeStoreSelectionPreservesLegacyStateWithoutMerging();
+  void nativeStoreSelectionRefusesALegacySymlink();
   void aTruncatedModuleIsRefusedBySize();
   void aTamperedModuleIsRefusedByDigest();
   void anUndeclaredFileInTheRootIsRefused();

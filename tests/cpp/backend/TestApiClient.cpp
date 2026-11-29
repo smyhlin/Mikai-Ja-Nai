@@ -36,6 +36,7 @@
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkRequest>
+#include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 #ifdef Q_OS_WIN
@@ -63,6 +64,40 @@ using mikai::backend::setEnvFilePathOverride;
 using mikai_test::asText;
 
 namespace {
+
+class FinishedReply : public QNetworkReply {
+ public:
+  FinishedReply(const QNetworkRequest& request, QByteArray bytes, QObject* parent)
+      : QNetworkReply(parent), bytes_(std::move(bytes)) {
+    setRequest(request);
+    setUrl(request.url());
+    setAttribute(QNetworkRequest::HttpStatusCodeAttribute, 200);
+    open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+    setFinished(true);
+  }
+  void abort() override {}
+  qint64 bytesAvailable() const override { return bytes_.size() - offset_; }
+ protected:
+  qint64 readData(char* data, qint64 maxSize) override {
+    const qint64 count = qMin(maxSize, bytesAvailable());
+    if (count <= 0) return -1;
+    std::copy_n(bytes_.constData() + offset_, count, data);
+    offset_ += count;
+    return count;
+  }
+ private:
+  QByteArray bytes_;
+  qint64 offset_ = 0;
+};
+
+class FinishedManager : public QNetworkAccessManager {
+ public:
+  QByteArray bytes;
+ protected:
+  QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) override {
+    return new FinishedReply(request, bytes, this);
+  }
+};
 
 struct CapturedRequest {
   QString method;
@@ -1173,6 +1208,135 @@ void TestApiClient::fetchBytesReportsLoopbackDownloadProgress() {
   }
   QCOMPARE(previous, qint64(body.size()));
 }
+void TestApiClient::artworkAndPinnedPayloadsRespectTheirExplicitByteBudgets() {
+  LoopbackApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  MikaiClient client(QString::fromLatin1(kOldKey), api.baseUrl());
+  const QByteArray atBoundary(4096, 'p');
+  api.enqueue(200, atBoundary);
+  QCOMPARE(client.fetchBytes(api.baseUrl(), 2000, {}, MikaiClient::Redirects::SameOrigin,
+                             atBoundary.size()), atBoundary);
+  api.enqueue(200, atBoundary + 'x');
+  try {
+    client.fetchBytes(api.baseUrl(), 2000, {}, MikaiClient::Redirects::SameOrigin,
+                       atBoundary.size());
+    QFAIL("an oversized pinned payload was accepted");
+  } catch (const MikaiApiError& caught) {
+    QCOMPARE(caught.code, QStringLiteral("response_too_large"));
+  }
+  // The normal artwork path has a finite default, without changing the
+  // ceiling of a caller that explicitly permits a larger legitimate payload.
+  const QByteArray tooMuchArtwork(MikaiClient::kMaxArtworkBytes + 1, 'x');
+  api.enqueue(200, tooMuchArtwork);
+  try {
+    client.fetchBytes(api.baseUrl(), 2000);
+    QFAIL("the default artwork budget was not enforced");
+  } catch (const MikaiApiError& caught) {
+    QCOMPARE(caught.code, QStringLiteral("response_too_large"));
+  }
+  api.enqueue(200, tooMuchArtwork);
+  QCOMPARE(client.fetchBytes(api.baseUrl(), 2000, {}, MikaiClient::Redirects::SameOrigin,
+                             tooMuchArtwork.size()).size(), tooMuchArtwork.size());
+}
+
+void TestApiClient::aNoLengthBodyCannotBypassTheTransportBudget() {
+  QTcpServer server;
+  QVERIFY(server.listen(QHostAddress::LocalHost));
+  connect(&server, &QTcpServer::newConnection, &server, [&] {
+    while (QTcpSocket* socket = server.nextPendingConnection()) {
+      connect(socket, &QTcpSocket::readyRead, socket, [socket] {
+        socket->readAll();
+        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + QByteArray(8192, 'x'));
+        socket->disconnectFromHost();
+      });
+      connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    }
+  });
+  QNetworkAccessManager manager;
+  const QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/payload")
+                                        .arg(server.serverPort())));
+  const auto result = mikai::backend::runBlockingFetch(
+      &manager, request, mikai::backend::HttpFetchOptions{2000, false, {}, 4096});
+  QVERIFY(result.responseTooLarge);
+  QVERIFY(result.body.isEmpty());
+  QVERIFY(!result.timedOut);
+}
+
+void TestApiClient::aFinishedReplyCannotBypassTheFinalReadBudget() {
+  FinishedManager manager;
+  manager.bytes = QByteArray(1025, 'x');
+  const QNetworkRequest request(QUrl(QStringLiteral("https://example.com/artwork")));
+  auto result = mikai::backend::runBlockingFetch(
+      &manager, request, mikai::backend::HttpFetchOptions{2000, false, {}, 1024});
+  QVERIFY(result.responseTooLarge);
+  QVERIFY(result.body.isEmpty());
+  manager.bytes.chop(1);
+  result = mikai::backend::runBlockingFetch(
+      &manager, request, mikai::backend::HttpFetchOptions{2000, false, {}, 1024});
+  QVERIFY(!result.responseTooLarge);
+  QCOMPARE(result.body, manager.bytes);
+}
+
+void TestApiClient::aRejectedRedirectIsNeverContacted() {
+  LoopbackApi source;
+  LoopbackApi forbidden;
+  QString error;
+  QVERIFY2(source.start(&error), qPrintable(error));
+  QVERIFY2(forbidden.start(&error), qPrintable(error));
+  source.enqueue(302, {}, {{QStringLiteral("Location"), source.baseUrl() + QStringLiteral("/hop")}});
+  source.enqueue(302, {}, {{QStringLiteral("Location"), forbidden.baseUrl()}});
+  forbidden.enqueue(200, QByteArrayLiteral("must not be fetched"));
+  QNetworkAccessManager manager;
+  QNetworkRequest request{QUrl(source.baseUrl())};
+  request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                       QNetworkRequest::NoLessSafeRedirectPolicy);
+  mikai::backend::HttpFetchOptions options{2000, false, {}, 4096};
+  QStringList checked;
+  options.acceptUrl = [&](const QUrl& url) {
+    checked.append(url.toString());
+    return url.port() == QUrl(source.baseUrl()).port();
+  };
+  const auto result = mikai::backend::runBlockingFetch(&manager, request, options);
+  QVERIFY(result.redirectRejected);
+  QVERIFY(result.body.isEmpty());
+  QCOMPARE(source.requestCount(), 2);
+  QCOMPARE(forbidden.requestCount(), 0);
+  QCOMPARE(checked.size(), 3);
+}
+
+void TestApiClient::aValidatedRedirectStillProtectsCredentials() {
+  LoopbackApi source;
+  LoopbackApi target;
+  QString error;
+  QVERIFY2(source.start(&error), qPrintable(error));
+  QVERIFY2(target.start(&error), qPrintable(error));
+  source.enqueue(302, {}, {{QStringLiteral("Location"), target.baseUrl()}});
+  QNetworkRequest request{QUrl(source.baseUrl())};
+  request.setRawHeader("Api-Key", "must-stay-on-origin");
+  mikai::backend::HttpFetchOptions options{2000, false, {}, 4096};
+  options.acceptUrl = [](const QUrl&) { return true; };
+  QNetworkAccessManager manager;
+  const auto result = mikai::backend::runBlockingFetch(&manager, request, options);
+  QVERIFY(result.redirectRejected);
+  QCOMPARE(target.requestCount(), 0);
+}
+
+void TestApiClient::publicDownloadUrlsRejectPrivateDestinations() {
+  for (const QString& value : {QStringLiteral("https://127.0.0.1/a"),
+                               QStringLiteral("https://[::1]/a"),
+                               QStringLiteral("https://192.168.1.1/a"),
+                               QStringLiteral("https://10.0.0.1/a"),
+                               QStringLiteral("https://localhost./a"),
+                               QStringLiteral("https://host.local./a"),
+                               QStringLiteral("https://host.internal/a"),
+                               QStringLiteral("https://user:password@example.com/a"),
+                               QStringLiteral("http://example.com/a")}) {
+    QVERIFY2(!mikai::backend::isPublicHttpsUrl(QUrl(value)), qPrintable(value));
+  }
+  QVERIFY(mikai::backend::isPublicHttpsUrl(QUrl(QStringLiteral("https://cdn.example.com/file.srt"))));
+}
+
 void TestApiClient::anArtworkTimeoutDoesNotWaitForAnAlreadyFinishedAbort() {
   QTcpServer server;
   QVERIFY(server.listen(QHostAddress::LocalHost, 0));

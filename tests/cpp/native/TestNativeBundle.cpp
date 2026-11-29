@@ -744,16 +744,51 @@ void TestNativeBundle::pruningRemovesAbandonedStagingAndKeepsInstalledState() {
 
     const QStringList removed = mplayer::native::pruneNativeStore(base);
 
-    QCOMPARE(removed.size(), 7);
+    QCOMPARE(removed.size(), 5);
     QVERIFY(!QFileInfo::exists(staleScratch));
     QVERIFY(!QFileInfo::exists(staleStage));
     QVERIFY(!QFileInfo::exists(stalePartial));
-    QVERIFY(!QFileInfo::exists(staleBackup));
+    QVERIFY2(QFileInfo::exists(staleBackup), "the last runtime backup must survive age-based cleanup");
     QVERIFY(!QFileInfo::exists(staleRifeStage));
-    QVERIFY(!QFileInfo::exists(staleRifeBackup));
+    QVERIFY2(QFileInfo::exists(staleRifeBackup), "the last RIFE backup must survive age-based cleanup");
     QVERIFY(!QFileInfo::exists(staleAjiImport));
     QVERIFY2(QFileInfo::exists(installed), "an installed component file was removed");
     QVERIFY2(QFileInfo::exists(model), "a model the viewer installed was removed");
+}
+
+void TestNativeBundle::nativeStoreSelectionPreservesLegacyStateWithoutMerging() {
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const QString canonicalData = root.filePath(QStringLiteral("Mikai/Mikai Wrapper"));
+    const QString legacyData = root.filePath(QStringLiteral("Mikai Wrapper"));
+    const QString canonical = QDir(canonicalData).filePath(QStringLiteral("native"));
+    const QString legacy = QDir(legacyData).filePath(QStringLiteral("native"));
+    QCOMPARE(mplayer::native::selectNativeDataRoot(canonicalData, legacyData), canonical);
+    QVERIFY(!QFileInfo::exists(canonical));
+    QVERIFY(QDir().mkpath(legacy));
+    QCOMPARE(mplayer::native::selectNativeDataRoot(canonicalData, legacyData), legacy);
+    QVERIFY(!QFileInfo::exists(canonical));
+    QVERIFY(QDir().mkpath(canonical));
+    QCOMPARE(mplayer::native::selectNativeDataRoot(canonicalData, legacyData), canonical);
+    QVERIFY(QFileInfo(legacy).isDir());
+}
+
+void TestNativeBundle::nativeStoreSelectionRefusesALegacySymlink() {
+#ifndef Q_OS_WIN
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const QString canonicalData = root.filePath(QStringLiteral("Mikai/Mikai Wrapper"));
+    const QString legacyData = root.filePath(QStringLiteral("Mikai Wrapper"));
+    const QString outside = root.filePath(QStringLiteral("foreign"));
+    QVERIFY(QDir().mkpath(outside));
+    QVERIFY(QFile::link(outside, legacyData));
+    QVERIFY(QDir().mkpath(QDir(outside).filePath(QStringLiteral("native"))));
+    QCOMPARE(mplayer::native::selectNativeDataRoot(canonicalData, legacyData),
+             QDir(canonicalData).filePath(QStringLiteral("native")));
+    QVERIFY(QFileInfo(outside).isDir());
+#else
+    QSKIP("directory symlink creation requires a Windows privilege; the shared path policy checks reparse points");
+#endif
 }
 
 void TestNativeBundle::pruningKeepsAStageYoungEnoughToBelongToALiveInstall() {

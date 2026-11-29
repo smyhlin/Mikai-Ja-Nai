@@ -410,11 +410,35 @@ QString chooseNativeRoot() {
     }
     const QString dataDir =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (!dataDir.isEmpty()) return QDir(dataDir).filePath(QStringLiteral("native"));
+    if (!dataDir.isEmpty()) {
+        const QString genericData = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+        const QString legacyData = genericData.isEmpty() ? QString() :
+            QDir(genericData).filePath(QCoreApplication::applicationName());
+        return selectNativeDataRoot(dataDir, legacyData);
+    }
     return exeDir.isEmpty() ? QString() : QDir(exeDir).filePath(QStringLiteral("native"));
 }
 
 }  // namespace
+
+QString selectNativeDataRoot(const QString& dataDirectory, const QString& legacyDataDirectory) {
+    if (dataDirectory.isEmpty()) return {};
+    const QString canonical = QDir(dataDirectory).filePath(QStringLiteral("native"));
+    const QFileInfo canonicalInfo(canonical);
+    // Existing state, including an unsafe/dangling link, must never be silently
+    // bypassed. Normal ownership checks will refuse an unsafe canonical path.
+    if (canonicalInfo.exists() || canonicalInfo.isSymLink() || legacyDataDirectory.isEmpty()) {
+        return canonical;
+    }
+    const QString legacy = QDir(legacyDataDirectory).filePath(QStringLiteral("native"));
+    const QFileInfo legacyInfo(legacy);
+    const QString anchor = QFileInfo(legacyDataDirectory).absolutePath();
+    if (QDir::isAbsolutePath(legacy) && legacyInfo.isDir() &&
+        pathHasNoReparsePoints(anchor, legacy)) {
+        return legacy;
+    }
+    return canonical;
+}
 
 QString nativeRoot() {
     if (QCoreApplication::instance() == nullptr &&
@@ -477,13 +501,12 @@ QStringList pruneNativeStore(const QString& rootOverride) {
     const QString root = rootOverride.isEmpty() ? nativeRoot() : QDir::cleanPath(rootOverride);
     if (root.isEmpty() || !QFileInfo(root).isDir() || QFileInfo(root).isSymLink()) return {};
     // A writer holds a stage for the length of one archive extraction and a
-    // partial for one file copy; an hour is far past either, and a backup is
-    // only kept until its replacement finished, which is seconds. Anything
+    // partial for one file copy; an hour is far past either. A backup may be
+    // the only surviving verified installation and is never age-pruned. Anything
     // younger than its own window may belong to another window of this app, so
     // it is left alone rather than raced.
     constexpr qint64 kScratchSeconds = 24 * 60 * 60;
     constexpr qint64 kStageSeconds = 60 * 60;
-    constexpr qint64 kBackupSeconds = 24 * 60 * 60;
     const QDateTime now = QDateTime::currentDateTimeUtc();
     QStringList removed;
 
@@ -528,12 +551,12 @@ QStringList pruneNativeStore(const QString& rootOverride) {
                 if (name.contains(QStringLiteral(".staging-"))) {
                     if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                 } else if (name.contains(QStringLiteral(".previous-"))) {
-                    if (olderThan(entry, kBackupSeconds)) drop(entry.absoluteFilePath());
+                    // Preserve interrupted transactions for verified installer recovery.
                 }
             }
             for (const QFileInfo& release : QDir(kind.absoluteFilePath()).entryInfoList(
                      QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
-                if (release.isSymLink()) continue;
+                if (release.isSymLink() || release.fileName().contains(QStringLiteral(".previous"))) continue;
                 for (const QFileInfo& entry : QDir(release.absoluteFilePath()).entryInfoList(
                          QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden)) {
                     if (entry.isSymLink()) continue;
@@ -545,11 +568,11 @@ QStringList pruneNativeStore(const QString& rootOverride) {
                     } else if (name.endsWith(QStringLiteral(".partial"))) {
                         if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                     } else if (name.endsWith(QStringLiteral(".previous"))) {
-                        if (olderThan(entry, kBackupSeconds)) drop(entry.absoluteFilePath());
+                        // Preserve interrupted transactions for verified installer recovery.
                     } else if (name.contains(QStringLiteral(".staging-"))) {
                         if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                     } else if (name.contains(QStringLiteral(".previous-"))) {
-                        if (olderThan(entry, kBackupSeconds)) drop(entry.absoluteFilePath());
+                        // Preserve interrupted transactions for verified installer recovery.
                     }
                 }
             }

@@ -667,7 +667,11 @@ bool installRifeGraphs(const RifeArchiveStore& store, const QVector<RifeModelPin
         return fail(QStringLiteral("the previous RIFE graph store could not be staged for replacement"));
     }
     if (!QDir().rename(stage, store.root)) {
-        if (hadPrevious) QDir().rename(backup, store.root);
+        if (hadPrevious && !QDir().rename(backup, store.root)) {
+            removeStage();
+            return fail(QStringLiteral("the RIFE inventory could not be published or restored; "
+                                       "the previous graph backup has been preserved"));
+        }
         removeStage();
         return fail(QStringLiteral("the complete RIFE graph inventory could not be published"));
     }

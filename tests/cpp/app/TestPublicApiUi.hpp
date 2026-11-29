@@ -22,6 +22,7 @@ class TestPublicApiUi : public QObject {
   void headerLogoTracksLightAndDarkAppearance();
   void invalidSelectedPosterFallsBackToHint();
   void decodedPosterScalesAfterExifRotation();
+  void oversizedPosterDimensionsAreRefusedBeforeDecode();
   void titleSectionHeadersLetTheGradientThrough();
   void gradientPreviewKeepsItsLatestColorAndCancelRestoresIt();
   void aComponentsTabOutlivesTheProvisionerItsWindowOwns();

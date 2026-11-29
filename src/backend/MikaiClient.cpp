@@ -1516,7 +1516,8 @@ QJsonArray MikaiClient::getTranslitSystems() const {
 
 QByteArray MikaiClient::fetchBytes(
     const QString& url, int timeoutMs,
-    const std::function<void(qint64, qint64)>& progress, Redirects redirects) const {
+    const std::function<void(qint64, qint64)>& progress, Redirects redirects,
+    qint64 maxResponseBytes) const {
     QNetworkRequest request{QUrl(url)};
     // Artwork keeps to its own origin. A pinned payload may follow a mirror to
     // another https host: HuggingFace answers resolve/ with a CDN redirect, and
@@ -1527,13 +1528,23 @@ QByteArray MikaiClient::fetchBytes(
                              : QNetworkRequest::SameOriginRedirectPolicy);
     request.setRawHeader("User-Agent", apiUserAgent().toUtf8());
     const int timeout = timeoutMs > 0 ? timeoutMs : kArtworkTimeoutMs;
-    const HttpFetchResult result =
-        runBlockingFetch(managerForThread(), request, HttpFetchOptions{timeout, false, progress});
-    const QString transportError = apiTransportError(result, timeout);
+    // A nonpositive override must not silently restore unbounded buffering.
+    const qint64 budget = maxResponseBytes > 0 ? maxResponseBytes : kMaxArtworkBytes;
+    HttpFetchOptions options{timeout, false, progress, budget};
+    if (redirects == Redirects::FollowSafe) options.acceptUrl = isPublicHttpsUrl;
+    const HttpFetchResult result = runBlockingFetch(managerForThread(), request, options);
     if (result.cancelled) {
-        throw MikaiApiError(QStringLiteral("cancelled"), QStringLiteral("the request was cancelled"),
-                            0);
+        throw MikaiApiError(QStringLiteral("cancelled"), QStringLiteral("the request was cancelled"), 0);
     }
+    if (result.redirectRejected) {
+        throw MikaiApiError(QStringLiteral("unsafe_redirect"),
+                            QStringLiteral("the download URL or redirect is not safe"), 0);
+    }
+    if (result.responseTooLarge) {
+        throw MikaiApiError(QStringLiteral("response_too_large"),
+                            QStringLiteral("the response exceeded the %1-byte limit").arg(budget), 0);
+    }
+    const QString transportError = apiTransportError(result, timeout);
     if (!transportError.isEmpty() && !isHttpStatusError(result.status)) {
         throw MikaiApiError(QStringLiteral("network_error"), transportError, 0);
     }

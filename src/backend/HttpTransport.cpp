@@ -3,6 +3,7 @@
 #include "Cancellation.hpp"
 
 #include <QEventLoop>
+#include <QHostAddress>
 #include <QMetaObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 
 namespace mikai::backend {
 namespace {
@@ -60,7 +62,38 @@ bool hasCredentialHeader(const QNetworkRequest& request) {
     return false;
 }
 
+bool sameOrigin(const QUrl& first, const QUrl& second) {
+    const auto port = [](const QUrl& url) {
+        return url.port(url.scheme() == QLatin1String("https") ? 443 : 80);
+    };
+    return first.scheme() == second.scheme() && first.host() == second.host() &&
+           port(first) == port(second);
+}
+
 }  // namespace
+
+bool isPublicHttpsUrl(const QUrl& url) {
+    if (!url.isValid() || url.isRelative() || url.scheme() != QLatin1String("https") ||
+        !url.userInfo().isEmpty()) {
+        return false;
+    }
+    QString host = url.host().toLower();
+    while (host.endsWith(QLatin1Char('.'))) host.chop(1);
+    if (host.isEmpty() || host == QLatin1String("localhost") ||
+        host.endsWith(QLatin1String(".localhost")) || host.endsWith(QLatin1String(".local")) ||
+        host.endsWith(QLatin1String(".internal"))) {
+        return false;
+    }
+    QHostAddress address;
+    if (address.setAddress(host) &&
+        (address.isNull() || address.isLoopback() || address.isLinkLocal() ||
+         address.isPrivateUse() || address.isUniqueLocalUnicast() || address.isMulticast() ||
+         address.isBroadcast() || address == QHostAddress::Any ||
+         address == QHostAddress::AnyIPv4 || address == QHostAddress::AnyIPv6)) {
+        return false;
+    }
+    return true;
+}
 
 QuotaHeader classifyQuotaHeader(QByteArrayView name) {
     if (equalsLoweredAscii(name, "x-ratelimit-limit")) {
@@ -111,12 +144,23 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
         result.cancelled = true;
         return result;
     }
+    if (options.acceptUrl && !options.acceptUrl(request.url())) {
+        result.redirectRejected = true;
+        return result;
+    }
     // Credential-bearing requests may redirect only within their origin.
     const bool hasCredential = hasCredentialHeader(request);
     QNetworkRequest effective = request;
     if (hasCredential) {
         effective.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                                QNetworkRequest::SameOriginRedirectPolicy);
+    }
+    const bool requireSameOrigin = hasCredential ||
+        effective.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt() ==
+            QNetworkRequest::SameOriginRedirectPolicy;
+    if (options.acceptUrl) {
+        effective.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                               QNetworkRequest::UserVerifiedRedirectPolicy);
     }
     QNetworkReply* reply = nullptr;
     switch (method) {
@@ -141,6 +185,22 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
     QEventLoop loop;
     QTimer timer;
     QTimer abortDrainTimer;
+    QUrl currentUrl = request.url();
+    if (options.acceptUrl) {
+        QObject::connect(reply, &QNetworkReply::redirected, &loop, [&](const QUrl& target) {
+            const QUrl destination = currentUrl.resolved(target);
+            const bool downgrade = currentUrl.scheme() == QLatin1String("https") &&
+                                   destination.scheme() != QLatin1String("https");
+            if (downgrade || (requireSameOrigin && !sameOrigin(request.url(), destination)) ||
+                !options.acceptUrl(destination)) {
+                result.redirectRejected = true;
+                reply->abort();
+            } else {
+                currentUrl = destination;
+                reply->redirectAllowed();
+            }
+        });
+    }
     QMetaObject::Connection progressConnection;
     if (options.progress) {
         progressConnection = QObject::connect(reply, &QNetworkReply::downloadProgress, &loop,
@@ -154,14 +214,23 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
     });
     QObject::connect(&abortDrainTimer, &QTimer::timeout, &loop, &QEventLoop::quit);
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    const auto checkResponseBudget = [&] {
+        if (options.maxResponseBytes > 0 &&
+            (reply->bytesAvailable() > options.maxResponseBytes ||
+             reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() >
+                 options.maxResponseBytes)) {
+            result.responseTooLarge = true;
+            if (reply->isRunning()) reply->abort();
+        }
+    };
     if (options.maxResponseBytes > 0) {
-        reply->setReadBufferSize(options.maxResponseBytes + 1);
-        QObject::connect(reply, &QIODevice::readyRead, &loop, [&] {
-            if (reply->bytesAvailable() > options.maxResponseBytes) {
-                result.responseTooLarge = true;
-                reply->abort();
-            }
-        });
+        const qint64 bufferLimit = options.maxResponseBytes == std::numeric_limits<qint64>::max()
+                                       ? options.maxResponseBytes
+                                       : options.maxResponseBytes + 1;
+        reply->setReadBufferSize(bufferLimit);
+        QObject::connect(reply, &QIODevice::readyRead, &loop, checkResponseBudget);
+        QObject::connect(reply, &QNetworkReply::metaDataChanged, &loop, checkResponseBudget);
+        checkResponseBudget();
     }
     // Quiet requests must remain cancellable.
     QTimer cancelWatch;
@@ -221,7 +290,18 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
     if (reply->error() != QNetworkReply::NoError) {
         result.networkError = reply->errorString();
     }
-    result.body = reply->readAll();
+    // A finished/cached reply can arrive before the readyRead connection. Recheck
+    // at the boundary, and never expose a partial body as a usable payload.
+    checkResponseBudget();
+    result.cancelled = result.cancelled || WorkCancellationScope::cancellationRequested();
+    if (!result.cancelled && !result.timedOut && !result.responseTooLarge &&
+        !result.redirectRejected) {
+        result.body = reply->readAll();
+        if (options.maxResponseBytes > 0 && result.body.size() > options.maxResponseBytes) {
+            result.responseTooLarge = true;
+            result.body.clear();
+        }
+    }
     reply->deleteLater();
     return result;
 }
