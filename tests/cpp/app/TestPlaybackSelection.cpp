@@ -212,6 +212,13 @@ void TestPlaybackSelection::aVariantPlaylistKeepsItsReleaseProviderAndMissingEpi
   QCOMPARE(resolved.items.at(0).episodeNumber, QStringLiteral("1"));
   QCOMPARE(resolved.items.at(1).episodeNumber, QStringLiteral("3"));
   QCOMPARE(resolved.items.at(1).embedUrl, QStringLiteral("https://chosen.example/3"));
+  const auto withGap = sourcePlaylist({original, chosen}, QStringLiteral("https://chosen.example/1"),
+                                     QStringLiteral("1"), {QStringLiteral("1"), QStringLiteral("2"),
+                                                            QStringLiteral("3")});
+  QCOMPARE(withGap.items.size(), 3);
+  QCOMPARE(withGap.items.at(1).episodeNumber, QStringLiteral("2"));
+  QVERIFY(withGap.items.at(1).embedUrl.isEmpty());
+  QCOMPARE(withGap.items.at(2).embedUrl, QStringLiteral("https://chosen.example/3"));
   QVERIFY(sourcePlaylist({original, chosen}, QStringLiteral("https://missing.example/1"),
                          QStringLiteral("1")).items.isEmpty());
 }

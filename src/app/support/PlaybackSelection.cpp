@@ -351,7 +351,8 @@ SelectionResult resolve(const SelectionInput& input) {
 }
 
 SourcePlaylist sourcePlaylist(const QVector<backend::Release>& releases,
-                              const QString& embed, const QString& episodeNumber) {
+                              const QString& embed, const QString& episodeNumber,
+                              const QStringList& knownEpisodes) {
     SourcePlaylist result;
     if (embed.isEmpty()) return result;
     for (int r = 0; r < releases.size() && result.releaseIndex < 0; ++r) {
@@ -377,6 +378,12 @@ SourcePlaylist sourcePlaylist(const QVector<backend::Release>& releases,
             result.items.append({number, number == episodeNumber ? embed : source.embed_url});
             seen.insert(number);
             break;
+        }
+    }
+    for (const QString& number : knownEpisodes) {
+        if (!number.isEmpty() && !seen.contains(number)) {
+            result.items.append({number, {}});
+            seen.insert(number);
         }
     }
     std::stable_sort(result.items.begin(), result.items.end(), [](const auto& left, const auto& right) {

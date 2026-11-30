@@ -697,15 +697,20 @@ void TitlePage::switchPlayerVariant(PlayerSession* session, const QString& embed
     }
     EpisodeEntry* const previousEntry = session->entry;
     const QString previousEmbed = previousEntry->embedUrl;
-    const auto source = selection::sourcePlaylist(releases_, embed, previousEntry->number);
+    QStringList knownEpisodes;
+    for (const auto& item : session->playlist)
+        knownEpisodes.append(item.value(QStringLiteral("number")).toString());
+    const auto source = selection::sourcePlaylist(releases_, embed, previousEntry->number, knownEpisodes);
     if (source.currentIndex < 0) {
         session->controller->reportActionFailure(tr("Could not find a stream for this episode"));
         return;
     }
     QVector<QVariantMap> playlist;
     for (const auto& item : source.items) {
+        QString caption = tr("Episode %1").arg(item.episodeNumber);
+        if (item.embedUrl.isEmpty()) caption = tr("%1 — unavailable").arg(caption);
         playlist.append({{QStringLiteral("number"), item.episodeNumber},
-                         {QStringLiteral("label"), tr("Episode %1").arg(item.episodeNumber)},
+                         {QStringLiteral("label"), caption},
                          {QStringLiteral("embed"), item.embedUrl}});
     }
     const int currentIndex = source.currentIndex;

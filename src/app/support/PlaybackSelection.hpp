@@ -4,6 +4,7 @@
 
 #include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <optional>
@@ -74,9 +75,11 @@ struct SourcePlaylist {
 };
 
 /// Resolve an exact source choice to its release/provider's available episodes.
-/// Missing episodes remain absent, so advancing never changes dub implicitly.
+/// Previously known episodes remain as rows with an empty embed when this
+/// source lacks them, so advancing cannot silently skip an episode or change dub.
 SourcePlaylist sourcePlaylist(const QVector<backend::Release>& releases,
-                              const QString& embed, const QString& episodeNumber);
+                              const QString& embed, const QString& episodeNumber,
+                              const QStringList& knownEpisodes = {});
 
 /// Pure deterministic playback selection:
 /// Explicit > SharedLink > FavouriteTeam > PreferredProvider > FirstAvailable.
