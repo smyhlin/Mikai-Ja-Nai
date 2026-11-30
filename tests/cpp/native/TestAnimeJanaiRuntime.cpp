@@ -9,6 +9,7 @@
 #include "native/components/AnimeJanaiConfig.hpp"
 #include "native/components/AnimeJanaiRuntime.hpp"
 #include "native/components/NativeComponentCatalog.hpp"
+#include "native/components/NativeInstallRecovery.hpp"
 #include "native/components/NativeGpuProbe.hpp"
 #include "native/models/NativeSpatialAssets.hpp"
 
@@ -321,6 +322,82 @@ void TestAnimeJanaiRuntime::cleanupTestCase() {
     if (ownsAnimeJanai_) QDir(QDir(nativeRoot()).filePath(QStringLiteral("animejanai"))).removeRecursively();
     ownsAnimeJanai_ = false;
     ownsFixture_ = false;
+}
+
+void TestAnimeJanaiRuntime::interruptedRuntimeRecoversWithoutLoadingItsLibraries() {
+    const Backend backend = fixtureBackend();
+    const QString target = runtimePath(backend);
+    const QString backup = target + QStringLiteral(".previous");
+    QVERIFY(!QFileInfo::exists(backup));
+    const auto cleanupBackup = qScopeGuard([&] { QDir(backup).removeRecursively(); });
+    // These files contain architecture headers, not loadable code. Recovery
+    // proves the recorded ABI identity and exact file hashes without executing
+    // code from a backup whose publication was interrupted.
+    QVERIFY(writeRecord(backend));
+    QVERIFY(QDir().rename(target, backup));
+    const auto result = recoverNativeInstallations();
+    QVERIFY2(result.recovered.contains(target), qPrintable(result.errors.join(QLatin1Char('\n'))));
+    QVERIFY(!result.cancelled);
+    QVERIFY(!QFileInfo::exists(backup));
+    const auto installation = describeAnimeJanaiInstallation(backend);
+    QVERIFY2(installation.installed, qPrintable(installation.reason));
+    const auto again = recoverNativeInstallations();
+    QVERIFY(again.recovered.isEmpty());
+    QVERIFY(again.errors.isEmpty());
+}
+
+void TestAnimeJanaiRuntime::interruptedRuntimeRefusesUnverifiedClosure_data() {
+    QTest::addColumn<bool>("extraFile");
+    QTest::newRow("same-size-digest-change") << false;
+    QTest::newRow("unknown-inventory-entry") << true;
+}
+
+void TestAnimeJanaiRuntime::interruptedRuntimeRefusesUnverifiedClosure() {
+    QFETCH(bool, extraFile);
+    const Backend backend = fixtureBackend();
+    const QString target = runtimePath(backend);
+    const QString backup = target + QStringLiteral(".previous");
+    QVERIFY(!QFileInfo::exists(backup));
+    const auto cleanupBackup = qScopeGuard([&] { QDir(backup).removeRecursively(); });
+    QVERIFY(writeRecord(backend));
+    QVERIFY(QDir().rename(target, backup));
+    if (extraFile) {
+        QVERIFY(writeFile(QDir(backup).filePath(QStringLiteral("unexpected-library.bin")),
+                          QByteArrayLiteral("not part of the verified closure")));
+    } else {
+        QVERIFY(rewriteLastByteSameSize(QDir(backup).filePath(fixtureDispatcher())));
+    }
+    const auto result = recoverNativeInstallations();
+    QVERIFY(!result.errors.isEmpty());
+    QVERIFY(result.recovered.isEmpty());
+    QVERIFY(result.preserved.contains(backup));
+    QVERIFY(!QFileInfo::exists(target));
+    QVERIFY(QFileInfo::exists(backup));
+}
+
+void TestAnimeJanaiRuntime::interruptedRuntimePreservesAmbiguousVerifiedBackups() {
+    const Backend backend = fixtureBackend();
+    const QString target = runtimePath(backend);
+    const QString first = target + QStringLiteral(".previous");
+    const QString second = target + QStringLiteral(".previous-01234567-89ab-cdef-0123-456789abcdef");
+    QVERIFY(!QFileInfo::exists(first));
+    QVERIFY(!QFileInfo::exists(second));
+    const auto cleanupBackups = qScopeGuard([&] {
+        QDir(first).removeRecursively();
+        QDir(second).removeRecursively();
+    });
+    QVERIFY(writeRecord(backend));
+    QVERIFY(QDir().rename(target, first));
+    QVERIFY(writeRecord(backend));
+    QVERIFY(QDir().rename(target, second));
+    const auto result = recoverNativeInstallations();
+    QVERIFY(result.recovered.isEmpty());
+    QVERIFY(!result.errors.isEmpty());
+    QVERIFY(result.preserved.contains(first));
+    QVERIFY(result.preserved.contains(second));
+    QVERIFY(!QFileInfo::exists(target));
+    QVERIFY(QFileInfo::exists(first));
+    QVERIFY(QFileInfo::exists(second));
 }
 
 void TestAnimeJanaiRuntime::archiveListingValidatesTarMembersAndLinks() {

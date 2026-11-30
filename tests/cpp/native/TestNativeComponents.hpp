@@ -64,6 +64,7 @@ class TestNativeComponents : public QObject {
   void rifeGraphWithoutInstallRecordIsMissing();
   void rifeGraphRecordTrustsVerifiedIdentityUntilManualVerify();
   void rifeGraphRecordRequiresTheExactInventory();
+  void rifeRecoveryRehashesRecordedGraphBytes();
 
   // Where the builder resource comes from: the bundle's own declared inventory
   // wins, the store serves a GPU the bundle cannot describe, neither source is a

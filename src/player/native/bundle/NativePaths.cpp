@@ -10,6 +10,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QIODevice>
+#include <QtCore/QLockFile>
 #include <QtCore/QReadWriteLock>
 #include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <memory>
 
 #ifdef Q_OS_WIN
 #  include <windows.h>
@@ -500,11 +502,10 @@ bool ensureOwnedNativeDirectory(const QString& directory, QString* reason) {
 QStringList pruneNativeStore(const QString& rootOverride) {
     const QString root = rootOverride.isEmpty() ? nativeRoot() : QDir::cleanPath(rootOverride);
     if (root.isEmpty() || !QFileInfo(root).isDir() || QFileInfo(root).isSymLink()) return {};
-    // A writer holds a stage for the length of one archive extraction and a
-    // partial for one file copy; an hour is far past either. A backup may be
-    // the only surviving verified installation and is never age-pruned. Anything
-    // younger than its own window may belong to another window of this app, so
-    // it is left alone rather than raced.
+    // Age alone cannot distinguish an abandoned stage from a long-running
+    // download. AJI and RIFE cleanup also takes the installer's transaction lock.
+    // A backup may be the only surviving verified installation and is never
+    // age-pruned; recovery must establish a verified canonical tree first.
     constexpr qint64 kScratchSeconds = 24 * 60 * 60;
     constexpr qint64 kStageSeconds = 60 * 60;
     const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -512,6 +513,17 @@ QStringList pruneNativeStore(const QString& rootOverride) {
 
     const auto olderThan = [&](const QFileInfo& info, qint64 seconds) {
         return info.lastModified().isValid() && info.lastModified().toUTC().secsTo(now) > seconds;
+    };
+    const auto cleanupLock = [&](const QString& path) -> std::unique_ptr<QLockFile> {
+        const QString parent = QFileInfo(path).absolutePath();
+        if (!pathWithinRoot(root, path) || !pathHasNoReparsePoints(root, parent)) return {};
+        const QFileInfo info(path);
+        if ((info.exists() && !info.isFile()) || info.isSymLink() ||
+            (info.exists() && !pathHasNoReparsePoints(root, path))) return {};
+        auto lock = std::make_unique<QLockFile>(path);
+        lock->setStaleLockTime(0);
+        if (!lock->tryLock(0)) return {};
+        return lock;
     };
     const auto drop = [&](const QString& path) {
         const QFileInfo info(path);
@@ -549,7 +561,10 @@ QStringList pruneNativeStore(const QString& rootOverride) {
                 if (entry.isSymLink()) continue;
                 const QString name = entry.fileName();
                 if (name.contains(QStringLiteral(".staging-"))) {
-                    if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
+                    const QString targetName = name.left(name.indexOf(QStringLiteral(".staging-")));
+                    const auto lock = cleanupLock(QDir(kind.absoluteFilePath()).filePath(
+                        targetName + QStringLiteral(".install.lock")));
+                    if (lock && olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                 } else if (name.contains(QStringLiteral(".previous-"))) {
                     // Preserve interrupted transactions for verified installer recovery.
                 }
@@ -557,6 +572,11 @@ QStringList pruneNativeStore(const QString& rootOverride) {
             for (const QFileInfo& release : QDir(kind.absoluteFilePath()).entryInfoList(
                      QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
                 if (release.isSymLink() || release.fileName().contains(QStringLiteral(".previous"))) continue;
+                std::unique_ptr<QLockFile> releaseLock;
+                if (kind.fileName() == QLatin1String("aji")) {
+                    releaseLock = cleanupLock(QDir(release.absoluteFilePath()).filePath(QStringLiteral(".install.lock")));
+                    if (!releaseLock) continue;
+                }
                 for (const QFileInfo& entry : QDir(release.absoluteFilePath()).entryInfoList(
                          QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden)) {
                     if (entry.isSymLink()) continue;

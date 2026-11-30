@@ -1,5 +1,7 @@
 #include <utility>
 #include "native/components/NativeComponentStore.hpp"
+#include "native/components/NativeInstallRecovery.hpp"
+#include "backend/Cancellation.hpp"
 
 #include "native/bundle/NativePaths.hpp"
 #include "native/models/NativeRife.hpp"
@@ -188,7 +190,9 @@ bool writeRecord(const QString& directory, const Record& record, QString* error)
 // grew mid-read does not match its size probe.
 std::optional<std::pair<qint64, QString>> measureFile(const QString& path) {
     qint64 hashed = 0;
-    const QString digest = hashFile(path, &hashed);
+    const QString digest = hashFile(path, &hashed, [] {
+        return mikai::backend::WorkCancellationScope::cancellationRequested();
+    });
     if (digest.isEmpty()) return std::nullopt;
     if (hashed != QFileInfo(path).size()) return std::nullopt;
     return std::make_pair(hashed, digest);
@@ -368,13 +372,13 @@ bool exactKeys(const QJsonObject& object, const QStringList& expected) {
 bool rifeRecordMatches(const QString& directory, const QVector<RifeModelPin>& pins,
                        QString* reason) {
     const QString path = QDir(directory).filePath(QString::fromLatin1(kRifeRecordFile));
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        *reason = QStringLiteral("the RIFE install record is missing or unreadable");
+    QByteArray recordBytes;
+    if (readSharedMetadataFile(path, 4 * 1024 * 1024, &recordBytes) != SharedMetadataReadStatus::Ok) {
+        *reason = QStringLiteral("the RIFE install record is missing, unreadable, or too large");
         return false;
     }
     QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    const QJsonDocument document = QJsonDocument::fromJson(recordBytes, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         *reason = QStringLiteral("the RIFE install record is not valid JSON");
         return false;
@@ -503,6 +507,23 @@ bool exactRifeDirectoryInventory(const QString& directory, const QVector<RifeMod
     return true;
 }
 
+bool verifyRifeRecoveryDirectory(const QString& directory, QString* reason) {
+    const auto& pins = rifeModelPins();
+    if (!pathHasNoReparsePoints(nativeRoot(), directory) ||
+        !pathHasNoReparsePoints(nativeRoot(), QDir(directory).filePath(QString::fromLatin1(kRifeRecordFile))) ||
+        !rifeRecordMatches(directory, pins, reason) ||
+        !exactRifeDirectoryInventory(directory, pins, reason)) return false;
+    for (const RifeModelPin& pin : pins) {
+        if (mikai::backend::WorkCancellationScope::cancellationRequested()) return false;
+        const auto measured = measureFile(QDir(directory).filePath(pin.fileName));
+        if (!measured || measured->first != pin.bytes || measured->second != pin.graphSha256) {
+            if (reason) *reason = QStringLiteral("%1 does not match its pinned size and SHA-256").arg(pin.fileName);
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 ComponentStore componentStore() {
@@ -578,6 +599,7 @@ StoredRifeGraph verifyRifeGraph(const RifeArchiveStore& store, const RifeModelPi
 bool installRifeGraphs(const RifeArchiveStore& store, const QVector<RifeModelPin>& pins,
                        const QString& extractionRoot, const std::function<bool()>& cancelled,
                        QString* reason) {
+    const mikai::backend::WorkCancellationScope operationCancel(cancelled);
     auto fail = [reason](const QString& message) {
         if (reason) *reason = message;
         return false;
@@ -631,6 +653,11 @@ bool installRifeGraphs(const RifeArchiveStore& store, const QVector<RifeModelPin
     if (!QDir().mkpath(parent) || !pathHasNoReparsePoints(nativeRoot(), parent)) {
         return fail(QStringLiteral("%1 could not be created as a safe app-owned path").arg(parent));
     }
+    detail::NativeInstallTransaction transaction(store.root);
+    QString transactionError;
+    if (!transaction.tryLock(&transactionError)) return fail(transactionError);
+    const auto recovery = transaction.recover(verifyRifeRecoveryDirectory);
+    if (!recovery.ok) return fail(recovery.error);
     const QFileInfo previous(store.root);
     if (previous.exists() &&
         (!previous.isDir() || !pathHasNoReparsePoints(nativeRoot(), store.root))) {
@@ -638,8 +665,6 @@ bool installRifeGraphs(const RifeArchiveStore& store, const QVector<RifeModelPin
     }
     const QString stage = store.root + QStringLiteral(".staging-") +
                           QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString backup = store.root + QStringLiteral(".previous-") +
-                           QUuid::createUuid().toString(QUuid::WithoutBraces);
     if (!QDir().mkpath(stage)) {
         QDir(stage).removeRecursively();
         return fail(QStringLiteral("%1 could not be created").arg(stage));
@@ -661,23 +686,26 @@ bool installRifeGraphs(const RifeArchiveStore& store, const QVector<RifeModelPin
         return fail(translated(QT_TRANSLATE_NOOP("NativeComponentStore", "The RIFE graph installation was cancelled.")));
     }
 
-    const bool hadPrevious = QFileInfo::exists(store.root);
-    if (hadPrevious && !QDir().rename(store.root, backup)) {
+    if (!transaction.publish(stage, verifyRifeRecoveryDirectory, reason)) {
         removeStage();
-        return fail(QStringLiteral("the previous RIFE graph store could not be staged for replacement"));
+        return false;
     }
-    if (!QDir().rename(stage, store.root)) {
-        if (hadPrevious && !QDir().rename(backup, store.root)) {
-            removeStage();
-            return fail(QStringLiteral("the RIFE inventory could not be published or restored; "
-                                       "the previous graph backup has been preserved"));
-        }
-        removeStage();
-        return fail(QStringLiteral("the complete RIFE graph inventory could not be published"));
-    }
-    if (hadPrevious) QDir(backup).removeRecursively();
     if (reason) reason->clear();
     return true;
+}
+
+void detail::recoverRifeInstallation(NativeInstallRecoveryReport* report) {
+    const QString target = rifeArchiveStore().root;
+    const QStringList backups = NativeInstallTransaction::backupCandidates(target);
+    if (backups.isEmpty()) return;
+    NativeInstallTransaction transaction(target);
+    QString error;
+    if (!transaction.tryLock(&error)) {
+        report->preserved.append(backups);
+        report->errors.append(target + QStringLiteral(": ") + error);
+        return;
+    }
+    appendRecoveryResult(report, target, transaction.recover(verifyRifeRecoveryDirectory));
 }
 
 QString componentReleaseDirectory(const ComponentStore& store) {

@@ -8,6 +8,7 @@
 #include "native/components/NativeComponentCatalog.hpp"
 #include "native/components/AnimeJanaiRuntimeStore.hpp"
 #include "native/components/NativeComponentStore.hpp"
+#include "native/components/NativeInstallRecovery.hpp"
 #include "native/components/NativeComponentProvisioning.hpp"
 #include "native/components/NativeComponentToolchain.hpp"
 #include "native/models/NativeSpatialAssets.hpp"
@@ -1237,6 +1238,26 @@ void TestNativeComponents::installedPackNamesFollowTheRecord() {
     QCOMPARE(installedPackNames(store), QStringList({runtime->name}));
     QVERIFY(!storedPack(store, *resource).installed);
     QVERIFY(storedPack(store, *runtime).installed);
+}
+
+void TestNativeComponents::rifeRecoveryRehashesRecordedGraphBytes() {
+    const QString target = rifeArchiveStore().root;
+    QVERIFY2(!QFileInfo::exists(target), "RIFE recovery fixture target is already occupied");
+    QVERIFY(detail::NativeInstallTransaction::backupCandidates(target).isEmpty());
+    const QString backup = target + QStringLiteral(".previous-01234567-89ab-cdef-0123-456789abcdef");
+    const auto cleanupBackup = qScopeGuard([&] { QDir(backup).removeRecursively(); });
+    // Sparse zero-filled files have the correct compiled sizes and record
+    // identity, but deliberately do not have the release's graph digests.
+    QVERIFY(writeRifeFixture(backup, true));
+    const auto stored = storedRifeGraph(RifeArchiveStore{backup}, rifeModelPins().first());
+    QVERIFY2(stored.installed, qPrintable(stored.reason));
+    NativeInstallRecoveryReport result;
+    detail::recoverRifeInstallation(&result);
+    QVERIFY(result.recovered.isEmpty());
+    QVERIFY(!result.errors.isEmpty());
+    QVERIFY(result.preserved.contains(backup));
+    QVERIFY(QFileInfo::exists(backup));
+    QVERIFY(!QFileInfo::exists(target));
 }
 
 void TestNativeComponents::rifeGraphWithoutInstallRecordIsMissing() {
