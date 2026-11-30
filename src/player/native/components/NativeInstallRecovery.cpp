@@ -19,7 +19,7 @@ bool cancelled() {
     return mikai::backend::WorkCancellationScope::cancellationRequested();
 }
 
-QString tr(const char* message) {
+QString translated(const char* message) {
     return QCoreApplication::translate("NativeInstallRecovery", message);
 }
 
@@ -70,19 +70,19 @@ bool NativeInstallTransaction::tryLock(QString* error) {
     if (error) error->clear();
     if (isLocked()) return true;
     if (cancelled()) {
-        if (error) *error = tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled."));
+        if (error) *error = translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled."));
         return false;
     }
     const QString parent = QFileInfo(target_).absolutePath();
     if (!safeOwnedPath(target_) || !safeOwnedPath(lockPath_) ||
         QFileInfo(lockPath_).absolutePath() != parent ||
         !ensureOwnedNativeDirectory(parent, error)) {
-        if (error && error->isEmpty()) *error = tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation transaction path is unsafe."));
+        if (error && error->isEmpty()) *error = translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation transaction path is unsafe."));
         return false;
     }
     const QFileInfo lockInfo(lockPath_);
     if ((lockInfo.exists() && !lockInfo.isFile()) || !safeOwnedPath(lockPath_)) {
-        if (error) *error = tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation lock path is unsafe."));
+        if (error) *error = translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation lock path is unsafe."));
         return false;
     }
     lock_ = std::make_unique<QLockFile>(lockPath_);
@@ -90,7 +90,7 @@ bool NativeInstallTransaction::tryLock(QString* error) {
     // file is old. QLockFile can still identify an exited owning process.
     lock_->setStaleLockTime(0);
     if (!lock_->tryLock(0)) {
-        if (error) *error = tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Another process is installing or recovering this native component."));
+        if (error) *error = translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Another process is installing or recovering this native component."));
         lock_.reset();
         return false;
     }
@@ -131,11 +131,11 @@ NativeTargetRecovery NativeInstallTransaction::recover(const NativeInstallValida
         result.ok = false;
         result.cancelled = cancelled();
         result.error = message.isEmpty() && result.cancelled
-            ? tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled.")) : message;
+            ? translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled.")) : message;
         return result;
     };
-    if (!isLocked()) return refuse(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery requires its transaction lock.")));
-    if (!safeOwnedPath(target_)) return refuse(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation target is redirected or unsafe.")));
+    if (!isLocked()) return refuse(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery requires its transaction lock.")));
+    if (!safeOwnedPath(target_)) return refuse(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation target is redirected or unsafe.")));
     if (cancelled()) return refuse({});
     if (candidates.isEmpty()) return result;
 
@@ -159,38 +159,38 @@ NativeTargetRecovery NativeInstallTransaction::recover(const NativeInstallValida
                 result.preserved.removeAll(backup);
         }
         if (!result.preserved.isEmpty())
-            result.error = tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Unverified or unreadable native backups were preserved for inspection."));
+            result.error = translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Unverified or unreadable native backups were preserved for inspection."));
         return result;
     }
     if (valid.size() != 1) {
         return refuse(valid.isEmpty()
-            ? tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "No native backup passed verification; all candidates were preserved."))
-            : tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Several native backups passed verification; recovery requires an explicit choice.")));
+            ? translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "No native backup passed verification; all candidates were preserved."))
+            : translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Several native backups passed verification; recovery requires an explicit choice.")));
     }
     const QString backup = valid.first();
     QString displaced;
     if (exists(target_)) {
         if (!safeOwnedPath(target_) ||
             !(QFileInfo(target_).isFile() || safeOwnedTree(target_)))
-            return refuse(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The unusable native installation is redirected or unsafe; backups were preserved.")));
+            return refuse(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The unusable native installation is redirected or unsafe; backups were preserved.")));
         displaced = target_ + QStringLiteral(".unusable-") +
                     QUuid::createUuid().toString(QUuid::WithoutBraces);
         if (!moveDirectory(target_, displaced, rename))
-            return refuse(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The unusable native installation could not be preserved before recovery.")));
+            return refuse(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The unusable native installation could not be preserved before recovery.")));
         result.preserved.append(displaced);
     }
     // Once mutation begins, finish publication/rollback even if cancellation
     // arrives. Stopping between these renames would recreate the original bug.
     if (!moveDirectory(backup, target_, rename)) {
         if (!displaced.isEmpty() && !moveDirectory(displaced, target_, rename))
-            return refuse(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native recovery and rollback failed; the backup and unusable installation were preserved.")));
+            return refuse(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native recovery and rollback failed; the backup and unusable installation were preserved.")));
         result.preserved.removeAll(displaced);
-        return refuse(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The verified native backup could not be restored; its files were preserved.")));
+        return refuse(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The verified native backup could not be restored; its files were preserved.")));
     }
     result.preserved.removeAll(backup);
     result.recovered = true;
     if (!result.preserved.isEmpty())
-        result.error = tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation was restored; other candidates were preserved for inspection."));
+        result.error = translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The native installation was restored; other candidates were preserved for inspection."));
     return result;
 }
 
@@ -200,29 +200,29 @@ bool NativeInstallTransaction::publish(const QString& stage, const NativeInstall
         if (error) *error = message;
         return false;
     };
-    if (!isLocked()) return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native publication requires its transaction lock.")));
+    if (!isLocked()) return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native publication requires its transaction lock.")));
     QString stageReason;
     if (!safeOwnedTree(stage) || QFileInfo(stage).absolutePath() != QFileInfo(target_).absolutePath() ||
         stage == target_ || !validate(stage, &stageReason)) {
-        return fail(stageReason.isEmpty() ? tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The staged native installation did not pass verification.")) : stageReason);
+        return fail(stageReason.isEmpty() ? translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The staged native installation did not pass verification.")) : stageReason);
     }
-    if (cancelled()) return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled.")));
+    if (cancelled()) return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled.")));
     const NativeTargetRecovery recovered = recover(validate, rename);
     if (!recovered.ok) return fail(recovered.error);
     const bool hadTarget = exists(target_);
     QString previousReason;
     const bool previousValid = hadTarget && safeOwnedTree(target_) && validate(target_, &previousReason);
-    if (cancelled()) return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled.")));
+    if (cancelled()) return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native installation recovery was cancelled.")));
     if (hadTarget && !safeOwnedTree(target_))
-        return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The previous native installation is redirected or unsafe.")));
+        return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The previous native installation is redirected or unsafe.")));
     const QString backup = target_ + QStringLiteral(".previous-") +
                            QUuid::createUuid().toString(QUuid::WithoutBraces);
     if (hadTarget && !moveDirectory(target_, backup, rename))
-        return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The previous native installation could not be preserved.")));
+        return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The previous native installation could not be preserved.")));
     if (!moveDirectory(stage, target_, rename)) {
         if (hadTarget && !moveDirectory(backup, target_, rename))
-            return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native publication and rollback failed; the previous installation was preserved in its backup.")));
-        return fail(tr(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The verified native installation could not be published.")));
+            return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "Native publication and rollback failed; the previous installation was preserved in its backup.")));
+        return fail(translated(QT_TRANSLATE_NOOP("NativeInstallRecovery", "The verified native installation could not be published.")));
     }
     // Rename keeps the fully verified stage's file identity. Unknown or invalid
     // prior trees are retained; only a verified superseded installation is removed.
