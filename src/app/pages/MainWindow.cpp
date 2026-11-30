@@ -1309,6 +1309,7 @@ void MainWindow::setNativeMaintenancePending(bool pending) {
 }
 
 void MainWindow::offerAnimeJanaiSetup() {
+    if (destroying_) return;
     if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr) return;
     if (nativeMaintenancePending_) {
         deferredSetupRequested_ = true;
@@ -1327,6 +1328,7 @@ void MainWindow::offerAnimeJanaiSetup() {
 }
 
 void MainWindow::showAnimeJanaiSetupPrompt(SettingsDialog* settings) {
+    if (destroying_) return;
     if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr) return;
     if (nativeMaintenancePending_) {
         deferredSetupRequested_ = true;
@@ -1530,6 +1532,7 @@ void MainWindow::openSettingsImpl(std::optional<mplayer::shell::ProcessingSettin
                                   bool showComponentsFirst,
                                   bool installAnimeJanaiRecommended,
                                   const QString& initialPage) {
+    if (destroying_) return;
     if (!settingsDialog_.isNull()) {
         settingsDialog_->raise();
         settingsDialog_->activateWindow();

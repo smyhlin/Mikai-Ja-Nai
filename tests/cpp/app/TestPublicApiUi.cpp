@@ -3517,13 +3517,28 @@ void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
   QVERIFY(cache && runner);
   bool dependenciesAliveAtTitleDestruction = false;
   bool reentrantOpenRefused = false;
+  bool reentrantSettingsOpened = false;
   auto* const closingWindow = window.get();
+  auto* const settingsButton = window->findChild<QPushButton*>(
+      QStringLiteral("componentAcquisitionDetails"));
+  QVERIFY(settingsButton);
+  QVERIFY(settingsButton->isEnabled());
   const auto destructionObserver = connect(title.data(), &QObject::destroyed, this, [&] {
     dependenciesAliveAtTitleDestruction = !cache.isNull() && !runner.isNull();
     // A native player's forced stop can drain queued playback-link calls while
     // its owner is already destroying the page stack. Exercise that admission
     // deterministically without requiring a live native stop transition.
     reentrantOpenRefused = !closingWindow->openMedia(mikai::app::formatPlaybackLink(link));
+    // Use the existing Components action, without exposing private entry points.
+    // If the guard regresses, close the unexpected nested dialog and record the
+    // failure instead of leaving this teardown test blocked inside exec().
+    QTimer::singleShot(0, closingWindow, [&] {
+      if (auto* dialog = closingWindow->findChild<mikai::app::SettingsDialog*>()) {
+        reentrantSettingsOpened = true;
+        dialog->reject();
+      }
+    });
+    settingsButton->click();
   });
   // An assertion below may return before window.reset(); disconnect before any
   // referenced local is destroyed, while the worker drain guard is still alive.
@@ -3541,6 +3556,7 @@ void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
   QVERIFY(title.isNull());
   QVERIFY(dependenciesAliveAtTitleDestruction);
   QVERIFY(reentrantOpenRefused);
+  QVERIFY(!reentrantSettingsOpened);
   QVERIFY(cache.isNull());
   QVERIFY(runner.isNull());
 }
