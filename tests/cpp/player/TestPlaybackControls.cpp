@@ -1073,10 +1073,13 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     // Order-independent multi-file drop: the audio file appears before the new
     // video, but remains a track on that video after asynchronous loadfile.
     const QString replacement = fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
+    // Local drops cross QUrl::toLocalFile(), which uses Qt's '/' separators
+    // even when fixtureClip() supplied a native Windows path.
+    const QString expectedSource = QDir::fromNativeSeparators(replacement);
     controller.handleDroppedUrls({QUrl::fromLocalFile(audio), QUrl::fromLocalFile(replacement),
                                   QUrl::fromLocalFile(subtitle)});
     QVERIFY(settleUntil([&] {
-        return session->sourceEpoch() != loadedEpoch && session->sourceUrl() == replacement &&
+        return session->sourceEpoch() != loadedEpoch && session->sourceUrl() == expectedSource &&
                hasTrack(audio, mplayer::MediaTrackType::Audio) &&
                hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
     }, 15000));
@@ -1092,11 +1095,15 @@ void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacemen
     if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
     if (!requireRuntime()) return;
     QFETCH(QString, replacement);
+    const QString expectedSource = QDir::fromNativeSeparators(replacement);
     QTemporaryDir files;
     QVERIFY(files.isValid());
     const QString audio = files.filePath(QStringLiteral("retired.m4a"));
     QVERIFY(QFile::copy(fixtureClip("two_audio_tones_320x180.mp4"), audio));
-    PlayerController controller(QStringLiteral("retired sidecar"), fixtureClip());
+    // Match the local-drop representation so the same-source row really
+    // reopens an identical source string on Windows as well as POSIX.
+    const QString initialSource = QDir::fromNativeSeparators(fixtureClip());
+    PlayerController controller(QStringLiteral("retired sidecar"), initialSource);
     auto* session = controller.session();
     QVERIFY(!session->isContextReady());
     session->setPumpSuspended(true);
@@ -1104,7 +1111,7 @@ void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacemen
     controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
     QSignalSpy loads(session, &VideoSession::mediaLoaded);
     controller.handleDroppedUrls({QUrl::fromLocalFile(replacement)});
-    QCOMPARE(session->sourceUrl(), replacement);
+    QCOMPARE(session->sourceUrl(), expectedSource);
     QVERIFY(!session->isContextReady());
     controller.showWindow();
     QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
@@ -1125,7 +1132,7 @@ void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacemen
     // is loaded; only the abandoned pending drop must have been retired.
     controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
     QVERIFY(settleUntil(hasRetiredAudio, 10000));
-    QCOMPARE(session->sourceUrl(), replacement);
+    QCOMPARE(session->sourceUrl(), expectedSource);
     QCOMPARE(loads.count(), 1);
 }
 
