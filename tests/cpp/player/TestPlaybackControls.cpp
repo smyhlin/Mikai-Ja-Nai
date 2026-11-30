@@ -783,7 +783,10 @@ void TestPlaybackControls::keyboardEpisodeAndFullscreenShortcutsReachScene() {
         QVERIFY(mplayer::shell::isReservedPresetShortcut(QKeySequence(key)));
     }
 
-    QVERIFY(!controller.fullscreen());
+    // Players initially open fullscreen. Establish the windowed starting point
+    // before testing both directions of the advertised F11 shortcut.
+    if (controller.fullscreen()) controller.toggleFullscreen();
+    QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY_WITH_TIMEOUT(controller.fullscreen(), 5000);
     QTest::keyClick(window, Qt::Key_P);
