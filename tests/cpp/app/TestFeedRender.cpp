@@ -3976,3 +3976,27 @@ int runTestFeedRender(int argc, char** argv) {
   std::fflush(stderr);
   return rc;
 }
+
+void TestFeedRender::openingTitleSkipsTheWatchedRunAfterItsCurrentEpisode() {
+  clearEpisodeHistory();
+  const auto clearHistory = qScopeGuard([] { clearEpisodeHistory(); });
+  const QString ref = QString::number(kRef);
+  mikai::app::WatchHistory history;
+  history.setCurrent(ref, QStringLiteral("2"));
+  history.setEpisodesWatched(ref, {QStringLiteral("2"), QStringLiteral("3")}, true);
+  CannedApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  MikaiClient client(QString(), api.baseUrl());
+  Runner runner;
+  const auto drainBeforeClientDestruction =
+      drainWorkersBeforeClientDies(runner, "Title page workers did not stop");
+  QualityCache cache;
+  TitlePage page(runner, client, cache, ref);
+  page.resize(1100, 900);
+  page.show();
+  auto* caption = page.findChild<QLabel*>(QStringLiteral("titleWatchEpisode"));
+  QVERIFY(caption != nullptr);
+  QTRY_VERIFY_WITH_TIMEOUT(caption->text().contains(QStringLiteral("4")), 30000);
+  QCOMPARE(history.current(ref), QStringLiteral("2"));
+}

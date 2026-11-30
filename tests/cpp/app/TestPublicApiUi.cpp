@@ -51,6 +51,7 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QContextMenuEvent>
+#include <QtWidgets/QStyleOptionViewItem>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QTextBlock>
@@ -356,6 +357,10 @@ class ApiFixture final : public QObject {
           head += QByteArrayLiteral("\r\nContent-Length: ");
           head += QByteArray::number(body.size());
           head += QByteArrayLiteral("\r\nConnection: close\r\n\r\n");
+          if (holdSearchResponses && target.contains(QStringLiteral("search=Held"))) {
+            heldSearchResponses_.append({socket, head + body});
+            return;
+          }
           if (holdTeamResponses && target.startsWith(QStringLiteral("/public/v1/teams/")) &&
               !target.section(QLatin1Char('?'), 0, 0).endsWith(QStringLiteral("/anime"))) {
             heldTeamResponses_.append({socket, head + body});
@@ -413,6 +418,17 @@ class ApiFixture final : public QObject {
   QStringList requests;
   QByteArray posterBody = pngBytes();
   QByteArray selectedPosterBody = pngBytes();
+  int metaFailures = 0;
+  bool holdSearchResponses = false;
+  bool searchResponsePending() const { return !heldSearchResponses_.isEmpty(); }
+  void releaseSearchResponses() {
+    while (!heldSearchResponses_.isEmpty()) {
+      const auto pending = heldSearchResponses_.takeLast();
+      if (!pending.first) continue;
+      pending.first->write(pending.second);
+      pending.first->disconnectFromHost();
+    }
+  }
   bool holdTeamResponses = false;
   bool teamResponsePending() const { return !heldTeamResponses_.isEmpty(); }
   void releaseTeamResponses() {
@@ -578,7 +594,15 @@ class ApiFixture final : public QObject {
           .toJson(QJsonDocument::Compact);
     } else if (path.startsWith(QStringLiteral("/teams/"))) {
       result = teamProfile();
+    } else if (path == QStringLiteral("/licenses/holders")) {
+      return QJsonDocument(QJsonObject{{QStringLiteral("ok"), true},
+                                      {QStringLiteral("result"), QJsonArray{QStringLiteral("Fixture Licensor")}}})
+          .toJson(QJsonDocument::Compact);
     } else if (path == QStringLiteral("/meta")) {
+      if (metaFailures > 0) {
+        --metaFailures;
+        return QByteArrayLiteral(R"({"ok":false,"error":{"code":"unavailable","message":"Fixture dictionaries unavailable"}})");
+      }
       result = QJsonObject{{QStringLiteral("version"), QStringLiteral("fixture")},
                            {QStringLiteral("formats"), QJsonArray{QStringLiteral("tv"), QStringLiteral("movie")}},
                            {QStringLiteral("statuses"), QJsonArray{QStringLiteral("ongoing")}},
@@ -632,6 +656,7 @@ class ApiFixture final : public QObject {
   QTcpServer server_;
   QHash<QTcpSocket*, Connection> connections_;
   QList<QPair<QPointer<QTcpSocket>, QByteArray>> heldTeamResponses_;
+  QList<QPair<QPointer<QTcpSocket>, QByteArray>> heldSearchResponses_;
 };
 
 struct IsolatedSettings {
@@ -818,9 +843,12 @@ void TestPublicApiUi::titleMetadataPreservesUnknownCountsBadgesAndFutureAiring()
   QObject::connect(&trigger, &QTimer::timeout, &page, [&] {
     auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
     if (menu == nullptr) return;
-    if (!menu->actions().isEmpty()) {
-      menuText = menu->actions().first()->text();
-      menu->actions().first()->trigger();
+    for (QAction* action : menu->actions()) {
+      if (action->objectName() != QStringLiteral("browseReleaseTeamAction") ||
+          action->data().toString() != QStringLiteral("fixture-team")) continue;
+      menuText = action->text();
+      action->trigger();
+      break;
     }
     menu->close();
   });
@@ -3050,3 +3078,265 @@ int runTestPublicApiUi(int argc, char** argv) {
 }
 
 #include "TestPublicApiUi.moc"
+
+void TestPublicApiUi::catalogueCheckboxIndicatorRowAndSpaceToggleOnce() {
+  qApp->setStyle(QStringLiteral("Fusion"));
+  qApp->setStyleSheet(mikai::app::theme::buildStylesheet());
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueFiltersButton")->isEnabled(), 20000);
+  bool checkedByIndicator = false, uncheckedByRow = false, checkedBySpace = false;
+  int changes = 0;
+  QTimer::singleShot(0, &page, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr) return;
+    const auto close = qScopeGuard([&] { modal->reject(); });
+    auto* nav = modal->findChild<QListWidget*>(QStringLiteral("catalogueFilterNavRail"));
+    auto* list = modal->findChild<QListWidget*>(QStringLiteral("formatFilterList"));
+    if (nav == nullptr || list == nullptr || list->count() == 0) return;
+    nav->setCurrentRow(2);
+    settleLayout(modal);
+    auto* item = list->item(0);
+    item->setCheckState(Qt::Unchecked);
+    QSignalSpy changed(list, &QListWidget::itemChanged);
+    QStyleOptionViewItem option;
+    option.initFrom(list);
+    option.rect = list->visualItemRect(item);
+    option.features |= QStyleOptionViewItem::HasCheckIndicator;
+    option.checkState = Qt::Unchecked;
+    const QRect indicator = list->style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator,
+                                                         &option, list);
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, indicator.center());
+    checkedByIndicator = item->checkState() == Qt::Checked;
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      QPoint(option.rect.right() - 10, option.rect.center().y()));
+    uncheckedByRow = item->checkState() == Qt::Unchecked;
+    list->setCurrentRow(0);
+    list->setFocus();
+    QTest::keyClick(list, Qt::Key_Space);
+    checkedBySpace = item->checkState() == Qt::Checked;
+    changes = changed.count();
+  });
+  QTest::mouseClick(button(page, "catalogueFiltersButton"), Qt::LeftButton);
+  QVERIFY(checkedByIndicator);
+  QVERIFY(uncheckedByRow);
+  QVERIFY(checkedBySpace);
+  QCOMPARE(changes, 3);
+}
+
+void TestPublicApiUi::dictionaryRetryRefreshesTheOpenDialogAndPreservesDraft() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  api.metaFailures = 2;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueFiltersButton")->isEnabled(), 20000);
+  QCOMPARE(api.metaFailures, 1);
+  mikai::backend::AnimeQuery criteria;
+  criteria.genres = {QStringLiteral("Action")};
+  page.searchCatalogue(criteria);
+  QSignalSpy reloaded(&page, &mikai::app::SearchPage::catalogueDictionariesLoaded);
+  int stage = 0;
+  bool retainedAfterFailure = false, refreshedAfterSuccess = false;
+  QTimer driver;
+  driver.setInterval(20);
+  connect(&driver, &QTimer::timeout, &page, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr) return;
+    auto* retry = modal->findChild<QPushButton*>(QStringLiteral("catalogueDictionaryRetryButton"));
+    auto* list = modal->findChild<QListWidget*>(QStringLiteral("genreIncludeList"));
+    auto* year = modal->findChild<QSpinBox*>(QStringLiteral("yearFromSpin"));
+    auto* search = modal->findChild<QLineEdit*>(QStringLiteral("genreFilterSearch"));
+    auto* nav = modal->findChild<QListWidget*>(QStringLiteral("catalogueFilterNavRail"));
+    if (retry == nullptr || list == nullptr || year == nullptr || search == nullptr || nav == nullptr) return;
+    if (stage == 0 && retry->isEnabled()) {
+      year->setValue(2021);
+      search->setText(QStringLiteral("act"));
+      nav->setCurrentRow(2);
+      stage = 1;
+      retry->click();
+    } else if (stage == 1 && reloaded.count() == 1 && retry->isEnabled()) {
+      retainedAfterFailure = !reloaded.at(0).at(0).toBool() && list->count() == 1 &&
+                             list->item(0)->checkState() == Qt::Checked && year->value() == 2021;
+      stage = 2;
+      retry->click();
+    } else if (stage == 2 && reloaded.count() == 2) {
+      refreshedAfterSuccess = reloaded.at(1).at(0).toBool() && list->count() == 2 &&
+                              list->item(0)->data(Qt::UserRole).toString() == QStringLiteral("Action") &&
+                              list->item(0)->checkState() == Qt::Checked && year->value() == 2021 &&
+                              search->text() == QStringLiteral("act") && nav->currentRow() == 2 &&
+                              !retry->parentWidget()->isVisible();
+      stage = 3;
+      driver.stop();
+      modal->reject();
+    }
+  });
+  QTimer timeout;
+  timeout.setSingleShot(true);
+  connect(&timeout, &QTimer::timeout, &page, [] {
+    if (auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget())) modal->reject();
+  });
+  timeout.start(20000);
+  driver.start();
+  QTest::mouseClick(button(page, "catalogueFiltersButton"), Qt::LeftButton);
+  driver.stop();
+  timeout.stop();
+  QCOMPARE(stage, 3);
+  QVERIFY(retainedAfterFailure);
+  QVERIFY(refreshedAfterSuccess);
+}
+
+void TestPublicApiUi::teamSortAndOrderKeepTheTeamScope() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  page.browseTeam(QStringLiteral("fixture-team"));
+  QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Team Probe")), 20000);
+  auto* filter = page.findChild<QLineEdit*>(QStringLiteral("teamInlineSearchEdit"));
+  auto* sort = page.findChild<QComboBox*>(QStringLiteral("resultsSortBox"));
+  auto* order = page.findChild<QToolButton*>(QStringLiteral("resultsOrderButton"));
+  auto* detail = page.findChild<QLabel*>(QStringLiteral("teamDetailLabel"));
+  QVERIFY(filter && sort && order && detail);
+  filter->setText(QStringLiteral("Team"));
+  sort->setCurrentIndex(sort->findData(QStringLiteral("mal_rating")));
+  const auto hasRequest = [&](const QString& direction) {
+    for (const auto& target : api.requests) {
+      const QUrlQuery query{QUrl(target)};
+      if (query.queryItemValue(QStringLiteral("teams")) == QStringLiteral("17") &&
+          query.queryItemValue(QStringLiteral("sort")) == QStringLiteral("mal_rating") &&
+          query.queryItemValue(QStringLiteral("search")) == QStringLiteral("Team") &&
+          query.queryItemValue(QStringLiteral("order")) == direction) return true;
+    }
+    return false;
+  };
+  QTRY_VERIFY_WITH_TIMEOUT(hasRequest(QStringLiteral("desc")), 20000);
+  QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Team Probe")), 20000);
+  QVERIFY(!catalogueShows(page, QStringLiteral("Second Probe")));
+  QVERIFY(detail->isVisible());
+  QCOMPARE(filter->text(), QStringLiteral("Team"));
+  order->click();
+  QTRY_VERIFY_WITH_TIMEOUT(hasRequest(QStringLiteral("asc")), 20000);
+  QVERIFY(detail->isVisible());
+}
+
+void TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueFiltersButton")->isEnabled(), 20000);
+  bool chosen = false;
+  QTimer driver;
+  driver.setInterval(20);
+  connect(&driver, &QTimer::timeout, &page, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr) return;
+    for (auto* chip : modal->findChildren<QPushButton*>()) {
+      if (chip->text() != QStringLiteral("Fixture Licensor")) continue;
+      chosen = true;
+      driver.stop();
+      chip->click();
+      return;
+    }
+  });
+  QTimer timeout;
+  timeout.setSingleShot(true);
+  connect(&timeout, &QTimer::timeout, &page, [] {
+    if (auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget())) modal->reject();
+  });
+  timeout.start(20000);
+  driver.start();
+  QTest::mouseClick(button(page, "catalogueFiltersButton"), Qt::LeftButton);
+  driver.stop();
+  timeout.stop();
+  QVERIFY(chosen);
+  const auto hasLicenseRequest = [&] {
+    for (const auto& target : api.requests) {
+      const QUrlQuery query{QUrl(target)};
+      if (query.queryItemValue(QStringLiteral("licenseHolders")) == QStringLiteral("Fixture Licensor") &&
+          query.queryItemValue(QStringLiteral("licensed")) == QStringLiteral("true") &&
+          query.queryItemValue(QStringLiteral("search")).isEmpty()) return true;
+    }
+    return false;
+  };
+  QTRY_VERIFY_WITH_TIMEOUT(hasLicenseRequest(), 20000);
+  auto* query = page.findChild<QLineEdit*>(QStringLiteral("searchQuery"));
+  QVERIFY(query && query->text().isEmpty());
+  QPushButton* active = nullptr;
+  for (auto* chip : page.findChildren<QPushButton*>(QStringLiteral("activeFilterChip")))
+    if (chip->text().contains(QStringLiteral("Fixture Licensor"))) active = chip;
+  QVERIFY(active != nullptr);
+  const int before = api.requests.size();
+  active->click();
+  QTRY_VERIFY_WITH_TIMEOUT(api.requests.size() > before, 20000);
+  bool removed = false;
+  for (int i = before; i < api.requests.size(); ++i) {
+    const QUrl url(api.requests.at(i));
+    if (!url.path().endsWith(QStringLiteral("/anime"))) continue;
+    const QUrlQuery params(url);
+    removed = !params.hasQueryItem(QStringLiteral("licenseHolders")) &&
+              !params.hasQueryItem(QStringLiteral("licensed"));
+  }
+  QVERIFY(removed);
+}
+
+void TestPublicApiUi::cancellingSearchLeavesAnActionableStateAndIgnoresItsLateReply() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(runner.waitForDone(0), 20000);
+  api.holdSearchResponses = true;
+  auto* query = page.findChild<QLineEdit*>(QStringLiteral("searchQuery"));
+  auto* action = button(page, "searchActionButton");
+  auto* skeleton = page.findChild<QWidget*>(QStringLiteral("searchResultsSkeleton"));
+  auto* state = page.findChild<QWidget*>(QStringLiteral("searchResultsState"));
+  auto* retry = button(page, "searchResultsRetry");
+  auto* results = page.findChild<QListWidget*>(QStringLiteral("searchResults"));
+  QVERIFY(query && action && skeleton && state && retry && results);
+  query->setText(QStringLiteral("Held"));
+  QTest::keyClick(query, Qt::Key_Return);
+  QTRY_VERIFY_WITH_TIMEOUT(api.searchResponsePending(), 20000);
+  QVERIFY(skeleton->isVisible());
+  action->click();
+  QVERIFY(!skeleton->isVisible());
+  QVERIFY(state->isVisible());
+  QVERIFY(retry->isVisible() && retry->isEnabled());
+  api.holdSearchResponses = false;
+  api.releaseSearchResponses();
+  QTRY_VERIFY_WITH_TIMEOUT(runner.waitForDone(0), 20000);
+  QCoreApplication::processEvents();
+  QVERIFY(state->isVisible());
+  QCOMPARE(results->count(), 0);
+  retry->click();
+  QTRY_VERIFY_WITH_TIMEOUT(results->count() > 0, 20000);
+  QVERIFY(!state->isVisible());
+}

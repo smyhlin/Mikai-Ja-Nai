@@ -428,6 +428,13 @@ QString compactNumber(qint64 value) {
     return QString::number(value);
 }
 
+QString episodeIdentifier(const backend::Episode& episode) {
+    const QString number = variant(episode.number).trimmed();
+    if (!number.isEmpty()) return number;
+    const QString label = episode.label.trimmed();
+    return label.isEmpty() ? QStringLiteral("?") : label;
+}
+
 QString variant(const QVariant& value) {
     if (!value.isValid() || value.isNull()) {
         return {};

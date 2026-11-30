@@ -14,6 +14,7 @@
 namespace mikai::app {
 
 const qint64 kQualityCacheTtlMs = 1800000;
+const qint64 kNoSourceCacheTtlMs = 120000;
 const int kQualityCacheMaxEntries = 240;
 
 namespace {
@@ -183,6 +184,7 @@ void QualityCache::remember(const QString& embed, const QMap<int, QString>& map,
     const QMutexLocker lock(&mutex_);
     const qint64 stamp =
         nowMsecsSinceEpoch != 0 ? nowMsecsSinceEpoch : QDateTime::currentMSecsSinceEpoch();
+    noSource_.remove(embed);
     entries_.insert(embed, Entry{stamp, map});
     dirty_ = true;
     trimToLimit();
@@ -197,14 +199,27 @@ void QualityCache::forget(const QString& embed) {
     dirty_ = true;
 }
 
-bool QualityCache::isNoSource(const QString& embed) const {
+bool QualityCache::isNoSource(const QString& embed, qint64 nowMsecsSinceEpoch) const {
     const QMutexLocker lock(&mutex_);
-    return noSource_.contains(embed);
+    const auto it = noSource_.constFind(embed);
+    if (it == noSource_.constEnd()) return false;
+    const qint64 now = nowMsecsSinceEpoch != 0 ? nowMsecsSinceEpoch : QDateTime::currentMSecsSinceEpoch();
+    return now >= it.value() && now - it.value() < kNoSourceCacheTtlMs;
 }
 
-void QualityCache::markNoSource(const QString& embed) {
+void QualityCache::markNoSource(const QString& embed, qint64 nowMsecsSinceEpoch) {
+    if (embed.isEmpty()) return;
     const QMutexLocker lock(&mutex_);
-    noSource_.insert(embed);
+    const qint64 now = nowMsecsSinceEpoch != 0 ? nowMsecsSinceEpoch : QDateTime::currentMSecsSinceEpoch();
+    for (auto it = noSource_.begin(); it != noSource_.end();) {
+        if (now < it.value() || now - it.value() >= kNoSourceCacheTtlMs) it = noSource_.erase(it);
+        else ++it;
+    }
+    noSource_.insert(embed, now);
+    while (noSource_.size() > kQualityCacheMaxEntries) {
+        const auto oldest = std::min_element(noSource_.cbegin(), noSource_.cend());
+        noSource_.remove(oldest.key());
+    }
 }
 
 int QualityCache::size() const {

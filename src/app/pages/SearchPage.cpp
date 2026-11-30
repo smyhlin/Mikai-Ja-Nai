@@ -316,8 +316,13 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     connect(searchButton_, &QPushButton::clicked, this, [this] {
         if (searchInFlight_) {
             ++requestSeq_;
+            ++catalogueRequestSeq_;
             setSearchInFlight(false);
-            statusLine_ = Status::BrowseHint;
+            if (entries_.isEmpty()) {
+                showResultsStateCard(tr("Search cancelled"),
+                                     tr("Retry the search or enter another title."), true);
+            }
+            statusLine_ = entries_.isEmpty() ? Status::BrowseHint : Status::Results;
             renderStatus();
             return;
         }
@@ -549,7 +554,8 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
                 catalogueQuery_.order = QStringLiteral("desc");
             }
             syncResultsSortToolbar();
-            applyCatalogueFilters();
+            if (teamBrowseMode_) loadTeamAnime(1);
+            else applyCatalogueFilters();
         }
     });
     toolbarLayout->addWidget(resultsSortBox_, 0, Qt::AlignVCenter);
@@ -564,7 +570,8 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
             catalogueQuery_.order == QLatin1String("asc") ? QStringLiteral("desc")
                                                           : QStringLiteral("asc");
         syncResultsSortToolbar();
-        applyCatalogueFilters();
+        if (teamBrowseMode_) loadTeamAnime(1);
+        else applyCatalogueFilters();
     });
     toolbarLayout->addWidget(resultsOrderButton_, 0, Qt::AlignVCenter);
 
@@ -682,6 +689,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsViewStack_->addWidget(resultsSkeleton_);
 
     resultsStateHost_ = new QWidget(resultsViewStack_);
+    resultsStateHost_->setObjectName(QStringLiteral("searchResultsState"));
     auto* stateHostLayout = new QVBoxLayout(resultsStateHost_);
     stateHostLayout->setContentsMargins(0, theme::kSpacingMedium, 0, 0);
     resultsStateCard_ = new QFrame(resultsStateHost_);
@@ -699,6 +707,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     auto* stateActions = new QHBoxLayout();
     stateActions->setSpacing(theme::kSpacingSmall);
     resultsStateRetry_ = new QPushButton(tr("Retry"), resultsStateCard_);
+    resultsStateRetry_->setObjectName(QStringLiteral("searchResultsRetry"));
     theme::applyActionRole(resultsStateRetry_, theme::ActionRole::Primary);
     connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(page_); });
     resultsStateClearFilters_ = new QPushButton(tr("Clear filters"), resultsStateCard_);
@@ -1079,19 +1088,23 @@ void SearchPage::rebuildActiveFilterChips() {
     };
 
     for (const QString& g : catalogueQuery_.genres) {
-        addChip(QStringLiteral("+ %1").arg(g), tr("Remove genre filter: %1").arg(g),
+        const QString label = dictionaryLabel(genres_, g);
+        addChip(QStringLiteral("+ %1").arg(label), tr("Remove genre filter: %1").arg(label),
                 [this, g] { catalogueQuery_.genres.removeAll(g); });
     }
     for (const QString& g : catalogueQuery_.genres_exclude) {
-        addChip(QStringLiteral("- %1").arg(g), tr("Remove excluded genre: %1").arg(g),
+        const QString label = dictionaryLabel(genres_, g);
+        addChip(QStringLiteral("- %1").arg(label), tr("Remove excluded genre: %1").arg(label),
                 [this, g] { catalogueQuery_.genres_exclude.removeAll(g); });
     }
     for (const QString& t : catalogueQuery_.tags) {
-        addChip(QStringLiteral("+ #%1").arg(t), tr("Remove tag filter: %1").arg(t),
+        const QString label = dictionaryLabel(tags_, t);
+        addChip(QStringLiteral("+ #%1").arg(label), tr("Remove tag filter: %1").arg(label),
                 [this, t] { catalogueQuery_.tags.removeAll(t); });
     }
     for (const QString& t : catalogueQuery_.tags_exclude) {
-        addChip(QStringLiteral("- #%1").arg(t), tr("Remove excluded tag: %1").arg(t),
+        const QString label = dictionaryLabel(tags_, t);
+        addChip(QStringLiteral("- #%1").arg(label), tr("Remove excluded tag: %1").arg(label),
                 [this, t] { catalogueQuery_.tags_exclude.removeAll(t); });
     }
     if (catalogueQuery_.year_from || catalogueQuery_.year_to) {
@@ -1117,7 +1130,7 @@ void SearchPage::rebuildActiveFilterChips() {
                 [this, s] { catalogueQuery_.statuses.removeAll(s); });
     }
     for (const QString& sn : catalogueQuery_.seasons) {
-        addChip(sn, tr("Remove season filter: %1").arg(sn),
+        addChip(seasonLabel(sn), tr("Remove season filter: %1").arg(seasonLabel(sn)),
                 [this, sn] { catalogueQuery_.seasons.removeAll(sn); });
     }
     for (const QString& st : catalogueQuery_.studios) {
@@ -1127,6 +1140,15 @@ void SearchPage::rebuildActiveFilterChips() {
     for (qint64 tm : catalogueQuery_.teams) {
         addChip(tr("Team #%1").arg(tm), tr("Remove team filter #%1").arg(tm),
                 [this, tm] { catalogueQuery_.teams.removeAll(tm); });
+    }
+
+    for (const QString& holder : catalogueQuery_.license_holders) {
+        addChip(tr("License: %1").arg(holder), tr("Remove license holder filter: %1").arg(holder),
+                [this, holder] {
+                    catalogueQuery_.license_holders.removeAll(holder);
+                    if (catalogueQuery_.license_holders.isEmpty() && catalogueQuery_.license_platforms.isEmpty())
+                        catalogueQuery_.licensed.reset();
+                });
     }
 
     const bool hasChips = activeFiltersLayout_->count() > 0;
@@ -1245,7 +1267,6 @@ void SearchPage::retranslateUi() {
     // the active filter are read back from the state they already hold.
     if (formatBar_ != nullptr) {
         rebuildFormatBar();
-        if (teamBrowseMode_) formatBar_->hide();
     }
     renderStatus();
     if (results_ != nullptr && results_->count() == static_cast<int>(entries_.size())) {
@@ -1289,6 +1310,7 @@ void SearchPage::retranslateUi() {
     // A wider translation is a different rail: the caption that has to fit is
     // measured again, and the mode is re-applied only if the page now crosses
     // its threshold.
+    rebuildActiveFilterChips();
     updateSidebarPresentation(true);
 }
 
@@ -2120,46 +2142,62 @@ void SearchPage::showCarousel(const QString& key, const QList<backend::AnimeSumm
     }
 }
 
-void SearchPage::requestCardDetail(const QString& ref) {
-    // A list response carries only the planned episode count, so every card
-    // needs one detail request for its aired fraction. Each goes out as its own
-    // task, so the pool works through a whole feed at the client's advertised
-    // rate. A recent card persists a bare poster URL with no other artwork
-    // source, so this same lookup is also what heals a rotted one.
-    if (ref.isEmpty() || detailLookups_.contains(ref)) {
-        const auto cached = cardDetails_.constFind(ref);
-        if (ref.isEmpty()) {
-            return;
-        }
-        if (cached != cardDetails_.constEnd()) {
-            applyCardDetail(ref, cached.value());
-        }
+const backend::AnimeDetail* SearchPage::cachedDetail(const QString& ref) const {
+    constexpr qint64 ttlMs = 5 * 60 * 1000;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const auto stamp = cardDetailTimes_.constFind(ref);
+    if (stamp == cardDetailTimes_.constEnd() || now < stamp.value() || now - stamp.value() >= ttlMs)
+        return nullptr;
+    const auto it = cardDetails_.constFind(ref);
+    return it == cardDetails_.constEnd() ? nullptr : &it.value();
+}
+
+void SearchPage::requestCardDetail(const QString& ref, DetailCompletion completion) {
+    if (ref.isEmpty()) {
+        if (completion) completion(nullptr);
         return;
     }
+    if (const auto* cached = cachedDetail(ref)) {
+        applyCardDetail(ref, *cached);
+        if (completion) completion(cached);
+        return;
+    }
+    if (completion) detailCompletions_[ref].append(std::move(completion));
+    if (detailLookups_.contains(ref)) return;
     detailLookups_.insert(ref);
-    // The client is taken on the GUI thread and carried by value into the
-    // worker: a worker that reached through `this` would read a page that may
-    // already be gone. The completion is guarded the same way, so a result
-    // that lands after the page was closed is dropped instead of touching it.
     backend::MikaiClient* client = &client_;
     const QPointer<SearchPage> self(this);
     runner_.runBulk(
         [client, ref] { return QVariant::fromValue(client->getAnime(ref)); },
         [self, ref](const QVariant& result) {
-            if (self.isNull()) {
-                return;
+            if (self.isNull()) return;
+            self->detailLookups_.remove(ref);
+            const backend::AnimeDetail detail = result.value<backend::AnimeDetail>();
+            self->cardDetails_.insert(ref, detail);
+            self->cardDetailTimes_.insert(ref, QDateTime::currentMSecsSinceEpoch());
+            constexpr int maxDetails = 240;
+            while (self->cardDetails_.size() > maxDetails) {
+                const auto oldest = std::min_element(self->cardDetailTimes_.cbegin(),
+                                                     self->cardDetailTimes_.cend());
+                const QString key = oldest.key();
+                self->cardDetails_.remove(key);
+                self->cardDetailTimes_.remove(key);
             }
-            self->applyCardDetail(ref, result.value<backend::AnimeDetail>());
+            self->applyCardDetail(ref, detail);
+            const auto completions = self->detailCompletions_.take(ref);
+            for (const auto& done : completions) if (done) done(&detail);
         },
-        [](const backend::Failure&) {});
+        [self, ref](const backend::Failure&) {
+            if (self.isNull()) return;
+            self->detailLookups_.remove(ref);
+            const auto completions = self->detailCompletions_.take(ref);
+            for (const auto& done : completions) if (done) done(nullptr);
+        });
 }
 
 void SearchPage::applyCardDetail(const QString& ref, const backend::AnimeDetail& detail) {
-    cardDetails_.insert(ref, detail);
     queueRecentPosterHeal(ref, detail);
-    for (TitleCard* card : cardsByRef_.value(ref)) {
-        card->applyDetail(detail);
-    }
+    for (TitleCard* card : cardsByRef_.value(ref)) card->applyDetail(detail);
 }
 
 void SearchPage::queueRecentPosterHeal(const QString& ref,

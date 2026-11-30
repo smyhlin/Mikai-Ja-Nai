@@ -20,6 +20,14 @@ bool isSafeToken(const QString& value) {
     return true;
 }
 
+bool isSafeEpisode(const QString& value) {
+    if (value.isEmpty() || value.size() > 256) return false;
+    for (const QChar ch : value) {
+        if (!ch.isPrint()) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 bool isPlaybackLinkUrl(const QString& raw) {
@@ -44,7 +52,16 @@ QString formatPlaybackLink(const PlaybackLink& link) {
     const QString provider = labels::providerKey(link.provider);
     const QString team = link.teamSlug.trimmed();
     const QString episode = link.episode.trimmed();
-    if (!provider.isEmpty() && isSafeToken(episode) && (team.isEmpty() || isSafeToken(team))) {
+    const bool hasTarget = !link.provider.isEmpty() || !link.teamSlug.isEmpty() ||
+                           !link.episode.isEmpty() || link.timeSec.has_value();
+    if (hasTarget) {
+        // Refuse an invalid requested target instead of copying a valid-looking
+        // title-only URI that silently loses the episode or timecode.
+        if (provider.isEmpty() || !isSafeToken(provider) || !isSafeEpisode(episode) ||
+            (!team.isEmpty() && !isSafeToken(team)) ||
+            (link.timeSec && (*link.timeSec < 0 || *link.timeSec > kMaxTimeSeconds))) {
+            return {};
+        }
         query.addQueryItem(QStringLiteral("provider"), encodeValue(provider));
         if (!team.isEmpty()) {
             query.addQueryItem(QStringLiteral("team"), encodeValue(team));
@@ -109,7 +126,7 @@ std::optional<PlaybackLink> parsePlaybackLink(const QString& raw, QString* error
     // Provider + episode are required together for a playback target; partial
     // parameters fall back cleanly to opening the title without failing.
     if (!normProv.isEmpty() && !rawEp.isEmpty()) {
-        if (!isSafeToken(rawEp) || (!rawTeam.isEmpty() && !isSafeToken(rawTeam))) {
+        if (!isSafeEpisode(rawEp) || (!rawTeam.isEmpty() && !isSafeToken(rawTeam))) {
             return fail(QStringLiteral("Playback link contains unsafe team or episode parameter."));
         }
         parsed.provider = normProv;

@@ -5,6 +5,7 @@
 
 #include "gui/Clipboard.hpp"
 #include "Labels.hpp"
+#include "support/PlaybackSelection.hpp"
 #include "dialogs/CoverViewer.hpp"
 #include "state/NativePlaybackAssembly.hpp"
 #include "state/QualityCache.hpp"
@@ -306,6 +307,8 @@ void TitlePage::openPlayer(EpisodeEntry* entry, const QMap<int, QString>& qualit
     // identity off the GUI thread and submits the whole request back through the
     // controller. Every episode player gets its own binding, exactly as the
     // standalone media player does.
+    connect(session->controller, &mplayer::quick::PlayerController::playbackLinkRequested,
+            this, &TitlePage::playbackLinkRequested);
     bindNativePlaybackAssembly(runner_, *session->controller);
     session->controller->setPlaylist(session->playlist, currentIndex);
     session->controller->setVariants(episodeVariants(entry->number), entry->embedUrl);
@@ -316,11 +319,12 @@ void TitlePage::openPlayer(EpisodeEntry* entry, const QMap<int, QString>& qualit
     double resumeSec = watchHistory_.offset(ref_, entry->number);
     if (resolvedOpeningTimeSec_.has_value() && *resolvedOpeningTimeSec_ >= 0 &&
         entry->number == resolvedOpeningTimeEpisode_) {
-        resumeSec = static_cast<double>(*resolvedOpeningTimeSec_);
+        session->controller->setEpisodeStartPoint(static_cast<double>(*resolvedOpeningTimeSec_));
         resolvedOpeningTimeSec_.reset();
         resolvedOpeningTimeEpisode_.clear();
+    } else {
+        session->controller->setEpisodeResumePoint(resumeSec);
     }
-    session->controller->setEpisodeResumePoint(resumeSec);
     session->controller->showWindow();
     session->controller->startPlayer();
 }
@@ -693,8 +697,19 @@ void TitlePage::switchPlayerVariant(PlayerSession* session, const QString& embed
     }
     EpisodeEntry* const previousEntry = session->entry;
     const QString previousEmbed = previousEntry->embedUrl;
+    const auto source = selection::sourcePlaylist(releases_, embed, previousEntry->number);
+    if (source.currentIndex < 0) {
+        session->controller->reportActionFailure(tr("Could not find a stream for this episode"));
+        return;
+    }
+    QVector<QVariantMap> playlist;
+    for (const auto& item : source.items) {
+        playlist.append({{QStringLiteral("number"), item.episodeNumber},
+                         {QStringLiteral("label"), tr("Episode %1").arg(item.episodeNumber)},
+                         {QStringLiteral("embed"), item.embedUrl}});
+    }
+    const int currentIndex = source.currentIndex;
     auto* entry = new EpisodeEntry;
-    entry->stateIndex = previousEntry->stateIndex;
     entry->number = !previousEntry->number.isEmpty() ? previousEntry->number : label;
     entry->embedUrl = embed;
     entry->label = !previousEntry->label.isEmpty() ? previousEntry->label : label;
@@ -704,7 +719,7 @@ void TitlePage::switchPlayerVariant(PlayerSession* session, const QString& embed
     const int seq = ++session->sourceSequence;
     const quint64 sessionId = session->id;
     ensureQualities(
-        entry, [self, target, sessionId, seq, previousEntry, previousEmbed, embed](
+        entry, [self, target, sessionId, seq, previousEntry, previousEmbed, embed, playlist, currentIndex](
                    EpisodeEntry* loaded, const QMap<int, QString>& qualities) {
             if (self.isNull() || self->closed_ || target.isNull() ||
                 loaded == nullptr || loaded->embedUrl != embed) {
@@ -718,8 +733,17 @@ void TitlePage::switchPlayerVariant(PlayerSession* session, const QString& embed
                 return;
             }
             session->entry = loaded;
+            session->playlist = playlist;
+            target->setPlaylist(playlist, currentIndex);
             target->applyVariant(toQualities(qualities), loaded->label, loaded->embedUrl);
             self->requestSkipSegments(session);
+        },
+        [self, target, sessionId, seq, previousEmbed](const backend::Failure& failure) {
+            if (self.isNull() || self->closed_ || target.isNull()) return;
+            PlayerSession* current = self->sessionById(sessionId);
+            if (current == nullptr || current->controller != target.data() ||
+                seq != current->sourceSequence || target->currentEmbed() != previousEmbed) return;
+            target->reportActionFailure(backend::failureLine(failure));
         });
 }
 
@@ -860,6 +884,13 @@ void TitlePage::playEpisodeFrom(PlayerSession* session, const QVariantMap& item,
             session->controller->applyEpisode(loaded->label, loaded->embedUrl, index,
                                           toQualities(qualities), variants);
             self->requestSkipSegments(session);
+        },
+        [self, target, sessionId, seq, previousEmbed](const backend::Failure& failure) {
+            if (self.isNull() || self->closed_ || target.isNull()) return;
+            PlayerSession* current = self->sessionById(sessionId);
+            if (current == nullptr || current->controller != target.data() ||
+                seq != current->sourceSequence || target->currentEmbed() != previousEmbed) return;
+            target->reportActionFailure(backend::failureLine(failure));
         });
 }
 

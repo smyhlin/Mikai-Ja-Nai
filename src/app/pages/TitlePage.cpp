@@ -1128,7 +1128,13 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
     // shared deep link > per-title favourite team > preferred provider > first available.
     selection::SelectionInput selIn;
     selIn.releases = releases_;
-    selIn.currentEpisode = watchHistory_.current(ref_);
+    const TitleWatchProgress progress = watchHistory_.progress(ref_);
+    selIn.currentEpisode = progress.current;
+    // Manual marks alone do not choose where playback starts. Once an episode
+    // actually played, use the same snapshot for both the anchor and its marks.
+    if (!progress.current.isEmpty()) {
+        selIn.watchedEpisodes = QSet<QString>(progress.watched.cbegin(), progress.watched.cend());
+    }
     selIn.defaultProvider = labels::preferredProvider();
     if (const auto fav = favouriteTeams_.favourite(ref_)) {
         selIn.favouriteProvider = fav->provider;

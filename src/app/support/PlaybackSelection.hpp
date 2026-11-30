@@ -61,6 +61,23 @@ struct SelectionResult {
 /// "12" < "12.5" < "13", numeric before non-numeric like "OVA").
 int compareEpisodeNumbers(const QString& a, const QString& b);
 
+struct SourcePlaylistItem {
+    QString episodeNumber;
+    QString embedUrl;
+};
+
+struct SourcePlaylist {
+    int releaseIndex = -1;
+    QString provider;
+    int currentIndex = -1;
+    QVector<SourcePlaylistItem> items;
+};
+
+/// Resolve an exact source choice to its release/provider's available episodes.
+/// Missing episodes remain absent, so advancing never changes dub implicitly.
+SourcePlaylist sourcePlaylist(const QVector<backend::Release>& releases,
+                              const QString& embed, const QString& episodeNumber);
+
 /// Pure deterministic playback selection:
 /// Explicit > SharedLink > FavouriteTeam > PreferredProvider > FirstAvailable.
 /// Every step validates that the target release/provider/episode actually exists.

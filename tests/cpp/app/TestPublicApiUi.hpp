@@ -12,6 +12,11 @@ class TestPublicApiUi : public QObject {
   void anUnlicensedTitleShowsNoLegalInformation();
   void catalogueFiltersRetainCanonicalSelectionsAndReset();
   void catalogueFilterSearchNarrowsChoices();
+  void catalogueCheckboxIndicatorRowAndSpaceToggleOnce();
+  void dictionaryRetryRefreshesTheOpenDialogAndPreservesDraft();
+  void teamSortAndOrderKeepTheTeamScope();
+  void licenseHolderChipUsesStructuredCatalogueFilters();
+  void cancellingSearchLeavesAnActionableStateAndIgnoresItsLateReply();
   void teamBrowsingAndFilteringKeepSelectionsConsistent();
   void teamLinksShowServiceNamesAndOpenOnlyOnActivation();
   void homeAndEscapeReturnFromTeamAndSearch();

@@ -687,6 +687,8 @@ bool MainWindow::openMedia(const QString& source) {
             this, &MainWindow::offerAnimeJanaiSetup);
     connect(mediaPlayer_, &mplayer::quick::PlayerController::upscalersRequested,
             this, &MainWindow::openUpscalerSettings);
+    connect(mediaPlayer_, &mplayer::quick::PlayerController::playbackLinkRequested, this,
+            [this](const QString& url) { openMedia(url); }, Qt::QueuedConnection);
     bindNativePlaybackAssembly(*runner_, *mediaPlayer_);
     mediaPlayer_->showWindow();
     mediaPlayer_->startPlayer();
@@ -1900,6 +1902,9 @@ bool MainWindow::openTitle(const QString& ref, const QString& poster, bool prese
     title_ = new TitlePage(*runner_, client_, *qualityCache_, ref, poster,
                            hint != nullptr ? *hint : backend::AnimeDetail(), stack_,
                            pendingLink);
+    // Queued routing avoids deleting the originating player inside its drop handler.
+    connect(title_, &TitlePage::playbackLinkRequested, this,
+            [this](const QString& url) { openMedia(url); }, Qt::QueuedConnection);
     connect(title_, &TitlePage::backRequested, this, &MainWindow::goSearch);
     connect(title_, &TitlePage::homeRequested, this, &MainWindow::goHome);
     connect(title_, &TitlePage::settingsRequested, this, &MainWindow::openSettings);

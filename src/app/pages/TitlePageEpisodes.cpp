@@ -131,7 +131,7 @@ void TitlePage::applyEpisodeState(EpisodeEntry* entry) {
         return;
     }
     if (!playable) {
-        const QString description = tr("%1 — no video for this player").arg(entry->label) +
+        const QString description = tr("%1 — no video for this player; click to retry").arg(entry->label) +
                                     (classification.isEmpty()
                                          ? QString()
                                          : QStringLiteral(" · ") + classification);
@@ -752,6 +752,8 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
         }
         const QString teamName = teamDisplayName(team);
         QAction* action = menu.addAction(tr("Browse %1 releases").arg(teamName));
+        action->setObjectName(QStringLiteral("browseReleaseTeamAction"));
+        action->setData(teamRef);
         action->setToolTip(tr("Browse titles from %1").arg(teamName));
         connect(action, &QAction::triggered, this, [this, teamRef] {
             Q_EMIT teamRequested(teamRef);
@@ -1105,6 +1107,10 @@ QPushButton* TitlePage::buildEpisodeButton(EpisodeEntry* entry, QWidget* grid) {
         markNoSource(entry);
     }
     connect(button, &QPushButton::clicked, this, [this, entry] {
+        if (qualityCache_.isNoSource(entry->embedUrl)) {
+            qualityCache_.forget(entry->embedUrl);
+            refreshEpisodeStates();
+        }
         selectWatchEntry(entry);
         playEpisode(entry);
     });
@@ -1631,14 +1637,17 @@ void TitlePage::playEpisode(EpisodeEntry* entry) {
 
 void TitlePage::ensureQualities(
     EpisodeEntry* entry,
-    const std::function<void(EpisodeEntry*, const QMap<int, QString>&)>& callback) {
+    const std::function<void(EpisodeEntry*, const QMap<int, QString>&)>& callback,
+    const std::function<void(const backend::Failure&)>& failure) {
     // Fetch qualities for one embed once; concurrent callers share the flight.
     if (closed_ || entry == nullptr) {
         return;
     }
     const QString embed = entry->embedUrl;
     if (embed.isEmpty() || qualityCache_.isNoSource(embed)) {
-        flashStatus(tr("This player has no video for this episode"), true);
+        const QString message = tr("This player has no video for this episode");
+        flashStatus(message, true);
+        if (failure) failure({QStringLiteral("no_source"), message, 0});
         return;
     }
     const QMap<int, QString> cached = qualityCache_.qualities(embed);
@@ -1651,7 +1660,7 @@ void TitlePage::ensureQualities(
     if (std::find(waiters.cbegin(), waiters.cend(), entry) == waiters.cend()) {
         waiters.append(entry);
     }
-    entryCallbacks_[entry].append(callback);
+    entryCallbacks_[entry].append(QualityCompletion{callback, failure});
     if (startFetch) {
         flashStatus(tr("Loading quality options…"));
         // The stream pool, not the bulk one: this probe's result is what the
@@ -1662,59 +1671,52 @@ void TitlePage::ensureQualities(
             [embed] { return QVariant::fromValue(backend::qualityStreams(embed)); },
             [self, embed](const QVariant& result) {
                 if (!self.isNull()) {
-                    self->finishFetch(embed, result.value<QMap<int, QString>>(), QString());
+                    self->finishFetch(embed, result.value<QMap<int, QString>>(), {});
                 }
             },
             [self, embed](const backend::Failure& failure) {
                 if (!self.isNull()) {
-                    self->finishFetch(embed, QMap<int, QString>(), backend::failureLine(failure));
+                    self->finishFetch(embed, QMap<int, QString>(), failure);
                 }
             });
     }
 }
 
 void TitlePage::finishFetch(const QString& embed, const QMap<int, QString>& qualities,
-                            const QString& message) {
+                            const backend::Failure& failure) {
     const QVector<EpisodeEntry*> waiters = fetchWaiters_.take(embed);
     if (closed_ || waiters.isEmpty()) {
         return;
     }
-    if (!message.isEmpty()) {
-        for (EpisodeEntry* entry : waiters) {
-            entryCallbacks_.remove(entry);
-        }
-        if (message.contains(QStringLiteral("no_source"), Qt::CaseInsensitive)) {
+    const bool failed = !failure.code.isEmpty() || !failure.message.isEmpty() || failure.status > 0;
+    if (failed || qualities.isEmpty()) {
+        const bool noSource = failure.code.compare(QLatin1String("no_source"), Qt::CaseInsensitive) == 0;
+        const QString detail = noSource ? tr("This player has no video for this episode")
+                               : !failed ? tr("Could not find a stream for this episode")
+                                         : tr("Failed to load episode qualities");
+        backend::Failure reported = failure;
+        reported.message = detail;
+        if (reported.code.isEmpty()) reported.code = QStringLiteral("no_stream");
+        if (noSource) {
             qualityCache_.markNoSource(embed);
-            // Disable every pill for that embed, on whichever tab it lives: the
-            // provider has no video, so the button is a lie wherever it is.
+            QTimer::singleShot(kNoSourceCacheTtlMs + 1, this, [this] { refreshEpisodeStates(); });
             for (TabState& state : tabStates_) {
                 for (EpisodeEntry* entry : state.entries) {
-                    if (entry->embedUrl == embed) {
-                        markNoSource(entry);
-                    }
+                    if (entry->embedUrl == embed) markNoSource(entry);
                 }
             }
-            flashStatus(tr("This player has no video for this episode"), true);
-        } else {
-            flashStatus(tr("Failed to load episode qualities"), true);
         }
-        return;
-    }
-    if (qualities.isEmpty()) {
+        flashStatus(detail, true);
         for (EpisodeEntry* entry : waiters) {
-            entryCallbacks_.remove(entry);
+            const auto callbacks = entryCallbacks_.take(entry);
+            for (const auto& callback : callbacks) if (callback.failure) callback.failure(reported);
         }
-        flashStatus(tr("Could not find a stream for this episode"), true);
         return;
     }
     qualityCache_.remember(embed, qualities);
     for (EpisodeEntry* entry : waiters) {
         const auto callbacks = entryCallbacks_.take(entry);
-        for (const auto& callback : callbacks) {
-            if (callback) {
-                callback(entry, qualities);
-            }
-        }
+        for (const auto& callback : callbacks) if (callback.success) callback.success(entry, qualities);
     }
 }
 
@@ -1722,7 +1724,9 @@ void TitlePage::markNoSource(EpisodeEntry* entry) {
     if (entry == nullptr || entry->button == nullptr) {
         return;
     }
-    entry->button->setEnabled(false);
+    // Keep the episode reachable: a click explicitly retries a negative result,
+    // and its context menu still offers copy/history actions.
+    entry->button->setEnabled(!entry->unavailable);
     applyEpisodeState(entry);
     if (entry == watchEntry_) {
         updateWatchPanel();

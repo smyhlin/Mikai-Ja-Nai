@@ -12,6 +12,8 @@ namespace mikai::app {
 /// only; the title page re-extracts a stream that fails to play, and an entry
 /// that aged out simply extracts again.
 extern const qint64 kQualityCacheTtlMs;
+/// Negative results are deliberately short-lived and never persisted.
+extern const qint64 kNoSourceCacheTtlMs;
 /// Cap, so a long browsing session cannot grow the settings blob without end.
 extern const int kQualityCacheMaxEntries;
 
@@ -23,9 +25,8 @@ extern const int kQualityCacheMaxEntries;
 /// the application object is gone, and the probes use QualityCache from
 /// non-GUI threads — so the mutex is the choice, not an affinity assert.
 ///
-/// A provider with no video for an episode is a page-lifetime negative result,
-/// not a cache entry: it is remembered in memory only, so a provider that gains
-/// the episode later is not blocked for the rest of the session by a file.
+/// A provider with no video is a short-lived, memory-only negative result.
+/// Successful extraction or explicit retry clears it immediately.
 class QualityCache : public QObject {
     Q_OBJECT
 
@@ -51,8 +52,8 @@ public:
     void remember(const QString& embed, const QMap<int, QString>& map,
                   qint64 nowMsecsSinceEpoch = 0);
 
-    bool isNoSource(const QString& embed) const;
-    void markNoSource(const QString& embed);
+    bool isNoSource(const QString& embed, qint64 nowMsecsSinceEpoch = 0) const;
+    void markNoSource(const QString& embed, qint64 nowMsecsSinceEpoch = 0);
 
     /// Drop one embed's entry, in memory and on disk. Used when a stream failed
     /// to play: leaving the dead signed URL in the store would replay it on the
@@ -80,7 +81,7 @@ private:
 
     QString key_;
     QMap<QString, Entry> entries_;
-    QSet<QString> noSource_;
+    QMap<QString, qint64> noSource_;
     // Remains set if QSettings reports a failed write, allowing a later retry.
     bool dirty_ = false;
     // Guards entries_, noSource_, key_ and dirty_; see the class comment for

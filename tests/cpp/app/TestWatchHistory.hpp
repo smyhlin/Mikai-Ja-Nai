@@ -6,6 +6,7 @@ class TestWatchHistory : public QObject {
   Q_OBJECT
 
  private slots:
+  void rewindingToTheBeginningClearsAnExistingResumePoint();
   void init();
   void cleanup();
   void persistsCurrentAndWatchedAcrossInstances();

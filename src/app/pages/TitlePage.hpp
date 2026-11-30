@@ -110,6 +110,7 @@ public:
     void escapePage();
 
 Q_SIGNALS:
+    void playbackLinkRequested(const QString& url);
     void backRequested();
     void homeRequested();
     void settingsRequested();
@@ -343,10 +344,10 @@ private:
     void playEpisode(EpisodeEntry* entry);
     bool confirmExplicitPlayback();
     void ensureQualities(EpisodeEntry* entry,
-                         const std::function<void(EpisodeEntry*, const QMap<int, QString>&)>&
-                             callback);
+                         const std::function<void(EpisodeEntry*, const QMap<int, QString>&)>& callback,
+                         const std::function<void(const backend::Failure&)>& failure = {});
     void finishFetch(const QString& embed, const QMap<int, QString>& qualities,
-                     const QString& message);
+                     const backend::Failure& failure);
     void markNoSource(EpisodeEntry* entry);
 
     void episodeContextMenu(EpisodeEntry* entry, const QPoint& globalPos);
@@ -650,9 +651,11 @@ protected:
     QSet<QString> trackProbesInFlight_;
     /// The caller waiting on an in-flight extraction, kept per episode because
     /// the same embed can be awaited by a pill and by an open player at once.
-    QMap<EpisodeEntry*,
-         QVector<std::function<void(EpisodeEntry*, const QMap<int, QString>&)>>>
-        entryCallbacks_;
+    struct QualityCompletion {
+        std::function<void(EpisodeEntry*, const QMap<int, QString>&)> success;
+        std::function<void(const backend::Failure&)> failure;
+    };
+    QMap<EpisodeEntry*, QVector<QualityCompletion>> entryCallbacks_;
 
     /// What each related carousel registered when it was built, so a language
     /// switch re-words the captions in place. Rebuilding the carousels instead

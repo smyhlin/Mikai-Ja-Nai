@@ -32,7 +32,7 @@ ParsedNumber parseEpisodeNumber(const QString& raw) {
 }
 
 QString episodeKey(const backend::Episode& ep) {
-    return labels::variant(ep.number).trimmed();
+    return labels::episodeIdentifier(ep);
 }
 
 bool releaseMatchesTeam(const backend::Release& release, const QString& teamSlug) {
@@ -171,10 +171,16 @@ SelectionResult buildForReleaseProvider(const QVector<backend::Release>& release
         if (anchorPos >= 0) {
             if (!watchedEpisodes.contains(available[anchorPos].key)) {
                 chosenPos = anchorPos;
-            } else if (anchorPos + 1 < available.size()) {
-                chosenPos = anchorPos + 1;
             } else {
+                // Keep the current episode when everything after it is watched;
+                // otherwise skip any non-contiguous run of completed episodes.
                 chosenPos = anchorPos;
+                for (int i = anchorPos + 1; i < available.size(); ++i) {
+                    if (!watchedEpisodes.contains(available[i].key)) {
+                        chosenPos = i;
+                        break;
+                    }
+                }
             }
         } else if (!watchedEpisodes.isEmpty()) {
             int lastWatched = -1;
@@ -342,6 +348,47 @@ SelectionResult resolve(const SelectionInput& input) {
     }
 
     return {};
+}
+
+SourcePlaylist sourcePlaylist(const QVector<backend::Release>& releases,
+                              const QString& embed, const QString& episodeNumber) {
+    SourcePlaylist result;
+    if (embed.isEmpty()) return result;
+    for (int r = 0; r < releases.size() && result.releaseIndex < 0; ++r) {
+        for (const auto& episode : releases.at(r).episodes) {
+            if (labels::episodeIdentifier(episode) != episodeNumber) continue;
+            for (const auto& source : episode.sources) {
+                if (source.embed_url != embed) continue;
+                result.releaseIndex = r;
+                result.provider = labels::providerKey(labels::providerFor(source));
+                break;
+            }
+            if (result.releaseIndex >= 0) break;
+        }
+    }
+    if (result.releaseIndex < 0) return result;
+    QSet<QString> seen;
+    for (const auto& episode : releases.at(result.releaseIndex).episodes) {
+        const QString number = labels::episodeIdentifier(episode);
+        if (seen.contains(number)) continue;
+        for (const auto& source : episode.sources) {
+            if (source.embed_url.isEmpty() ||
+                labels::providerKey(labels::providerFor(source)) != result.provider) continue;
+            result.items.append({number, number == episodeNumber ? embed : source.embed_url});
+            seen.insert(number);
+            break;
+        }
+    }
+    std::stable_sort(result.items.begin(), result.items.end(), [](const auto& left, const auto& right) {
+        return compareEpisodeNumbers(left.episodeNumber, right.episodeNumber) < 0;
+    });
+    for (int i = 0; i < result.items.size(); ++i) {
+        if (result.items.at(i).episodeNumber == episodeNumber) {
+            result.currentIndex = i;
+            break;
+        }
+    }
+    return result;
 }
 
 }  // namespace mikai::app::selection

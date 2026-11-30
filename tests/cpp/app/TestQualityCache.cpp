@@ -432,3 +432,26 @@ void TestQualityCache::anOldDoubleSecondsBlobStillLoads() {
   QCOMPARE(cache.qualities(embed).value(720), urlFor(720));
   QCOMPARE(cache.size(), 1);
 }
+
+void TestQualityCache::noSourceExpiresAndSuccessClearsIt() {
+  QualityCache cache(QString::fromLatin1(kTestSettingsKey));
+  const QString embed = embedFor(1);
+  const qint64 now = stamp();
+  cache.markNoSource(embed, now);
+  QVERIFY(cache.isNoSource(embed, now));
+  QVERIFY(cache.isNoSource(embed, now + mikai::app::kNoSourceCacheTtlMs - 1));
+  QVERIFY(!cache.isNoSource(embed, now + mikai::app::kNoSourceCacheTtlMs));
+  QVERIFY(!cache.isNoSource(embed, now - 1));
+  cache.remember(embed, qualities(720, urlFor(720)), now);
+  QVERIFY(!cache.isNoSource(embed, now));
+  QCOMPARE(cache.qualities(embed).value(720), urlFor(720));
+}
+
+void TestQualityCache::noSourceEntriesAreBounded() {
+  QualityCache cache(QString::fromLatin1(kTestSettingsKey));
+  const qint64 now = stamp();
+  for (int i = 0; i <= kQualityCacheMaxEntries; ++i)
+    cache.markNoSource(embedFor(i), now + i);
+  QVERIFY(!cache.isNoSource(embedFor(0), now + kQualityCacheMaxEntries));
+  QVERIFY(cache.isNoSource(embedFor(kQualityCacheMaxEntries), now + kQualityCacheMaxEntries));
+}

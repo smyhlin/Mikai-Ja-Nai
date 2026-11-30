@@ -289,3 +289,18 @@ void TestWatchHistory::twoThreadsMarkingDistinctEpisodesLoseNothing() {
     QVERIFY2(reloaded.isWatched(ref, secondEpisode), qPrintable(secondEpisode));
   }
 }
+
+void TestWatchHistory::rewindingToTheBeginningClearsAnExistingResumePoint() {
+  WatchHistory store(QString::fromLatin1(kTestSettingsKey));
+  store.setCurrent(QStringLiteral("rewind"), QStringLiteral("1"));
+  store.setOffset(QStringLiteral("rewind"), QStringLiteral("1"), 312.0, 1400.0);
+  store.setOffset(QStringLiteral("rewind"), QStringLiteral("2"), 45.0, 1400.0);
+  store.setOffset(QStringLiteral("rewind"), QStringLiteral("1"), 12.0, 1400.0);
+  QCOMPARE(store.offset(QStringLiteral("rewind"), QStringLiteral("1")), 0.0);
+  QCOMPARE(store.duration(QStringLiteral("rewind"), QStringLiteral("1")), 0.0);
+  QCOMPARE(store.offset(QStringLiteral("rewind"), QStringLiteral("2")), 45.0);
+  QCOMPARE(store.current(QStringLiteral("rewind")), QStringLiteral("1"));
+  WatchHistory::flushHistoryWrites();
+  WatchHistory reloaded(QString::fromLatin1(kTestSettingsKey));
+  QCOMPARE(reloaded.offset(QStringLiteral("rewind"), QStringLiteral("1")), 0.0);
+}

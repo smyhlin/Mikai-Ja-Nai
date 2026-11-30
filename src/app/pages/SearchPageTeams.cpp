@@ -752,6 +752,7 @@ QStringList SearchPage::renderTeamLinks() const {
 
 void SearchPage::loadTeamAnime(int page) {
     const int seq = ++catalogueRequestSeq_;
+    setSearchInFlight(true);
     const backend::Team team = activeTeam_;
     const int limit = pageSize_;
     const QString inTeamSearch =
@@ -782,10 +783,12 @@ void SearchPage::loadTeamAnime(int page) {
             team.slug.isEmpty() ? QString::number(team.id) : team.slug, page, limit));
     }, [self, seq, page](const QVariant& value) {
         if (self.isNull() || seq != self->catalogueRequestSeq_ || !self->teamBrowseMode_) return;
+        self->setSearchInFlight(false);
         self->onResults(value.value<backend::SearchResult>(), page);
     }, [self, seq](const backend::Failure& failure) {
-        if (self.isNull()) return;
-        if (seq == self->catalogueRequestSeq_) self->onError(failure);
+        if (self.isNull() || seq != self->catalogueRequestSeq_ || !self->teamBrowseMode_) return;
+        self->setSearchInFlight(false);
+        self->onError(failure);
     });
 }
 

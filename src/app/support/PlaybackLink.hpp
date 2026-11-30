@@ -23,7 +23,7 @@ struct PlaybackLink {
 };
 
 /// Formats a PlaybackLink into a canonical mikai-janai://play?... URI.
-/// Returns an empty string if `ref` is empty or unsafe.
+/// Returns an empty string if the reference or any requested playback target is invalid.
 QString formatPlaybackLink(const PlaybackLink& link);
 
 /// Parses and strictly validates a mikai-janai://play?... URI.

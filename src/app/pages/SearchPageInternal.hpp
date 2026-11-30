@@ -118,6 +118,27 @@ inline void syncArrows(QScrollBar* bar, QPushButton* previous, QPushButton* next
     next->setEnabled(bar->value() < bar->maximum());
 }
 
+inline QString dictionaryLabel(const backend::GenreTag& value) {
+    return activeInterfaceLanguage().startsWith(QLatin1String("en"))
+               ? (value.name.isEmpty() ? value.ua : value.name)
+               : (value.ua.isEmpty() ? value.name : value.ua);
+}
+
+inline QString dictionaryLabel(const QVector<backend::GenreTag>& values, const QString& canonical) {
+    for (const auto& value : values) {
+        if (value.name == canonical) return dictionaryLabel(value);
+    }
+    return canonical;
+}
+
+inline QString seasonLabel(const QString& value) {
+    if (value == QLatin1String("winter")) return QCoreApplication::translate("Labels", "Winter");
+    if (value == QLatin1String("spring")) return QCoreApplication::translate("Labels", "Spring");
+    if (value == QLatin1String("summer")) return QCoreApplication::translate("Labels", "Summer");
+    if (value == QLatin1String("autumn")) return QCoreApplication::translate("Labels", "Autumn");
+    return value;
+}
+
 inline int activeCatalogueFilterCount(const backend::AnimeQuery& query) {
     int count = 0;
     count += query.genres.size() + query.genres_exclude.size();
@@ -126,6 +147,9 @@ inline int activeCatalogueFilterCount(const backend::AnimeQuery& query) {
     if (query.year_from || query.year_to) count += 1;
     count += query.seasons.size() + query.formats.size() + query.statuses.size();
     count += query.studios.size() + query.teams.size();
+    count += query.license_holders.size() + query.license_platforms.size();
+    if (query.licensed.has_value() && query.license_holders.isEmpty() && query.license_platforms.isEmpty())
+        ++count;
     return count;
 }
 
@@ -153,6 +177,8 @@ inline bool hasExplicitCatalogueCriteria(const backend::AnimeQuery& query) {
     if (!query.years.isEmpty() || query.year_from || query.year_to) return true;
     if (!query.seasons.isEmpty() || !query.formats.isEmpty() || !query.statuses.isEmpty()) return true;
     if (!query.studios.isEmpty() || !query.teams.isEmpty()) return true;
+    if (query.licensed.has_value() || !query.license_holders.isEmpty() || !query.license_platforms.isEmpty())
+        return true;
     if (query.genres_match != QLatin1String("all") || query.tags_match != QLatin1String("all")) return true;
     return query.sort != QStringLiteral("name") || !query.order.isEmpty();
 }

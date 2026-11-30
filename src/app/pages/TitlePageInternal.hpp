@@ -562,16 +562,7 @@ inline QString capitalize(const QString& text) {
 /// usually the caption ("Episode 3"), which the pill cannot hold and the watch
 /// panel would then word twice.
 inline QString episodeNumber(const backend::Episode& episode) {
-    if (episode.number.isValid() && !episode.number.isNull()) {
-        const QString rendered = labels::variant(episode.number);
-        if (!rendered.isEmpty()) {
-            return rendered;
-        }
-    }
-    if (!episode.label.isEmpty()) {
-        return episode.label;
-    }
-    return QStringLiteral("?");
+    return labels::episodeIdentifier(episode);
 }
 
 inline QString teamReference(const backend::Team& team) {

@@ -27,6 +27,8 @@ class TestQualityCache : public QObject {
   void loadingDoesNotDiscardPendingChanges();
 
   void noSourceIsRemembered();
+  void noSourceExpiresAndSuccessClearsIt();
+  void noSourceEntriesAreBounded();
   void noSourceIsNotWrittenToDisk();
 
   void forgetDropsBothTheEntryAndTheNegativeMark();
