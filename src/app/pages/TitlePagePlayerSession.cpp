@@ -641,8 +641,10 @@ void TitlePage::recoverStream(PlayerSession* session) {
         session->controller->currentEmbed() != session->entry->embedUrl) {
         return;
     }
-    const EpisodeEntryPtr failedEntry = session->entry;
-    const QString embed = failedEntry->embedUrl;
+    // Queued recovery owns the request identity, while the live session owns
+    // the episode. Pending work must not retain retired episode entries.
+    const std::weak_ptr<EpisodeEntry> failedEntry = session->entry;
+    const QString embed = session->entry->embedUrl;
     // The cached URL is the one that just failed; keeping it would replay the
     // same dead link on the next click instead of extracting again.
     qualityCache_.forget(embed);
@@ -658,9 +660,11 @@ void TitlePage::recoverStream(PlayerSession* session) {
             return false;
         }
         const PlayerSession* session = self->sessionById(sessionId);
+        const EpisodeEntryPtr entry = failedEntry.lock();
         return session != nullptr && session->controller == target.data() &&
-               session->sourceSequence == seq && session->entry == failedEntry &&
-               failedEntry->embedUrl == embed && target->currentEmbed() == embed;
+               session->sourceSequence == seq && entry != nullptr &&
+               session->entry == entry && entry->embedUrl == embed &&
+               target->currentEmbed() == embed;
     };
     runner_.runStream(
         [embed] { return QVariant::fromValue(backend::qualityStreams(embed)); },
