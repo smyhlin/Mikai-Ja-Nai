@@ -11,7 +11,7 @@ namespace mikai::backend {
 QByteArray updateInstallerScript(InstallKind kind);
 
 // Return the complete writable portable package root, or an empty string for
-// developer builds, system directories, symlinks, or unsafe/shared roots.
+// developer builds, directory links, escaping launchers, or unsafe/shared roots.
 QString portableUpdateRoot(const QString& executablePath, InstallKind kind);
 
 }  // namespace mikai::backend

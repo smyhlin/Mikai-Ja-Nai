@@ -307,6 +307,101 @@ void TestUpdateCheck::portableUpdaterPublishesVersionedPackageAndPreservesUserFi
     QCOMPARE(readUpdateFixtureFile(QDir(fixture.backup(recoveries.first())).filePath(fixture.relativeExe)), fixture.original);
 }
 
+void TestUpdateCheck::portableUpdaterResolvesVersionedLauncher() {
+#ifndef Q_OS_LINUX
+    QSKIP("CMake's Linux package uses a versioned executable and stable launcher symlink.");
+#else
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    const QString oldVersioned = QDir(fixture.target).filePath(QStringLiteral("bin/mikai-0.2.4.2"));
+    const QString newVersioned = QDir(fixture.payload).filePath(QStringLiteral("bin/mikai-0.2.4.3"));
+    QVERIFY(QFile::rename(fixture.executable(), oldVersioned));
+    QVERIFY(QFile::rename(QDir(fixture.payload).filePath(fixture.relativeExe), newVersioned));
+    QCOMPARE(runUpdateTool(QStringLiteral("ln"), {QStringLiteral("-s"), QStringLiteral("mikai-0.2.4.2"), fixture.executable()}, fixture.temp.path()).exitCode, 0);
+    QCOMPARE(runUpdateTool(QStringLiteral("ln"), {QStringLiteral("-s"), QStringLiteral("mikai-0.2.4.3"), QDir(fixture.payload).filePath(fixture.relativeExe)}, fixture.temp.path()).exitCode, 0);
+    QVERIFY(writeUpdateFixtureFile(QDir(fixture.payload).filePath(QStringLiteral("share/mikai/shaders/shader.glsl")), "fixture shader"));
+    QCOMPARE(runUpdateTool(QStringLiteral("ln"), {QStringLiteral("-s"), QStringLiteral("../share/mikai/shaders"), QDir(fixture.payload).filePath(QStringLiteral("bin/shaders"))}, fixture.temp.path()).exitCode, 0);
+    QVERIFY(writeUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("VERSION")), "fixture"));
+    QVERIFY(writeUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("share/licenses/mikai/third-party.json")), "{}"));
+    QCOMPARE(mikai::backend::portableUpdateRoot(fixture.executable(), fixture.kind), fixture.target);
+    QCOMPARE(mikai::backend::portableUpdateRoot(oldVersioned, fixture.kind), fixture.target);
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    const auto result = fixture.run();
+    QVERIFY2(result.exitCode == 0, result.output.constData());
+    QVERIFY(QFileInfo(fixture.executable()).isSymLink());
+    QVERIFY(QFileInfo(fixture.executable()).symLinkTarget().endsWith(QLatin1String("/mikai-0.2.4.3")));
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.replacement);
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("bin/shaders/shader.glsl"))), QByteArray("fixture shader"));
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(fixture.executable() + QStringLiteral(".launched")), 5000);
+    const QStringList recoveries = fixture.recoveryDirectories();
+    QCOMPARE(recoveries.size(), 1);
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.backup(recoveries.first())).filePath(fixture.relativeExe)), fixture.original);
+#endif
+}
+
+void TestUpdateCheck::portableUpdaterRejectsEscapingLauncher_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::newRow("absolute executable link") << QStringLiteral("absolute");
+    QTest::newRow("relative escaping executable link") << QStringLiteral("relative");
+    QTest::newRow("linked executable ancestor") << QStringLiteral("ancestor");
+}
+
+void TestUpdateCheck::portableUpdaterRejectsEscapingLauncher() {
+#ifndef Q_OS_LINUX
+    QSKIP("The Linux tarball's relative symlink policy is Linux-specific.");
+#else
+    QFETCH(QString, mode);
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    const QString payloadExe = QDir(fixture.payload).filePath(fixture.relativeExe);
+    if (mode == QLatin1String("ancestor")) {
+        const QString bin = QDir(fixture.payload).filePath(QStringLiteral("bin"));
+        QVERIFY(QDir().rename(bin, QDir(fixture.payload).filePath(QStringLiteral("real-bin"))));
+        QCOMPARE(runUpdateTool(QStringLiteral("ln"), {QStringLiteral("-s"), QStringLiteral("real-bin"), bin}, fixture.temp.path()).exitCode, 0);
+    } else {
+        const QString outside = fixture.temp.filePath(QStringLiteral("external-executable"));
+        QVERIFY(writeUpdateFixtureFile(outside, fixture.replacement, true));
+        QVERIFY(QFile::remove(payloadExe));
+        const QString link = mode == QLatin1String("absolute") ? outside : QStringLiteral("../../../external-executable");
+        QCOMPARE(runUpdateTool(QStringLiteral("ln"), {QStringLiteral("-s"), link, payloadExe}, fixture.temp.path()).exitCode, 0);
+    }
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    const auto result = fixture.run();
+    QVERIFY2(result.exitCode != 0, result.output.constData());
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+    QVERIFY(!QFileInfo::exists(fixture.temp.filePath(QStringLiteral("external-executable.launched"))));
+    QVERIFY(fixture.recoveryDirectories().isEmpty());
+#endif
+}
+
+void TestUpdateCheck::portableUpdaterRejectsArchiveLinkTraversal() {
+#ifndef Q_OS_LINUX
+    QSKIP("The hostile tar member fixture targets the Linux tar helper.");
+#else
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    const QString outside = fixture.temp.filePath(QStringLiteral("outside extraction"));
+    QVERIFY(writeUpdateFixtureFile(QDir(outside).filePath(QStringLiteral("sentinel")), "external bytes"));
+    QVERIFY(QFile::link(outside, QDir(fixture.payload).filePath(QStringLiteral("link"))));
+    const QString injection = fixture.temp.filePath(QStringLiteral("injection source"));
+    QVERIFY(writeUpdateFixtureFile(QDir(injection).filePath(QStringLiteral("injected")), "must not escape"));
+    // The second member is deliberately placed after a link to an external
+    // directory. GNU tar's default extraction must refuse to traverse it;
+    // the updater must stop and leave both the installation and sentinel intact.
+    const QString transform = QStringLiteral("--transform=s|^injected$|%1/link/escaped|").arg(fixture.packageName);
+    const auto packed = runUpdateTool(QStringLiteral("tar"),
+        {QStringLiteral("-czf"), fixture.archive, transform, QStringLiteral("-C"), fixture.source,
+         fixture.packageName, QStringLiteral("-C"), injection, QStringLiteral("injected")}, fixture.temp.path());
+    QVERIFY2(packed.exitCode == 0, packed.output.constData());
+    const auto result = fixture.run();
+    QVERIFY2(result.exitCode != 0, result.output.constData());
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+    QCOMPARE(readUpdateFixtureFile(QDir(outside).filePath(QStringLiteral("sentinel"))), QByteArray("external bytes"));
+    QVERIFY(!QFileInfo::exists(QDir(outside).filePath(QStringLiteral("escaped"))));
+    QVERIFY(fixture.recoveryDirectories().isEmpty());
+#endif
+}
+
 void TestUpdateCheck::portableUpdaterRefusesRunningApplication() {
     PortableUpdateFixture fixture;
     QVERIFY(fixture.initialize());

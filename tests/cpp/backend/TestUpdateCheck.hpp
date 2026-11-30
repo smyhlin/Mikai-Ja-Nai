@@ -12,6 +12,10 @@ private slots:
   void parsesNightlyPrereleaseAndChannelSwitch();
     void portablePackageRootRequiresSafePackageLayout();
     void portableUpdaterPublishesVersionedPackageAndPreservesUserFiles();
+    void portableUpdaterResolvesVersionedLauncher();
+    void portableUpdaterRejectsEscapingLauncher_data();
+    void portableUpdaterRejectsEscapingLauncher();
+    void portableUpdaterRejectsArchiveLinkTraversal();
     void portableUpdaterRefusesRunningApplication();
     void portableUpdaterRejectsMalformedArchiveAndPayload_data();
     void portableUpdaterRejectsMalformedArchiveAndPayload();

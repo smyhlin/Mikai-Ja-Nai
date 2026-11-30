@@ -67,7 +67,13 @@ RELATIVE_EXE=$4
 WAIT_SECONDS=${5:-30}
 case "$RELATIVE_EXE" in ''|/*|..|../*|*/../*|*/..|*\\*) die 'Unsafe executable path.' ;; esac
 [ -d "$TARGET" ] || die 'The portable installation is missing.'
-[ -f "$TARGET/$RELATIVE_EXE" ] && [ ! -L "$TARGET/$RELATIVE_EXE" ] || die 'The current executable is missing.'
+[ -f "$TARGET/$RELATIVE_EXE" ] || die 'The current executable is missing.'
+CURRENT_EXE_DIR=$(dirname -- "$TARGET/$RELATIVE_EXE")
+[ "$(readlink -f -- "$CURRENT_EXE_DIR")" = "$CURRENT_EXE_DIR" ] || die 'The current executable has linked ancestors.'
+case "$(readlink -f -- "$TARGET/$RELATIVE_EXE")" in
+    "$TARGET"/*) ;;
+    *) die 'The current executable escapes its installation.' ;;
+esac
 wait_for_exit
 WORK=$(mktemp -d "$PARENT/.mikai-update.XXXXXXXX")
 BACKUP=$WORK/previous
@@ -87,9 +93,29 @@ for entry in "$WORK/extract"/* "$WORK/extract"/.[!.]* "$WORK/extract"/..?*; do
     case "${entry##*/}" in mikai-*) ;; *) die 'Unexpected portable package root.' ;; esac
     PAYLOAD=$entry
 done
-[ -n "$PAYLOAD" ] && [ -f "$PAYLOAD/$RELATIVE_EXE" ] &&
-    [ ! -L "$PAYLOAD/$RELATIVE_EXE" ] && [ -x "$PAYLOAD/$RELATIVE_EXE" ] &&
-    [ "$(readlink -f -- "$PAYLOAD/$RELATIVE_EXE")" = "$PAYLOAD/$RELATIVE_EXE" ] ||
+[ -n "$PAYLOAD" ] || die 'The archive does not contain a portable package.'
+# The real Linux package includes bin/mikai -> mikai-<version> and
+# bin/shaders -> ../share/mikai/shaders. Keep those relative links, but reject
+# absolute, dangling, cyclic or escaping links anywhere in the payload.
+validate_links() (
+    link_root=$1
+    link_entry=$2
+    if [ -L "$link_entry" ]; then
+        case "$(readlink -- "$link_entry")" in ''|/*) exit 1 ;; esac
+        resolved_link=$(readlink -f -- "$link_entry") || exit 1
+        case "$resolved_link" in "$link_root"/*) ;; *) exit 1 ;; esac
+        [ -e "$resolved_link" ] || exit 1
+    elif [ -d "$link_entry" ]; then
+        for child in "$link_entry"/* "$link_entry"/.[!.]* "$link_entry"/..?*; do
+            exists "$child" || continue
+            validate_links "$link_root" "$child" || exit 1
+        done
+    fi
+)
+validate_links "$PAYLOAD" "$PAYLOAD" || die 'An archive link escapes its portable package.'
+PAYLOAD_EXE_DIR=$(dirname -- "$PAYLOAD/$RELATIVE_EXE")
+[ "$(readlink -f -- "$PAYLOAD_EXE_DIR")" = "$PAYLOAD_EXE_DIR" ] &&
+    [ -f "$PAYLOAD/$RELATIVE_EXE" ] && [ -x "$PAYLOAD/$RELATIVE_EXE" ] ||
     die 'The archive does not contain the expected executable.'
 # Clone first to retain user-added files and native stores. Reflinks avoid
 # duplicating model bytes when supported; a full-copy failure is equally safe.
@@ -289,7 +315,8 @@ QByteArray updateInstallerScript(InstallKind kind) {
 
 QString portableUpdateRoot(const QString& executablePath, InstallKind kind) {
     const QFileInfo executable(executablePath);
-    if (!executable.isAbsolute() || !executable.isFile() || executable.isSymLink()) return {};
+    if (!executable.isAbsolute() || !executable.isFile()) return {};
+    if (kind != InstallKind::LinuxTarball && executable.isSymLink()) return {};
     QDir root(executable.absolutePath());
     QString marker;
     if (kind == InstallKind::LinuxTarball) {
@@ -301,7 +328,17 @@ QString portableUpdateRoot(const QString& executablePath, InstallKind kind) {
         return {};
     }
     const QString path = QDir::cleanPath(root.absolutePath());
-    if (root.isRoot() || path == QDir::cleanPath(QDir::homePath()) ||
+    // CMake installs a stable launcher symlink beside the versioned Linux
+    // executable. Only its final file may be linked; it must resolve inside
+    // this package, and the ancestor walk below still refuses directory links.
+    const QString resolvedExecutable = executable.canonicalFilePath();
+#ifdef Q_OS_WIN
+    constexpr auto caseSensitivity = Qt::CaseInsensitive;
+#else
+    constexpr auto caseSensitivity = Qt::CaseSensitive;
+#endif
+    if (!resolvedExecutable.startsWith(path + QLatin1Char('/'), caseSensitivity) ||
+        root.isRoot() || path.compare(QDir::cleanPath(QDir::homePath()), caseSensitivity) == 0 ||
         !QFileInfo(root.filePath(marker)).isFile() ||
         !QFileInfo(root.filePath(QStringLiteral("VERSION"))).isFile() ||
         !QFileInfo(path).isWritable() || !QFileInfo(QFileInfo(path).absolutePath()).isWritable()) {
