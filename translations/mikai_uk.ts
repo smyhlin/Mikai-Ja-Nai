@@ -4,17 +4,17 @@
 <context>
     <name>Anime4K</name>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="386"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="390"/>
         <source>%1 · size %2</source>
         <translation>%1 · розмір %2</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="383"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="387"/>
         <source>%1 ×%2</source>
         <translation>%1 ×%2</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="379"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="383"/>
         <source>%1 ×%2 · size %3</source>
         <translation>%1 ×%2 · розмір %3</translation>
     </message>
@@ -24,7 +24,7 @@
         <translation>3D-графіка</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="406"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="410"/>
         <source>3D graphics</source>
         <translation>3D-графіка</translation>
     </message>
@@ -100,7 +100,7 @@
         <translation>Білатеральна мода</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="400"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="404"/>
         <source>Blur</source>
         <translation>Розмиття</translation>
     </message>
@@ -123,7 +123,7 @@
         <translation>C+A (Максимум)</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="405"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="409"/>
         <source>Clamping</source>
         <translation>Обмеження (Clamping)</translation>
     </message>
@@ -165,7 +165,7 @@
         <translation>Затемнення</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="402"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="406"/>
         <source>Darkening</source>
         <translation>Затемнення ліній</translation>
     </message>
@@ -210,7 +210,7 @@
         <translation>Подвійне м’яке відновлення</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="404"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="408"/>
         <source>Downscaling</source>
         <translation>Зменшення масштабу</translation>
     </message>
@@ -277,7 +277,7 @@
         <translation>Шумозаглушення</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="399"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="403"/>
         <source>Noise reduction</source>
         <translation>Шумозаглушення</translation>
     </message>
@@ -302,7 +302,7 @@
         <translation>Оригінальне зображення</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="397"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="401"/>
         <source>Presets</source>
         <translation>Пресети</translation>
     </message>
@@ -312,7 +312,7 @@
         <translation>Якість</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="398"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="402"/>
         <source>Restoration</source>
         <translation>Відновлення</translation>
     </message>
@@ -352,7 +352,7 @@
         <translation>Тонкі лінії</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="401"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="405"/>
         <source>Thin lines</source>
         <translation>Тонкі лінії</translation>
     </message>
@@ -362,7 +362,7 @@
         <translation>Тонкі лінії: один шейдер — повний пресет. Експериментально, не для типового перегляду</translation>
     </message>
     <message>
-        <location filename="../src/player/shaders/Anime4K.cpp" line="403"/>
+        <location filename="../src/player/shaders/Anime4K.cpp" line="407"/>
         <source>Upscaling</source>
         <translation>Масштабування</translation>
     </message>
@@ -864,268 +864,269 @@
 <context>
     <name>AnimeJanaiInstallation</name>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="885"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1133"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1180"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1191"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1197"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1234"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1309"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1377"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="890"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1138"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1185"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1196"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1202"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1240"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1315"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1383"/>
         <source>AnimeJaNai installation was cancelled.</source>
         <translation>Встановлення AnimeJaNai скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="857"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1173"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1344"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="862"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1178"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1350"/>
         <source>An AnimeJaNai staging directory could not be created.</source>
         <translation>Не вдалося створити проміжний каталог AnimeJaNai.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="794"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="799"/>
         <source>The downloaded Aji binary does not match its pinned v0.32.0 identity: %1</source>
         <translation>Завантажений бінарний файл Aji не відповідає закріпленій версії v0.32.0: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="811"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="816"/>
         <source>The imported AnimeJaNai dispatcher does not report ABI 9 and is not the pinned official v0.32.0 x64 backend pair.</source>
         <translation>Імпортований диспетчер AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленій офіційній парі x64 v0.32.0.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="815"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="820"/>
         <source>The imported AnimeJaNai backend does not report ABI 9 and is not the pinned official v0.32.0 backend.</source>
         <translation>Імпортований бекенд AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленому офіційному бекенду v0.32.0.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="904"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1137"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1223"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="909"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1142"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1229"/>
         <source>DirectML is only available on Windows; select TensorRT on Linux.</source>
         <translation>DirectML доступний лише у Windows; у Linux виберіть TensorRT.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="907"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1140"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1226"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="912"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1145"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1232"/>
         <source>TensorRT for RTX is available only on Windows.</source>
         <translation>TensorRT for RTX доступний лише у Windows.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="909"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="914"/>
         <source>The app-owned AnimeJaNai runtime path is unavailable.</source>
         <translation>Шлях до середовища виконання AnimeJaNai, що належить застосунку, недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="914"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="919"/>
         <source>The AnimeJaNai installation directory is not a safe app-owned path.</source>
         <translation>Каталог встановлення AnimeJaNai не є безпечним шляхом у сховищі застосунку.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="917"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="922"/>
         <source>The AnimeJaNai installation record is a reparse point or unsafe path.</source>
         <translation>Запис встановлення AnimeJaNai є точкою повторної обробки або небезпечним шляхом.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="919"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="924"/>
         <source>The app-owned AnimeJaNai installation record is missing.</source>
         <translation>Запис встановлення AnimeJaNai у сховищі застосунку відсутній.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="921"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="926"/>
         <source>The AnimeJaNai installation record is corrupt.</source>
         <translation>Запис встановлення AnimeJaNai пошкоджений.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="928"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="933"/>
         <source>The AnimeJaNai installation record is missing a required field.</source>
         <translation>У записі встановлення AnimeJaNai бракує обов’язкового поля.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="931"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="936"/>
         <source>The AnimeJaNai installation record contains an unknown field.</source>
         <translation>Запис встановлення AnimeJaNai містить невідоме поле.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="940"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="945"/>
         <source>The AnimeJaNai installation record has an incompatible schema, backend, or ABI.</source>
         <translation>Запис встановлення AnimeJaNai має несумісну схему, бекенд або ABI.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="955"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="960"/>
         <source>The installed AnimeJaNai runtime is not a Windows x64 closure.</source>
         <translation>Встановлене середовище виконання AnimeJaNai не є повним набором компонентів для Windows x64.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="959"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="964"/>
         <source>The installed AnimeJaNai runtime is not a Linux x64 closure.</source>
         <translation>Встановлене середовище виконання AnimeJaNai не є повним набором компонентів для Linux x64.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="968"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="973"/>
         <source>The installed TensorRT for RTX runtime contains the classic TensorRT backend, which the dispatcher would silently fall back to.</source>
         <translation>Встановлене середовище TensorRT for RTX містить класичний бекенд TensorRT, на який диспетчер міг би непомітно перейти.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="987"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="992"/>
         <source>The TensorRT closure records multiple builder resources.</source>
         <translation>У наборі TensorRT зареєстровано кілька ресурсів збірки.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="989"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="994"/>
         <source>The TensorRT closure does not record a compatible builder resource.</source>
         <translation>У наборі TensorRT не зареєстровано сумісного ресурсу збірки.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="993"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="998"/>
         <source>The installed TensorRT builder resource does not match the observed GPU.</source>
         <translation>Встановлений ресурс збірки TensorRT не відповідає виявленому графічному процесору.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="999"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1246"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1004"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1252"/>
         <source>The observed GPU has no compatible TensorRT builder pack.</source>
         <translation>Для виявленого GPU немає сумісного пакета збирача TensorRT.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1008"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1013"/>
         <source>The managed TensorRT runtime is missing its shared-pack mapping.</source>
         <translation>У керованому середовищі TensorRT відсутнє зіставлення зі спільними пакетами.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1017"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1022"/>
         <source>The AnimeJaNai installation acquisition record does not match its pinned release sources.</source>
         <translation>Запис отримання встановлення AnimeJaNai не відповідає закріпленим джерелам випуску.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1020"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1025"/>
         <source>The AnimeJaNai installation record contains an invalid file entry.</source>
         <translation>Запис встановлення AnimeJaNai містить недійсний запис файлу.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1024"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1029"/>
         <source>The AnimeJaNai installation record contains an unknown file field.</source>
         <translation>Запис встановлення AnimeJaNai містить невідоме поле файлу.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1032"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1037"/>
         <source>The AnimeJaNai installation record contains an unsafe or incomplete file entry.</source>
         <translation>Запис встановлення AnimeJaNai містить небезпечний або неповний запис файлу.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1037"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1042"/>
         <source>The AnimeJaNai installation record includes a file outside the selected backend closure.</source>
         <translation>Запис встановлення AnimeJaNai містить файл поза набором компонентів вибраного бекенда.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1040"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1045"/>
         <source>The selected AnimeJaNai backend closure is incomplete: %1 is missing.</source>
         <translation>Набір компонентів вибраного бекенда AnimeJaNai неповний: бракує %1.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1046"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1051"/>
         <source>An AnimeJaNai runtime file is missing, unsafe, or has changed size: %1</source>
         <translation>Файл середовища виконання AnimeJaNai відсутній, небезпечний або змінив розмір: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1047"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1052"/>
         <source>An AnimeJaNai runtime file failed its recorded SHA-256 check: %1</source>
         <translation>Файл середовища виконання AnimeJaNai не пройшов перевірку записаного SHA-256: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1051"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1056"/>
         <source>An official Aji library does not match the pinned v0.32.0 release.</source>
         <translation>Офіційна бібліотека Aji не відповідає закріпленому релізу v0.32.0.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1063"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1068"/>
         <source>Official Aji v0.32.0 does not map the heavy RIFE model.</source>
         <translation>Офіційний Aji v0.32.0 не підтримує важку модель RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1072"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1077"/>
         <source>The installed AnimeJaNai dispatcher does not report ABI 9 and does not match the pinned official v0.32.0 x64 backend pair.</source>
         <translation>Встановлений диспетчер AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленій офіційній парі x64 v0.32.0.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1074"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1079"/>
         <source>The installed AnimeJaNai backend does not report ABI 9 and does not match the pinned official v0.32.0 backend.</source>
         <translation>Встановлений бекенд AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленому офіційному бекенду v0.32.0.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1052"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1057"/>
         <source>An AnimeJaNai runtime dependency is not a valid x64 binary image: %1</source>
         <translation>Залежність середовища виконання AnimeJaNai не є коректним двійковим файлом x64: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1056"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1061"/>
         <source>The installed TensorRT trtexec is not executable.</source>
         <translation>Встановлений TensorRT trtexec не має права на виконання.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1060"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1065"/>
         <source>The AnimeJaNai installation record does not describe the exact selected backend closure.</source>
         <translation>Запис встановлення AnimeJaNai не описує точний набір компонентів вибраного бекенда.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1077"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1082"/>
         <source>The recorded AnimeJaNai capability does not match the dispatcher export.</source>
         <translation>Записана можливість AnimeJaNai не відповідає експорту диспетчера.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1130"/>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1213"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1135"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1219"/>
         <source>An AnimeJaNai runtime installation is already running.</source>
         <translation>Встановлення середовища виконання AnimeJaNai вже триває.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1144"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1149"/>
         <source>The selected AnimeJaNai runtime directory is not a trusted local directory.</source>
         <translation>Вибраний каталог середовища виконання AnimeJaNai не є надійним локальним каталогом.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1148"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1153"/>
         <source>The selected AnimeJaNai inference directory is redirected or contains a reparse point.</source>
         <translation>Вибраний каталог інференсу AnimeJaNai перенаправлено або він містить точку повторної обробки.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1152"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1157"/>
         <source>The selected AnimeJaNai runtime is not a Windows x64 closure.</source>
         <translation>Вибране середовище виконання AnimeJaNai не є повним набором компонентів для Windows x64.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1156"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1161"/>
         <source>The selected AnimeJaNai runtime is not a Linux x64 closure.</source>
         <translation>Вибране середовище виконання AnimeJaNai не є повним набором компонентів для Linux x64.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1166"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1171"/>
         <source>The imported TensorRT builder resource does not match the observed GPU.</source>
         <translation>Імпортований ресурс збірки TensorRT не відповідає виявленому графічному процесору.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1182"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1187"/>
         <source>The selected runtime directory is missing a required safe file: %1</source>
         <translation>У вибраному каталозі середовища виконання відсутній потрібний безпечний файл: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1255"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1261"/>
         <source>A temporary AnimeJaNai acquisition directory could not be created.</source>
         <translation>Не вдалося створити тимчасовий каталог для отримання AnimeJaNai.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1265"/>
+        <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1271"/>
         <source>7-Zip is not available to unpack the AnimeJaNai runtime.</source>
         <translation>7-Zip недоступний для розпакування середовища виконання AnimeJaNai.</translation>
     </message>
 </context>
 <context>
     <name>AnimeJanaiRuntime</name>
-        <message>
+    <message>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1015"/>
         <source>RIFE interpolation bypassed because the configured frame-rate gain is below 1.15x.</source>
         <translation>Інтерполяцію RIFE пропущено, оскільки налаштований приріст частоти кадрів менший за 1.15x.</translation>
     </message>
-<message>
+    <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="218"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="232"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="238"/>
@@ -1134,31 +1135,31 @@
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="288"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="881"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="904"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1122"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1139"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1368"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1770"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1129"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1146"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1375"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1777"/>
         <source>AnimeJaNai preparation was cancelled.</source>
         <translation>Підготовку AnimeJaNai було скасовано.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="226"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1035"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1042"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1132"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1049"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1139"/>
         <source>The app-owned AnimeJaNai model directory is unavailable or redirected.</source>
         <translation>Папка моделей AnimeJaNai недоступна або перенаправлена.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="233"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="278"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1123"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1130"/>
         <source>The selected model graph does not match its pinned content digest.</source>
         <translation>Граф вибраної моделі не відповідає зафіксованій контрольній сумі вмісту.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="239"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1140"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1147"/>
         <source>An existing staged AnimeJaNai graph is corrupt and will not be replaced.</source>
         <translation>Наявний підготовлений граф AnimeJaNai пошкоджено і не може бути замінено.</translation>
     </message>
@@ -1274,61 +1275,61 @@
         <translation>Модель ONNX «%1» зі змішаного ланцюжка відсутня або некоректна.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1065"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1072"/>
         <source>RIFE runs after the mixed chain because it contains a temporal model.</source>
         <translation>RIFE запускається після змішаного ланцюжка, оскільки той містить часову модель.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1069"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1076"/>
         <source>Cannot read a supported temporal input shape from model &apos;%1&apos; for RIFE ordering. Set an explicit frame count or choose RIFE after upscaling.</source>
         <translation>Не вдалося визначити підтримувану форму часового входу моделі «%1» для впорядкування RIFE. Вкажіть кількість кадрів явно або виберіть запуск RIFE після масштабування.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1107"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1114"/>
         <source>The app-owned per-stage AnimeJaNai model directory is unavailable or redirected.</source>
         <translation>Власна папка моделей етапу AnimeJaNai недоступна або переспрямована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1146"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1153"/>
         <source>The verified AnimeJaNai model could not be moved into its stage.</source>
         <translation>Не вдалося перемістити перевірену модель AnimeJaNai до відповідного етапу.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1191"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1198"/>
         <source>The app-owned per-stage RIFE model directory is unavailable or redirected.</source>
         <translation>Власна папка моделей етапу RIFE недоступна або переспрямована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1272"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1331"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1279"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1338"/>
         <source>The selected AnimeJaNai chain has no processing steps.</source>
         <translation>Вибраний ланцюжок AnimeJaNai не містить кроків обробки.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1303"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1310"/>
         <source>A mixed chain ONNX step could not be staged.</source>
         <translation>Не вдалося підготувати крок ONNX змішаного ланцюжка.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1316"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1323"/>
         <source>The selected Anime4K shader program was not staged.</source>
         <translation>Вибрану програму шейдерів Anime4K не підготовлено.</translation>
     </message>
     <message>
         <location filename="../src/player/compare/CompareWindow.cpp" line="187"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1432"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1439"/>
         <source>The selected AnimeJaNai preset is not recognised.</source>
         <translation>Вибраний пресет AnimeJaNai не розпізнано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1435"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1442"/>
         <source>The selected RIFE graph has no compiled content pin.</source>
         <translation>Вибраний граф RIFE не має закріпленої контрольної суми.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="848"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1443"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1619"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1450"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1626"/>
         <source>This installed AnimeJaNai runtime does not report support for the selected heavy RIFE model.</source>
         <translation>Це встановлене середовище AnimeJaNai не підтримує вибрану важку (Heavy) модель RIFE.</translation>
     </message>
@@ -1339,74 +1340,74 @@
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="856"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1471"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1478"/>
         <source>The installed TensorRT closure does not include its verified upstream trtexec executable.</source>
         <translation>Встановлене середовище TensorRT не містить перевіреного виконуваного файлу trtexec.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1372"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1379"/>
         <source>TensorRT for RTX is not available on this platform.</source>
         <translation>TensorRT for RTX недоступний на цій платформі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1486"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1493"/>
         <source>The selected upscaler is not recognised.</source>
         <translation>Вибрану модель збільшення не розпізнано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1491"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1498"/>
         <source>The upscaler &apos;%1&apos; is not downloaded. Install it in Settings › Upscalers.</source>
         <translation>Модель збільшення «%1» не завантажена. Встановіть її в «Налаштування › Збільшення».</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1520"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1527"/>
         <source>The selected custom AnimeJaNai profile slot is empty or invalid.</source>
         <translation>Вибраний слот користувацького профілю AnimeJaNai порожній або некоректний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1538"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1545"/>
         <source>Chain %1 in custom profile &apos;%2&apos; has no model or RIFE step.</source>
         <translation>Ланцюжок %1 у користувацькому профілі «%2» не містить моделі або кроку RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1545"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1552"/>
         <source>A model-only AnimeJaNai profile contains an unsupported step type.</source>
         <translation>Профіль AnimeJaNai лише з моделями містить непідтримуваний тип кроку.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1551"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1558"/>
         <source>Model step %1 in chain %2 of custom profile &apos;%3&apos; has no model.</source>
         <translation>Крок моделі %1 у ланцюжку %2 користувацького профілю «%3» не містить моделі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1563"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1570"/>
         <source>A pinned spatial model required by custom profile &apos;%1&apos; is not installed.</source>
         <translation>Закріплена просторова модель, потрібна користувацькому профілю «%1», не встановлена.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1588"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1595"/>
         <source>Custom profile &apos;%1&apos; references ONNX model &apos;%2&apos;, which is missing or invalid.</source>
         <translation>Користувацький профіль «%1» посилається на модель ONNX «%2», яка відсутня або некоректна.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1613"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1620"/>
         <source>The RIFE model &apos;%1&apos; in custom profile &apos;%2&apos; has no compiled content pin.</source>
         <translation>Модель RIFE «%1» у користувацькому профілі «%2» не має вбудованої контрольної суми вмісту.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1674"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1681"/>
         <source>A required built-in model is absent from the pinned catalogue.</source>
         <translation>Необхідна вбудована модель відсутня в закріпленому каталозі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1677"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1684"/>
         <source>A model required by the built-in AnimeJaNai profiles is not installed.</source>
         <translation>Модель, потрібна для вбудованих профілів AnimeJaNai, не встановлена.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1184"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1626"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1695"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1191"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1633"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1702"/>
         <source>The selected pinned RIFE graph is missing or corrupt.</source>
         <translation>Вибраний закріплений граф RIFE відсутній або пошкоджений.</translation>
     </message>
@@ -1416,28 +1417,28 @@
         <translation>Граф вибраної моделі відсутній або має неочікуваний розмір.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1726"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1733"/>
         <source>The selected custom ONNX model is not registered.</source>
         <translation>Вибрана користувацька модель ONNX не зареєстрована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1732"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1739"/>
         <source>The selected custom ONNX model is missing or failed integrity verification.</source>
         <translation>Вибрана користувацька модель ONNX відсутня або не пройшла перевірку цілісності.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1751"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1758"/>
         <source>The selected spatial model is not in the pinned catalogue.</source>
         <translation>Вибрана просторова модель відсутня в закріпленому каталозі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1755"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1762"/>
         <source>The selected spatial model is not installed.</source>
         <translation>Вибрану просторову модель не встановлено.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1231"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1777"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1238"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1784"/>
         <source>The app-owned AnimeJaNai stats directory is unavailable or redirected.</source>
         <translation>Папка статистики AnimeJaNai недоступна або перенаправлена.</translation>
     </message>
@@ -1525,131 +1526,131 @@
         <translation>Не вдалося розмістити перевірений індекс середовищ: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="401"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="675"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="677"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="722"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="723"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="417"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="710"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="712"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="756"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="757"/>
         <source>Runtime storage operation was cancelled.</source>
         <translation>Операцію зі сховищем середовищ скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="402"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="418"/>
         <source>The runtime manager exceeded its operation deadline.</source>
         <translation>Менеджер середовищ перевищив граничний час виконання операції.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="437"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="453"/>
         <source>Shared runtime storage requires an absolute local folder: %1</source>
         <translation>Для спільного сховища середовищ потрібен абсолютний шлях до локального каталогу: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="458"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="474"/>
         <source>Shared TensorRT runtime storage is not installed or its drive is unavailable.</source>
         <translation>Спільне сховище середовища TensorRT не встановлено або його диск недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="464"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="480"/>
         <source>The shared runtime store format is not supported.</source>
         <translation>Формат спільного сховища середовищ не підтримується.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="480"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="496"/>
         <source>Shared runtime pack is missing or redirected: %1</source>
         <translation>Пакет спільного середовища відсутній або його шлях переспрямовано: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="493"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="509"/>
         <source>Shared runtime pack metadata does not match the pinned index: %1</source>
         <translation>Метадані пакета спільного середовища не відповідають зафіксованому індексу: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="503"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="519"/>
         <source>Shared runtime pack has an unexpected file inventory: %1</source>
         <translation>Пакет спільного середовища має неочікуваний склад файлів: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="513"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="529"/>
         <source>Shared runtime pack has an unknown or repeated file: %1</source>
         <translation>Пакет спільного середовища містить невідомий або повторений файл: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="523"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="539"/>
         <source>Shared runtime file does not match the pinned index: %1</source>
         <translation>Файл спільного середовища не відповідає зафіксованому індексу: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="527"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="543"/>
         <source>Runtime verification was cancelled.</source>
         <translation>Перевірку середовища виконання скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="532"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="548"/>
         <source>The shared TensorRT trtexec is not executable: %1</source>
         <translation>Спільний trtexec TensorRT не має права виконання: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="541"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="557"/>
         <source>Shared runtime file failed SHA-256 verification: %1. %2</source>
         <translation>Файл спільного середовища не пройшов перевірку SHA-256: %1. %2</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="556"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="591"/>
         <source>The shared runtime has no live reference for this application.</source>
         <translation>У спільному середовищі немає чинного посилання на цей застосунок.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="563"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="598"/>
         <source>The shared runtime reference is missing or out of date for this application.</source>
         <translation>Посилання спільного середовища на цей застосунок відсутнє або застаріле.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="572"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="607"/>
         <source>The shared runtime reference does not retain the required backend packs.</source>
         <translation>Посилання спільного середовища не утримує потрібні пакети рушія.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="589"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="624"/>
         <source>AJI_RUNTIME_JSON overrides the managed backend mapping. Unset it before using managed TensorRT.</source>
         <translation>AJI_RUNTIME_JSON перевизначає кероване зіставлення рушія. Приберіть цю змінну перед використанням керованого TensorRT.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="593"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="628"/>
         <source>The app-owned shared runtime mapping is missing or redirected.</source>
         <translation>Власне зіставлення спільного середовища застосунку відсутнє або його шлях переспрямовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="606"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="641"/>
         <source>The shared runtime mapping does not match the pinned backend packs.</source>
         <translation>Зіставлення спільного середовища не відповідає зафіксованим пакетам рушія.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="689"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="723"/>
         <source>The runtime manager could not retain the backend packs: %1</source>
         <translation>Менеджеру середовищ не вдалося утримати пакети рушія: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="699"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="733"/>
         <source>The runtime manager did not publish a valid backend mapping.</source>
         <translation>Менеджер середовищ не створив коректного зіставлення рушія.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="710"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="744"/>
         <source>A shared runtime relocation is already running.</source>
         <translation>Переміщення спільного середовища вже триває.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="718"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="752"/>
         <source>Choose an absolute local folder for shared runtime storage: %1</source>
         <translation>Виберіть абсолютний шлях до локального каталогу для спільного сховища середовищ: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="727"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="761"/>
         <source>The runtime store could not be moved: %1</source>
         <translation>Не вдалося перемістити сховище середовищ: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="730"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntimeStore.cpp" line="764"/>
         <source>The runtime manager finished without a usable storage location.</source>
         <translation>Менеджер середовищ завершив роботу, але придатне розташування сховища відсутнє.</translation>
     </message>
@@ -1793,12 +1794,12 @@
         <translation>Перетягніть край, щоб обрізати, середину — щоб пересунути, або лінійку — щоб перейти до кадру.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipTimeline.qml" line="240"/>
+        <location filename="../src/player/quick/qml/ClipTimeline.qml" line="242"/>
         <source>Move selected interval</source>
         <translation>Пересунути вибраний інтервал</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipTimeline.qml" line="242"/>
+        <location filename="../src/player/quick/qml/ClipTimeline.qml" line="244"/>
         <source>Drag to move the whole clip. Left / Right moves one second; Shift moves 0.1 seconds.</source>
         <translation>Перетягуйте, щоб пересунути весь уривок. Стрілки ліворуч / праворуч — на секунду, із Shift — на 0,1 секунди.</translation>
     </message>
@@ -1807,142 +1808,142 @@
     <name>ClipView</name>
     <message>
         <location filename="../src/player/quick/qml/ClipView.qml" line="28"/>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="68"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="73"/>
         <source>Cut moment</source>
         <translation>Вирізати уривок</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="129"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="134"/>
         <source>Loading preview</source>
         <translation>Завантаження попереднього перегляду</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="133"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="138"/>
         <source>Preview unavailable</source>
         <translation>Попередній перегляд недоступний</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="160"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="165"/>
         <source>Preview position: %1</source>
         <translation>Позиція перегляду: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="166"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="171"/>
         <source>Back one second (Left); Shift for 0.1 seconds</source>
         <translation>Назад на секунду (←); із Shift — на 0,1 секунди</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="175"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="180"/>
         <source>Play / pause preview (Space)</source>
         <translation>Відтворити / призупинити перегляд (Пробіл)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="191"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="196"/>
         <source>Forward one second (Right); Shift for 0.1 seconds</source>
         <translation>Уперед на секунду (→); із Shift — на 0,1 секунди</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="200"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="205"/>
         <source>Unmute preview (M)</source>
         <translation>Увімкнути звук попереднього перегляду (M)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="200"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="205"/>
         <source>Mute preview (M)</source>
         <translation>Вимкнути звук попереднього перегляду (M)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="207"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="212"/>
         <source>Loop</source>
         <translation>Повтор</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="244"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="249"/>
         <source>Set start to current playhead ( [ )</source>
         <translation>Початок фрагмента на позицію відтворення ( [ )</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="254"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="259"/>
         <source>Set end to current playhead ( ] )</source>
         <translation>Кінець фрагмента на позицію відтворення ( ] )</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="260"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="265"/>
         <source>%1 s / 60</source>
         <translation>%1 с / 60</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="272"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="277"/>
         <source>%1s</source>
         <translation>%1с</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="273"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="278"/>
         <source>Set clip length to %1 seconds</source>
         <translation>Зробити фрагмент завдовжки %1 секунд</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="296"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="301"/>
         <source>MP4</source>
         <translation>MP4</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="310"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="315"/>
         <source>%1p</source>
         <translation>%1p</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="352"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="357"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="362"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="367"/>
         <source>Encoding… %1%</source>
         <translation>Кодування… %1%</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="363"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="368"/>
         <source>Try again</source>
         <translation>Спробувати знову</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="364"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="369"/>
         <source>Export another</source>
         <translation>Експортувати ще один</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="364"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="369"/>
         <source>Export MP4</source>
         <translation>Експортувати MP4</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="440"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="445"/>
         <source>Show in folder</source>
         <translation>Показати в теці</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="447"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="452"/>
         <source>Copy path</source>
         <translation>Копіювати шлях</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="458"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="463"/>
         <source>Save clip</source>
         <translation>Зберегти уривок</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="460"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="465"/>
         <source>MP4 video (*.mp4)</source>
         <translation>Відео MP4 (*.mp4)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="475"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="483"/>
         <source>Replace existing file?</source>
         <translation>Замінити наявний файл?</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/ClipView.qml" line="480"/>
+        <location filename="../src/player/quick/qml/ClipView.qml" line="488"/>
         <source>%1 already exists. Replace it after the new clip is complete?</source>
         <translation>%1 уже існує. Замінити його після завершення експорту?</translation>
     </message>
@@ -1950,52 +1951,54 @@
 <context>
     <name>CommandLine</name>
     <message>
-        <location filename="../src/app/main.cpp" line="103"/>
+        <location filename="../src/app/main.cpp" line="104"/>
         <source>The --frame-timing-log option requires a file path.</source>
         <translation>Параметр --frame-timing-log потребує шляху до файлу.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="89"/>
+        <location filename="../src/app/main.cpp" line="90"/>
         <source>The --open-video option requires a local file path.</source>
         <translation>Параметр --open-video потребує шляху до локального файлу.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="98"/>
+        <location filename="../src/app/main.cpp" line="99"/>
         <source>Specify --frame-timing-log only once.</source>
         <translation>Укажіть --frame-timing-log лише один раз.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="108"/>
+        <location filename="../src/app/main.cpp" line="109"/>
         <source>The frame timing log path cannot be empty.</source>
         <translation>Шлях до журналу часових параметрів кадрів не може бути порожнім.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="116"/>
+        <location filename="../src/app/main.cpp" line="117"/>
         <source>Unknown command-line option: %1</source>
         <translation>Невідомий параметр командного рядка: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="123"/>
+        <location filename="../src/app/main.cpp" line="124"/>
         <source>Specify only one video file per launch.</source>
         <translation>Укажіть лише один відеофайл за один запуск.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="129"/>
+        <location filename="../src/app/main.cpp" line="130"/>
+        <location filename="../src/app/main.cpp" line="165"/>
+        <location filename="../src/app/main.cpp" line="172"/>
         <source>The video file path cannot be empty.</source>
         <translation>Шлях до відеофайлу не може бути порожнім.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="149"/>
+        <location filename="../src/app/main.cpp" line="151"/>
         <source>The video URL scheme is not allowed: %1</source>
         <translation>Схема URL-адреси відео не дозволена: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="168"/>
+        <location filename="../src/app/main.cpp" line="190"/>
         <source>Cannot open video</source>
         <translation>Не вдалося відкрити відео</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="436"/>
+        <location filename="../src/app/main.cpp" line="467"/>
         <source>The video player could not be opened.</source>
         <translation>Не вдалося відкрити відеопрогравач.</translation>
     </message>
@@ -2122,7 +2125,7 @@
 <context>
     <name>CompareRenderer</name>
     <message>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1247"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1253"/>
         <source>This source exceeds the internal comparison target, so x2 upscaling candidates may render unchanged.</source>
         <translation>Це джерело перевищує внутрішню ціль порівняння, тому кандидати x2 апскейлінгу можуть відображатися без змін.</translation>
     </message>
@@ -2178,7 +2181,7 @@
     </message>
     <message>
         <location filename="../src/player/compare/CompareRenderer.cpp" line="502"/>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1111"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1117"/>
         <source>The comparison framebuffer is unavailable.</source>
         <translation>Буфер кадру порівняння недоступний.</translation>
     </message>
@@ -2244,22 +2247,22 @@
         <translation>Не вдалося створити фреймбуфер нативного порівняння.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1136"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1142"/>
         <source>The comparison output framebuffer could not be created.</source>
         <translation>Не вдалося створити вихідний фреймбуфер порівняння.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1177"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1183"/>
         <source>The previous AnimeJaNai comparison pipeline has not been detached.</source>
         <translation>Попередній конвеєр порівняння AnimeJaNai ще не від’єднано.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1184"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1190"/>
         <source>The comparison plan has no owned AnimeJaNai cache keys.</source>
         <translation>План порівняння не містить власних ключів кешу AnimeJaNai.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1197"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1203"/>
         <source>The AnimeJaNai stage cache %1 is already in use by %2.</source>
         <translation>Кеш етапу AnimeJaNai %1 уже використовує %2.</translation>
     </message>
@@ -2287,8 +2290,8 @@
     </message>
     <message>
         <location filename="../src/player/compare/CompareRenderer.cpp" line="523"/>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1096"/>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1286"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1102"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1292"/>
         <source>The comparison renderer failed: %1</source>
         <translation>Помилка рендерера порівняння: %1</translation>
     </message>
@@ -2299,7 +2302,7 @@
         <translation>Не вдалося завантажити джерело для порівняння: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareRenderer.cpp" line="1121"/>
+        <location filename="../src/player/compare/CompareRenderer.cpp" line="1127"/>
         <source>The shader chain for %1 could not be resolved.</source>
         <translation>Не вдалося розв’язати ланцюжок шейдерів для %1.</translation>
     </message>
@@ -2322,34 +2325,29 @@
         <translation>Цей продукт недоступний для вибраного бекенду AnimeJaNai; установіть його в розділі «Налаштування › Компоненти».</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2149"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2166"/>
         <source>The comparison could not draw the unprocessed baseline for the selected model, so its output cannot be verified.</source>
         <translation>Порівняння не змогло відтворити необроблений базовий кадр для вибраної моделі, тому її результат неможливо перевірити.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2155"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2172"/>
         <source>The model&apos;s picture and the unprocessed baseline have different sizes, so they cannot be compared.</source>
         <translation>Зображення моделі та необроблений базовий кадр мають різні розміри, тому їх не можна порівняти.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2161"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2178"/>
         <source>This frame has too little detail to compare models. Pick another frame.</source>
         <translation>У цьому кадрі замало деталей для порівняння моделей. Виберіть інший кадр.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2166"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2183"/>
         <source>The selected model produced no picture for this frame, so its output is not a result.</source>
         <translation>Вибрана модель не видала зображення для цього кадру, тому її результат не є моделлю.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2172"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2189"/>
         <source>The selected model produced no change in the comparison frame, so its processing did not run.</source>
         <translation>Вибрана модель не змінила кадр порівняння, тому її обробка не виконалася.</translation>
-    </message>
-    <message>
-        <location filename="../src/probes/player/Anime4KMenuProbe.cpp" line="619"/>
-        <source>Presets</source>
-        <translation>Пресети</translation>
     </message>
 </context>
 <context>
@@ -2366,20 +2364,33 @@
     </message>
 </context>
 <context>
+    <name>CredentialStore</name>
+    <message>
+        <location filename="../src/gui/Win32Support.cpp" line="155"/>
+        <source>Could not remove the legacy OpenSubtitles API key from settings.</source>
+        <translation>Не вдалося видалити старий ключ API OpenSubtitles з налаштувань.</translation>
+    </message>
+    <message>
+        <location filename="../src/gui/Win32Support.cpp" line="167"/>
+        <source>Could not remove the stored OpenSubtitles API key: %1</source>
+        <translation>Не вдалося видалити збережений ключ API OpenSubtitles: %1</translation>
+    </message>
+</context>
+<context>
     <name>EpisodeDrawer</name>
     <message>
         <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="52"/>
-        <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="137"/>
+        <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="152"/>
         <source>Episodes</source>
         <translation>Серії</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="147"/>
+        <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="162"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="161"/>
+        <location filename="../src/player/quick/qml/EpisodeDrawer.qml" line="176"/>
         <source>Filter episodes…</source>
         <translation>Фільтрувати серії…</translation>
     </message>
@@ -2459,8 +2470,8 @@
         <translation>Анонсовано</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="213"/>
         <location filename="../src/app/support/Labels.cpp" line="408"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="244"/>
         <source>Autumn</source>
         <translation>Осінь</translation>
     </message>
@@ -2576,8 +2587,8 @@
         <translation>Спін-оф</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="211"/>
         <location filename="../src/app/support/Labels.cpp" line="404"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="242"/>
         <source>Spring</source>
         <translation>Весна</translation>
     </message>
@@ -2593,8 +2604,8 @@
         <translation>Зведення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="212"/>
         <location filename="../src/app/support/Labels.cpp" line="406"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="243"/>
         <source>Summer</source>
         <translation>Літо</translation>
     </message>
@@ -2624,8 +2635,8 @@
         <translation>ONA (Вебсеріал)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="210"/>
         <location filename="../src/app/support/Labels.cpp" line="402"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="241"/>
         <source>Winter</source>
         <translation>Зима</translation>
     </message>
@@ -2753,17 +2764,17 @@
         <translation>Виявлений інструментарій не містить жодного підтримуваного середовища провайдера.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1391"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1397"/>
         <source>The owned store holds no %1.</source>
         <translation>У власному сховищі відсутній %1.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1370"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1376"/>
         <source>The plan is not resolved.</source>
         <translation>План не розв’язано.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1308"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1314"/>
         <source>The preparation helper&apos;s describe document is not JSON: %1</source>
         <translation>Відповідь допоміжного процесу підготовки не є коректним JSON: %1</translation>
     </message>
@@ -2778,17 +2789,17 @@
         <translation>Інструментарій підготовки не встановлено: для збирання рушія потрібні виконувані файли inspect, prep, verify та папка ONNX Runtime.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1269"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1275"/>
         <source>The preparation was cancelled before it started.</source>
         <translation>Підготовку було скасовано до її початку.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1328"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1334"/>
         <source>The private Native pipeline does not carry the %1 backend, so no engine can be built for it.</source>
         <translation>Приватний конвеєр Native не підтримує бекенд %1, тому для нього неможливо зібрати рушій.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1451"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1457"/>
         <source>The reference builder supplied %1 reference(s) for a %2-stage plan.</source>
         <translation>Генератор еталонів надав %1 еталон(ів) для плану з %2 етапів.</translation>
     </message>
@@ -2824,45 +2835,45 @@
 <context>
     <name>NativeComponentProvisioner</name>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="114"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="129"/>
         <source>The selected runtime is not Native.</source>
         <translation>Вибране середовище виконання не є Native.</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="135"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="150"/>
         <source>No native bundle with preparation provenance was found.</source>
         <translation>Не знайдено нативного пакета з даними про підготовку.</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="142"/>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="189"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="157"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="204"/>
         <source>No NVIDIA device was observed: %1</source>
         <translation>Графічний пристрій NVIDIA не виявлено: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="154"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="169"/>
         <source>The components for %1 are already available.</source>
         <translation>Компоненти для %1 вже доступні.</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="158"/>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="184"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="173"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="199"/>
         <source>A component download is already running.</source>
         <translation>Завантаження компонентів уже триває.</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="165"/>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="195"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="180"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="210"/>
         <source>The release publishes no component pack for this GPU.</source>
         <translation>У випуску немає пакета компонентів для цього графічного процесора.</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="202"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="217"/>
         <source>The component store already holds the packs for %1.</source>
         <translation>У сховищі компонентів уже є пакети для %1.</translation>
     </message>
     <message>
-        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="320"/>
+        <location filename="../src/app/state/NativeComponentProvisioner.cpp" line="342"/>
         <source>Components installed.</source>
         <translation>Компоненти встановлено.</translation>
     </message>
@@ -2870,60 +2881,60 @@
 <context>
     <name>NativeComponentProvisioning</name>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="192"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="194"/>
         <source>A component download is already running.</source>
         <translation>Завантаження компонентів уже триває.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="212"/>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="230"/>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="275"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="214"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="232"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="281"/>
         <source>The component installation was cancelled.</source>
         <translation>Встановлення компонентів скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="218"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="220"/>
         <source>7-Zip is not available to unpack the component archive.</source>
         <translation>7-Zip недоступний для розпакування архіву компонентів.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="311"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="317"/>
         <source>A RIFE archive download is already running.</source>
         <translation>Завантаження архіву RIFE уже триває.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="323"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="329"/>
         <source>The pinned RIFE archive inventory is unavailable.</source>
         <translation>Перелік файлів закріпленого архіву RIFE недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="327"/>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="366"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="333"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="372"/>
         <source>The RIFE archive download was cancelled.</source>
         <translation>Завантаження архіву RIFE скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="332"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="338"/>
         <source>7-Zip is not available to unpack the RIFE archive.</source>
         <translation>7-Zip недоступний для розпакування архіву RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="337"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="343"/>
         <source>The RIFE archive scratch directory is not available.</source>
         <translation>Тимчасовий каталог архіву RIFE недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="342"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="348"/>
         <source>A temporary RIFE archive directory could not be created.</source>
         <translation>Не вдалося створити тимчасовий каталог для архіву RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="378"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="388"/>
         <source>The RIFE archive extraction directory could not be created.</source>
         <translation>Не вдалося створити каталог для розпакування архіву RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="386"/>
+        <location filename="../src/player/native/components/NativeComponentProvisioning.cpp" line="400"/>
         <source>The RIFE archive installation was cancelled.</source>
         <translation>Встановлення архіву RIFE скасовано.</translation>
     </message>
@@ -2949,17 +2960,17 @@
         <translation>Перелік файлів закріпленого графа RIFE має містити 47 файлів.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentStore.cpp" line="690"/>
+        <location filename="../src/player/native/components/NativeComponentStore.cpp" line="694"/>
         <source>The component store root is not available</source>
         <translation>Кореневий каталог сховища компонентів недоступний</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentStore.cpp" line="697"/>
+        <location filename="../src/player/native/components/NativeComponentStore.cpp" line="701"/>
         <source>The component record is not a safe app-owned file.</source>
         <translation>Запис компонента не є безпечним файлом, що належить застосунку.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeComponentStore.cpp" line="736"/>
+        <location filename="../src/player/native/components/NativeComponentStore.cpp" line="740"/>
         <source>The component file is missing, unsafe, or the wrong size: %1</source>
         <translation>Файл компонента відсутній, небезпечний або має неправильний розмір: %1</translation>
     </message>
@@ -2980,17 +2991,17 @@
 <context>
     <name>NativeGpuProbe</name>
     <message>
-        <location filename="../src/player/native/components/NativeGpuProbe.cpp" line="280"/>
+        <location filename="../src/player/native/components/NativeGpuProbe.cpp" line="283"/>
         <source>no NVIDIA device found</source>
         <translation>Графічний пристрій NVIDIA не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeGpuProbe.cpp" line="299"/>
+        <location filename="../src/player/native/components/NativeGpuProbe.cpp" line="302"/>
         <source>%1 - SM %2.%3</source>
         <translation>%1 — SM %2.%3</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/NativeGpuProbe.cpp" line="300"/>
+        <location filename="../src/player/native/components/NativeGpuProbe.cpp" line="303"/>
         <source>NVIDIA GPU</source>
         <translation>Графічний процесор NVIDIA</translation>
     </message>
@@ -3245,17 +3256,17 @@
 <context>
     <name>NativePaths</name>
     <message>
-        <location filename="../src/player/native/bundle/NativePaths.cpp" line="451"/>
+        <location filename="../src/player/native/bundle/NativePaths.cpp" line="483"/>
         <source>The app-owned directory is unavailable or redirected: %1</source>
         <translation>Власний каталог застосунку недоступний або його шлях переспрямовано: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/bundle/NativePaths.cpp" line="456"/>
+        <location filename="../src/player/native/bundle/NativePaths.cpp" line="488"/>
         <source>The app-owned directory could not be created: %1</source>
         <translation>Не вдалося створити власний каталог застосунку: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/bundle/NativePaths.cpp" line="461"/>
+        <location filename="../src/player/native/bundle/NativePaths.cpp" line="493"/>
         <source>The app-owned directory was redirected while being created: %1</source>
         <translation>Шлях власного каталогу застосунку переспрямовано під час створення: %1</translation>
     </message>
@@ -3357,7 +3368,7 @@
 <context>
     <name>NativePreparationPlan</name>
     <message>
-        <location filename="../src/player/native/prepare/NativePreparationPlan.cpp" line="475"/>
+        <location filename="../src/player/native/prepare/NativePreparationPlan.cpp" line="491"/>
         <source>recipe %1 asks for the %2 backend, which this private Native ABI does not carry; no other backend is substituted</source>
         <translation>рецепт %1 вимагає бекенд %2, який не підтримується цим приватним ABI Native; інший бекенд не підставляється</translation>
     </message>
@@ -3537,36 +3548,36 @@
 <context>
     <name>OpenSubtitlesClient</name>
     <message>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="161"/>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="212"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="145"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="207"/>
         <source>Search cancelled.</source>
         <translation>Пошук скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="163"/>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="216"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="147"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="211"/>
         <source>The request timed out.</source>
         <translation>Час очікування запиту вийшов.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="165"/>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="220"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="149"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="215"/>
         <source>The reply exceeded the size limit.</source>
         <translation>Відповідь перевищила ліміт розміру.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="169"/>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="225"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="153"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="220"/>
         <source>HTTP %1</source>
         <translation>HTTP %1</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="183"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="178"/>
         <source>An API key is required.</source>
         <translation>Потрібен API-ключ.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="233"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="228"/>
         <source>The reply was not readable.</source>
         <translation>Не вдалося прочитати відповідь.</translation>
     </message>
@@ -3625,92 +3636,92 @@
 <context>
     <name>PlayerControls</name>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="78"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="80"/>
         <source>Previous episode</source>
         <translation>Попередня серія</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="96"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="98"/>
         <source>Next episode</source>
         <translation>Наступна серія</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="132"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="134"/>
         <source>Skip segment</source>
         <translation>Пропустити сегмент</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="183"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="363"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="185"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="366"/>
         <source>Skip backward 10 seconds</source>
         <translation>Перемотати назад на 10 секунд</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="200"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="348"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="202"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="351"/>
         <source>Pause (Space)</source>
         <translation>Пауза (Пробіл)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="200"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="348"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="202"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="351"/>
         <source>Play (Space)</source>
         <translation>Відтворити (Пробіл)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="216"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="377"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="218"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="380"/>
         <source>Skip forward %1 seconds</source>
         <translation>Перемотати вперед на %1 с</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="237"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="397"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="239"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="400"/>
         <source>Picture in picture</source>
         <translation>Картинка в картинці</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="252"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="410"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="254"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="413"/>
         <source>Audio - choose a track (T)</source>
         <translation>Аудіо — вибрати доріжку (T)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="269"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="425"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="271"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="428"/>
         <source>Subtitles - choose a track (C)</source>
         <translation>Субтитри — вибрати доріжку (C)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="286"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="441"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="288"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="444"/>
         <source>Cut a short clip from this video</source>
         <translation>Вирізати короткий уривок із цього відео</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="306"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="462"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="308"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="465"/>
         <source>Open enhancements</source>
         <translation>Відкрити покращення</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="319"/>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="474"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="321"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="477"/>
         <source>Quality and speed (Q)</source>
         <translation>Якість і швидкість (Q)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="499"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="502"/>
         <source>Elapsed time</source>
         <translation>Час від початку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="522"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="525"/>
         <source>Total duration (click for remaining time)</source>
         <translation>Загальна тривалість (натисніть для залишку часу)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerControls.qml" line="523"/>
+        <location filename="../src/player/quick/qml/PlayerControls.qml" line="526"/>
         <source>Remaining time (click for total duration)</source>
         <translation>Залишок часу (натисніть для загальної тривалості)</translation>
     </message>
@@ -3718,125 +3729,125 @@
 <context>
     <name>PlayerDialogs</name>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="55"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="56"/>
         <source>All languages</source>
         <translation>Усі мови</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="124"/>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="157"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="129"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="162"/>
         <source>Continue playing</source>
         <translation>Продовжити перегляд</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="196"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="201"/>
         <source>Continue from %1?</source>
         <translation>Продовжити з %1?</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="205"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="210"/>
         <source>You stopped this episode at %1.</source>
         <translation>Ви зупинилися на %1.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="216"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="221"/>
         <source>Always resume automatically</source>
         <translation>Завжди продовжувати автоматично</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="236"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="241"/>
         <source>Continue</source>
         <translation>Продовжити</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="237"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="242"/>
         <source>Resume from %1</source>
         <translation>Продовжити з %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="248"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="253"/>
         <source>Start over</source>
         <translation>Почати спочатку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="249"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="254"/>
         <source>Play this episode from the beginning</source>
         <translation>Відтворити цю серію з початку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="261"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="266"/>
         <source>Keep playing from the beginning</source>
         <translation>Продовжити відтворення з початку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="287"/>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="320"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="292"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="325"/>
         <source>OpenSubtitles</source>
         <translation>OpenSubtitles</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="333"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="338"/>
         <source>Search OpenSubtitles by title or release name.</source>
         <translation>Шукайте в OpenSubtitles за назвою або назвою релізу.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="342"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="347"/>
         <source>Title or release name</source>
         <translation>Назва або ім&apos;я релізу</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="388"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="393"/>
         <source>Language</source>
         <translation>Мова</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="410"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="415"/>
         <source>Search subtitles in %1</source>
         <translation>Шукати субтитри: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="542"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="557"/>
         <source>Searching…</source>
         <translation>Пошук…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="543"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="558"/>
         <source>No subtitle files yet.</source>
         <translation>Файлів субтитрів ще немає.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="579"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="594"/>
         <source>Search</source>
         <translation>Пошук</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="580"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="595"/>
         <source>Search OpenSubtitles</source>
         <translation>Шукати в OpenSubtitles</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="597"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="612"/>
         <source>Download and attach</source>
         <translation>Завантажити й додати</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="598"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="613"/>
         <source>Download the selected subtitle and attach it</source>
         <translation>Завантажити й додати вибрані субтитри</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="614"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="629"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="615"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="630"/>
         <source>Close the subtitle search</source>
         <translation>Закрити пошук субтитрів</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="644"/>
-        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="693"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="659"/>
+        <location filename="../src/player/quick/qml/PlayerDialogs.qml" line="712"/>
         <source>Processing stopped</source>
         <translation>Обробку зупинено</translation>
     </message>
@@ -3849,19 +3860,19 @@
         <translation>Налаштування програвача</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="137"/>
-        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="142"/>
-        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="169"/>
+        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="140"/>
+        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="145"/>
+        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="177"/>
         <source>Playback speed</source>
         <translation>Швидкість відтворення</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="270"/>
+        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="299"/>
         <source>Quality</source>
         <translation>Якість</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="435"/>
+        <location filename="../src/player/quick/qml/PlayerSettings.qml" line="468"/>
         <source>Nothing to adjust</source>
         <translation>Немає параметрів для налаштування</translation>
     </message>
@@ -3869,68 +3880,68 @@
 <context>
     <name>PlayerView</name>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="165"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="240"/>
         <source>No media loaded. Drop a file to begin.</source>
         <translation>Медіафайл не завантажено. Перетягніть файл, щоб почати.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="183"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="258"/>
         <source>No media loaded — drop a file to begin</source>
         <translation>Медіафайл не завантажено — перетягніть файл сюди</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="192"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="267"/>
         <source>Any local video opens here; subtitle and audio files attach to the current title.</source>
         <translation>Тут відкривається будь-яке локальне відео; файли субтитрів і аудіо додаються до поточного тайтлу.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="228"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="317"/>
         <source>Preparing comparison</source>
         <translation>Підготовка порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="382"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="471"/>
         <source>Episodes</source>
         <translation>Серії</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="418"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="507"/>
         <source>Minimize</source>
         <translation>Згорнути</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="431"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="520"/>
         <source>Exit fullscreen (F11)</source>
         <translation>Вийти з повноекранного режиму (F11)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="431"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="520"/>
         <source>Fullscreen (F11)</source>
         <translation>Повноекранний режим (F11)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="445"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="534"/>
         <source>Close (Esc)</source>
         <translation>Закрити (Esc)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="524"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="613"/>
         <source>%1 dropped</source>
         <translation>%1 відпущено</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="603"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="692"/>
         <source>Retry</source>
         <translation>Повторити</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="605"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="694"/>
         <source>Retry loading this stream</source>
         <translation>Повторити завантаження цього потоку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="758"/>
-        <location filename="../src/player/quick/qml/PlayerView.qml" line="762"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="850"/>
+        <location filename="../src/player/quick/qml/PlayerView.qml" line="854"/>
         <source>Drop a video, subtitle or audio file</source>
         <translation>Перетягніть відео, файл субтитрів або аудіо</translation>
     </message>
@@ -3973,43 +3984,43 @@
         <translation>%1 із %2 етапів</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="145"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="147"/>
         <source>Stage count not known yet</source>
         <translation>Кількість етапів ще невідома</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="185"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="187"/>
         <source>Elapsed: %1:%2:%3</source>
         <translation>Минуло: %1:%2:%3</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="207"/>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="225"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="209"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="227"/>
         <source>Cancellation requested</source>
         <translation>Запитано скасування</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="219"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="221"/>
         <source>Dismiss</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="221"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="223"/>
         <source>Stopping…</source>
         <translation>Зупинення…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="221"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="223"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="223"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="225"/>
         <source>Dismiss preparation status</source>
         <translation>Закрити статус підготовки</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/qml/PreparationView.qml" line="226"/>
+        <location filename="../src/player/quick/qml/PreparationView.qml" line="228"/>
         <source>Cancel engine preparation</source>
         <translation>Скасувати підготовку рушія</translation>
     </message>
@@ -4018,14 +4029,13 @@
     <name>QObject</name>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="804"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1207"/>
-        <location filename="../src/probes/player/Anime4KMenuProbe.cpp" line="614"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1209"/>
         <source>Restore (Anime4K)</source>
         <translation>Відновлення (Anime4K)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="821"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1230"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1232"/>
         <source>Upscale</source>
         <translation>Масштабування</translation>
     </message>
@@ -4141,22 +4151,22 @@
         <translation>Чіткий (V3.1Sharp1)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="239"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="238"/>
         <source>Load more</source>
         <translation>Завантажити ще</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="249"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="248"/>
         <source>Voice</source>
         <translation>Озвучення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="250"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="249"/>
         <source>Subs</source>
         <translation>Субтитри</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="252"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="251"/>
         <source>%n anime</source>
         <translation>
             <numerusform>%n аніме</numerusform>
@@ -4165,24 +4175,19 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="255"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="254"/>
         <source>%1 views</source>
         <translation>%1 переглядів</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="282"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="281"/>
         <source>%1 teams · page %2 of %3</source>
         <translation>Команд: %1 · сторінка %2 з %3</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="297"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="296"/>
         <source>Retry</source>
         <translation>Повторити</translation>
-    </message>
-    <message>
-        <location filename="../src/app/pages/TitlePageInternal.hpp" line="588"/>
-        <source>Team %1</source>
-        <translation>Команда %1</translation>
     </message>
     <message>
         <location filename="../src/player/shell/ClipExport.cpp" line="42"/>
@@ -4212,71 +4217,71 @@
         <translation>[приховано]</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="247"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="251"/>
         <source>The selected clip range is invalid (clips may be up to 60 seconds).</source>
         <translation>Вибраний діапазон уривка недійсний (тривалість уривка — до 60 секунд).</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="252"/>
-        <location filename="../src/player/shell/ClipExport.cpp" line="357"/>
-        <location filename="../src/player/shell/ClipExport.cpp" line="408"/>
-        <location filename="../src/player/shell/ClipExport.cpp" line="417"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="256"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="361"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="413"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="422"/>
         <source>Export cancelled.</source>
         <translation>Експорт скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="257"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="261"/>
         <source>The destination is a symbolic link and cannot be replaced.</source>
         <translation>Цільове посилання на символічне посилання замінити неможливо.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="261"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="265"/>
         <source>The destination already exists.</source>
         <translation>Цільовий файл уже існує.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="264"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="268"/>
         <source>Only an existing regular file may be replaced.</source>
         <translation>Замінити можна лише наявний звичайний файл.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="268"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="272"/>
         <source>The destination folder does not exist.</source>
         <translation>Цільова папка не існує.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="275"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="279"/>
         <source>Could not create a temporary MP4 beside the destination: %1</source>
         <translation>Не вдалося створити тимчасовий файл MP4 поруч із цільовим файлом: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="341"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="345"/>
         <source>H.264</source>
         <translation>H.264</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="341"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="345"/>
         <source>MPEG-4 Part 2</source>
         <translation>MPEG-4 Part 2</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="386"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="390"/>
         <source>mpv ended the encode before normal end-of-file (reason %1).</source>
         <translation>mpv завершив кодування до штатного завершення файлу (причина: %1).</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="399"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="403"/>
         <source>The selected audio track could not be loaded.</source>
         <translation>Не вдалося завантажити вибрану звукову доріжку.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="413"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="418"/>
         <source>The encoder completed without producing the requested MP4 video and audio streams.</source>
         <translation>Кодування завершилося, але потрібні відео- та аудіопотоки MP4 не створено.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="423"/>
-        <location filename="../src/player/shell/ClipExport.cpp" line="430"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="428"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="435"/>
         <source>Could not atomically publish the exported clip: %1</source>
         <translation>Не вдалося атомарно опублікувати експортований уривок: %1</translation>
     </message>
@@ -4547,47 +4552,47 @@
 <context>
     <name>SystemDefaultPlayer</name>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="48"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="50"/>
         <source>Unknown Windows error</source>
         <translation>Невідома помилка Windows</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="46"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="48"/>
         <source>%1 (Windows error %2).</source>
         <translation>%1 (помилка Windows %2).</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="55"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="57"/>
         <source>Could not register Mikai Ja Nai at HKCU\%1: %2</source>
         <translation>Не вдалося зареєструвати Mikai Ja Nai у HKCU\%1: %2</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="64"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="66"/>
         <source>Mikai Ja Nai could not be registered because HKCU\%1 contains a registration not owned by this application. Nothing there was replaced.</source>
         <translation>Не вдалося зареєструвати Mikai Ja Nai, оскільки HKCU\%1 містить реєстрацію, що не належить цьому застосунку. Наявний запис не змінено.</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="252"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="258"/>
         <source>The previous registration could not be fully restored; some changes may remain:</source>
         <translation>Не вдалося повністю відновити попередню реєстрацію; деякі зміни могли залишитися:</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="276"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="283"/>
         <source>The application executable path is unavailable or invalid.</source>
         <translation>Шлях до виконуваного файлу застосунку недоступний або некоректний.</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="289"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="298"/>
         <source>Mikai Ja Nai video file</source>
         <translation>Відеофайл Mikai Ja Nai</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="294"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="303"/>
         <source>Play local video files with Mikai Ja Nai.</source>
         <translation>Відтворюйте локальні відеофайли за допомогою Mikai Ja Nai.</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="337"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="359"/>
         <source>Mikai Ja Nai is registered as an available video player, but Windows Default Apps could not be opened: %1
 
 Open Windows Settings &gt; Apps &gt; Default apps and search for Mikai Ja Nai. Your current defaults have not been changed.</source>
@@ -4596,12 +4601,12 @@ Open Windows Settings &gt; Apps &gt; Default apps and search for Mikai Ja Nai. Y
 Відкрийте «Параметри Windows» &gt; «Програми» &gt; «Програми за замовчуванням» і знайдіть Mikai Ja Nai. Ваші поточні типові програми не змінено.</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="349"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="371"/>
         <source>Mikai Ja Nai is registered as an available video player, but the desktop&apos;s Default Applications settings could not be opened. Open your desktop settings and choose Mikai Ja Nai for the video file types you want. Your defaults have not been changed.</source>
         <translation>Mikai Ja Nai зареєстровано як доступний відеопрогравач, але не вдалося відкрити налаштування типових програм робочого середовища. Відкрийте налаштування робочого середовища та виберіть Mikai Ja Nai для потрібних типів відеофайлів. Ваші типові програми не змінено.</translation>
     </message>
     <message>
-        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="356"/>
+        <location filename="../src/gui/SystemDefaultPlayer.cpp" line="378"/>
         <source>Setting the default video player is only supported on Windows.</source>
         <translation>Призначення типового відеопрогравача підтримується лише у Windows.</translation>
     </message>
@@ -4695,30 +4700,30 @@ If a portable folder was moved, disable startup from the old location before mov
 <context>
     <name>TitlePage</name>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="768"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="769"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1503"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1698"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="774"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="775"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1541"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1736"/>
         <source>Click to open the cover</source>
         <translation>Натисніть, щоб відкрити обкладинку</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="672"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="684"/>
         <source>Could not refresh the stream link.</source>
         <translation>Не вдалося оновити посилання на потік.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="115"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="116"/>
         <source>Failed to copy link</source>
         <translation>Не вдалося скопіювати посилання</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1525"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1563"/>
         <source>No cover</source>
         <translation>Немає обкладинки</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="670"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="682"/>
         <source>This player has no video any more.</source>
         <translation>У цьому плеєрі більше немає відео.</translation>
     </message>
@@ -4754,104 +4759,90 @@ If a portable folder was moved, disable startup from the old location before mov
 <context>
     <name>UpdateCheck</name>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="383"/>
-        <location filename="../src/backend/UpdateCheck.cpp" line="410"/>
-        <location filename="../src/backend/UpdateCheck.cpp" line="439"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="389"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="416"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="448"/>
         <source>Update download was cancelled.</source>
         <translation>Завантаження оновлення скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="386"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="392"/>
         <source>This installation is managed externally and cannot self-update.</source>
         <translation>Це встановлення керується зовнішньо й не підтримує самооновлення.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="391"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="397"/>
         <source>No matching release package was found for this platform.</source>
         <translation>Для цієї платформи не знайдено відповідного пакунка релізу.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="396"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="402"/>
         <source>Release checksums (SHA256SUMS) are missing; refusing unverified update.</source>
         <translation>Відсутній файл контрольних сум (SHA256SUMS); неперевірене оновлення відхилено.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="413"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="419"/>
         <source>Could not download release SHA256SUMS.</source>
         <translation>Не вдалося завантажити файл SHA256SUMS релізу.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="418"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="424"/>
         <source>SHA256SUMS does not contain a checksum for %1.</source>
         <translation>Файл SHA256SUMS не містить контрольної суми для %1.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="428"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="434"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="439"/>
         <source>Could not create update staging directory.</source>
         <translation>Не вдалося створити тимчасову теку для оновлення.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="442"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="451"/>
         <source>Failed to download or verify update package.</source>
         <translation>Не вдалося завантажити або перевірити пакунок оновлення.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="463"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="474"/>
         <source>Staged update file no longer exists.</source>
         <translation>Підготовлений файл оновлення більше не існує.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="474"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="478"/>
+        <source>Invalid application process identifier.</source>
+        <translation>Неприпустимий ідентифікатор процесу програми.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/UpdateCheck.cpp" line="489"/>
         <source>Could not start the Windows update installer.</source>
         <translation>Не вдалося запустити інсталятор оновлення Windows.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="485"/>
-        <source>Could not write portable updater script.</source>
-        <translation>Не вдалося записати скрипт оновлення портативної версії.</translation>
+        <location filename="../src/backend/UpdateCheck.cpp" line="525"/>
+        <source>The installation is not a writable portable package.</source>
+        <translation>Цей каталог не є портативною інсталяцією, доступною для запису.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="507"/>
-        <source>Could not launch portable updater helper.</source>
-        <translation>Не вдалося запустити помічник оновлення портативної версії.</translation>
+        <location filename="../src/backend/UpdateCheck.cpp" line="533"/>
+        <source>Could not write updater helper.</source>
+        <translation>Не вдалося записати допоміжний файл оновлювача.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="512"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="546"/>
+        <source>Could not launch updater helper.</source>
+        <translation>Не вдалося запустити допоміжний процес оновлення.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/UpdateCheck.cpp" line="495"/>
         <source>Unsupported Windows installation type for automatic updates.</source>
         <translation>Непідтримуваний тип встановлення Windows для автоматичного оновлення.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="518"/>
-        <source>APPIMAGE path is unavailable.</source>
-        <translation>Шлях APPIMAGE недоступний.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="524"/>
-        <source>Could not write AppImage updater script.</source>
-        <translation>Не вдалося записати скрипт оновлення AppImage.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="547"/>
-        <source>Could not launch AppImage updater helper.</source>
-        <translation>Не вдалося запустити помічник оновлення AppImage.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="558"/>
-        <source>Could not write tarball updater script.</source>
-        <translation>Не вдалося записати скрипт оновлення архівної версії.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="577"/>
-        <source>Could not launch tarball updater helper.</source>
-        <translation>Не вдалося запустити помічник оновлення архівної версії.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="582"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="507"/>
         <source>This Linux installation cannot be self-updated; please update via your package manager or GitHub Releases.</source>
         <translation>Це встановлення Linux не може оновлюватися автоматично; оновіть його через пакетний менеджер або GitHub Releases.</translation>
     </message>
     <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="587"/>
+        <location filename="../src/backend/UpdateCheck.cpp" line="520"/>
         <source>Automatic updates are not supported on this platform.</source>
         <translation>Автоматичні оновлення не підтримуються на цій платформі.</translation>
     </message>
@@ -4859,7 +4850,7 @@ If a portable folder was moved, disable startup from the old location before mov
 <context>
     <name>UpscalersPanel</name>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="313"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="318"/>
         <source>Download cancelled.</source>
         <translation>Завантаження скасовано.</translation>
     </message>
@@ -4867,32 +4858,32 @@ If a portable folder was moved, disable startup from the old location before mov
 <context>
     <name>VideoDropTarget</name>
     <message>
-        <location filename="../src/gui/VideoDropTarget.cpp" line="185"/>
+        <location filename="../src/gui/VideoDropTarget.cpp" line="200"/>
         <source>Release to open video</source>
         <translation>Відпустіть, щоб відкрити відео</translation>
     </message>
     <message>
-        <location filename="../src/gui/VideoDropTarget.cpp" line="186"/>
+        <location filename="../src/gui/VideoDropTarget.cpp" line="201"/>
         <source>Drop the file anywhere in this window</source>
         <translation>Відпустіть файл будь-де в цьому вікні</translation>
     </message>
     <message>
-        <location filename="../src/gui/VideoDropTarget.cpp" line="190"/>
+        <location filename="../src/gui/VideoDropTarget.cpp" line="205"/>
         <source>Release to attach subtitles</source>
         <translation>Відпустіть, щоб додати субтитри</translation>
     </message>
     <message>
-        <location filename="../src/gui/VideoDropTarget.cpp" line="191"/>
+        <location filename="../src/gui/VideoDropTarget.cpp" line="206"/>
         <source>Drop a subtitle file anywhere in this window</source>
         <translation>Перетягніть файл субтитрів будь-де у це вікно</translation>
     </message>
     <message>
-        <location filename="../src/gui/VideoDropTarget.cpp" line="195"/>
+        <location filename="../src/gui/VideoDropTarget.cpp" line="210"/>
         <source>Release to add audio track</source>
         <translation>Відпустіть, щоб додати аудіодоріжку</translation>
     </message>
     <message>
-        <location filename="../src/gui/VideoDropTarget.cpp" line="196"/>
+        <location filename="../src/gui/VideoDropTarget.cpp" line="211"/>
         <source>Drop an audio file anywhere in this window</source>
         <translation>Перетягніть аудіофайл будь-де у це вікно</translation>
     </message>
@@ -4939,49 +4930,49 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="163"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="183"/>
         <source>The application executable path is unavailable or invalid</source>
         <translation>Шлях до виконуваного файлу застосунку недоступний або некоректний</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="168"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="188"/>
         <source>A symbolic link was left unchanged</source>
         <translation>Символічне посилання залишено без змін</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="173"/>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="184"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="193"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="204"/>
         <source>An entry not managed by this installation was left unchanged</source>
         <translation>Запис, яким не керує цей екземпляр застосунку, залишено без змін</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="178"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="198"/>
         <source>This entry belongs to the installed package and cannot be disabled here</source>
         <translation>Цей запис належить установленому пакету, і його не можна вимкнути тут</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="187"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="207"/>
         <source>Could not remove the managed entry</source>
         <translation>Не вдалося видалити керований запис</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="196"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="216"/>
         <source>Could not update the managed entry</source>
         <translation>Не вдалося оновити керований запис</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="201"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="221"/>
         <source>Could not create the integration directory</source>
         <translation>Не вдалося створити каталог інтеграції</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="207"/>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="217"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="227"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="237"/>
         <source>Could not write the managed entry</source>
         <translation>Не вдалося записати керований запис</translation>
     </message>
     <message>
-        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="212"/>
+        <location filename="../src/gui/XdgDesktopIntegration.cpp" line="232"/>
         <source>Could not publish the managed entry; an existing entry was left unchanged</source>
         <translation>Не вдалося опублікувати керований запис; наявний запис залишено без змін</translation>
     </message>
@@ -5003,14 +4994,12 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="273"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2164"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="880"/>
         <source>Import .onnx Model…</source>
         <translation>Імпортувати модель .onnx…</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="277"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2165"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1618"/>
         <source>Remove Selected</source>
         <translation>Видалити вибране</translation>
     </message>
@@ -5047,21 +5036,18 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="349"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2178"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1026"/>
         <source>Quality preset (Slot 1001)</source>
         <translation>Пресет якості (слот 1001)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="352"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2179"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1028"/>
         <source>Balanced preset (Slot 1002)</source>
         <translation>Пресет балансу (слот 1002)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="355"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2180"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1030"/>
         <source>Performance preset (Slot 1003)</source>
         <translation>Пресет швидкодії (слот 1003)</translation>
     </message>
@@ -5083,7 +5069,6 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="418"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2200"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1059"/>
         <source>TensorRT engine type</source>
         <translation>Тип рушія TensorRT</translation>
     </message>
@@ -5126,7 +5111,6 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="453"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2202"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1061"/>
         <source>Dynamic minimum resolution</source>
         <translation>Мінімальна динамічна роздільність</translation>
     </message>
@@ -5145,14 +5129,12 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="501"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2217"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1166"/>
         <source>Import animejanai.conf…</source>
         <translation>Імпортувати animejanai.conf…</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="504"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2218"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1164"/>
         <source>Export animejanai.conf…</source>
         <translation>Експортувати animejanai.conf…</translation>
     </message>
@@ -5177,7 +5159,6 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="548"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2227"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="954"/>
         <source>Activate / Reset Slot</source>
         <translation>Активувати / скинути слот</translation>
     </message>
@@ -5196,14 +5177,12 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="558"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2230"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1101"/>
         <source>Import .pconf…</source>
         <translation>Імпортувати .pconf…</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="561"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2231"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1090"/>
         <source>Export .pconf…</source>
         <translation>Експортувати .pconf…</translation>
     </message>
@@ -5216,16 +5195,12 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="598"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2233"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="969"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1796"/>
         <source>Active chain</source>
         <translation>Активний ланцюжок</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="599"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2234"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="971"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1773"/>
         <source>Add Chain</source>
         <translation>Додати ланцюжок</translation>
     </message>
@@ -5325,7 +5300,6 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="362"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2181"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1040"/>
         <source>Backend logging</source>
         <translation>Журналювання бекенду</translation>
     </message>
@@ -5350,7 +5324,6 @@ If a portable folder was moved, disable startup from the old location before mov
     <message>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="699"/>
         <location filename="../src/app/dialogs/AnimeJanaiManagerPanel.cpp" line="2249"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1050"/>
         <source>RIFE interpolation</source>
         <translation>Інтерполяція RIFE</translation>
     </message>
@@ -5938,42 +5911,42 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Не вдалося виділити буфер кадрів для бенчмарку.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="185"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="188"/>
         <source>TensorRT for RTX</source>
         <translation>TensorRT for RTX</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="186"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="189"/>
         <source>TensorRT</source>
         <translation>TensorRT</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="240"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="243"/>
         <source>Playback failed: %1</source>
         <translation>Помилка відтворення: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="270"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="273"/>
         <source>%1 did not start and the core fell back to TensorRT; the requested backend was not measured.</source>
         <translation>%1 не запустився, і ядро перейшло на TensorRT; запитаний бекенд не вимірювався.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="322"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="325"/>
         <source>Waiting for video output</source>
         <translation>Очікування виведення відео</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="339"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="342"/>
         <source>%1 engine build failed.</source>
         <translation>Збирання рушія %1 не вдалося.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="347"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="350"/>
         <source>%1 engine build timed out.</source>
         <translation>Час збирання рушія %1 вичерпано.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="353"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="356"/>
         <source>%1 did not confirm the selected slot is ready.</source>
         <translation>%1 не підтвердив, що вибраний слот готовий.</translation>
     </message>
@@ -5981,54 +5954,49 @@ If a portable folder was moved, disable startup from the old location before mov
         <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="74"/>
         <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="107"/>
         <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="138"/>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="330"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="333"/>
         <source>Benchmark cancelled.</source>
         <translation>Бенчмарк скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="355"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="358"/>
         <source>Timed out waiting for rendered video frames.</source>
         <translation>Перевищено час очікування відтворених відеокадрів.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="364"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="367"/>
         <source>Could not read rendered-frame information.</source>
         <translation>Не вдалося прочитати відомості про відтворений кадр.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="373"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="376"/>
         <source>Rendering failed: %1</source>
         <translation>Помилка рендерингу: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="380"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="383"/>
         <source>OpenGL rendering failed (0x%1).</source>
         <translation>Помилка рендерингу OpenGL (0x%1).</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="391"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="394"/>
         <source>Measuring throughput</source>
         <translation>Вимірювання швидкості</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="400"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="403"/>
         <source>No new video frames were rendered during measurement.</source>
         <translation>Під час вимірювання не відтворено жодного нового відеокадру.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="420"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="423"/>
         <source>mpv: %1</source>
         <translation>mpv: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="423"/>
+        <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="426"/>
         <source>Benchmark failed: %1</source>
         <translation>Помилка бенчмарку: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/probes/player/BenchmarkProbe.cpp" line="248"/>
-        <source>TensorRT engine build failed.</source>
-        <translation>Не вдалося зібрати рушій TensorRT.</translation>
     </message>
 </context>
 <context>
@@ -6040,23 +6008,23 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>%1 МБ</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1219"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1220"/>
         <source>%1 elements failed verification: %2</source>
         <translation>Елементів не пройшли перевірку (%1): %2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1175"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1176"/>
         <source>%1 elements verified, none changed.</source>
         <translation>Перевірено елементів: %1, без змін.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="422"/>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="445"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="423"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="446"/>
         <source>%1 installation failed: %2</source>
         <translation>Не вдалося встановити %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="957"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="958"/>
         <source>Selected: %1</source>
         <translation>Вибрано: %1</translation>
     </message>
@@ -6072,23 +6040,22 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>не встановлено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1264"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1265"/>
         <source>Verifying installed components... Downloaded: %1/%2 · Verified: %3/%2</source>
         <translation>Перевірка встановлених компонентів... Завантажено: %1/%2 · Перевірено: %3/%2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1269"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3480"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1270"/>
         <source>Installed: %1/%2 · Verified: %3/%2</source>
         <translation>Встановлено: %1/%2 · Перевірено: %3/%2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1274"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1275"/>
         <source>Installed: %1/%2 · Failed: %3</source>
         <translation>Встановлено: %1/%2 · Помилка: %3</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="597"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="598"/>
         <source>A model download needs the backend client and a runner.</source>
         <translation>Для завантаження моделі потрібні клієнт API та виконавець фонових задач.</translation>
     </message>
@@ -6104,7 +6071,7 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Бекенд AnimeJaNai:</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="418"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="419"/>
         <source>AnimeJaNai runtime installation failed.</source>
         <translation>Не вдалося встановити середовище виконання AnimeJaNai.</translation>
     </message>
@@ -6411,29 +6378,27 @@ If a portable folder was moved, disable startup from the old location before mov
     </message>
     <message>
         <location filename="../src/app/dialogs/ComponentStoreTab.cpp" line="961"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3451"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/ComponentStoreTab.cpp" line="962"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3602"/>
         <source>Cancel the running download</source>
         <translation>Скасувати поточне завантаження</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1237"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1238"/>
         <source>Cancelling the running downloads...</source>
         <translation>Скасування активних завантажень...</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1226"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1227"/>
         <source>Checking selected component state needs a runner.</source>
         <translation>Для перевірки стану компонентів потрібен виконавець фонових задач.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1070"/>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1248"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1071"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1249"/>
         <source>Checking selected components...</source>
         <translation>Перевірка вибраних компонентів...</translation>
     </message>
@@ -6443,12 +6408,12 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Виберіть рекомендовані компоненти, моделі масштабування AnimeJaNai та додаткові моделі RIFE для встановлення.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1230"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1231"/>
         <source>Component check failed: %1</source>
         <translation>Помилка перевірки компонентів: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1171"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1172"/>
         <source>Component inventory failed: %1</source>
         <translation>Помилка інвентаризації компонентів: %1</translation>
     </message>
@@ -6469,7 +6434,7 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>DirectML (D3D11VA)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1191"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1192"/>
         <source>DirectML closure: %1</source>
         <translation>Середовище DirectML: %1</translation>
     </message>
@@ -6479,7 +6444,7 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Завантаження %1: %2 із %3</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1252"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1253"/>
         <source>Downloading the RIFE 3.7.0 graph archive...</source>
         <translation>Завантаження архіву графів RIFE 3.7.0...</translation>
     </message>
@@ -6490,7 +6455,7 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Ядра збирача рушіїв, підібрані для цього покоління GPU.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1242"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1243"/>
         <source>Every selected pack is installed and verified.</source>
         <translation>Усі вибрані пакети встановлено та перевірено.</translation>
     </message>
@@ -6506,17 +6471,17 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>GPU: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1250"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1251"/>
         <source>Installing AnimeJaNai runtime and selected backend dependencies...</source>
         <translation>Встановлення середовища AnimeJaNai та залежностей вибраного бекенду...</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1254"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1255"/>
         <source>Downloading %1 upscaling models...</source>
         <translation>Завантаження моделей масштабування (%1)...</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1068"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1069"/>
         <source>%1 component items active</source>
         <translation>Активних компонентів: %1</translation>
     </message>
@@ -6531,62 +6496,62 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Архівний пакет RIFE %1 (усі 47 графів)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="956"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="957"/>
         <source>Nothing selected</source>
         <translation>Нічого не вибрано</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1063"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1064"/>
         <source>Downloading %1 items: %2 of %3</source>
         <translation>Завантаження (%1): %2 з %3</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1074"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1075"/>
         <source>Installing selected components...</source>
         <translation>Встановлення вибраних компонентів...</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1096"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1097"/>
         <source>An upscaler download needs the backend client and a runner.</source>
         <translation>Для завантаження моделі збільшення потрібні клієнт бекенду та пул потоків.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1145"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1146"/>
         <source>Upscale model download cancelled.</source>
         <translation>Завантаження моделі збільшення скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1199"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1200"/>
         <source>TensorRT for RTX closure: %1</source>
         <translation>Середовище TensorRT for RTX: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1211"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1212"/>
         <source>1 RIFE interpolation model failed verification.</source>
         <translation>1 модель інтерполяції RIFE не пройшла перевірку.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1212"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1213"/>
         <source>%1 RIFE interpolation models failed verification.</source>
         <translation>Моделей інтерполяції RIFE не пройшли перевірку: %1.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1216"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1217"/>
         <source>1 spatial model failed verification.</source>
         <translation>1 просторова модель не пройшла перевірку.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1217"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1218"/>
         <source>%1 spatial models failed verification.</source>
         <translation>Просторових моделей не пройшли перевірку: %1.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1232"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1233"/>
         <source>Installing the selected AnimeJaNai %1 closure needs a runner.</source>
         <translation>Для встановлення середовища AnimeJaNai %1 потрібен виконавець фонових задач.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1228"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1229"/>
         <source>No selected missing packs need installation.</source>
         <translation>Усі вибрані пакети вже встановлено та не потребують оновлення.</translation>
     </message>
@@ -6609,7 +6574,6 @@ If a portable folder was moved, disable startup from the old location before mov
     </message>
     <message>
         <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="322"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3370"/>
         <source>Review installation</source>
         <translation>Перевірка встановлення</translation>
     </message>
@@ -6629,7 +6593,7 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>TensorRT / CUDA 13</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1183"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1184"/>
         <source>TensorRT / CUDA 13 closure: %1</source>
         <translation>Середовище TensorRT / CUDA 13: %1</translation>
     </message>
@@ -6646,22 +6610,22 @@ If a portable folder was moved, disable startup from the old location before mov
         <translation>Середовище TensorRT</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="812"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="813"/>
         <source>The RIFE archive could not be verified.</source>
         <translation>Не вдалося перевірити архів RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="527"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="528"/>
         <source>The RIFE archive download needs a runner.</source>
         <translation>Для завантаження архіву RIFE потрібен виконавець фонових задач.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1239"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1240"/>
         <source>The compatible TensorRT component pack is missing, but no component provisioner is available.</source>
         <translation>Сумісний пакет компонентів TensorRT відсутній, але сервіс завантаження компонентів недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1224"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1225"/>
         <source>The components could not be verified: %1</source>
         <translation>Не вдалося перевірити компоненти: %1</translation>
     </message>
@@ -6681,12 +6645,12 @@ Continue?</source>
 Продовжити?</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="784"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="785"/>
         <source>The requested backend installation could not be verified.</source>
         <translation>Не вдалося перевірити встановлення запитаного бекенду.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="819"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="820"/>
         <source>The requested upscaling model is not installed: %1</source>
         <translation>Запитану модель масштабування не встановлено: %1</translation>
     </message>
@@ -6696,29 +6660,28 @@ Continue?</source>
         <translation>Невідомо</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1235"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1236"/>
         <source>Verification was cancelled.</source>
         <translation>Перевірку було скасовано.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/ComponentStoreTab.cpp" line="956"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3552"/>
         <source>Verify</source>
         <translation>Перевірити</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1072"/>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1256"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1073"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1257"/>
         <source>Verifying installed components...</source>
         <translation>Перевірка встановлених компонентів...</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1173"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1174"/>
         <source>Verifying the installed components needs a runner.</source>
         <translation>Для перевірки встановлених компонентів потрібен виконавець фонових задач.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1258"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1259"/>
         <source>Verifying the installed components...</source>
         <translation>Перевірка встановлених компонентів...</translation>
     </message>
@@ -6732,9 +6695,9 @@ Continue?</source>
         <translation>встановлено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1187"/>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1195"/>
-        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1203"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1188"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1196"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1204"/>
         <source>one or more required dependencies are missing or corrupt</source>
         <translation>одна або кілька необхідних залежностей відсутні чи пошкоджені</translation>
     </message>
@@ -6744,23 +6707,6 @@ Continue?</source>
         <location filename="../src/app/dialogs/ComponentStoreTab.cpp" line="1689"/>
         <source>optional</source>
         <translation>необов’язково</translation>
-    </message>
-    <message>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="2852"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3385"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3583"/>
-        <source>Apply changes</source>
-        <translation>Застосувати зміни</translation>
-    </message>
-    <message>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3312"/>
-        <source>not installed (0/%1)</source>
-        <translation>не встановлено (0/%1)</translation>
-    </message>
-    <message>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="3471"/>
-        <source>%1/%2 installed; %3/%2 verified</source>
-        <translation>Встановлено %1/%2; перевірено %3/%2</translation>
     </message>
 </context>
 <context>
@@ -6793,280 +6739,280 @@ Continue?</source>
 <context>
     <name>mikai::app::MainWindow</name>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="239"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="323"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1120"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="240"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="324"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1153"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="234"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="322"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="235"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="323"/>
         <source>Components</source>
         <translation>Компоненти</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="887"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1296"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="920"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1338"/>
         <source>Download</source>
         <translation>Завантажити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="880"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="913"/>
         <source>GPU components missing</source>
         <translation>Відсутні компоненти GPU</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="328"/>
         <location filename="../src/app/pages/MainWindow.cpp" line="329"/>
         <location filename="../src/app/pages/MainWindow.cpp" line="330"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="331"/>
         <source>Check for updates</source>
         <translation>Перевірити оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="340"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="341"/>
         <source>The engine is ready.</source>
         <translation>Рушій готовий.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="341"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="342"/>
         <source>The build stopped; the Processing tab names the reason.</source>
         <translation>Збирання зупинено; причину вказано на вкладці «Обробка».</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="373"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="374"/>
         <source>Waiting for TensorRT runtime relocation to finish before closing…</source>
         <translation>Очікування завершення перенесення середовища TensorRT перед закриттям…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="397"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="398"/>
         <source>Finishing active playback shutdown — try closing again in a moment.</source>
         <translation>Завершення активного відтворення — спробуйте закрити ще раз за мить.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="432"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="433"/>
         <source>Videos (*.mkv *.mp4 *.webm *.avi *.mov *.m4v *.ts *.m2ts *.mpeg *.mpg *.flv *.wmv *.ogv *.vob *.3gp *.m3u8 *.m3u);;All files (*)</source>
         <translation>Відео (*.mkv *.mp4 *.webm *.avi *.mov *.m4v *.ts *.m2ts *.mpeg *.mpg *.flv *.wmv *.ogv *.vob *.3gp *.m3u8 *.m3u);;Усі файли (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="510"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="522"/>
         <source>Enter a valid http:// or https:// stream URL.</source>
         <translation>Введіть коректний URL потоку http:// або https://.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="568"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="591"/>
         <source>Cannot open video</source>
         <translation>Не вдалося відкрити відео</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="579"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="602"/>
         <source>Choose a video file or enter a stream URL.</source>
         <translation>Виберіть відеофайл або введіть URL-адресу потоку.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="589"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="620"/>
         <source>The selected path is not a video file.</source>
         <translation>Вибраний шлях не вказує на відеофайл.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="610"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="621"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="641"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="652"/>
         <source>The video file does not exist or cannot be read.</source>
         <translation>Відеофайл не існує або його неможливо прочитати.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="616"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="647"/>
         <source>The video path or URL is not valid.</source>
         <translation>Шлях до відео або URL-адреса недійсні.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="627"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="658"/>
         <source>Only local files and HTTP or HTTPS stream URLs are supported.</source>
         <translation>Підтримуються лише локальні файли та URL-адреси потоків HTTP або HTTPS.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1012"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1045"/>
         <source>Could not reach GitHub. Check your internet connection and try again.</source>
         <translation>Не вдалося підключитися до GitHub. Перевірте інтернет-з’єднання та спробуйте ще раз.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1015"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1048"/>
         <source>The update check timed out while contacting GitHub. Please try again.</source>
         <translation>Час очікування перевірки оновлень на GitHub вийшов. Спробуйте ще раз.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1018"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1051"/>
         <source>GitHub API rate limit reached. Please wait a few minutes and try again.</source>
         <translation>Досягнуто ліміт запитів GitHub API. Зачекайте кілька хвилин і спробуйте ще раз.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1021"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1054"/>
         <source>No release is currently published for the selected update channel.</source>
         <translation>Для вибраного каналу оновлень наразі немає опублікованих релізів.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1024"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1057"/>
         <source>Received an unexpected release response from GitHub.</source>
         <translation>Отримано неочікувану відповідь про реліз від GitHub.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1028"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1061"/>
         <source>GitHub returned an error while checking for updates.</source>
         <translation>GitHub повернув помилку під час перевірки оновлень.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1029"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1062"/>
         <source>GitHub returned %1 while checking for updates.</source>
         <translation>GitHub повернув %1 під час перевірки оновлень.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1065"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1115"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1098"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1148"/>
         <source>Update available</source>
         <translation>Доступне оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1066"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1099"/>
         <source>A newer version is available: %1 (current: %2).</source>
         <translation>Доступна новіша версія: %1 (поточна: %2).</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1069"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1102"/>
         <source>Don&apos;t remind me about version %1</source>
         <translation>Не нагадувати про версію %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1077"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1110"/>
         <source>Open release</source>
         <translation>Відкрити сторінку випуску</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1072"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1105"/>
         <source>Download &amp; install</source>
         <translation>Завантажити й встановити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1116"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1149"/>
         <source>This installation is managed externally. Please update via your package manager or GitHub Releases.</source>
         <translation>Цим встановленням керує система. Оновіть програму через менеджер пакетів або GitHub Releases.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1120"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1153"/>
         <source>Downloading and verifying update %1…</source>
         <translation>Завантаження та перевірка оновлення %1…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1121"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1154"/>
         <source>Updating Mikai Ja Nai</source>
         <translation>Оновлення Mikai Ja Nai</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1176"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1197"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1207"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1218"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1239"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1249"/>
         <source>Update failed</source>
         <translation>Помилка оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1188"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1230"/>
         <source>Update ready to install</source>
         <translation>Оновлення готове до встановлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1189"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1231"/>
         <source>Version %1 has been downloaded and verified (SHA-256). Restart now to apply the update?</source>
         <translation>Версію %1 завантажено та перевірено (SHA-256). Перезапустити зараз для встановлення оновлення?</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1093"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1126"/>
         <source>You&apos;re up to date</source>
         <translation>У вас найновіша версія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1094"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1127"/>
         <source>You are using the latest available version (%1).</source>
         <translation>Ви користуєтеся найновішою доступною версією (%1).</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1097"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1130"/>
         <source>Update check failed</source>
         <translation>Не вдалося перевірити оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1099"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1132"/>
         <source>Could not check for updates. Please try again later.</source>
         <translation>Не вдалося перевірити оновлення. Спробуйте пізніше.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1102"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1135"/>
         <source>Dismiss</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1280"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1284"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1322"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1326"/>
         <source>Optional AI upscaling</source>
         <translation>ШІ-масштабування (за бажанням)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1416"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1458"/>
         <source>%1 (%2%)</source>
         <translation>%1 (%2%)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1549"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1595"/>
         <source>No playback core has an active source to prepare from.</source>
         <translation>Жодне ядро відтворення не має активного джерела для підготовки.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1579"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1632"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1625"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1678"/>
         <source>No playback core owns the current source any more.</source>
         <translation>Поточне джерело більше не належить жодному ядру відтворення.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1299"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1341"/>
         <source>Not now</source>
         <translation>Не зараз</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="450"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="451"/>
         <source>Open video by URL</source>
         <translation>Відкрити відео за URL</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="482"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="483"/>
         <source>Clear history</source>
         <translation>Очистити історію</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="431"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="432"/>
         <source>Open video file</source>
         <translation>Відкрити відеофайл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="894"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="927"/>
         <source>Skip and never ask</source>
         <translation>Пропустити й більше не питати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="892"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="925"/>
         <source>Skip for now</source>
         <translation>Пропустити зараз</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="159"/>
-        <location filename="../src/app/pages/MainWindow.cpp" line="319"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="160"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="320"/>
         <source>Mikai Ja Nai</source>
         <translation>Mikai Ja Nai</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="336"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="337"/>
         <source>Preparing enhancement</source>
         <translation>Підготовка покращення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="881"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="914"/>
         <source>The TensorRT packs this GPU needs are not installed:
 %1
 
@@ -7077,27 +7023,27 @@ Without them, preparing a TensorRT engine fails.</source>
 Без них підготовка рушія TensorRT неможлива.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1669"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1715"/>
         <source>The core returned the same observation twice for an interpolation stage&apos;s second frame.</source>
         <translation>Ядро двічі повернуло однаковий кадр для другого кадру етапу інтерполяції.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1604"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1650"/>
         <source>The playback core did not report its source and device in time.</source>
         <translation>Ядро відтворення не повідомило параметри джерела та пристрою вчасно.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1662"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1708"/>
         <source>The source changed between an interpolation stage&apos;s two frames, so they are not a pair.</source>
         <translation>Джерело змінилося між двома кадрами етапу інтерполяції, тому вони не утворюють пару.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="633"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="664"/>
         <source>Video</source>
         <translation>Відео</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="457"/>
+        <location filename="../src/app/pages/MainWindow.cpp" line="458"/>
         <source>Video or stream URL:</source>
         <translation>URL відео або потоку:</translation>
     </message>
@@ -7336,7 +7282,7 @@ Without them, preparing a TensorRT engine fails.</source>
         <translation>Шлях захоплення сирих кадрів не підключено, тому декодований кадр неможливо запросити.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1247"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1253"/>
         <source>No scratch directory could be created for the reference lineage.</source>
         <translation>Не вдалося створити тимчасову папку для еталонних даних.</translation>
     </message>
@@ -7608,7 +7554,7 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="855"/>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1520"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1526"/>
         <source>The preparation was cancelled while probing; nothing was built.</source>
         <translation>Підготовку скасовано під час перевірки джерела; нічого не зібрано.</translation>
     </message>
@@ -7634,7 +7580,7 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="472"/>
-        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1495"/>
+        <location filename="../src/app/dialogs/NativeAssetsPanelWorkflow.cpp" line="1501"/>
         <source>This build was made without the ONNX Runtime inspector.</source>
         <translation>Цю збірку створено без інспектора ONNX Runtime.</translation>
     </message>
@@ -7642,67 +7588,67 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
 <context>
     <name>mikai::app::NativeRifeControls</name>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="558"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="562"/>
         <source> · %1/%2</source>
         <translation> · %1/%2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="556"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="560"/>
         <source> · Ensemble</source>
         <translation> · Ансамбль</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="560"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="564"/>
         <source> · after spatial</source>
         <translation> · після просторової</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="559"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="563"/>
         <source> · before spatial</source>
         <translation> · перед просторовою</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="563"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="567"/>
         <source> · combined</source>
         <translation> · комбіновано</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="561"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="565"/>
         <source> · threshold %1</source>
         <translation> · поріг %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="513"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="517"/>
         <source>(blank)</source>
         <translation>(порожньо)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="178"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="354"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="358"/>
         <source>Above this normalized scene difference a frame pair is treated as a cut.</source>
         <translation>Вище цієї нормалізованої різниці між кадрами пара вважається зміною сцени.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="187"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="362"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="366"/>
         <source>After spatial (upscale, then interpolate)</source>
         <translation>Після просторової (масштабування, потім інтерполяція)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="131"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="338"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="342"/>
         <source>Applies ensembling on top of the chosen variant; it is not a third variant.</source>
         <translation>Застосовує ансамблювання поверх обраного варіанта; це не окремий третій варіант.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="185"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="359"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="363"/>
         <source>Before spatial (interpolate, then upscale)</source>
         <translation>Перед просторовою (інтерполяція, потім масштабування)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="198"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="373"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="377"/>
         <source>Combine with a stored spatial recipe</source>
         <translation>Поєднати зі збереженим просторовим рецептом</translation>
     </message>
@@ -7713,13 +7659,13 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="134"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="340"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="344"/>
         <source>Ensemble the variant</source>
         <translation>Ансамблювати варіант</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="132"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="339"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="343"/>
         <source>Ensemble variant</source>
         <translation>Ансамблевий варіант</translation>
     </message>
@@ -7730,24 +7676,24 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="154"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="344"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="348"/>
         <source>Frame factor denominator</source>
         <translation>Знаменник множника кадрів</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="148"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="343"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="347"/>
         <source>Frame factor numerator</source>
         <translation>Чисельник множника кадрів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="384"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="476"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="388"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="480"/>
         <source>No stored spatial recipe exists to combine with.</source>
         <translation>Немає збереженого просторового рецепта для поєднання.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="533"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="537"/>
         <source>No stored spatial recipe is selected to combine with.</source>
         <translation>Не вибрано збережений просторовий рецепт для поєднання.</translation>
     </message>
@@ -7758,42 +7704,42 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="91"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="314"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="316"/>
         <source>RIFE interpolation</source>
         <translation>Інтерполяція RIFE</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="197"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="371"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="375"/>
         <source>RIFE only</source>
         <translation>Лише RIFE</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="195"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="375"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="379"/>
         <source>RIFE request shape</source>
         <translation>Форма запиту RIFE</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="267"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="389"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="393"/>
         <source>RIFE request status</source>
         <translation>Стан запиту RIFE</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="554"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="558"/>
         <source>RIFE v%1 · %2</source>
         <translation>RIFE v%1 · %2</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="120"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="335"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="338"/>
         <source>RIFE variant</source>
         <translation>Варіант RIFE</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="107"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="330"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="332"/>
         <source>RIFE version</source>
         <translation>Версія RIFE</translation>
     </message>
@@ -7804,7 +7750,7 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="167"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="345"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="349"/>
         <source>Scene detection threshold</source>
         <translation>Поріг виявлення зміни сцени</translation>
     </message>
@@ -7820,56 +7766,56 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="211"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="381"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="385"/>
         <source>Spatial recipe to combine with</source>
         <translation>Просторовий рецепт для поєднання</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="257"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="387"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="391"/>
         <source>Store request</source>
         <translation>Зберегти запит</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="259"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="388"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="392"/>
         <source>Store the RIFE request</source>
         <translation>Зберегти запит RIFE</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="616"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="620"/>
         <source>Stored the request as %1. It is selected in the recipe list; Save persists it, and the picture keeps using the original pipeline until a prepared native pipeline exists.</source>
         <translation>Запит збережено як %1 і вибрано у списку рецептів; натисніть «Зберегти», щоб зафіксувати вибір.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="183"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="364"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="368"/>
         <source>Temporal order</source>
         <translation>Порядок часової обробки</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="442"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="446"/>
         <source>The heavy request is stored as selected, but the current pinned runtime cannot address this model name.</source>
         <translation>Важкий (Heavy) запит збережено, але поточне середовище виконання не підтримує цю модель.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="452"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="456"/>
         <source>The pinned original %1 is present in the owned store and usable, so the request can be stored. It runs only once a prepared native pipeline is activated.</source>
         <translation>Закріплений граф %1 наявний у сховищі й готовий до збереження запиту. Він запрацює після активації підготовленого нативного конвеєра.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="512"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="516"/>
         <source>The scene threshold %1 must be a finite number between 0 and 1.</source>
         <translation>Поріг сцени %1 має бути скінченним числом від 0 до 1.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="543"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="547"/>
         <source>The stored recipe %1 is not a spatial-only recipe, so it cannot be combined with.</source>
         <translation>Збережений рецепт %1 не є суто просторовим, тому його неможливо поєднати.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="385"/>
-        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="477"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="389"/>
+        <location filename="../src/app/dialogs/NativeRifeControls.cpp" line="481"/>
         <source>The stored spatial recipe the interpolation is combined with.</source>
         <translation>Збережений просторовий рецепт, з яким поєднується інтерполяція.</translation>
     </message>
@@ -7963,32 +7909,33 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
 <context>
     <name>mikai::app::RateLimitLabel</name>
     <message>
-        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="190"/>
+        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="191"/>
         <source>; %1 queued</source>
         <translation>; у черзі: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="184"/>
+        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="185"/>
         <source>; %1 remaining</source>
         <translation>; залишилось: %1</translation>
     </message>
     <message>
         <location filename="../src/app/widgets/RateLimitLabel.cpp" line="26"/>
+        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="100"/>
         <source>Open the API access settings</source>
         <translation>Відкрити налаштування доступу до API</translation>
     </message>
     <message>
-        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="187"/>
+        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="188"/>
         <source>; resets in %1 s</source>
         <translation>; скидання через %1 с</translation>
     </message>
     <message>
-        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="180"/>
+        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="181"/>
         <source>Last API response: %1 of %2 requests used in the current window</source>
         <translation>Останній запит API: використано %1 із %2 запитів у поточному вікні</translation>
     </message>
     <message>
-        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="174"/>
+        <location filename="../src/app/widgets/RateLimitLabel.cpp" line="175"/>
         <source>No response with rate limit headers yet</source>
         <translation>Ще немає відповіді із заголовками ліміту запитів</translation>
     </message>
@@ -7996,129 +7943,127 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
 <context>
     <name>mikai::app::SearchPage</name>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="2550"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="2582"/>
         <source>Untitled</source>
         <translation>Без назви</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="648"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="693"/>
         <source>Sort by</source>
         <translation>Сортувати за</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="339"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="342"/>
         <source>All (%1)</source>
         <translation>Усі (%1)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1345"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1373"/>
         <source>Click a card to open a title · search by title is available above</source>
         <translation>Натисніть на картку, щоб відкрити тайтл · пошук за назвою доступний вище</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1295"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1491"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1323"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1519"/>
         <source>Collection not loaded yet</source>
         <translation>Колекцію ще не завантажено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="623"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="644"/>
         <source>Copy title</source>
         <translation>Копіювати назву</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="624"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="645"/>
         <source>Copy the anime title</source>
         <translation>Скопіювати назву аніме</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="634"/>
-        <location filename="../src/probes/media/ExternalMediaProbe.cpp" line="804"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="660"/>
         <source>Copy ID</source>
         <translation>Копіювати ID</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="629"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="509"/>
-        <location filename="../src/probes/media/ExternalMediaProbe.cpp" line="792"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="508"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="650"/>
         <source>Copy link</source>
         <translation>Копіювати посилання</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="630"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="651"/>
         <source>Copy the page address on mikai.me</source>
         <translation>Копіювати адресу сторінки на mikai.me</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="635"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="661"/>
         <source>Copy the title identifier</source>
         <translation>Копіювати ідентифікатор тайтлу</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="790"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="800"/>
         <source>Currently airing</source>
         <translation>Зараз виходять</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="379"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="998"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="384"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1008"/>
         <source>Currently airing · sorted by newest episode</source>
         <translation>Зараз виходять · за найновішими серіями</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1396"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1424"/>
         <source>Episode %1</source>
         <translation>Серія %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1381"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1409"/>
         <source>Failed to copy ID</source>
         <translation>Не вдалося скопіювати ID</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1379"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1407"/>
         <source>Failed to copy link</source>
         <translation>Не вдалося скопіювати посилання</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="816"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="826"/>
         <source>Failed to load</source>
         <translation>Не вдалося завантажити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="815"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="825"/>
         <source>Failed to load schedule</source>
         <translation>Не вдалося завантажити розклад</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="814"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="824"/>
         <source>Failed to load updates</source>
         <translation>Не вдалося завантажити оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1383"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1411"/>
         <source>Failed to open in browser</source>
         <translation>Не вдалося відкрити у браузері</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1358"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1386"/>
         <source>Found: %1</source>
         <translation>Знайдено: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="824"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="834"/>
         <source>Fri</source>
         <translation>Пт</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="173"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1203"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1231"/>
         <source>Keyboard shortcuts</source>
         <translation>Гарячі клавіші</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="172"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1202"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1230"/>
         <source>Keyboard shortcuts (?)</source>
         <translation>Гарячі клавіші (?)</translation>
     </message>
@@ -8126,10 +8071,10 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="90"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="91"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="92"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1161"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1167"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1222"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1223"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1189"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1195"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1250"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1251"/>
         <source>Filters</source>
         <translation>Фільтри</translation>
     </message>
@@ -8137,82 +8082,82 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="103"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="104"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="105"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1226"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1227"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1228"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1254"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1255"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1256"/>
         <source>Teams…</source>
         <translation>Команди…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="796"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="806"/>
         <source>Latest updates</source>
         <translation>Останні оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1007"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="428"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1017"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="427"/>
         <source>Anime from %1</source>
         <translation>Аніме від %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1236"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="450"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="646"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1264"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="449"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="666"/>
         <source>All catalogue</source>
         <translation>Увесь каталог</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1298"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1348"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1326"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1376"/>
         <source>Loading collection…</source>
         <translation>Завантаження колекції…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1318"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1346"/>
         <source>Loading new episodes…</source>
         <translation>Завантаження нових серій…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1317"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1345"/>
         <source>Loading schedule…</source>
         <translation>Завантаження розкладу…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="674"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1924"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="217"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="220"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="682"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1940"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="216"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="219"/>
         <source>Loading…</source>
         <translation>Завантаження…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="820"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="830"/>
         <source>Mon</source>
         <translation>Пн</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1395"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1423"/>
         <source>New episode</source>
         <translation>Нова серія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1262"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1532"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1289"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1560"/>
         <source>Next page (or Alt + mouse wheel)</source>
         <translation>Наступна сторінка (або Alt + колесо миші)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="803"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="813"/>
         <source>No airings in the schedule yet.</source>
         <translation>У розкладі ще немає запланованих релізів.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1301"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1329"/>
         <source>No titles in this collection yet.</source>
         <translation>У цій колекції ще немає тайтлів.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="802"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="812"/>
         <source>No updates yet.</source>
         <translation>Оновлень ще немає.</translation>
     </message>
@@ -8236,7 +8181,7 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="46"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1184"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1212"/>
         <source>Mikai Ja Nai</source>
         <translation>Mikai Ja Nai</translation>
     </message>
@@ -8244,15 +8189,15 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="72"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="73"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="74"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1189"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1190"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1191"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1217"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1218"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1219"/>
         <source>Home</source>
         <translation>На головну</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="171"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1201"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1229"/>
         <source>Shortcuts</source>
         <translation>Гарячі клавіші</translation>
     </message>
@@ -8260,9 +8205,9 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="191"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="192"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="193"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1206"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1207"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1208"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1234"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1235"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1236"/>
         <source>Settings</source>
         <translation>Налаштування</translation>
     </message>
@@ -8270,169 +8215,172 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="204"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="205"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="206"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1211"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1212"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1213"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1239"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1240"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1241"/>
         <source>Check for updates</source>
         <translation>Перевірити оновлення</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="238"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1177"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1205"/>
         <source>Search by title…</source>
         <translation>Пошук за назвою…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1355"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1383"/>
         <source>Nothing found</source>
         <translation>Нічого не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="27"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="52"/>
         <source>Catalogue dictionaries loaded</source>
         <translation>Словники каталогу завантажено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="44"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="72"/>
         <source>Catalogue filters</source>
         <translation>Фільтри каталогу</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="61"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="92"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="1005"/>
         <source>Catalogue dictionaries failed: %1</source>
         <translation>Не вдалося завантажити словники каталогу: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="64"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="95"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="1003"/>
         <source>Retry dictionaries</source>
         <translation>Повторити завантаження словників</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="201"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="232"/>
         <source>Match all</source>
         <translation>Усі вибрані</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="202"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="233"/>
         <source>Match any</source>
         <translation>Будь-який із вибраних</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="537"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="203"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="93"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="543"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="234"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="92"/>
         <source>Name</source>
         <translation>Назва</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="204"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="235"/>
         <source>Year</source>
         <translation>Рік</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="541"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="205"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="547"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="236"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="91"/>
         <source>Recently updated</source>
         <translation>Нещодавно оновлені</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="540"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="206"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="546"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="237"/>
         <source>Views</source>
         <translation>Перегляди</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="207"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="238"/>
         <source>MAL rating</source>
         <translation>Оцінка MAL</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="208"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="239"/>
         <source>Ascending</source>
         <translation>За зростанням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="209"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="240"/>
         <source>Descending</source>
         <translation>За спаданням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="446"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="447"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="484"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="485"/>
         <source>Genres</source>
         <translation>Жанри</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="452"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="491"/>
         <source>Genre matching</source>
         <translation>Збіг жанрів</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="454"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="455"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="493"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="494"/>
         <source>Tags</source>
         <translation>Теги</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="460"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="500"/>
         <source>Tag matching</source>
         <translation>Збіг тегів</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="467"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="472"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="504"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="507"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="512"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="544"/>
         <source>Any</source>
         <translation>Будь-який</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="480"/>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="589"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="520"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="630"/>
         <source>Release</source>
         <translation>Випуск</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="521"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="561"/>
         <source>Year from</source>
         <translation>Рік від</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="522"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="562"/>
         <source>Year to</source>
         <translation>Рік до</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="525"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="565"/>
         <source>Years (comma separated)</source>
         <translation>Роки (через кому)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="583"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="623"/>
         <source>Formats</source>
         <translation>Формати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="584"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="624"/>
         <source>Statuses</source>
         <translation>Стани</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="585"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="625"/>
         <source>Seasons</source>
         <translation>Сезони</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="588"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="628"/>
         <source>Studios</source>
         <translation>Студії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="647"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="692"/>
         <source>Sorting</source>
         <translation>Сортування</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="649"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="694"/>
         <source>Order</source>
         <translation>Порядок</translation>
     </message>
@@ -8448,337 +8396,357 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/pages/SearchPageTeams.cpp" line="62"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="160"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="194"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="159"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="193"/>
         <source>Filter catalogue</source>
         <translation>Фільтрувати каталог</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="652"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="672"/>
         <source>Loading team…</source>
         <translation>Завантаження команди…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="681"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="701"/>
         <source>Birthday: %1</source>
         <translation>День народження: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="683"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="703"/>
         <source>%1 anime · %2 total views · %3 views this month</source>
         <translation>%1 аніме · усього переглядів: %2 · переглядів цього місяця: %3</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPageTeams.cpp" line="72"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="689"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="709"/>
         <source>Voice</source>
         <translation>Озвучення</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="245"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1181"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1209"/>
         <source>Press Ctrl+K or / to focus search</source>
         <translation>Натисніть Ctrl+K або /, щоб перейти до пошуку</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="246"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1182"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1210"/>
         <source>Press Ctrl+K to focus search</source>
         <translation>Натисніть Ctrl+K, щоб перейти до пошуку</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="423"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="322"/>
+        <source>Search cancelled</source>
+        <translation>Пошук скасовано</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/SearchPage.cpp" line="323"/>
+        <source>Retry the search or enter another title.</source>
+        <translation>Повторіть пошук або введіть іншу назву.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/SearchPage.cpp" line="428"/>
         <source>Top Rated</source>
         <translation>Найвищий рейтинг</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="427"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="432"/>
         <source>This Season</source>
         <translation>Цього сезону</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="432"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="437"/>
         <source>Movies</source>
         <translation>Фільми</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="437"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="442"/>
         <source>Completed</source>
         <translation>Завершені</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="451"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="457"/>
         <source>✦ Surprise me</source>
         <translation>✦ Випадкове аніме</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="454"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="460"/>
         <source>Open a random anime matching active filters</source>
         <translation>Відкрити випадкове аніме за активними фільтрами</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="460"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="466"/>
         <source>More filters…</source>
         <translation>Більше фільтрів…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="535"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="536"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="541"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="542"/>
         <source>Sort results</source>
         <translation>Сортувати результати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="538"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="544"/>
         <source>Rating</source>
         <translation>Рейтинг</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="539"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="545"/>
         <source>Release year</source>
         <translation>Рік виходу</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="578"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="586"/>
         <source>Grid</source>
         <translation>Сітка</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="579"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="580"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="587"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="588"/>
         <source>Card grid view</source>
         <translation>Подання сіткою карток</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="590"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="598"/>
         <source>List</source>
         <translation>Список</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="591"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="592"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="599"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="600"/>
         <source>Compact list view</source>
         <translation>Компактний список</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="700"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="668"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="709"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="688"/>
         <source>Retry</source>
         <translation>Повторити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="703"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="713"/>
         <source>Clear filters</source>
         <translation>Скинути фільтри</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="707"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="717"/>
         <source>Back to Home</source>
         <translation>На головну</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="808"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="818"/>
         <source>1 recent update</source>
         <translation>1 недавнє оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="808"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="818"/>
         <source>%1 recent updates</source>
         <translation>Недавніх оновлень: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="810"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="820"/>
         <source>1 upcoming airing</source>
         <translation>1 запланований вихід</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="810"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="820"/>
         <source>%1 upcoming airings</source>
         <translation>Запланованих виходів: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1004"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1305"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1014"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1333"/>
         <source>1 title</source>
         <translation>1 тайтл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1004"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1306"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1014"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1334"/>
         <source>%1 titles</source>
         <translation>Тайтлів: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1011"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1021"/>
         <source>Results for &quot;%1&quot;</source>
         <translation>Результати для «%1»</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1013"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1023"/>
         <source>Filtered catalogue</source>
         <translation>Відфільтрований каталог</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1076"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1092"/>
         <source>Remove genre filter: %1</source>
         <translation>Прибрати фільтр жанру: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1080"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1097"/>
         <source>Remove excluded genre: %1</source>
         <translation>Прибрати виключений жанр: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1084"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1102"/>
         <source>Remove tag filter: %1</source>
         <translation>Прибрати фільтр тегу: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1088"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1107"/>
         <source>Remove excluded tag: %1</source>
         <translation>Прибрати виключений тег: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1095"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1114"/>
         <source>Year: %1</source>
         <translation>Рік: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1095"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1114"/>
         <source>Remove year range filter</source>
         <translation>Прибрати фільтр діапазону років</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1101"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1120"/>
         <source>Remove year filter: %1</source>
         <translation>Прибрати фільтр року: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1105"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1124"/>
         <source>Remove format filter: %1</source>
         <translation>Прибрати фільтр формату: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1110"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1129"/>
         <source>Remove status filter</source>
         <translation>Прибрати фільтр статусу</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1114"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1133"/>
         <source>Remove season filter: %1</source>
         <translation>Прибрати фільтр сезону: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1118"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1137"/>
         <source>Studio: %1</source>
         <translation>Студія: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1118"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1137"/>
         <source>Remove studio filter: %1</source>
         <translation>Прибрати фільтр студії: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1122"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="166"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1141"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="165"/>
         <source>Team #%1</source>
         <translation>Команда #%1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1122"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1141"/>
         <source>Remove team filter #%1</source>
         <translation>Прибрати фільтр команди #%1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1128"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1146"/>
+        <source>License: %1</source>
+        <translation>Правовласник: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1146"/>
+        <source>Remove license holder filter: %1</source>
+        <translation>Прибрати фільтр за правовласником: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1156"/>
         <source>Clear all</source>
         <translation>Очистити все</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1144"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="321"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1172"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="320"/>
         <source>↑ Asc</source>
         <translation>↑ Зрост.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1144"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="96"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="321"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1172"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="95"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="320"/>
         <source>↓ Desc</source>
         <translation>↓ Спад.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1145"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1173"/>
         <source>Ascending order — click for descending</source>
         <translation>За зростанням — натисніть для сортування за спаданням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1146"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1174"/>
         <source>Descending order — click for ascending</source>
         <translation>За спаданням — натисніть для сортування за зростанням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1147"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1175"/>
         <source>Sort ascending</source>
         <translation>Сортувати за зростанням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1147"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1175"/>
         <source>Sort descending</source>
         <translation>Сортувати за спаданням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1161"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1189"/>
         <source>Filters (%1)</source>
         <translation>Фільтри (%1)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1165"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1193"/>
         <source>Filters — 1 active filter</source>
         <translation>Фільтри — 1 активний фільтр</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1166"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1194"/>
         <source>Filters — %1 active filters</source>
         <translation>Фільтри — активних фільтрів: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1235"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="442"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1263"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="441"/>
         <source>← Teams</source>
         <translation>← Команди</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1438"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1466"/>
         <source>1 episode</source>
         <translation>1 серія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1439"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1467"/>
         <source>%1 episodes</source>
         <translation>Серій: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="69"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="101"/>
         <source>Retrying…</source>
         <translation>Повторна спроба…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="70"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="102"/>
         <source>Reloading catalogue dictionaries in the background…</source>
         <translation>Оновлення довідників каталогу у фоні…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="182"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="213"/>
         <source>No matching options found.</source>
         <translation>Відповідних варіантів не знайдено.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="312"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="336"/>
         <source>Clear</source>
         <translation>Очистити</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="332"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="356"/>
         <source>%n selected</source>
         <translation>
             <numerusform>Вибрано %n</numerusform>
@@ -8787,127 +8755,127 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         </translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="357"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="382"/>
         <source>Click a chip to cycle: Off → + Include → − Exclude</source>
         <translation>Натисніть тег для перемикання: Вимкнено → + Включити → − Виключити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="404"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="435"/>
         <source>%1 — click to include, click again to exclude</source>
         <translation>%1 — натисніть, щоб включити; ще раз, щоб виключити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="449"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="488"/>
         <source>Search genres…</source>
         <translation>Пошук жанрів…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="457"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="497"/>
         <source>Search tags…</source>
         <translation>Пошук тегів…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="503"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="543"/>
         <source>Classic (&lt;2000)</source>
         <translation>Класика (&lt;2000)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="536"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="576"/>
         <source>&quot;Year from&quot; (%1) cannot exceed &quot;Year to&quot; (%2).</source>
         <translation>«Рік від» (%1) не може перевищувати «Рік до» (%2).</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="549"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="589"/>
         <source>Invalid year(s): %1 (expected 1950–%2).</source>
         <translation>Некоректний рік: %1 (очікується 1950–%2).</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="586"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="627"/>
         <source>Search studios…</source>
         <translation>Пошук студій…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="600"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="640"/>
         <source>Licenses</source>
         <translation>Ліцензії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="601"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="641"/>
         <source>Loading official license holders…</source>
         <translation>Завантаження офіційних правовласників…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="621"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="661"/>
         <source>No license holders reported by this server.</source>
         <translation>Цей сервер не повернув жодного правовласника.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="624"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="664"/>
         <source>Select an official license holder to browse licensed releases:</source>
         <translation>Виберіть офіційного правовласника для перегляду ліцензованих релізів:</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="643"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="688"/>
         <source>License holders are unavailable on this server.</source>
         <translation>Список правовласників недоступний на цьому сервері.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="656"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="701"/>
         <source>Text search uses relevance ranking; sort selection is retained and applies once the search box is cleared.</source>
         <translation>Текстовий пошук сортує за релевантністю; вибране сортування зберігається і застосовується після очищення поля пошуку.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="665"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="710"/>
         <source>Presets</source>
         <translation>Пресети</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="670"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="715"/>
         <source>Preset name (e.g. Completed 2020+ TV)…</source>
         <translation>Назва пресету (напр., Завершені 2020+ TV)…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="671"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="716"/>
         <source>Save preset</source>
         <translation>Зберегти пресет</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="685"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="730"/>
         <source>Load selected</source>
         <translation>Завантажити вибраний</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="687"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="732"/>
         <source>Delete</source>
         <translation>Видалити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="873"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="918"/>
         <source>Apply · 1 title</source>
         <translation>Застосувати · 1 тайтл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="874"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="919"/>
         <source>Apply · %1 titles</source>
         <translation>Застосувати · %1 тайтлів</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="875"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="920"/>
         <source>Apply · No matches</source>
         <translation>Застосувати · Немає збігів</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="880"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="925"/>
         <source>Apply</source>
         <translation>Застосувати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="897"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="942"/>
         <source>Clear draft</source>
         <translation>Скинути чернетку</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageFilters.cpp" line="899"/>
+        <location filename="../src/app/pages/SearchPageFilters.cpp" line="944"/>
         <source>Reset all controls in this dialog without closing</source>
         <translation>Скинути всі параметри у цьому вікні без закриття</translation>
     </message>
@@ -8947,8 +8915,8 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <translation>Натисніть Enter для перегляду аніме команди або Пробіл для перемикання фільтрації.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="77"/>
         <location filename="../src/app/pages/SearchPageTeams.cpp" line="65"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="77"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
@@ -8959,7 +8927,7 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/pages/SearchPageTeams.cpp" line="77"/>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="690"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="710"/>
         <source>Subtitles</source>
         <translation>Субтитри</translation>
     </message>
@@ -8984,122 +8952,112 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <translation>Найбільше аніме</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="91"/>
-        <source>Total views</source>
-        <translation>Усього переглядів</translation>
-    </message>
-    <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="92"/>
-        <source>Monthly views</source>
-        <translation>Переглядів за місяць</translation>
-    </message>
-    <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="99"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="98"/>
         <source>Toggle ascending / descending order</source>
         <translation>Перемкнути порядок за зростанням / спаданням</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="121"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="120"/>
         <source>No teams found</source>
         <translation>Команд не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="123"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="122"/>
         <source>Try a different name or clear Voice / Subtitles filters.</source>
         <translation>Спробуйте іншу назву або скиньте фільтри Озвучення / Субтитри.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="126"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="125"/>
         <source>Reset search &amp; filters</source>
         <translation>Скинути пошук і фільтри</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="160"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="159"/>
         <source>Filter catalogue (%1)</source>
         <translation>Фільтрувати каталог (%1)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="182"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="181"/>
         <source>Clear selected</source>
         <translation>Очистити вибране</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="500"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="499"/>
         <source>Combine with filters…</source>
         <translation>Поєднати з фільтрами…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="518"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="517"/>
         <source>Open on mikai.me</source>
         <translation>Відкрити на mikai.me</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="530"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="529"/>
         <source>UA Posters</source>
         <translation>Укр. постери</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="532"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="531"/>
         <source>Browse Ukrainian localized posters created by this team</source>
         <translation>Переглянути локалізовані українські постери цієї команди</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="537"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="536"/>
         <source>UA Posters — %1</source>
         <translation>Укр. постери — %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="543"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="542"/>
         <source>Loading localized Ukrainian posters…</source>
         <translation>Завантаження локалізованих українських постерів…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="547"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="546"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="567"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="601"/>
         <source>This team has no localized Ukrainian posters yet.</source>
         <translation>Ця команда ще не має локалізованих українських постерів.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="572"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="606"/>
         <source>1 localized Ukrainian poster</source>
         <translation>1 локалізований український постер</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="573"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="607"/>
         <source>%1 localized Ukrainian posters</source>
         <translation>Локалізованих українських постерів: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="581"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="592"/>
         <source>Poster #%1</source>
         <translation>Постер #%1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="593"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="613"/>
         <source>Localized posters are unavailable on this server.</source>
         <translation>Локалізовані постери недоступні на цьому сервері.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="611"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="631"/>
         <source>Filter this team&apos;s anime…</source>
         <translation>Фільтрувати аніме цієї команди…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="700"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="720"/>
         <source>Team profile: %1</source>
         <translation>Профіль команди: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="711"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="731"/>
         <source>Website</source>
         <translation>Вебсайт</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="713"/>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="733"/>
         <source>Donate</source>
         <translation>Підтримати</translation>
     </message>
@@ -9109,68 +9067,67 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <translation>Скасувати поточний пошук</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="132"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="135"/>
         <source>Recent: %1</source>
         <translation>Нещодавнє: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="136"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="139"/>
         <source>Clear recent searches</source>
         <translation>Очистити історію пошуку</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="177"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="180"/>
         <source>Search all results for &quot;%1&quot;</source>
         <translation>Шукати всі результати для «%1»</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="286"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="289"/>
         <source>No anime matched &quot;%1&quot;</source>
         <translation>За запитом «%1» нічого не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="287"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="290"/>
         <source>No titles match these filters</source>
         <translation>За цими фільтрами тайтлів не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="290"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="293"/>
         <source>Try broadening your active filters or clearing one or more criteria.</source>
         <translation>Спробуйте послабити активні фільтри або прибрати один чи кілька критеріїв.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="291"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="294"/>
         <source>Check the spelling or try searching by English, Ukrainian, or romaji title.</source>
         <translation>Перевірте правопис або спробуйте пошук англійською, українською чи ромаджі.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="481"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="485"/>
         <source>Could not load results</source>
         <translation>Не вдалося завантажити результати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="482"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="486"/>
         <source>The server did not respond. Please try again.</source>
         <translation>Сервер не відповів. Спробуйте ще раз.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="608"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="626"/>
         <source>Open</source>
         <translation>Відкрити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="612"/>
-        <location filename="../src/probes/media/ExternalMediaProbe.cpp" line="761"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="630"/>
         <source>Open in browser</source>
         <translation>Відкрити у браузері</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="613"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="631"/>
         <source>Open the page on mikai.me</source>
         <translation>Відкрити сторінку на mikai.me</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPageResults.cpp" line="609"/>
+        <location filename="../src/app/pages/SearchPageResults.cpp" line="627"/>
         <source>Open the title page</source>
         <translation>Відкрити сторінку тайтлу</translation>
     </message>
@@ -9178,151 +9135,163 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="147"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="148"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="149"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1194"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1195"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1196"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1222"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1223"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1224"/>
         <source>Open video</source>
         <translation>Відкрити відео</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="791"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="801"/>
         <source>Popular on Mikai</source>
         <translation>Популярне на Mikai</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1261"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1531"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1288"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1559"/>
         <source>Previous page (or Alt + mouse wheel)</source>
         <translation>Попередня сторінка (або Alt + колесо миші)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="789"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="799"/>
         <source>Recently opened</source>
         <translation>Нещодавно відкриті</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1015"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="2291"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1025"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="2323"/>
         <source>Recommendations</source>
         <translation>Рекомендації</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1275"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1929"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1302"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1945"/>
         <source>Refresh</source>
         <translation>Оновити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="797"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="807"/>
         <source>Release schedule</source>
         <translation>Розклад виходу серій</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="825"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="835"/>
         <source>Sat</source>
         <translation>Сб</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="251"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1216"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1244"/>
         <location filename="../src/app/pages/SearchPageResults.cpp" line="77"/>
         <location filename="../src/app/pages/SearchPageResults.cpp" line="78"/>
         <source>Search</source>
         <translation>Пошук</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1351"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1379"/>
         <source>Searching…</source>
         <translation>Пошук…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="826"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="836"/>
         <source>Sun</source>
         <translation>Нд</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="823"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="833"/>
         <source>Thu</source>
         <translation>Чт</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="821"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="831"/>
         <source>Tue</source>
         <translation>Вт</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="163"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1199"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1227"/>
         <source>Video URL…</source>
         <translation>URL відео…</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="160"/>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1198"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1226"/>
         <source>Video file…</source>
         <translation>Відеофайл…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="822"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="832"/>
         <source>Wed</source>
         <translation>Ср</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1407"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1435"/>
         <source>dub</source>
         <translation>озвучення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/SearchPage.cpp" line="1408"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="1436"/>
         <source>subs</source>
         <translation>субтитри</translation>
     </message>
 </context>
 <context>
     <name>mikai::app::SettingsDialog</name>
-                        <message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="390"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="969"/>
         <source>Strong</source>
         <translation>Сильне</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="389"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="968"/>
         <source>Medium</source>
         <translation>Середнє</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="388"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="967"/>
         <source>Light</source>
         <translation>Легке</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="387"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="966"/>
         <source>Off</source>
         <translation>Вимкнено</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="380"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="395"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="960"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="970"/>
         <source>Debanding</source>
         <translation>Усунення бандингу (Deband)</translation>
     </message>
-<message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="324"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="887"/>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="325"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="947"/>
         <source>HDR playback</source>
         <translation>Відтворення HDR</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="339"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="509"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="896"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="940"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="340"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="555"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="956"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1012"/>
         <source>Auto (recommended)</source>
         <translation>Авто (рекомендовано)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="340"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="897"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="341"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="957"/>
         <source>Stable - no per-frame adaptation</source>
         <translation>Стабільний — без адаптації по кадрах</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="346"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="899"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="347"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="959"/>
         <source>HDR tone mapping</source>
         <translation>Тонмапінг HDR</translation>
     </message>
@@ -9335,89 +9304,89 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="174"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="837"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="885"/>
         <source>Test API token</source>
         <translation>Перевірити токен API</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="61"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="290"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="291"/>
         <source>Filter presets…</source>
         <translation>Фільтр пресетів…</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="62"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="291"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="292"/>
         <source>Filter presets</source>
         <translation>Фільтр пресетів</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="67"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="294"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="295"/>
         <source>Clear all</source>
         <translation>Очистити все</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="69"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="295"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="296"/>
         <source>Clear all preset shortcuts</source>
         <translation>Очистити всі комбінації клавіш пресетів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="816"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="864"/>
         <source>
 Active: %1 · queued: %2</source>
         <translation>
 Активні: %1 · у черзі: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="818"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="866"/>
         <source> · requests will continue automatically when the limit resets</source>
         <translation> · запити продовжаться автоматично після скидання ліміту</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="813"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="861"/>
         <source> · resets in %1 s</source>
         <translation> · скидання через %1 с</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="192"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="849"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="905"/>
         <source>API usage</source>
         <translation>Використання API</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="40"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="284"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="285"/>
         <source>Anime4K preset shortcuts</source>
         <translation>Гарячі клавіші пресетів Anime4K</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="778"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="826"/>
         <source>Anonymous access (limit: %1/min)</source>
         <translation>Анонімний доступ (ліміт: %1/хв)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="292"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="861"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="917"/>
         <source>Applied immediately to the running windows, including the open player.</source>
         <translation>Застосовується миттєво до відкритих вікон, включно з активним плеєром.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="183"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="502"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="505"/>
         <source>Backend</source>
         <translation>Бекенд</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1070"/>
         <location filename="../src/app/dialogs/SettingsDialog.cpp" line="125"/>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="413"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="414"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1070"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="753"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="801"/>
         <source>Checking token…</source>
         <translation>Перевірка токена…</translation>
     </message>
@@ -9428,6 +9397,8 @@ Active: %1 · queued: %2</source>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="35"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="371"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="927"/>
         <source>Playback</source>
         <translation>Відтворення</translation>
     </message>
@@ -9439,7 +9410,7 @@ Active: %1 · queued: %2</source>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="41"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="332"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="777"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="784"/>
         <source>Appearance</source>
         <translation>Вигляд</translation>
     </message>
@@ -9472,188 +9443,194 @@ Active: %1 · queued: %2</source>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="208"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="751"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="755"/>
         <source>Dark theme</source>
         <translation>Темна тема</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="209"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="753"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="756"/>
         <source>Light theme</source>
         <translation>Світла тема</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="219"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="756"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="758"/>
         <source>Content titles language</source>
         <translation>Мова назв контенту</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="223"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="238"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="764"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="765"/>
         <source>Original</source>
         <translation>Оригінал</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="233"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="758"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="760"/>
         <source>Names language</source>
         <translation>Мова імен</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="235"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="761"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="762"/>
         <source>As the interface</source>
         <translation>Як інтерфейс</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="280"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="768"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="769"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="771"/>
         <source>Gradient overlay</source>
         <translation>Градієнтне накладання</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="281"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="770"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="774"/>
         <source>Overlay a gradient on the cover image</source>
         <translation>Накладати градієнт на обкладинку</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="289"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="772"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="776"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="778"/>
         <source>18+ content</source>
         <translation>Контент 18+</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="290"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="774"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="781"/>
         <source>Show explicit content without a warning</source>
         <translation>Показувати відвертий контент без попередження</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="334"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="779"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="786"/>
         <source>Adjust themes, colors and display</source>
         <translation>Налаштуйте теми, кольори та відображення</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="339"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="781"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="788"/>
         <source>Reset</source>
         <translation>Скинути</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="348"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="782"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="789"/>
         <source>Accent color</source>
         <translation>Акцентний колір</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="349"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="784"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="791"/>
         <source>Pick a preset or a custom accent color</source>
         <translation>Виберіть готовий або власний акцентний колір</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="363"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="797"/>
         <source>%1 accent</source>
         <translation>%1 — акцент</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="378"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="382"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="813"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="835"/>
         <source>Custom accent color</source>
         <translation>Власний акцентний колір</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="379"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="814"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="836"/>
         <source>Pick a custom accent color</source>
         <translation>Виберіть власний акцентний колір</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="398"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="786"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="799"/>
         <source>Corner radius</source>
         <translation>Радіус кутів</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="399"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="788"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="801"/>
         <source>Rounding of buttons, cards and fields</source>
         <translation>Округлення кнопок, карток і полів</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="413"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="808"/>
         <source>%1 px</source>
         <translation>%1 px</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="433"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="442"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="795"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="812"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="815"/>
         <source>Background gradient</source>
         <translation>Фоновий градієнт</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="435"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="798"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="818"/>
         <source>Accent glow at the top of the page</source>
         <translation>Акцентне світіння вгорі сторінки</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="481"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="800"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="820"/>
         <source>Intensity</source>
         <translation>Інтенсивність</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="482"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="801"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="821"/>
         <source>Height</source>
         <translation>Висота</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="499"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="802"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="822"/>
         <source>Gradient source</source>
         <translation>Джерело градієнта</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="501"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="806"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="824"/>
         <source>Auto (follow accent)</source>
         <translation>Автоматично (за акцентом)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="502"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="809"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="826"/>
         <source>Custom color</source>
         <translation>Власний колір</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="516"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="811"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="833"/>
         <source>Gradient color</source>
         <translation>Колір градієнта</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="528"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="831"/>
         <source>%1 gradient</source>
         <translation>%1 — градієнт</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="544"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="548"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="817"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="839"/>
         <source>Custom gradient color</source>
         <translation>Власний колір градієнта</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="545"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="818"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="840"/>
         <source>Pick a custom gradient color</source>
         <translation>Виберіть власний колір градієнта</translation>
     </message>
@@ -9666,39 +9643,39 @@ Active: %1 · queued: %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="796"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="844"/>
         <source>Connection error: %1</source>
         <translation>Помилка з’єднання: %1</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="252"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="852"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="908"/>
         <source>Disabled sections are not loaded and do not use API requests. Search and title pages are always available.</source>
         <translation>Вимкнені розділи не завантажуються й не витрачають запити API. Пошук і сторінки тайтлів доступні завжди.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="146"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="830"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="878"/>
         <source>&lt;a style=&quot;color: %1; text-decoration: none; font-weight: 500;&quot; href=&quot;https://mikai.me/user/developers&quot;&gt;Get a key from the developer dashboard on mikai.me ↗&lt;/a&gt;</source>
         <translation>&lt;a style=&quot;color: %1; text-decoration: none; font-weight: 500;&quot; href=&quot;https://mikai.me/user/developers&quot;&gt;Отримати ключ у кабінеті розробника на mikai.me ↗&lt;/a&gt;</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="222"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="237"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="763"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="764"/>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="301"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="867"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="923"/>
         <source>English</source>
         <translation>Англійська (English)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="789"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="837"/>
         <source>Error: %1</source>
         <translation>Помилка: %1</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="45"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="286"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="287"/>
         <source>Focus a field and press a key or combination with Ctrl, Alt, or Shift. The × button clears a binding. A combination can be assigned to only one preset; built-in player shortcuts are reserved.</source>
         <translation>Виберіть поле та натисніть клавішу або комбінацію з Ctrl, Alt чи Shift. Кнопка × очищає прив’язку. Комбінацію можна призначити лише одному пресету; вбудовані клавіші плеєра зарезервовані.</translation>
     </message>
@@ -9711,370 +9688,383 @@ Active: %1 · queued: %2</source>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="247"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="850"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="906"/>
         <source>Home page sections</source>
         <translation>Розділи головної сторінки</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="287"/>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="303"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="859"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="869"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="915"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="925"/>
         <source>Interface language</source>
         <translation>Мова інтерфейсу</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="329"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="889"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="330"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="949"/>
         <source>HDR tone mapping controls how HDR video is mapped to the display. It is separate from Native enhancement; saved changes reach a running player within a moment.</source>
         <translation>Тональне відображення HDR визначає, як HDR-відео відображається на екрані. Воно не залежить від нативного покращення; збережені зміни невдовзі застосовуються й у відкритому програвачі.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="341"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="898"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="342"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="958"/>
         <source>Vivid - Mobius curve</source>
         <translation>Насичений — крива Мебіуса</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="349"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="900"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="350"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="972"/>
         <source>Native enhancement for HDR</source>
         <translation>Нативне покращення HDR</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="356"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="902"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="357"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="974"/>
         <source>Native enhancement stages require 8-bit NV12 and are normally skipped for HDR sources. Enabling this allows that processing on HDR video; it does not convert the source to SDR, and may reduce HDR image quality.</source>
         <translation>Нативні етапи покращення потребують 8-бітного NV12 й зазвичай пропускаються для HDR. Цей параметр дозволяє таку обробку HDR-відео: він не перетворює джерело на SDR й може погіршити якість HDR-зображення.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="365"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="905"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="375"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="929"/>
+        <source>Reduce visible color banding and choose whether episodes advance automatically.</source>
+        <translation>Зменшуйте смуги на колірних переходах і налаштовуйте автоматичний перехід між серіями.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="398"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="977"/>
         <source>Automatically play the next episode</source>
         <translation>Автоматично відтворювати наступну серію</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="374"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="871"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="413"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="930"/>
+        <source>Updates</source>
+        <translation>Оновлення</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="418"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="931"/>
         <source>Check for updates automatically</source>
         <translation>Перевіряти оновлення автоматично</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="382"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="873"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="426"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="933"/>
         <source>Download verified updates automatically</source>
         <translation>Автоматично завантажувати перевірені оновлення</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="391"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="876"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="435"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="936"/>
         <source>Release channel</source>
         <translation>Канал оновлень</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="395"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="880"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="439"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="940"/>
         <source>Stable</source>
         <translation>Стабільний</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="396"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="882"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="440"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="942"/>
         <source>Nightly (experimental)</source>
         <translation>Нічний (експериментальний)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="644"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="654"/>
         <source>Change release channel</source>
         <translation>Змінити канал оновлень</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="641"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="651"/>
         <source>Nightly builds contain the latest unreleased changes and may be less stable than stable releases. Switch to Nightly and check for an immediate update?</source>
         <translation>Нічні збірки містять найновіші невипущені зміни та можуть бути менш стабільними за стабільні релізи. Перемкнутися на «Нічний» канал і негайно перевірити оновлення?</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="642"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="652"/>
         <source>Switching back to the Stable channel will check for the latest stable release and install it (downgrading if needed). Continue?</source>
         <translation>Повернення на «Стабільний» канал перевірить останній стабільний реліз і встановить його (зі зниженням версії за потреби). Продовжити?</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="406"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="886"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="450"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="946"/>
         <source>Checks for newer releases on GitHub and verifies SHA-256 checksums before applying any update.</source>
         <translation>Перевіряє нові релізи на GitHub і перевіряє контрольні суми SHA-256 перед встановленням оновлення.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="444"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="918"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="489"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="990"/>
         <source>Video scaling mode</source>
         <translation>Режим масштабування відео</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="457"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="917"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="502"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="989"/>
         <source>Video zoom</source>
         <translation>Масштаб відео</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="478"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="931"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="524"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1003"/>
         <source>Bilinear (fast)</source>
         <translation>Білінійний (швидко)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="479"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="932"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="525"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1004"/>
         <source>Bicubic</source>
         <translation>Бікубічний</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="480"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="933"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="526"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1005"/>
         <source>Catmull-Rom</source>
         <translation>Катмулла–Рома</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="481"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="934"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="527"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1006"/>
         <source>Lanczos (sharp)</source>
         <translation>Ланцош (чіткий)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="482"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="935"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="528"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1007"/>
         <source>Ewa Lanczos (soft)</source>
         <translation>EWA Ланцош (м’який)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="483"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="936"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="529"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1008"/>
         <source>Mitchell (smooth)</source>
         <translation>Мітчелл (плавний)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="497"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="915"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="919"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="543"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="987"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="991"/>
         <source>Upscaler</source>
         <translation>Апскейлер</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="516"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="916"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="920"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="562"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="988"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="992"/>
         <source>Downscaler</source>
         <translation>Даунскейлер</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="528"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="574"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1020"/>
         <source>Diagnostics &amp; logs</source>
         <translation>Діагностика та журнали</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="532"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="579"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1024"/>
         <source>Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports.</source>
         <translation>Відкрити теку з анонімізованими журналами сесій і звітами про збої або скопіювати базову інформацію про систему для звітів про помилки.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="538"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="586"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1029"/>
         <source>Open logs folder</source>
         <translation>Відкрити теку журналів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="546"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="563"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="594"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="611"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="1033"/>
         <source>Copy system diagnostics</source>
         <translation>Копіювати діагностику системи</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="561"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="609"/>
         <source>Copied</source>
         <translation>Скопійовано</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="635"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="683"/>
         <source>System integration</source>
         <translation>Інтеграція із системою</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="638"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="686"/>
         <source>Applies to your user account only. Changes take effect when you save.</source>
         <translation>Застосовується лише до вашого облікового запису. Зміни набудуть чинності після збереження.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="641"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="689"/>
         <source>Applies to your Windows account only. Changes take effect when you save.</source>
         <translation>Лише для вашого облікового запису Windows. Зміни набудуть чинності після збереження.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="652"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="700"/>
         <source>Automatic startup is only available on Windows.</source>
         <translation>Автозапуск доступний лише у Windows.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="660"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="708"/>
         <source>Adds Mikai Ja Nai to video files&apos; Open With menu without changing your default player.</source>
         <translation>Додає Mikai Ja Nai до меню «Відкрити за допомогою» для відеофайлів без зміни плеєра за замовчуванням.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="661"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="709"/>
         <source>Desktop file managers decide where to show it. Package-managed entries cannot be disabled here.</source>
         <translation>Файлові менеджери самі визначають, де показувати пункт. Записи, встановлені пакетним менеджером, тут вимкнути не можна.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="669"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="717"/>
         <source>The video file context menu integration is only available on Windows.</source>
         <translation>Інтеграція з контекстним меню відеофайлів доступна лише у Windows.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="678"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="726"/>
         <source>These system integrations are only available on Windows and are disabled here.</source>
         <translation>Ці функції інтеграції із системою доступні лише у Windows, тому тут їх вимкнено.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="707"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="755"/>
         <source>Automatic startup could not be saved. Settings remain open with your edits: %1</source>
         <translation>Не вдалося зберегти налаштування автозапуску. Вікно налаштувань залишається відкритим із вашими змінами: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="722"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="770"/>
         <source>The video context menu could not be saved. Settings remain open with your edits: %1</source>
         <translation>Не вдалося зберегти налаштування контекстного меню відеофайлів. Вікно налаштувань залишається відкритим із вашими змінами: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="727"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="775"/>
         <source>
 Automatic startup could not be restored: %1. Its current state is %2.</source>
         <translation>
 Не вдалося відновити налаштування автозапуску: %1. Поточний стан: %2.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="729"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="777"/>
         <source>enabled</source>
         <translation>увімкнено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="729"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="777"/>
         <source>disabled</source>
         <translation>вимкнено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="787"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="835"/>
         <source>Invalid token</source>
         <translation>Недійсний токен</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="826"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="874"/>
         <source>An API key raises the limit from %1 to %2 requests per minute and is stored locally in the .env file.</source>
         <translation>Ключ API підвищує ліміт із %1 до %2 запитів на хвилину та зберігається локально у файлі .env.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="842"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="898"/>
         <source>&lt;a style=&quot;color: %1; text-decoration: none; font-weight: 500;&quot; href=&quot;https://www.opensubtitles.com/en/consumers&quot;&gt;Get a key from the OpenSubtitles API consumers page ↗&lt;/a&gt;</source>
         <translation>&lt;a style=&quot;color: %1; text-decoration: none; font-weight: 500;&quot; href=&quot;https://www.opensubtitles.com/en/consumers&quot;&gt;Отримати ключ на сторінці користувачів API OpenSubtitles ↗&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="846"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="847"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="902"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="903"/>
         <source>OpenSubtitles API key</source>
         <translation>API-ключ OpenSubtitles</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="907"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="979"/>
         <source>Video scaling</source>
         <translation>Масштабування відео</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="909"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="981"/>
         <source>Controls how the video is mapped to the window and resampled for display. Does not change AI upscaling; AnimeJaNai processes run at their own resolution.</source>
         <translation>Визначає, як відео розміщується у вікні та передискретизується для показу. Не змінює ШІ-масштабування; процеси AnimeJaNai працюють у власній роздільності.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="912"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="984"/>
         <source>Applies to the player immediately; Compare always uses Fit so panes remain comparable.</source>
         <translation>Застосовується до плеєра одразу; Compare завжди використовує «Вписати», щоб панелі лишалися порівнюваними.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="914"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="986"/>
         <source>Zoom</source>
         <translation>Масштаб</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="775"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="823"/>
         <source>Key is valid (limit: %1/min)</source>
         <translation>Ключ дійсний (ліміт: %1/хв)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="210"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="838"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="886"/>
         <source>OpenSubtitles</source>
         <translation>OpenSubtitles</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="215"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="889"/>
         <source>Enter your OpenSubtitles API key to search for subtitles in the player. The key is protected with Windows DPAPI and stored in the app data folder.</source>
         <translation>Введіть ключ API OpenSubtitles, щоб шукати субтитри у програвачі. Ключ захищено за допомогою Windows DPAPI та збережено в папці даних застосунку.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="218"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="892"/>
         <source>Enter your OpenSubtitles API key to search for subtitles in the player. The key is stored in a file only your user account can read, not in a keyring.</source>
         <translation>Введіть ключ API OpenSubtitles, щоб шукати субтитри у програвачі. Ключ зберігається у файлі, який може читати лише ваш обліковий запис, а не у сховищі ключів.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="840"/>
-        <source>Enter your OpenSubtitles API key to search for subtitles in the player.</source>
-        <translation>Введіть ключ API OpenSubtitles, щоб шукати субтитри у плеєрі.</translation>
-    </message>
-    <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="773"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="821"/>
         <source>Key is valid (user: %1, limit: %2/min)</source>
         <translation>Ключ дійсний (користувач: %1, ліміт: %2/хв)</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="805"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="853"/>
         <source>Limit: %1 requests/min · waiting for the next API response to update the counter</source>
         <translation>Ліміт: %1 запитів/хв · очікування наступної відповіді API для оновлення лічильника</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="133"/>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="162"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="824"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="835"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="872"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="883"/>
         <source>Mikai API access token</source>
         <translation>Токен доступу Mikai API</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="125"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="538"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="530"/>
         <source>Native</source>
         <translation>Нативний</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="145"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="543"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="535"/>
         <source>AnimeJaNai model and profile manager</source>
         <translation>Менеджер моделей і профілів AnimeJaNai</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="156"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="506"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="509"/>
         <source>Native backend</source>
         <translation>Нативний бекенд</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="234"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="547"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="539"/>
         <source>Native model assets</source>
         <translation>Нативні моделі та артефакти</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="441"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="444"/>
         <source>Runtime will change to %1 after restarting Mikai Ja Nai.</source>
         <translation>Середовище виконання зміниться на %1 після перезапуску Mikai Ja Nai.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="532"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="524"/>
         <source>Native processing availability</source>
         <translation>Доступність нативної обробки</translation>
     </message>
@@ -10085,112 +10075,103 @@ Automatic startup could not be restored: %1. Its current state is %2.</source>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="73"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="495"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="498"/>
         <source>Standard AnimeJaNai runs on native GPU kernels and TensorRT here. DirectML, TensorRT for RTX, and the private Native runtime are Windows-only.</source>
         <translation>Стандартний AnimeJaNai працює тут на нативних GPU-ядрах і TensorRT. DirectML, TensorRT for RTX і приватний модуль Native доступні лише у Windows.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="187"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="518"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="523"/>
         <source>Native recipe</source>
         <translation>Нативний рецепт</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="471"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="530"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="474"/>
         <source>No native recipe is available in this build.</source>
         <translation>У цій збірці немає доступних нативних рецептів.</translation>
     </message>
     <message>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="252"/>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="247"/>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="251"/>
         <source>No source-presence path is wired, so there is no live video to prepare for.</source>
         <translation>Джерело відтворення не підключено, тому немає активного відео для підготовки.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="454"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="527"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="457"/>
         <source>None (original pipeline)</source>
         <translation>Немає (оригінальний конвеєр)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="140"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="315"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="314"/>
         <source>Press a key</source>
         <translation>Натисніть клавішу</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="44"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5605"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5642"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5776"/>
         <source>Processing</source>
         <translation>Обробка</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="71"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="492"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="495"/>
         <source>Processing runtime</source>
         <translation>Середовище обробки</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="75"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="499"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="502"/>
         <source>Standard manages official AnimeJaNai models and profiles, including TensorRT for RTX. Select Native to configure the separate private Native workflow.</source>
         <translation>Стандартний режим керує офіційними моделями та профілями AnimeJaNai, зокрема TensorRT for RTX. Виберіть Native, щоб налаштувати окремий приватний робочий процес Native.</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="289"/>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="295"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="541"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="550"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="533"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="542"/>
         <source>RIFE interpolation</source>
         <translation>Інтерполяція RIFE</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="191"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="503"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="506"/>
         <source>Recipe</source>
         <translation>Рецепт</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="134"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="504"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="507"/>
         <source>Runtime module</source>
         <translation>Модуль середовища</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/SettingsDialog.cpp" line="127"/>
         <location filename="../src/app/dialogs/SettingsDialog.cpp" line="138"/>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="417"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5607"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5644"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5778"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="418"/>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/SettingsDialog.cpp" line="61"/>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="411"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="412"/>
         <source>Settings</source>
         <translation>Налаштування</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="162"/>
-        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="313"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="254"/>
+        <location filename="../src/app/dialogs/settings/SettingsPresetsTab.cpp" line="312"/>
         <source>Shortcut for %1</source>
         <translation>Комбінація клавіш для %1</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="122"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="537"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="529"/>
         <source>Standard</source>
         <translation>Стандартний</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="172"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="836"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="884"/>
         <source>Test</source>
         <translation>Перевірити</translation>
     </message>
@@ -10200,136 +10181,134 @@ Automatic startup could not be restored: %1. Its current state is %2.</source>
         <translation>Гарячі клавіші</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="384"/>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="575"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="385"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="580"/>
         <source>The %1 interface could not be applied, so the language was left unchanged.</source>
         <translation>Не вдалося застосувати інтерфейс (%1), тому мову залишено без змін.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="498"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="501"/>
         <source>The API key could not be saved, so it was left unchanged: %1</source>
         <translation>Не вдалося зберегти ключ API, тому його залишено без змін: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="516"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="519"/>
         <source>The AnimeJaNai configuration could not be saved.</source>
         <translation>Не вдалося зберегти конфігурацію AnimeJaNai.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="540"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="543"/>
         <source>The native preferences could not be saved.</source>
         <translation>Не вдалося зберегти нативні налаштування.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="552"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="557"/>
         <source>The runtime choice could not be saved.</source>
         <translation>Не вдалося зберегти вибір середовища виконання.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="586"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="593"/>
+        <source>The OpenSubtitles API key could not be saved: %1</source>
+        <translation>Не вдалося зберегти ключ API OpenSubtitles: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="596"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="607"/>
         <source>
 Any other settings already saved remain saved, even if you cancel. Unsaved language and appearance previews will still be restored.</source>
         <translation>
 Усі інші вже збережені налаштування залишаться збереженими, навіть якщо ви скасуєте дію. Незбережені попередні перегляди мови й оформлення буде відновлено.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="698"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="1213"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="4597"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5371"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5477"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5555"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="5763"/>
-        <location filename="../src/probes/native/RifeSettingsProbe.cpp" line="378"/>
-        <location filename="../src/probes/native/VideoScalingLiveProbe.cpp" line="422"/>
-        <location filename="../src/probes/player/BenchmarkProbe.cpp" line="410"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="727"/>
         <source>Saved</source>
         <translation>Збережено</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="221"/>
         <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="236"/>
-        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="762"/>
+        <location filename="../src/app/dialogs/settings/SettingsCustomizationTab.cpp" line="763"/>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="302"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="868"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="924"/>
         <source>Ukrainian</source>
         <translation>Українська</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="381"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="384"/>
         <source>Unavailable: %1</source>
         <translation>Недоступно: %1</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="300"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="866"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="922"/>
         <source>Use system language</source>
         <translation>Системна мова</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="643"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="691"/>
         <source>Start Mikai Ja Nai when I &amp;sign in</source>
         <translation>Запускати Mikai Ja Nai під час &amp;входу</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="644"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="692"/>
         <source>Start Mikai Ja Nai when I sign in</source>
         <translation>Запускати Mikai Ja Nai під час входу</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="646"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="694"/>
         <source>Open Mikai Ja Nai automatically after signing in. Disable this before moving a portable folder, then enable it again from the new location.</source>
         <translation>Автоматично запускати Mikai Ja Nai після входу. Вимкніть цей параметр перед переміщенням портативної папки, а потім знову ввімкніть його з нового розташування.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="649"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="697"/>
         <source>Open Mikai Ja Nai automatically after signing in to Windows. Disable this before moving a portable folder, then enable it again from the new location.</source>
         <translation>Автоматично запускати Mikai Ja Nai після входу у Windows. Вимкніть цей параметр перед переміщенням портативної папки, а потім знову ввімкніть його з нового розташування.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="658"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="706"/>
         <source>Add Mikai Ja Nai to video files&apos; &amp;Open With list</source>
         <translation>Додати Mikai Ja Nai до списку «&amp;Відкрити за допомогою» для відеофайлів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="659"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="707"/>
         <source>Add Mikai Ja Nai to video files&apos; Open With list</source>
         <translation>Додати Mikai Ja Nai до списку «Відкрити за допомогою» для відеофайлів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="663"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="711"/>
         <source>Add Mikai Ja Nai to the video file &amp;context menu</source>
         <translation>Додати Mikai Ja Nai до &amp;контекстного меню відеофайлів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="664"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="712"/>
         <source>Add Mikai Ja Nai to the video file context menu</source>
         <translation>Додати Mikai Ja Nai до контекстного меню відеофайлів</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="667"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="715"/>
         <source>Add an Open in Mikai Ja Nai command for video files without changing their default app. After moving a portable folder, enable this again to update its path.</source>
         <translation>Додати для відеофайлів команду «Відкрити в Mikai Ja Nai», не змінюючи програму за замовчуванням. Після переміщення портативної папки знову ввімкніть цей параметр, щоб оновити шлях.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="808"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="856"/>
         <source>Window: %1 used, %2 of %3 requests available</source>
         <translation>Вікно: використано %1, доступно %2 із %3 запитів</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="161"/>
-        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="834"/>
+        <location filename="../src/app/dialogs/settings/SettingsGeneralTab.cpp" line="882"/>
         <source>mk_... (leave blank for anonymous access)</source>
         <translation>mk_... (залиште порожнім для анонімного доступу)</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="120"/>
-        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="539"/>
+        <location filename="../src/app/dialogs/settings/SettingsProcessingTab.cpp" line="531"/>
         <source>mpv runtime</source>
         <translation>Середовище mpv</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="500"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="503"/>
+        <location filename="../src/app/dialogs/SettingsDialog.cpp" line="594"/>
         <source>the key file could not be written</source>
         <translation>не вдалося записати файл ключа</translation>
     </message>
@@ -10364,7 +10343,6 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1048"/>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1058"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="2448"/>
         <source>Clear selection</source>
         <translation>Очистити вибір</translation>
     </message>
@@ -10379,7 +10357,6 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="335"/>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1049"/>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1059"/>
-        <location filename="../src/probes/native/NativeSettingsProbe.cpp" line="2443"/>
         <source>Select all</source>
         <translation>Вибрати все</translation>
     </message>
@@ -10398,7 +10375,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="684"/>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1090"/>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1679"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1680"/>
         <source>Run benchmark</source>
         <translation>Запустити бенчмарк</translation>
     </message>
@@ -10609,7 +10586,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1077"/>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1440"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1441"/>
         <source>Running · %1 / %2</source>
         <translation>Виконується · %1 / %2</translation>
     </message>
@@ -10675,7 +10652,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1228"/>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1436"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1437"/>
         <source>Benchmark running · %1 / %2</source>
         <translation>Бенчмарк виконується · %1 / %2</translation>
     </message>
@@ -10685,100 +10662,99 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Запуск бенчмарку…</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1345"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1346"/>
         <source>%1 engine build elapsed · %2</source>
         <translation>Збирання рушія %1 · %2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1351"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1352"/>
         <source>Building TensorRT engine · %1</source>
         <translation>Збирання рушія TensorRT · %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1362"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1363"/>
         <source>TensorRT engine ready after %1</source>
         <translation>Рушій TensorRT готовий за %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1364"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1365"/>
         <source>TensorRT engine build failed after %1</source>
         <translation>Збірка рушія TensorRT не вдалася; минуло %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1369"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1370"/>
         <source>Engine ready; measuring throughput · %1</source>
         <translation>Рушій готовий; вимірювання швидкості · %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1371"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1372"/>
         <source>TensorRT engine build failed · %1</source>
         <translation>Збірка рушія TensorRT не вдалася · %1</translation>
     </message>
     <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1212"/>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1410"/>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1672"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1411"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1673"/>
         <source>Failed</source>
         <translation>Помилка</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1475"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1476"/>
         <source>clip not found</source>
         <translation>кліп не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1487"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1488"/>
         <source>could not read the clip&apos;s dimensions</source>
         <translation>не вдалося прочитати розміри кліпу</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1499"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1500"/>
         <source>Loading clip · %1</source>
         <translation>Завантаження кліпу · %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1528"/>
-        <location filename="../src/probes/player/BenchmarkProbe.cpp" line="97"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1529"/>
         <source>Baseline</source>
         <translation>Без обробки</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1516"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1517"/>
         <source>%1 fps</source>
         <translation>%1 fps</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1539"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1540"/>
         <source>shader chain is not available</source>
         <translation>ланцюжок шейдерів недоступний</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1571"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1572"/>
         <source>plan is not available</source>
         <translation>план недоступний</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1635"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1636"/>
         <source>Report saved · %1</source>
         <translation>Звіт збережено · %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1641"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1642"/>
         <source>Report not saved · %1</source>
         <translation>Звіт не збережено · %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1656"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1657"/>
         <source>Benchmark cancelled.</source>
         <translation>Бенчмарк скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1657"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1658"/>
         <source>Complete · %1 results</source>
         <translation>Завершено · результатів: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1658"/>
+        <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="1659"/>
         <source>Complete · %1 results · %2 failed</source>
         <translation>Завершено · результатів: %1 · невдалих: %2</translation>
     </message>
@@ -10804,309 +10780,315 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mikai::app::TitlePage</name>
-        <message>
+    <message>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1749"/>
         <source>Playback link</source>
         <translation>Посилання на відтворення</translation>
     </message>
     <message>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1750"/>
         <source>Copy a Mikai Ja Nai deep link to this episode</source>
         <translation>Скопіювати пряме посилання Mikai Ja Nai на цю серію</translation>
     </message>
     <message>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="728"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1776"/>
         <source>Remove favourite team</source>
         <translation>Прибрати улюблену команду</translation>
     </message>
     <message>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="728"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1776"/>
         <source>Set as favourite team</source>
         <translation>Зробити улюбленою командою</translation>
     </message>
-<message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="150"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="157"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1727"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1728"/>
+    <message>
+        <location filename="../src/app/pages/TitlePage.cpp" line="156"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="163"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1765"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1766"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="164"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1731"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="170"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1769"/>
         <source>Home</source>
         <translation>На головну</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="245"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1658"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1689"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="251"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1696"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1727"/>
         <source>Loading…</source>
         <translation>Завантаження…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="323"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="588"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1817"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="229"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="277"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="329"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="594"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1855"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="235"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="283"/>
         <source>Watch</source>
         <translation>Дивитися</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="329"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="230"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="335"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="236"/>
         <source>Select an available episode to watch</source>
         <translation>Виберіть доступну серію для перегляду</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="464"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1317"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1738"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="470"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1355"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1776"/>
         <source>Episodes</source>
         <translation>Серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="393"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1078"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="399"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1084"/>
         <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="406"/>
         <source>Read more</source>
         <translation>Читати далі</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="350"/>
         <location filename="../src/app/pages/TitlePage.cpp" line="356"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1785"/>
-        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="476"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="362"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1823"/>
+        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="479"/>
         <source>More details</source>
         <translation>Докладніше</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="276"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="277"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="288"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="289"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="779"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="787"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1747"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1748"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1751"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1752"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="282"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="283"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="294"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="295"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="785"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="793"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1785"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1786"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1789"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1790"/>
         <source>Copy title</source>
         <translation>Скопіювати назву</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1320"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1358"/>
         <source>Jump to episodes</source>
         <translation>Перейти до серій</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="355"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1787"/>
-        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="477"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="361"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1825"/>
+        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="480"/>
         <source>Show title details</source>
         <translation>Показати подробиці про тайтл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="187"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="188"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1734"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1735"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="193"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="194"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1772"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1773"/>
         <source>Settings</source>
         <translation>Налаштування</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="426"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1796"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="432"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1834"/>
         <source>More to explore</source>
         <translation>Більше для перегляду</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="430"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1793"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="436"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1831"/>
         <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="339"/>
         <source>Hide</source>
         <translation>Сховати</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="521"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1741"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="527"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1779"/>
         <source>Release</source>
         <translation>Випуск</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="576"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="206"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="294"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="582"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="212"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="300"/>
         <source>Watched</source>
         <translation>Переглянуто</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="614"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1744"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="620"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1782"/>
         <source>Provider</source>
         <translation>Провайдер</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="697"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="722"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1807"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="703"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="728"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1845"/>
         <source>Details</source>
         <translation>Деталі</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="704"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="732"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="733"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1810"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1811"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1814"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="710"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="738"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="739"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1848"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1849"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1852"/>
         <source>Close details</source>
         <translation>Закрити деталі</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="765"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1087"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1088"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1156"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1157"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1419"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1692"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1702"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="771"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1093"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1094"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1194"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1195"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1457"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1730"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1740"/>
         <source>No cover</source>
         <translation>Немає обкладинки</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1069"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1407"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1778"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1075"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1445"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1816"/>
         <source>No description available.</source>
         <translation>Опис відсутній.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1153"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1803"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1191"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1841"/>
         <source>Could not open this title</source>
         <translation>Не вдалося відкрити цей тайтл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1217"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1255"/>
         <source>unknown</source>
         <translation>невідомо</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1219"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1257"/>
         <source>Aired: %1 · Localized: %2 · Total: %3</source>
         <translation>Випущено: %1 · Локалізовано: %2 · Усього: %3</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1224"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1263"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1262"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1301"/>
         <source>Episode availability</source>
         <translation>Доступність серій</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1234"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1272"/>
         <source>Next episode airing %1 (local time)</source>
         <translation>Наступна серія вийде %1 (за місцевим часом)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1235"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1273"/>
         <source>Episode %1 airs %2 (local time)</source>
         <translation>Серія %1 вийде %2 (за місцевим часом)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1238"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1276"/>
         <source>Next airing: %1</source>
         <translation>Наступний вихід: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1239"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1277"/>
         <source>Episode %1 airing: %2</source>
         <translation>Вихід серії %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1267"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1305"/>
         <source>Type</source>
         <translation>Тип</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1270"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1308"/>
         <source>Duration</source>
         <translation>Тривалість</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1270"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1308"/>
         <source>%1 min</source>
         <translation>%1 хв</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1274"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1312"/>
         <source>Status</source>
         <translation>Стан</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1276"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1314"/>
         <source>Season</source>
         <translation>Сезон</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1278"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1316"/>
         <source>Original source</source>
         <translation>Оригінальне джерело</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1282"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1320"/>
         <source>Studio</source>
         <translation>Студія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1285"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1323"/>
         <source>Country</source>
         <translation>Країна</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1287"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1325"/>
         <source>Age rating</source>
         <translation>Віковий рейтинг</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1398"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1436"/>
         <source>Genres</source>
         <translation>Жанри</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1399"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1437"/>
         <source>Tags</source>
         <translation>Теги</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1405"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1443"/>
         <source>Synopsis</source>
         <translation>Опис</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1433"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1471"/>
         <source>Mikai</source>
         <translation>Mikai</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1851"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1889"/>
         <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="125"/>
         <source>Previous page</source>
         <translation>Попередня сторінка</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1854"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1892"/>
         <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="127"/>
         <source>Next page</source>
         <translation>Наступна сторінка</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1869"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1907"/>
         <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="176"/>
         <source>Poster unavailable</source>
         <translation>Постер недоступний</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1793"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1831"/>
         <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="339"/>
         <source>Show</source>
         <translation>Показати</translation>
@@ -11117,509 +11099,513 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Показати менше</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1785"/>
-        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="476"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1823"/>
+        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="479"/>
         <source>Hide details</source>
         <translation>Сховати деталі</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1786"/>
-        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="477"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1824"/>
+        <location filename="../src/app/pages/TitlePageRecommendations.cpp" line="480"/>
         <source>Hide title details</source>
         <translation>Сховати подробиці про тайтл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="117"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="123"/>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="119"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="125"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="711"/>
         <source>%1 — unavailable</source>
         <translation>%1 — недоступна</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="128"/>
-        <source>%1 — no video for this player</source>
-        <translation>%1 — немає відео для цього плеєра</translation>
-    </message>
-    <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="136"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="282"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="286"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="142"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="288"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="292"/>
         <source>%1 — watch</source>
         <translation>%1 — дивитися</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="138"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="144"/>
         <source>current episode</source>
         <translation>поточна серія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="141"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="147"/>
         <source>watched episode</source>
         <translation>переглянута серія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="203"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="209"/>
         <source>Current</source>
         <translation>Поточна</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="209"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="254"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="215"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="260"/>
         <source>Unavailable</source>
         <translation>Недоступно</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="256"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1645"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="262"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1797"/>
         <source>No video available</source>
         <translation>Відео недоступне</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="277"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="283"/>
         <source>Continue</source>
         <translation>Продовжити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="283"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="287"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1543"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1599"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="289"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="293"/>
         <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1648"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1694"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1800"/>
         <source>This player has no video for this episode</source>
         <translation>У цьому плеєрі немає відео для цієї серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="294"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1686"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="300"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1838"/>
         <source>Mark as watched</source>
         <translation>Позначити як переглянуту</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="295"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="301"/>
         <source>Mark this episode as unwatched</source>
         <translation>Позначити цю серію як непереглянуту</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="296"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="302"/>
         <source>Mark this episode as watched</source>
         <translation>Позначити цю серію як переглянуту</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="299"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="305"/>
         <source>%1 — mark as unwatched</source>
         <translation>%1 — позначити як непереглянуту</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="300"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="306"/>
         <source>%1 — mark as watched</source>
         <translation>%1 — позначити як переглянуту</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="315"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="868"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="321"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="963"/>
         <source>Manga canon</source>
         <translation>Канон манґи</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="316"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="870"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="322"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="965"/>
         <source>Anime canon</source>
         <translation>Канон аніме</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="317"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="871"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="323"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="966"/>
         <source>Filler</source>
         <translation>Філер</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="318"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="869"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="324"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="964"/>
         <source>Mixed</source>
         <translation>Змішане</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="332"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="338"/>
         <source>This title is licensed, but license details were not provided by the API.</source>
         <translation>Цей тайтл ліцензовано, але API не надав відомостей про ліцензію.</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="333"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="339"/>
         <source>Licensed information: %1</source>
         <translation>Відомості про ліцензію: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1660"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="335"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1698"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="341"/>
         <source>Playback unavailable due to licensing</source>
         <translation>Відтворення недоступне через ліцензійні обмеження</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="351"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="357"/>
         <source>1 episode</source>
         <translation>1 серія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="352"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="358"/>
         <source>%1 episodes</source>
         <translation>Серій: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="415"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="430"/>
         <source> · 1 episode</source>
         <translation> · 1 серія</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="415"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="430"/>
         <source> · %1 episodes</source>
         <translation> · %1 серій</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="390"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="411"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="438"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="405"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="426"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="453"/>
         <source> (collab)</source>
         <translation> (колаб)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="422"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="437"/>
         <source>Right-click to browse releases from %1</source>
         <translation>Правий клік — переглянути релізи %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="604"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1958"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="632"/>
         <source>Teams:</source>
         <translation>Команди:</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="620"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1965"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="648"/>
         <source>Open %1 team profile and releases</source>
         <translation>Відкрити профіль і релізи команди %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="621"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1966"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="649"/>
         <source>Browse team %1</source>
         <translation>Переглянути команду %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="665"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="754"/>
         <source>Browse %1 releases</source>
         <translation>Переглянути релізи %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="666"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="757"/>
         <source>Browse titles from %1</source>
         <translation>Переглянути тайтли від %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1922"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="817"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1976"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="912"/>
         <source>Episode number</source>
         <translation>Номер серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1923"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="818"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1977"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="913"/>
         <source>Jump to episode</source>
         <translation>Перейти до серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="838"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="933"/>
         <source>Episode not found</source>
         <translation>Серію не знайдено</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1927"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="867"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1981"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="962"/>
         <source>All</source>
         <translation>Усі</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1930"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1074"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1984"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1178"/>
         <source>Show entire range</source>
         <translation>Показати весь діапазон</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1241"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1263"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1345"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1367"/>
         <source>Failed to copy title</source>
         <translation>Не вдалося скопіювати назву</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1243"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1265"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1347"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1369"/>
         <source>Title copied</source>
         <translation>Назву скопійовано</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1515"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1619"/>
         <source>Explicit content</source>
         <translation>Відвертий контент</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1515"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1619"/>
         <source>This title is rated 18+. Start playback?</source>
         <translation>Цей тайтл має рейтинг 18+. Почати відтворення?</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1558"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1646"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1665"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1798"/>
         <source>Loading quality options…</source>
         <translation>Завантаження варіантів якості…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1601"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1696"/>
         <source>Failed to load episode qualities</source>
         <translation>Не вдалося завантажити варіанти якості серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1609"/>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="172"/>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="187"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1695"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="173"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="188"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="705"/>
         <source>Could not find a stream for this episode</source>
         <translation>Не вдалося знайти потік для цієї серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1639"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="134"/>
+        <source>%1 — no video for this player; click to retry</source>
+        <translation>%1 — немає відео для цього програвача; натисніть, щоб повторити</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1741"/>
         <source>Copy to clipboard</source>
         <translation>Копіювати до буфера обміну</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1640"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1742"/>
         <source>Page URL</source>
         <translation>URL сторінки</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1641"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1743"/>
         <source>Copy the episode page URL</source>
         <translation>Копіювати URL сторінки серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1649"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1801"/>
         <source>Fetching direct video links</source>
         <translation>Отримання прямих посилань на відео</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1659"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1811"/>
         <source>%1p</source>
         <translation>%1p</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1688"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1840"/>
         <source>Add this episode to watched</source>
         <translation>Додати цю серію до переглянутих</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1692"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1844"/>
         <source>Unwatch</source>
         <translation>Позначити як непереглянуту</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1694"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1846"/>
         <source>Remove this episode from watched</source>
         <translation>Прибрати цю серію з переглянутих</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1724"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1876"/>
         <source>Watch all previous</source>
         <translation>Позначити всі попередні переглянутими</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1736"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1888"/>
         <source>Unwatch all previous</source>
         <translation>Позначити всі попередні непереглянутими</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1749"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1901"/>
         <source>Open in external player</source>
         <translation>Відкрити у зовнішньому плеєрі</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1750"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1902"/>
         <source>Open the best quality in mpv or VLC</source>
         <translation>Відкрити найкращу якість у mpv або VLC</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1753"/>
-        <location filename="../src/probes/player/TitlePageProbe.cpp" line="478"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1905"/>
         <source>Open in browser</source>
         <translation>Відкрити у браузері</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1754"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1906"/>
         <source>Open the episode page</source>
         <translation>Відкрити сторінку серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1762"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1914"/>
         <source>Failed to copy link</source>
         <translation>Не вдалося скопіювати посилання</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1765"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1917"/>
         <source>Direct link copied (%1p)</source>
         <translation>Пряме посилання скопійовано (%1p)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1769"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1764"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1921"/>
         <source>Failed to copy episode URL</source>
         <translation>Не вдалося скопіювати URL серії</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1773"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1925"/>
         <source>URL copied (no video available for this player)</source>
         <translation>URL скопійовано (для цього плеєра немає відео)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1774"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1762"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1926"/>
         <source>URL copied</source>
         <translation>URL скопійовано</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1783"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1935"/>
         <source>Link blocked</source>
         <translation>Посилання заблоковано</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1787"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1939"/>
         <source>Opened in browser</source>
         <translation>Відкрито у браузері</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1789"/>
-        <location filename="../src/probes/player/TitlePageProbe.cpp" line="506"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1941"/>
         <source>Failed to open in browser</source>
         <translation>Не вдалося відкрити у браузері</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1802"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1821"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1954"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1973"/>
         <source>No available video quality found</source>
         <translation>Не знайдено доступних варіантів якості відео</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1816"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1968"/>
         <source>External player not found — install mpv or VLC</source>
         <translation>Зовнішній плеєр не знайдено — встановіть mpv або VLC</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1829"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1981"/>
         <source>Opened in %1 · %2p</source>
         <translation>Відкрито в %1 · %2p</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1831"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1983"/>
         <source>Failed to launch %1</source>
         <translation>Не вдалося запустити %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1561"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1599"/>
         <source>Copy cover URL</source>
         <translation>Копіювати URL обкладинки</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1562"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1600"/>
         <source>Copy image address</source>
         <translation>Копіювати адресу зображення</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1565"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1603"/>
         <source>Save cover…</source>
         <translation>Зберегти обкладинку…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1566"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1604"/>
         <source>Save image to file</source>
         <translation>Зберегти зображення у файл</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1577"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1615"/>
         <source>Failed to copy cover URL</source>
         <translation>Не вдалося скопіювати URL обкладинки</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1580"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1618"/>
         <source>Cover URL copied</source>
         <translation>URL обкладинки скопійовано</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1591"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1629"/>
         <source>Save cover</source>
         <translation>Зберегти обкладинку</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1591"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1629"/>
         <source>cover.%1</source>
         <translation>cover.%1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1592"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1630"/>
         <source>Images (*.png *.jpg *.webp)</source>
         <translation>Зображення (*.png *.jpg *.webp)</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1597"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1635"/>
         <source>Cover saved: %1</source>
         <translation>Обкладинку збережено: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1599"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1637"/>
         <source>Failed to save cover</source>
         <translation>Не вдалося зберегти обкладинку</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1632"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1649"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1763"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1670"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1687"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1801"/>
         <source>Episode status</source>
         <translation>Стан серій</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1662"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1700"/>
         <source>No releases available</source>
         <translation>Немає доступних релізів</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1664"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1702"/>
         <source>No sources in this release</source>
         <translation>У цьому релізі немає джерел</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1675"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1713"/>
         <source>Related titles</source>
         <translation>Пов’язані тайтли</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1678"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1716"/>
         <source>Similar anime</source>
         <translation>Схожі аніме</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1681"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1719"/>
         <source>Recommended on Mikai</source>
         <translation>Рекомендоване на Mikai</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="238"/>
-        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="358"/>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="815"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="244"/>
+        <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="364"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="710"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="852"/>
         <source>Episode %1</source>
         <translation>Серія %1</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="637"/>
+        <location filename="../src/app/pages/TitlePagePlayerSession.cpp" line="649"/>
         <source>Stream expired — refreshing URL…</source>
         <translation>Термін дії потоку минув — оновлення URL…</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1336"/>
-        <location filename="../src/app/pages/TitlePage.cpp" line="1381"/>
-        <location filename="../src/app/pages/TitlePageInternal.hpp" line="163"/>
-        <location filename="../src/app/pages/TitlePageInternal.hpp" line="164"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1374"/>
+        <location filename="../src/app/pages/TitlePage.cpp" line="1419"/>
         <source>Show titles in %1</source>
         <translation>Показати тайтли в «%1»</translation>
     </message>
@@ -11627,96 +11613,96 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mikai::app::UpscalersPanel</name>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="73"/>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="204"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="78"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="209"/>
         <source>Upscale models</source>
         <translation>Моделі масштабування</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="77"/>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="207"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="82"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="212"/>
         <source>Optional ONNX upscalers applied as an AnimeJaNai chain step. Nothing here is bundled: a model is downloaded only when you ask for it, then stored under the app-owned model folder. Anime4K presets do not need any of them.</source>
         <translation>Додаткові засоби масштабування ONNX, які застосовуються як етап ланцюжка AnimeJaNai. Тут нічого не постачається в комплекті: модель завантажується лише на ваш запит і зберігається у папці моделей застосунку. Пресетам Anime4K вони не потрібні.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="134"/>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="226"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="139"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="231"/>
         <source>%1× upscale · %2 · publisher: %3</source>
         <translation>Масштабування ×%1 · %2 · видавець: %3</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="168"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="173"/>
         <source>Cancelling…</source>
         <translation>Скасування…</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="169"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="174"/>
         <source>Cancelling download…</source>
         <translation>Скасування завантаження…</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="185"/>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="213"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="190"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="218"/>
         <source>The publisher&apos;s model card is the licence record for these bytes; this project does not redistribute them. Downloaded graphs stay on this machine.</source>
         <translation>Картка моделі видавця є записом ліцензії для цих файлів; цей проєкт їх не поширює. Завантажені графи залишаються на цьому комп’ютері.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="241"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="246"/>
         <source>%1 of %2 models installed</source>
         <translation>Встановлено моделей: %1 із %2</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="261"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="266"/>
         <source>installed</source>
         <translation>встановлено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="261"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="266"/>
         <source>not installed</source>
         <translation>не встановлено</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="268"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="273"/>
         <source>Remove</source>
         <translation>Видалити</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="268"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="273"/>
         <source>Download</source>
         <translation>Завантажити</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="286"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="291"/>
         <source>A download needs the backend client and a worker pool.</source>
         <translation>Для завантаження потрібні клієнт бекенда та пул робочих потоків.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="293"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="298"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="297"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="302"/>
         <source>Contacting the publisher…</source>
         <translation>Зв’язок із видавцем…</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="331"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="337"/>
         <source>Installed.</source>
         <translation>Встановлено.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="350"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="357"/>
         <source>Removing needs a worker pool.</source>
         <translation>Для видалення потрібен пул робочих потоків.</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="356"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="363"/>
         <source>Removing…</source>
         <translation>Видалення…</translation>
     </message>
     <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="357"/>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="364"/>
         <source>Removing the stored graph…</source>
         <translation>Видалення збереженого графа…</translation>
     </message>
@@ -11767,152 +11753,152 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::VideoSession</name>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="838"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="915"/>
         <source>Could not play the video (mpv: %1)</source>
         <translation>Не вдалося відтворити відео (mpv: %1)</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="853"/>
-        <location filename="../src/player/core/VideoSession.cpp" line="1389"/>
-        <location filename="../src/player/core/VideoSession.cpp" line="1415"/>
-        <location filename="../src/player/core/VideoSession.cpp" line="1464"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="930"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1475"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1501"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1550"/>
         <source>Anime4K skipped: source transfer metadata is unknown or HDR</source>
         <translation>Anime4K пропущено: передавальна функція джерела невідома або відповідає HDR</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="875"/>
-        <location filename="../src/player/core/VideoSession.cpp" line="2544"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="952"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2706"/>
         <source>The source changed during engine preparation.</source>
         <translation>Джерело змінилося під час підготовки рушія.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1093"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1170"/>
         <source>Playback closed during engine preparation.</source>
         <translation>Відтворення закрито під час підготовки рушія.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1224"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1301"/>
         <source>pause: %1</source>
         <translation>Пауза: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1234"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1311"/>
         <source>pause: the mpv transport did not accept the command</source>
         <translation>Пауза: транспорт mpv не прийняв команду</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1301"/>
-        <location filename="../src/player/core/VideoSession.cpp" line="2298"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1378"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2456"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1326"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1403"/>
         <source>%1: the mpv transport did not accept the command</source>
         <translation>%1: транспорт mpv не прийняв команду</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1525"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1611"/>
         <location filename="../src/player/core/VideoSurfaceAnimeJanai.cpp" line="305"/>
         <location filename="../src/player/core/VideoSurfaceAnimeJanai.cpp" line="1228"/>
         <source>Skipped on HDR: native stages force 8-bit NV12</source>
         <translation>Пропущено на HDR: нативні етапи примусово перетворюють у 8-бітний NV12</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1526"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1612"/>
         <location filename="../src/player/core/VideoSurfaceAnimeJanai.cpp" line="306"/>
         <location filename="../src/player/core/VideoSurfaceAnimeJanai.cpp" line="1229"/>
         <source>Skipped: source transfer metadata is unknown</source>
         <translation>Пропущено: метадані передавальної функції джерела невідомі</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1539"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1625"/>
         <source>Enhancement engine build stopped for this source.</source>
         <translation>Збирання рушія покращення для цього джерела зупинено.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1735"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1875"/>
         <source>the video filter chain could not be read</source>
         <translation>не вдалося прочитати ланцюжок відеофільтрів</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1770"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1910"/>
         <source>the video filter chain could not be removed</source>
         <translation>не вдалося видалити ланцюжок відеофільтрів</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1792"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1932"/>
         <source>the decoder produced no frame</source>
         <translation>декодер не сформував кадр</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1807"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1947"/>
         <source>the source changed during capture</source>
         <translation>джерело змінилося під час захоплення кадру</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1846"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="1986"/>
         <source>the frame could not be captured</source>
         <translation>не вдалося захопити кадр</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1864"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2004"/>
         <source>the frame capture did not report its pixels</source>
         <translation>захоплений кадр не містить даних пікселів</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1883"/>
-        <location filename="../src/player/core/VideoSession.cpp" line="1893"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2023"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2033"/>
         <source>the captured frame could not be read</source>
         <translation>не вдалося прочитати захоплений кадр</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="1899"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2039"/>
         <source>the player would not take the capture request</source>
         <translation>програвач не прийняв запит на захоплення кадру</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2140"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2280"/>
         <source>Cannot read audio/subtitle tracks: %1</source>
         <translation>Не вдалося прочитати аудіодоріжки та доріжки субтитрів: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2154"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2294"/>
         <source>The playback core did not accept the track discovery request.</source>
         <translation>Модуль відтворення не прийняв запит на визначення доріжок.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2165"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2305"/>
         <source>The media changed. Reopen the track menu.</source>
         <translation>Медіафайл змінився. Відкрийте меню доріжок знову.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2174"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2314"/>
         <source>The selected track is no longer available.</source>
         <translation>Вибрана доріжка більше не доступна.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2187"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2327"/>
         <source>Cannot select %1: %2</source>
         <translation>Не вдалося вибрати %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2188"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2328"/>
         <source>audio track</source>
         <translation>аудіодоріжку</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2189"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2329"/>
         <source>subtitle track</source>
         <translation>доріжку субтитрів</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2201"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2341"/>
         <source>The playback core did not accept the track selection request.</source>
         <translation>Модуль відтворення не прийняв запит на вибір доріжки.</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="2272"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="2412"/>
         <source>dscale: the core&apos;s default downscaler could not be read (%1). The previous downscaler stays in effect; choose one explicitly or reopen the player.</source>
         <translation>dscale: не вдалося прочитати типовий даунскейлер ядра (%1). Попередній даунскейлер залишається чинним; виберіть його явно або перевідкрийте плеєр.</translation>
     </message>
@@ -12233,154 +12219,154 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::quick::ClipController</name>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="164"/>
-        <location filename="../src/player/quick/ClipController.cpp" line="470"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="167"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="473"/>
         <source>Preview unavailable: %1</source>
         <translation>Попередній перегляд недоступний: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="170"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="173"/>
         <source>Encoding MP4 with %1…</source>
         <translation>Кодування MP4 за допомогою %1…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="186"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="189"/>
         <source>Saved %1</source>
         <translation>Збережено %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="189"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="192"/>
         <source>Export cancelled.</source>
         <translation>Експорт скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="192"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="195"/>
         <source>Export failed.</source>
         <translation>Не вдалося експортувати уривок.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="198"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="201"/>
         <source>The current video source is unavailable.</source>
         <translation>Поточне джерело відео недоступне.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="214"/>
         <location filename="../src/player/quick/ClipController.cpp" line="217"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="220"/>
         <source>The video changed. Close this window and open Cut moment again.</source>
         <translation>Відео змінилося. Закрийте це вікно та знову відкрийте вирізання уривка.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="220"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="223"/>
         <source>The video player was closed.</source>
         <translation>Відеопрогравач закрито.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="309"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="312"/>
         <source>Drag the handles to trim. Drag between them to move the selection.</source>
         <translation>Перетягніть краї, щоб обрізати, або середину, щоб пересунути уривок.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="564"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="567"/>
         <source>clip</source>
         <translation>уривок</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="580"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="592"/>
         <source>The selection changed. Choose the output file again.</source>
         <translation>Вибраний уривок змінився. Знову виберіть файл для збереження.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="585"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="597"/>
         <source>Choose a local MP4 output file.</source>
         <translation>Виберіть локальний файл MP4 для збереження.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="617"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="629"/>
         <source>Preparing export…</source>
         <translation>Підготовка експорту…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="623"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="635"/>
         <source>Canceling export…</source>
         <translation>Скасування експорту…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipController.cpp" line="629"/>
+        <location filename="../src/player/quick/ClipController.cpp" line="641"/>
         <source>Could not open the containing folder.</source>
         <translation>Не вдалося відкрити теку з файлом.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="35"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="36"/>
         <source>Size estimate unavailable</source>
         <translation>Оцінка розміру недоступна</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="35"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="36"/>
         <source>Analysing size…</source>
         <translation>Оцінювання розміру…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="38"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="39"/>
         <source>≈ %1 (%2–%3)</source>
         <translation>≈ %1 (%2–%3)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="44"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="45"/>
         <source>The source is no longer available for estimation.</source>
         <translation>Джерело більше недоступне для оцінювання.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="45"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="46"/>
         <source>Size estimate unavailable: %1</source>
         <translation>Оцінка розміру недоступна: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="48"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="49"/>
         <source>A size estimate needs known source dimensions and frame rate.</source>
         <translation>Для оцінки розміру потрібні відомі роздільна здатність і частота кадрів джерела.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="51"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="52"/>
         <source>No usable source frames could be analysed.</source>
         <translation>Не вдалося проаналізувати жодного придатного кадру джерела.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="52"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="53"/>
         <source>Decoding a few frames from the selected clip; no trial encoding.</source>
         <translation>Декодування кількох кадрів вибраного фрагмента без пробного кодування.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="55"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="56"/>
         <source>H.264, CRF 23, veryfast</source>
         <translation>H.264, CRF 23, veryfast</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="55"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="56"/>
         <source>MPEG-4 Part 2, QP 4</source>
         <translation>MPEG-4 Part 2, QP 4</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="56"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="57"/>
         <source>Uncalibrated %1 estimate including MP4 overhead. The range is approximate, not a guaranteed file size.</source>
         <translation>Некалібрована оцінка %1 зі службовими даними MP4. Діапазон приблизний і не гарантує розміру файлу.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="59"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="60"/>
         <source>Motion uses a prior; sampled frames are not consecutive.</source>
         <translation>Для руху використано початкове припущення: вибрані кадри не є послідовними.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="63"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="64"/>
         <source>AAC assumes 192 kb/s, with a rough 64–320 kb/s allowance. The encoder default may differ.</source>
         <translation>Для AAC прийнято 192 кбіт/с із приблизним діапазоном 64–320 кбіт/с. Типовий бітрейт кодера може відрізнятися.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="64"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="65"/>
         <source>No exported audio track.</source>
         <translation>Без експортованої аудіодоріжки.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="65"/>
+        <location filename="../src/player/quick/ClipControllerEstimate.cpp" line="66"/>
         <source>Decoded source samples: %1.</source>
         <translation>Декодованих кадрів джерела: %1.</translation>
     </message>
@@ -12400,318 +12386,334 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::quick::PlayerController</name>
-                        <message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="254"/>
         <source>Strong</source>
         <translation>Сильне</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="253"/>
         <source>Medium</source>
         <translation>Середнє</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="252"/>
         <source>Light</source>
         <translation>Легке</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1005"/>
         <source>DEBANDING</source>
         <translation>УСУНЕННЯ БАНДИНГУ</translation>
     </message>
-<message>
+    <message>
+        <location filename="../src/player/quick/PlayerController.cpp" line="697"/>
         <source>2× speed</source>
         <translation>Швидкість 2×</translation>
     </message>
-<message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="296"/>
+    <message>
+        <location filename="../src/player/quick/PlayerController.cpp" line="325"/>
         <source>The media source changed before the reference frame could be captured.</source>
         <translation>Джерело медіа змінилося, перш ніж вдалося захопити опорний кадр.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="402"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="431"/>
         <source>Could not open the player window: %1</source>
         <translation>Не вдалося відкрити вікно програвача: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="559"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="598"/>
         <source>Native processing did not acknowledge its stop; the player stays open so it can be retried.</source>
         <translation>Нативна обробка не підтвердила зупинку; плеєр залишається відкритим для повторної спроби.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="598"/>
-        <location filename="../src/player/quick/PlayerController.cpp" line="631"/>
-        <location filename="../src/player/quick/PlayerController.cpp" line="639"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="637"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="719"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="731"/>
         <source>No media loaded — drop a file to begin</source>
         <translation>Медіафайл не завантажено — перетягніть файл сюди</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="651"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="757"/>
         <source>Volume %1%</source>
         <translation>Гучність %1%</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="662"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="768"/>
         <source>Muted</source>
         <translation>Звук вимкнено</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="662"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="768"/>
         <source>Unmuted</source>
         <translation>Звук увімкнено</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="672"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="779"/>
         <source>Speed %1×</source>
         <translation>Швидкість %1×</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="692"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="812"/>
         <source>In desktop settings, choose Mikai Ja Nai under Default Applications. Your defaults have not been changed.</source>
         <translation>У налаштуваннях робочого середовища виберіть Mikai Ja Nai у розділі «Типові програми». Ваші типові програми не змінено.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="695"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="815"/>
         <source>Choose Mikai Ja Nai in Windows Default Apps. Your defaults have not been changed.</source>
         <translation>Виберіть Mikai Ja Nai у налаштуваннях типових програм Windows. Ваші типові програми не змінено.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="727"/>
-        <location filename="../src/player/quick/PlayerController.cpp" line="988"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="476"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="847"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="1110"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="506"/>
         <source>Could not play the stream</source>
         <translation>Не вдалося відтворити потік</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="899"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="1021"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="302"/>
         <source>Picture in picture</source>
         <translation>Картинка в картинці</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="1049"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="1171"/>
         <source>Opening stream…</source>
         <translation>Відкриття потоку…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerController.cpp" line="1305"/>
+        <location filename="../src/player/quick/PlayerController.cpp" line="1450"/>
         <source>Player — %1</source>
         <translation>Плеєр — %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="262"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="290"/>
         <source>Episode: %1</source>
         <translation>Серія: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="296"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="324"/>
         <source>Track: %1</source>
         <translation>Доріжка: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="318"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="346"/>
         <source>Stream link has expired — refreshing</source>
         <translation>Посилання на потік застаріло — оновлення</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="338"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="366"/>
         <source>Switched to Auto (%1p)</source>
         <translation>Перемкнуто на Авто (%1p)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="344"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="372"/>
         <source>Quality set to Auto</source>
         <translation>Якість встановлено на Авто</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="357"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1378"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="385"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1419"/>
         <source>Switching to %1p…</source>
         <translation>Перемикання на %1p…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="360"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1381"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="388"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1422"/>
         <source>%1p is not available for this release</source>
         <translation>%1p недоступно для цього релізу</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="567"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="613"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="627"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="671"/>
         <source>Continued from %1</source>
         <translation>Продовжено з %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="616"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="674"/>
         <source>Starting from the beginning</source>
         <translation>Початок з нуля</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="682"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="745"/>
         <source>Playing local file</source>
         <translation>Відтворення локального файлу</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="702"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="707"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1344"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="773"/>
+        <source>Drop a local video, subtitle or audio file, or a Mikai playback link.</source>
+        <translation>Перетягніть локальний відеофайл, субтитри, аудіофайл або посилання Mikai на відтворення.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="800"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1438"/>
         <source>The subtitle could not be loaded.</source>
         <translation>Не вдалося завантажити субтитри.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="709"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1056"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1351"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="801"/>
+        <source>The audio track could not be loaded.</source>
+        <translation>Не вдалося завантажити аудіодоріжку.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="803"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1155"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1445"/>
         <source>Subtitle attached</source>
         <translation>Субтитри додано</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="722"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="821"/>
         <source>Failed to copy link</source>
         <translation>Не вдалося скопіювати посилання</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="725"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="824"/>
         <source>Video link copied</source>
         <translation>Посилання на відео скопійовано</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="734"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="833"/>
         <source>No frame to copy</source>
         <translation>Немає кадру для копіювання</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="740"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="839"/>
         <source>Could not read the current frame</source>
         <translation>Не вдалося прочитати поточний кадр</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="744"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="843"/>
         <source>Failed to copy frame</source>
         <translation>Не вдалося скопіювати кадр</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="747"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="846"/>
         <source>Frame copied (%1×%2)</source>
         <translation>Кадр скопійовано (%1×%2)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="756"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="855"/>
         <source>This source is a stream — it has no folder</source>
         <translation>Це потокове відео — у нього немає локальної папки</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="763"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="862"/>
         <source>The video file is no longer there</source>
         <translation>Відеофайл більше не існує за вказаним шляхом</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="768"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="867"/>
         <source>Could not open the containing folder</source>
         <translation>Не вдалося відкрити папку з файлом</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="771"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="870"/>
         <source>Containing folder opened</source>
         <translation>Папку з файлом відкрито</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="816"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="821"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="915"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="920"/>
         <source>No video to compare</source>
         <translation>Немає відео для порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="826"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="925"/>
         <source>Shaders folder not found — comparison is unavailable</source>
         <translation>Папку шейдерів не знайдено — порівняння недоступне</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="831"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="930"/>
         <source>Not enough variants to compare</source>
         <translation>Недостатньо варіантів для порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="926"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1025"/>
         <source>A seekable video timeline is not available</source>
         <translation>Шкала часу відео з можливістю перемотування недоступна</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="942"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1041"/>
         <source>The clip editor could not be opened.</source>
         <translation>Не вдалося відкрити редактор уривків.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1022"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1121"/>
         <source>No other audio tracks available</source>
         <translation>Інших аудіодоріжок немає</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1036"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1135"/>
         <source>External audio needs a local video</source>
         <translation>Зовнішній звук потребує локального відео</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1040"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1139"/>
         <source>Subtitles (*.srt *.ass *.ssa *.vtt *.sub);;All files (*)</source>
         <translation>Субтитри (*.srt *.ass *.ssa *.vtt *.sub);;Усі файли (*)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1041"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1140"/>
         <source>Audio (*.mka *.aac *.ac3 *.flac *.mp3 *.opus *.ogg *.wav);;All files (*)</source>
         <translation>Аудіо (*.mka *.aac *.ac3 *.flac *.mp3 *.opus *.ogg *.wav);;Усі файли (*)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1044"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="441"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1143"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="472"/>
         <source>Select subtitles from disk…</source>
         <translation>Вибрати субтитри з диска…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1044"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="441"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1143"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="472"/>
         <source>Select audio from disk…</source>
         <translation>Вибрати звук з диска…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1053"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1152"/>
         <source>The track could not be loaded.</source>
         <translation>Не вдалося завантажити доріжку.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1056"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="803"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1155"/>
         <source>Audio track attached</source>
         <translation>Аудіодоріжку додано</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1068"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1167"/>
         <source>Subtitle delay %1 s</source>
         <translation>Затримка субтитрів %1 с</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1077"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1176"/>
         <source>Subtitle delay 0.0 s</source>
         <translation>Затримка субтитрів 0,0 с</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1192"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1287"/>
         <source>Enter a title or release name.</source>
         <translation>Введіть назву тайтлу або релізу.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1198"/>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1284"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1293"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1380"/>
         <source>Add your OpenSubtitles API key in Settings › Access.</source>
         <translation>Додайте ключ API OpenSubtitles у розділі «Налаштування › Доступ».</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1205"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1300"/>
         <source>Searching…</source>
         <translation>Пошук…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1275"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1371"/>
         <source>Nothing found for that title.</source>
         <translation>За цією назвою нічого не знайдено.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1276"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1372"/>
         <source>%n subtitle(s) found</source>
         <translation>
             <numerusform>Знайдено субтитрів: %n</numerusform>
@@ -12720,142 +12722,143 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         </translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1294"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1390"/>
         <source>Downloading…</source>
         <translation>Завантаження…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1328"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1425"/>
         <source>No temporary folder for the subtitle.</source>
         <translation>Немає тимчасової папки для субтитрів.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1336"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1431"/>
         <source>The subtitle could not be written.</source>
         <translation>Не вдалося записати субтитри.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1348"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1442"/>
         <source>Attached.</source>
         <translation>Додано.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1373"/>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1467"/>
         <source>%1 · %2 · %3 downloads</source>
         <translation>%1 · %2 · завантажень: %3</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="223"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="237"/>
         <source>Could not save the native preference: %1</source>
         <translation>Не вдалося зберегти нативне налаштування: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="238"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="252"/>
         <source>Native processing off · Original picture</source>
         <translation>Нативна обробка вимкнена · Оригінальне зображення</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="304"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="318"/>
         <source>No playback core can take a native admission.</source>
         <translation>Жодне ядро відтворення не може прийняти нативний план.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="336"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="350"/>
         <source>Native processing failed.</source>
         <translation>Помилка нативної обробки.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="338"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="352"/>
         <source>%1 Keeping the current picture.</source>
         <translation>%1 Залишаємо поточне зображення.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="339"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="353"/>
         <source>%1 Staying on the Original picture.</source>
         <translation>%1 Залишаємо оригінальне зображення.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="372"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="386"/>
         <source>A reference frame capture is already in flight.</source>
         <translation>Захоплення еталонного кадру вже виконується.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="377"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="391"/>
         <source>No playback core can capture a reference frame.</source>
         <translation>Жодне ядро відтворення не може захопити еталонний кадр.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="412"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="426"/>
         <source>The source changed while the capture was in flight.</source>
         <translation>Джерело змінилося під час виконання захоплення кадру.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="545"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="559"/>
         <source>Anime4K: %1</source>
         <translation>Anime4K: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="555"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="569"/>
         <source>Anime4K · %1 · %2×%3</source>
         <translation>Anime4K · %1 · %2×%3</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="557"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="571"/>
         <source>Anime4K · %1</source>
         <translation>Anime4K · %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="590"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="604"/>
         <source>Turning off…</source>
         <translation>Вимкнення…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="590"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="766"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="768"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="779"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="803"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="604"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="780"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="782"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="793"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="817"/>
         <source>Preparing…</source>
         <translation>Підготовка…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="633"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="647"/>
         <source>Waiting for source metadata…</source>
         <translation>Очікування метаданих джерела…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="550"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="685"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="651"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="877"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="665"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="891"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="581"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="716"/>
         <source>Unavailable · %1</source>
         <translation>Недоступно · %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="374"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="541"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="672"/>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="654"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="668"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="251"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="405"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="572"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="703"/>
         <source>Off</source>
         <translation>Вимкнено</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="693"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="707"/>
         <source>The %1 backend is not installed; install it in Settings › Components.</source>
         <translation>Бекенд %1 не встановлено; установіть його в розділі «Налаштування › Компоненти».</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="742"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="756"/>
         <source>Preset: %1</source>
         <translation>Пресет: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="745"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="759"/>
         <source>Source: %1 × %2</source>
         <translation>Джерело: %1 × %2</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="998"/>
+        <location filename="../src/player/quick/PlayerControllerProcessing.cpp" line="1012"/>
         <source>Preparing enhancement — playback paused</source>
         <translation>Готуємо покращення — відтворення призупинено</translation>
     </message>
@@ -12920,405 +12923,410 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Вийти  (Esc)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="268"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="296"/>
         <source>Pause / play</source>
         <translation>Пауза / відтворення</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="269"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="297"/>
         <source>Fullscreen / windowed</source>
         <translation>На весь екран / у вікні</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="270"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="298"/>
         <source>Mute / unmute audio</source>
         <translation>Вимкнути / увімкнути звук</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="271"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="299"/>
         <source>Episode list</source>
         <translation>Список серій</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="272"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="300"/>
+        <source>Next episode</source>
+        <translation>Наступна серія</translation>
+    </message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="301"/>
+        <source>Previous episode</source>
+        <translation>Попередня серія</translation>
+    </message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="303"/>
         <source>Choose audio track</source>
         <translation>Вибрати аудіодоріжку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="273"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="304"/>
         <source>Choose subtitle track</source>
         <translation>Вибрати субтитри</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="274"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="305"/>
         <source>Quality, speed and scaling</source>
         <translation>Якість, швидкість і масштабування</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="275"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="306"/>
         <source>Seek ∓5 s</source>
         <translation>Перемотування ∓5 с</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="276"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="307"/>
         <source>Volume ±10 %</source>
         <translation>Гучність ±10 %</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="277"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="308"/>
         <source>Close panel / window</source>
         <translation>Закрити панель / вікно</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="278"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="309"/>
         <source>Show keyboard shortcuts in player</source>
         <translation>Показати комбінації клавіш у програвачі</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="279"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="310"/>
         <source>Search from the search field</source>
         <translation>Шукати з поля пошуку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="280"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="311"/>
         <source>Jump through home feed rows</source>
         <translation>Переміщатися між рядками головної стрічки</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="281"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="312"/>
         <source>Scroll title rows or change provider</source>
         <translation>Прокручувати рядки назв або змінювати джерело</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="282"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="313"/>
         <source>Adjust volume over the player volume control</source>
         <translation>Регулювати гучність за допомогою регулятора гучності програвача</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="283"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="314"/>
         <source>Toggle player fullscreen</source>
         <translation>Перемкнути повноекранний режим програвача</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="284"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="315"/>
         <source>Compare: fit / swap / recapture / pin</source>
         <translation>Порівняння: вписати / поміняти місцями / захопити знову / закріпити</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="285"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="316"/>
         <source>Compare: hold to peek at side A</source>
         <translation>Порівняння: утримуйте, щоб побачити сторону A</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="286"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="317"/>
         <source>Cover viewer: zoom in / out / reset</source>
         <translation>Перегляд обкладинки: збільшити / зменшити / скинути масштаб</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="315"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="346"/>
         <source>Prepare</source>
         <translation>Підготувати</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="316"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="347"/>
         <source>Open processing and prepare this graph</source>
         <translation>Відкрити обробку та підготувати цей граф</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="322"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="353"/>
         <source>Settings</source>
         <translation>Налаштування</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="322"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="353"/>
         <source>Providers</source>
         <translation>Провайдери</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="323"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="354"/>
         <source>Open processing and component settings</source>
         <translation>Відкрити налаштування обробки та компонентів</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="324"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="355"/>
         <source>Choose the processing provider</source>
         <translation>Вибрати провайдера обробки</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="330"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="361"/>
         <source>Turn off AnimeJaNai</source>
         <translation>Вимкнути AnimeJaNai</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="330"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="361"/>
         <source>Original</source>
         <translation>Оригінал</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="331"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="362"/>
         <source>Stop AnimeJaNai processing</source>
         <translation>Зупинити обробку AnimeJaNai</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="332"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="363"/>
         <source>Stay on the Original picture</source>
         <translation>Залишити оригінальне зображення</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="383"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="414"/>
         <source>Audio track %1</source>
         <translation>Аудіодоріжка %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="384"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="415"/>
         <source>Subtitle track %1</source>
         <translation>Доріжка субтитрів %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="388"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="419"/>
         <source>%1 ch</source>
         <translation>%1 кан.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="389"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="420"/>
         <source>External</source>
         <translation>Зовнішня</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="390"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="421"/>
         <source>Forced</source>
         <translation>Примусова</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="391"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="422"/>
         <source>Default</source>
         <translation>Типова</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="451"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="482"/>
         <source>Subtitle delay · %1 s</source>
         <translation>Затримка субтитрів · %1 с</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="463"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="494"/>
         <source>0.1 s earlier  (−0.1)</source>
         <translation>0,1 с раніше  (−0,1)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="464"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="495"/>
         <source>0.1 s later  (+0.1)</source>
         <translation>0,1 с пізніше  (+0,1)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="468"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="499"/>
         <source>Reset delay  (0.0 s)</source>
         <translation>Скинути затримку  (0,0 с)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="492"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="523"/>
         <source>Restore (Anime4K)</source>
         <translation>Відновлення (Anime4K)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="492"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="523"/>
         <source>Anime4K restoration shaders</source>
         <translation>Шейдери відновлення Anime4K</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="494"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="525"/>
         <source>Upscale</source>
         <translation>Масштабування</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="494"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="525"/>
         <source>AnimeJaNai models, spatial upscalers, and optional graphs</source>
         <translation>Моделі AnimeJaNai, просторові засоби масштабування та додаткові графи</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="496"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="527"/>
         <source>Interpolation (RIFE)</source>
         <translation>Інтерполяція (RIFE)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="496"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="527"/>
         <source>Temporal frame interpolation models</source>
         <translation>Моделі інтерполяції кадрів у часі</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="498"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="529"/>
         <source>Backend</source>
         <translation>Бекенд</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="498"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="529"/>
         <source>Standard AnimeJaNai execution backend</source>
         <translation>Стандартний бекенд виконання AnimeJaNai</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="542"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="673"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="573"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="704"/>
         <source>Disable the Standard AnimeJaNai preset; Anime4K is unchanged.</source>
         <translation>Вимкнути стандартний пресет AnimeJaNai; Anime4K не зміниться.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="551"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="686"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="582"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="717"/>
         <source>This model is no longer in the catalogue. The selection is kept until you choose another.</source>
         <translation>Цієї моделі більше немає в каталозі. Вибір зберігається, доки ви не оберете іншу.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="584"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="615"/>
         <source>RIFE v%1</source>
         <translation>RIFE v%1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="598"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="733"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="629"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="764"/>
         <source>Unavailable: %1</source>
         <translation>Недоступно: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="614"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="645"/>
         <source>TensorRT</source>
         <translation>TensorRT</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="615"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="646"/>
         <source>TensorRT for RTX</source>
         <translation>TensorRT for RTX</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="616"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="647"/>
         <source>DirectML</source>
         <translation>DirectML</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="632"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="649"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="663"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="680"/>
         <source>Not installed. Install it in Settings › Components.</source>
         <translation>Не встановлено. Установіть його в розділі «Налаштування › Компоненти».</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="634"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="665"/>
         <source>In-process TensorRT-RTX 1.7 engine builds; CUDA GPUs, Windows only.</source>
         <translation>Збирання рушіїв TensorRT-RTX 1.7 у процесі застосунку; GPU CUDA, лише Windows.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="638"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="651"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="669"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="682"/>
         <source>libaji v0.32 native GPU kernels with TensorRT fallback; configure in Settings › Processing.</source>
         <translation>Нативні GPU-ядра libaji v0.32 із резервним переходом на TensorRT; налаштовується в «Налаштування › Обробка».</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="645"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="676"/>
         <source>TensorRT for RTX has no published runtime on this platform. The saved RTX request is kept but cannot run.</source>
         <translation>TensorRT for RTX не має опублікованого середовища виконання на цій платформі. Збережений запит RTX зберігається, але не може виконуватися.</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="678"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="709"/>
         <source>Profiles</source>
         <translation>Профілі</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="679"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="710"/>
         <source>Spatial models</source>
         <translation>Просторові моделі</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="680"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="711"/>
         <source>Optional upscalers</source>
         <translation>Додаткові засоби масштабування</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="712"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="743"/>
         <source>Models %1–%2</source>
         <translation>Моделі %1–%2</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="774"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="805"/>
         <source>Custom models</source>
         <translation>Власні моделі</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="803"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="834"/>
         <source>%1  · installed</source>
         <translation>%1  · встановлено</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="804"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="835"/>
         <source>%1  · download…</source>
         <translation>%1  · завантажити…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="805"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="836"/>
         <source>Stored under the app-owned model folder</source>
         <translation>Зберігається в папці моделей застосунку</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="806"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="837"/>
         <source>Opens Settings › Upscalers to download it</source>
         <translation>Відкриває «Налаштування › Збільшення» для завантаження</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="816"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="847"/>
         <source>Settings · manage upscalers</source>
         <translation>Налаштування · керування засобами масштабування</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="862"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="893"/>
         <source>From disk…</source>
         <translation>З диска…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="869"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="900"/>
         <source>OpenSubtitles…</source>
         <translation>OpenSubtitles…</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="870"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="901"/>
         <source>Search subtitles by title and language</source>
         <translation>Пошук субтитрів за назвою та мовою</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="936"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="967"/>
         <source>Auto</source>
         <translation>Авто</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="967"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="998"/>
         <source>SCALING</source>
         <translation>МАСШТАБУВАННЯ</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="974"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1012"/>
         <source>Make mikai the default video player</source>
         <translation>Зробити mikai типовим відеопрогравачем</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="989"/>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="990"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1027"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1028"/>
         <source>Episode %1</source>
         <translation>Серія %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1027"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1065"/>
         <source>Skip segment</source>
         <translation>Пропустити сегмент</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1027"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1065"/>
         <source>Skip %1</source>
         <translation>Пропустити %1</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1028"/>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1066"/>
         <source>Jump to %1</source>
         <translation>Перейти до %1</translation>
-    </message>
-    <message>
-        <location filename="../src/probes/player/AnimeJanaiProbe.cpp" line="2238"/>
-        <source>Finishing enhancement…</source>
-        <translation>Завершення покращення…</translation>
     </message>
 </context>
 <context>
@@ -13364,7 +13372,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     <name>mplayer::quick::PreparationWindow</name>
     <message>
         <location filename="../src/player/quick/PreparationWindow.cpp" line="40"/>
-        <location filename="../src/player/quick/PreparationWindow.cpp" line="196"/>
+        <location filename="../src/player/quick/PreparationWindow.cpp" line="197"/>
         <source>Engine preparation</source>
         <translation>Підготовка рушія</translation>
     </message>
@@ -13385,7 +13393,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::ClipExport</name>
     <message>
-        <location filename="../src/player/shell/ClipExport.cpp" line="225"/>
+        <location filename="../src/player/shell/ClipExport.cpp" line="230"/>
         <source>An export is already in progress.</source>
         <translation>Експорт уже триває.</translation>
     </message>
@@ -13408,32 +13416,32 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Вибрати варіант для сторони %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareCanvas.cpp" line="710"/>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="714"/>
         <source>PEEK · SIDE A (%1×%2)</source>
         <translation>ПЕРЕГЛЯД · СТОРОНА A (%1×%2)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareCanvas.cpp" line="713"/>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="717"/>
         <source>PEEK · SIDE B (%1×%2)</source>
         <translation>ПЕРЕГЛЯД · СТОРОНА B (%1×%2)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareCanvas.cpp" line="717"/>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="721"/>
         <source>FLICKER · SIDE A (%1×%2)</source>
         <translation>МИГОТІННЯ · СТОРОНА A (%1×%2)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareCanvas.cpp" line="718"/>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="722"/>
         <source>FLICKER · SIDE B (%1×%2)</source>
         <translation>МИГОТІННЯ · СТОРОНА B (%1×%2)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareCanvas.cpp" line="721"/>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="725"/>
         <source>DIFFERENCE · %1×%2</source>
         <translation>РІЗНИЦЯ · %1×%2</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareCanvas.cpp" line="726"/>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="730"/>
         <source>A / B · %1×%2</source>
         <translation>A / B · %1×%2</translation>
     </message>
@@ -13573,7 +13581,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     </message>
     <message>
         <location filename="../src/player/compare/CompareExportDialog.cpp" line="131"/>
-        <location filename="../src/player/compare/CompareExportDialog.cpp" line="153"/>
+        <location filename="../src/player/compare/CompareExportDialog.cpp" line="155"/>
         <source>Export unavailable</source>
         <translation>Експорт недоступний</translation>
     </message>
@@ -13583,27 +13591,27 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Вибрана папка виводу недоступна або захищена від запису.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareExportDialog.cpp" line="140"/>
+        <location filename="../src/player/compare/CompareExportDialog.cpp" line="142"/>
         <source>Invalid file name</source>
         <translation>Некоректна назва файлу</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareExportDialog.cpp" line="141"/>
+        <location filename="../src/player/compare/CompareExportDialog.cpp" line="143"/>
         <source>Enter a file name without a folder path.</source>
         <translation>Введіть назву файлу без шляху до папки.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareExportDialog.cpp" line="154"/>
+        <location filename="../src/player/compare/CompareExportDialog.cpp" line="156"/>
         <source>A folder already exists with that name.</source>
         <translation>Папка з такою назвою вже існує.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareExportDialog.cpp" line="158"/>
+        <location filename="../src/player/compare/CompareExportDialog.cpp" line="160"/>
         <source>Replace existing file?</source>
         <translation>Замінити наявний файл?</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareExportDialog.cpp" line="159"/>
+        <location filename="../src/player/compare/CompareExportDialog.cpp" line="161"/>
         <source>%1 already exists. Do you want to replace it?</source>
         <translation>%1 уже існує. Замінити його?</translation>
     </message>
@@ -13611,17 +13619,17 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::ComparePane</name>
     <message>
-        <location filename="../src/player/compare/ComparePane.cpp" line="346"/>
+        <location filename="../src/player/compare/ComparePane.cpp" line="353"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/ComparePane.cpp" line="349"/>
+        <location filename="../src/player/compare/ComparePane.cpp" line="356"/>
         <source>Select %1</source>
         <translation>Вибрати %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/ComparePane.cpp" line="348"/>
+        <location filename="../src/player/compare/ComparePane.cpp" line="355"/>
         <source>Select comparison</source>
         <translation>Вибрати порівняння</translation>
     </message>
@@ -13629,21 +13637,21 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::CompareWindow</name>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2678"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2681"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2706"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2709"/>
         <source>%1 unavailable: %2</source>
         <translation>%1 недоступно: %2</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="713"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="949"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1125"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1145"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="715"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="951"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1127"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1147"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2687"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2715"/>
         <source>%n native change(s) queued until Compare closes</source>
         <translation>
             <numerusform>%n нативна зміна в черзі до закриття вікна порівняння</numerusform>
@@ -13652,422 +13660,422 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         </translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="748"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1085"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="750"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1087"/>
         <source>Amplify the difference</source>
         <translation>Підсилення різниці</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="701"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="930"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="703"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="932"/>
         <source>Bilinear</source>
         <translation>Білінійний</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1346"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1348"/>
         <source>Temporal interpolation cannot be compared as a still image.</source>
         <translation>Часову інтерполяцію неможливо порівнювати як статичне зображення.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2430"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2458"/>
         <source>Export failed</source>
         <translation>Не вдалося експортувати</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2668"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2696"/>
         <source>Capture error: %1</source>
         <translation>Помилка захоплення: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1171"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2233"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1173"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2250"/>
         <source>Comparison engine build cancelled.</source>
         <translation>Збирання рушія порівняння скасовано.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2231"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2248"/>
         <source>Comparison engine build failed: %1</source>
         <translation>Помилка збирання рушія порівняння: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2229"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2246"/>
         <source>Comparison engine ready.</source>
         <translation>Рушій порівняння готовий.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1947"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1949"/>
         <source>Could not capture a new frame</source>
         <translation>Не вдалося захопити новий кадр</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1936"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1955"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1938"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1957"/>
         <source>Could not capture the playback timestamp</source>
         <translation>Не вдалося отримати часову мітку відтворення</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="746"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1049"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="748"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1051"/>
         <source>Divider position</source>
         <translation>Позиція роздільника</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="705"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="933"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="707"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="935"/>
         <source>Filter</source>
         <translation>Фільтр</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="697"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="924"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="699"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="926"/>
         <source>Filter:</source>
         <translation>Фільтр:</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="708"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="940"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="710"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="942"/>
         <source>Fit</source>
         <translation>Вписати</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="710"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="942"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="712"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="944"/>
         <source>Fit the picture</source>
         <translation>Вписати зображення</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="738"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2402"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="740"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2430"/>
         <source>Exporting…</source>
         <translation>Експорт…</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="738"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1000"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2402"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="740"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1002"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2430"/>
         <source>Export…</source>
         <translation>Експортувати…</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="739"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1004"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="741"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1006"/>
         <source>Export the two comparison images</source>
         <translation>Експортувати два зображення порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="740"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1005"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="742"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1007"/>
         <source>Export comparison</source>
         <translation>Експорт порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="744"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1056"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="746"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1058"/>
         <source>Flicker, Hz:</source>
         <translation>Частота, Гц:</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="745"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1073"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="747"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1075"/>
         <source>Gain:</source>
         <translation>Підсилення:</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="747"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1068"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="749"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1070"/>
         <source>How fast the two pictures alternate</source>
         <translation>Швидкість чергування двох зображень</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="704"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="932"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="706"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="934"/>
         <source>How the picture is scaled</source>
         <translation>Спосіб масштабування зображення</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="685"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="903"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="687"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="905"/>
         <source>Mode:</source>
         <translation>Режим:</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2667"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2695"/>
         <source>Native plan not frozen: %1</source>
         <translation>Нативний план не зафіксовано: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="703"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="931"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="705"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="933"/>
         <source>Nearest Neighbor</source>
         <translation>Найближчий сусід</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2286"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2303"/>
         <source>No frame to compare</source>
         <translation>Немає кадру для порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1891"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1893"/>
         <source>No playback surface</source>
         <translation>Немає поверхні відтворення</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1896"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1898"/>
         <source>No video to compare</source>
         <translation>Немає відео для порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1608"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1610"/>
         <source>Playback advanced after the frozen comparison frame; capture again.</source>
         <translation>Відтворення змістилося після замороженого кадру; захопіть кадр повторно.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2333"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2341"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2350"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2358"/>
         <source>Playback changed during comparison.</source>
         <translation>Відтворення змінилося під час порівняння.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1914"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1959"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1967"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1916"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1961"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1969"/>
         <source>Playback changed during frame capture</source>
         <translation>Відтворення змінилося під час захоплення кадру</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1644"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1646"/>
         <source>Playback could not be held paused for comparison.</source>
         <translation>Не вдалося утримати паузу відтворення для порівняння.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1927"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1929"/>
         <source>Playback did not settle while pausing for comparison</source>
         <translation>Відтворення не стабілізувалося під час постановки на паузу для порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1591"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1633"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1593"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1635"/>
         <source>Playback resumed during comparison.</source>
         <translation>Відтворення відновилося під час порівняння.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1609"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1611"/>
         <source>Playback resumed while the comparison was holding it; waiting for pause.</source>
         <translation>Відтворення відновилося під час порівняння; очікування паузи.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2670"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2698"/>
         <source>Preparing AnimeJaNai %1…</source>
         <translation>Підготовка AnimeJaNai %1…</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="326"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="683"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="328"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="685"/>
         <source>Quality Comparison</source>
         <translation>Порівняння якості</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2671"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2699"/>
         <source>Rendering %1…</source>
         <translation>Рендеринг %1…</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="743"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1036"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="745"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1038"/>
         <source>Split:</source>
         <translation>Поділ:</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="838"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="840"/>
         <source>The native plan cannot be frozen right now.</source>
         <translation>Нативний план наразі неможливо зафіксувати.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="407"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2274"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2320"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="409"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2291"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2337"/>
         <source>The playback surface was destroyed</source>
         <translation>Поверхню відтворення було знищено</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1971"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1973"/>
         <source>The playback timestamp changed while capturing the frame</source>
         <translation>Часова мітка відтворення змінилася під час захоплення кадру</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2277"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2294"/>
         <source>The source changed after the frame was captured</source>
         <translation>Джерело відео змінилося після захоплення кадру</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2321"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2338"/>
         <source>The source changed during comparison rendering</source>
         <translation>Джерело змінилося під час рендерингу порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="384"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1577"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1624"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="386"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1579"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1626"/>
         <source>The source changed during comparison.</source>
         <translation>Джерело змінилося під час порівняння.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1946"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1963"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1948"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1965"/>
         <source>The source changed during frame capture</source>
         <translation>Джерело змінилося під час захоплення кадру</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="714"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="715"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="953"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="954"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="716"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="717"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="955"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="956"/>
         <source>View scale</source>
         <translation>Масштаб перегляду</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2690"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2718"/>
         <source>mean difference %1/255</source>
         <translation>середня різниця %1/255</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="465"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="466"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="728"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="467"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="468"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="730"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="732"/>
         <source>Pinned</source>
         <translation>Закріплено</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="465"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="466"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="728"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="467"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="468"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="730"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="981"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="987"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="732"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="983"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="989"/>
         <source>Pin</source>
         <translation>Закріпити</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="561"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="563"/>
         <source>Exit fullscreen mode (F11)</source>
         <translation>Вийти з повноекранного режиму (F11)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="562"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="564"/>
         <source>Enter fullscreen mode (F11)</source>
         <translation>Перейти в повноекранний режим (F11)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="709"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="941"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="711"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="943"/>
         <source>Fit the picture (F)</source>
         <translation>Вписати зображення (F)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="718"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="720"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="963"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="968"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="722"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="965"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="970"/>
         <source>Swap A ⇄ B</source>
         <translation>Поміняти A ⇄ B</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="719"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="967"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="721"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="969"/>
         <source>Swap Side A and Side B (S)</source>
         <translation>Поміняти місцями сторони A та B (S)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="723"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="725"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="972"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="977"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="727"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="974"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="979"/>
         <source>Recapture</source>
         <translation>Перезахопити</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="724"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="976"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="726"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="978"/>
         <source>Capture the current player frame (R)</source>
         <translation>Захопити поточний кадр плеєра (R)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="729"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="986"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="731"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="988"/>
         <source>Keep Compare window always on top (P)</source>
         <translation>Закріпити вікно порівняння поверх інших (P)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="733"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1012"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="735"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1014"/>
         <source>Close</source>
         <translation>Закрити</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="734"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1013"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="736"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1015"/>
         <source>Close (Esc)</source>
         <translation>Закрити (Esc)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="735"/>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1014"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="737"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1016"/>
         <source>Close Compare window</source>
         <translation>Закрити вікно порівняння</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1206"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1208"/>
         <source>Presets</source>
         <translation>Пресети</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1223"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1225"/>
         <source>Missing shader file(s): %1</source>
         <translation>Відсутні файли шейдерів: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1231"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1233"/>
         <source>Profiles</source>
         <translation>Профілі</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1232"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1234"/>
         <source>Spatial models</source>
         <translation>Просторові моделі</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1233"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1235"/>
         <source>Upscalers</source>
         <translation>Засоби масштабування</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1234"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1236"/>
         <source>Custom models</source>
         <translation>Власні моделі</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1282"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1284"/>
         <source>Not downloaded. Install this graph from Components.</source>
         <translation>Не завантажено. Установіть цей граф у розділі «Компоненти».</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1286"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1288"/>
         <source>The installed graph could not be verified.</source>
         <translation>Не вдалося перевірити встановлений граф.</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="1306"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="1308"/>
         <source>Not downloaded. Install this graph from Settings › Upscalers.</source>
         <translation>Не завантажено. Установіть цей граф у розділі «Налаштування › Засоби масштабування».</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2118"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2135"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../src/player/compare/CompareWindow.cpp" line="2626"/>
+        <location filename="../src/player/compare/CompareWindow.cpp" line="2654"/>
         <source>%1, %2 · %3 (%4, %5, %6)</source>
         <translation>%1, %2 · %3 (%4, %5, %6)</translation>
     </message>
@@ -14075,7 +14083,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::FramePreviewService</name>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="1091"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="1137"/>
         <source>No media is loaded, so there is no frame to preview.</source>
         <translation>Медіа не завантажено, тому кадр для перегляду відсутній.</translation>
     </message>
@@ -14107,11 +14115,12 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::shell::FramePreviewWorker</name>
-        <message>
+    <message>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="637"/>
         <source>This source has no moving video track to preview.</source>
         <translation>У цьому джерелі немає рухомої відеодоріжки для попереднього перегляду.</translation>
     </message>
-<message>
+    <message>
         <location filename="../src/player/shell/FramePreviewService.cpp" line="500"/>
         <source>No media is loaded, so there is no frame to preview.</source>
         <translation>Медіа не завантажено, тому кадр для перегляду відсутній.</translation>
@@ -14123,7 +14132,7 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     </message>
     <message>
         <location filename="../src/player/shell/FramePreviewService.cpp" line="595"/>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="842"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="888"/>
         <source>The source could not be opened: %1</source>
         <translation>Не вдалося відкрити джерело: %1</translation>
     </message>
@@ -14138,82 +14147,82 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Це джерело не підтримує перемотування, тому попередній перегляд кадру недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="650"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="689"/>
         <source>The player would not report whether this source can be seeked.</source>
         <translation>Плеєр не повідомив, чи можна перемотувати це джерело.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="660"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="699"/>
         <source>The source stopped before the hovered position could be decoded: %1</source>
         <translation>Джерело зупинилося до того, як вибрану позицію вдалося декодувати: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="665"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="704"/>
         <source>The seek did not finish in time, so there is no frame to preview.</source>
         <translation>Перемотування не завершилося вчасно, тому кадр для перегляду відсутній.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="686"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="725"/>
         <source>The player could not report the position of the requested frame.</source>
         <translation>Плеєр не зміг повідомити позицію запитаного кадру.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="720"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="759"/>
         <source>The source would not settle on the hovered position.</source>
         <translation>Джерело не зупинилося на вибраній позиції.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="727"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="766"/>
         <source>The player would not take the position read.</source>
         <translation>Плеєр не прийняв запит позиції.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="739"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="778"/>
         <source>The frame could not be captured in time.</source>
         <translation>Не вдалося захопити кадр вчасно.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="943"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="989"/>
         <source>The player would not take the capture request.</source>
         <translation>Плеєр не прийняв запит на захоплення кадру.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="785"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="824"/>
         <source>The video engine is not available, so the frame cannot be decoded.</source>
         <translation>Відеодвигун недоступний, тому кадр неможливо декодувати.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="799"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="838"/>
         <source>The preview decoder could not be created: %1</source>
         <translation>Не вдалося створити декодер попереднього перегляду: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="871"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="917"/>
         <source>The source refused the seek: %1</source>
         <translation>Джерело відхилило перемотування: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="878"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="924"/>
         <source>The player would not take the seek request.</source>
         <translation>Плеєр не прийняв запит на перемотування.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="904"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="950"/>
         <source>The frame could not be captured: %1</source>
         <translation>Не вдалося захопити кадр: %1</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="909"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="955"/>
         <source>The frame capture did not report its pixels.</source>
         <translation>Захоплення кадру не повідомило його пікселі.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="919"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="965"/>
         <source>The frame capture is missing a declared member.</source>
         <translation>У захопленні кадру бракує заявленого члена.</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/FramePreviewService.cpp" line="929"/>
+        <location filename="../src/player/shell/FramePreviewService.cpp" line="975"/>
         <source>The captured frame could not be read.</source>
         <translation>Не вдалося прочитати захоплений кадр.</translation>
     </message>
@@ -14311,8 +14320,8 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Перегляд обкладинки: збільшити / зменшити / скинути масштаб</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/ShellWidgets.cpp" line="1093"/>
-        <location filename="../src/player/shell/ShellWidgets.cpp" line="1139"/>
+        <location filename="../src/player/shell/ShellWidgets.cpp" line="1097"/>
+        <location filename="../src/player/shell/ShellWidgets.cpp" line="1174"/>
         <source>KEYBOARD SHORTCUTS</source>
         <translation>ГАРЯЧІ КЛАВІШІ</translation>
     </message>
@@ -14346,30 +14355,32 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     <name>mplayer::shell::MediaInformationDialog</name>
     <message>
         <location filename="../src/player/shell/MediaInformationDialog.cpp" line="61"/>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="220"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="222"/>
         <source>Overview</source>
         <translation>Огляд</translation>
     </message>
     <message>
         <location filename="../src/player/shell/MediaInformationDialog.cpp" line="61"/>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="221"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="223"/>
         <source>Tree</source>
         <translation>Дерево</translation>
     </message>
     <message>
         <location filename="../src/player/shell/MediaInformationDialog.cpp" line="61"/>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="222"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="224"/>
         <source>Plain text</source>
         <translation>Звичайний текст</translation>
     </message>
     <message>
         <location filename="../src/player/shell/MediaInformationDialog.cpp" line="72"/>
         <location filename="../src/player/shell/MediaInformationDialog.cpp" line="83"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="294"/>
         <source>Copy</source>
         <translation>Копіювати</translation>
     </message>
     <message>
         <location filename="../src/player/shell/MediaInformationDialog.cpp" line="74"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="295"/>
         <source>Retry</source>
         <translation>Повторити</translation>
     </message>
@@ -14379,32 +14390,32 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Скопійовано</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="217"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="219"/>
         <source>Media information</source>
         <translation>Відомості про медіафайл</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="218"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="220"/>
         <source>&amp;View:</source>
         <translation>&amp;Вигляд:</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="219"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="221"/>
         <source>Information view</source>
         <translation>Режим перегляду відомостей</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="245"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="247"/>
         <source>Media information tree</source>
         <translation>Дерево відомостей про медіафайл</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="264"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="266"/>
         <source>Media information plain text</source>
         <translation>Текст відомостей про медіафайл</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="276"/>
+        <location filename="../src/player/shell/MediaInformationDialog.cpp" line="278"/>
         <source>Media information overview</source>
         <translation>Огляд відомостей про медіафайл</translation>
     </message>
@@ -14660,8 +14671,8 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::MenuPopup</name>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="256"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="375"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="260"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="379"/>
         <source>Controls: ↑ ↓ — select, Enter — confirm, Esc — close</source>
         <translation>Керування: ↑ ↓ — вибір, Enter — підтвердити, Esc — закрити</translation>
     </message>
@@ -14669,53 +14680,53 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::ProcessingOverlay</name>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="569"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="839"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="577"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="847"/>
         <source>Preparation progress</source>
         <translation>Перебіг підготовки</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="811"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="819"/>
         <source>Elapsed: %1:%2:%3</source>
         <translation>Минуло: %1:%2:%3</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="611"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="840"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="619"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="848"/>
         <source>Cancel preparation</source>
         <translation>Скасувати підготовку</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="646"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="872"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="654"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="880"/>
         <source>Cancel</source>
         <translation>Скасувати</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="828"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="836"/>
         <source>Stage %1 of %2: %3</source>
         <translation>Етап %1 із %2: %3</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="832"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="840"/>
         <source>Stage %1: %2</source>
         <translation>Етап %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="694"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="857"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="702"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="865"/>
         <source>Engine ready</source>
         <translation>Рушій готовий</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="694"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="860"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="702"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="868"/>
         <source>Engine build stopped</source>
         <translation>Збирання рушія зупинено</translation>
     </message>
     <message>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="701"/>
-        <location filename="../src/player/shell/PlayerPopups.cpp" line="866"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="709"/>
+        <location filename="../src/player/shell/PlayerPopups.cpp" line="874"/>
         <source>Dismiss</source>
         <translation>Закрити</translation>
     </message>
@@ -14843,37 +14854,38 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::videoscale</name>
-        <message>
+    <message>
+        <location filename="../src/player/core/VideoSession.cpp" line="319"/>
         <source>Non-linear stretch (NLS)</source>
         <translation>Нелінійне розтягування (NLS)</translation>
     </message>
-<message>
-        <location filename="../src/player/core/VideoSession.cpp" line="233"/>
+    <message>
+        <location filename="../src/player/core/VideoSession.cpp" line="307"/>
         <source>Native (fit to window)</source>
         <translation>Оригінальні пропорції (вписати у вікно)</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="235"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="309"/>
         <source>Fill (crop edges)</source>
         <translation>Заповнити (з обрізанням)</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="237"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="311"/>
         <source>Stretch</source>
         <translation>Розтягнути</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="239"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="313"/>
         <source>16:9</source>
         <translation>16:9</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="241"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="315"/>
         <source>4:3</source>
         <translation>4:3</translation>
     </message>
     <message>
-        <location filename="../src/player/core/VideoSession.cpp" line="243"/>
+        <location filename="../src/player/core/VideoSession.cpp" line="317"/>
         <source>Original size (1:1)</source>
         <translation>Оригінальний розмір (1:1)</translation>
     </message>
