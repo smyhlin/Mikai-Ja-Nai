@@ -111,5 +111,6 @@ Finally, validate Windows registration/uninstall and updater execution, actual d
 - [Player behavior and focused review](player-audit.md), with [per-file player coverage](player-coverage.json).
 - [Backend/native audit](backend-audit.md), with [per-file backend coverage](backend-coverage.json).
 - [Nightly publication contract, failure limits and API references](nightly-publication.md).
+- [OpenSubtitles DNS, TLS, HTTP/2 and proxy follow-up](subtitle-connection-policy.md), based on pinned official Qt source.
 - [Repository inventory and coverage provenance](repository-inventory.json).
 - [Integration PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357), which supplies the final reviewable changes and CI history.
