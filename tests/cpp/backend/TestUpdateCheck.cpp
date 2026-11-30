@@ -11,6 +11,9 @@
 #include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
+
+#include <cstdio>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -588,5 +591,33 @@ void TestUpdateCheck::windowsUpdaterRollsBackUnlaunchableExecutable() {
 
 int runTestUpdateCheck(int argc, char** argv) {
     TestUpdateCheck test;
-    return QTest::qExec(&test, argc, argv);
+    QStringList arguments;
+    for (int index = 0; index < argc; ++index)
+        arguments.append(QString::fromLocal8Bit(argv[index]));
+    // This function-backed suite bypasses main's runOne report capture. The
+    // default Qt logger was silent in Windows CI, leaving only rc=1 without a
+    // failing assertion. Use the same file-backed failure reporting as the
+    // other wrapper suites, while honoring an explicitly requested reporter.
+    QTemporaryFile report;
+    const bool captureReport = !arguments.contains(QStringLiteral("-o"));
+    if (captureReport) {
+        if (!report.open()) {
+            std::fprintf(stderr, "[mikai_tests] cannot create report for TestUpdateCheck\n");
+            return 2;
+        }
+        report.close();
+        arguments << QStringLiteral("-o") << report.fileName() + QStringLiteral(",txt");
+    }
+    const int rc = QTest::qExec(&test, arguments);
+    if (captureReport && rc != 0) {
+        QFile output(report.fileName());
+        if (output.open(QIODevice::ReadOnly)) {
+            const QByteArray text = output.readAll();
+            std::fwrite(text.constData(), 1, static_cast<size_t>(text.size()), stderr);
+        } else {
+            std::fprintf(stderr, "[mikai_tests] cannot read report for TestUpdateCheck\n");
+        }
+    }
+    std::fflush(stderr);
+    return rc;
 }
