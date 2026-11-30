@@ -836,9 +836,13 @@ a decoded frame under the new epoch instead of replaying the old failure.
 
 `TestVideoScaling hiddenPlaybackChangesThePicturePerMode` exercises six display modes, 150% size
 (`+50%` zoom), and the Compare Fit lock and release while playing and paused. It uses the real
-`motion_320x180_24fps_8bit_hevc.mp4` through a native hidden OpenGL surface. It checks framebuffer
-geometry, not window composition, UI clicks, inference, or pacing. Offscreen/minimal Qt platforms
-skip these data rows explicitly.
+`motion_320x180_24fps_8bit_hevc.mp4` through an exposed, nonactivating native OpenGL Tool window.
+It verifies that the surface can present frames; hiding the native window would intentionally
+put the renderer on its frame skip/acknowledge path. After switching to the portrait fixture,
+it waits for a fresh frame from the new source epoch before measuring the framebuffer, so the
+retained outgoing picture cannot satisfy the check. It checks framebuffer geometry, not window
+composition, UI clicks, inference, or pacing. Offscreen/minimal Qt platforms skip these data rows
+explicitly.
 
 Use the isolated launcher and a native Qt platform. For example, from a Windows command prompt:
 
