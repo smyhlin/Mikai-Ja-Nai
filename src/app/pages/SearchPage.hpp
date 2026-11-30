@@ -302,7 +302,9 @@ private:
     void showCatalogueFilters();
     void applyCatalogueFilters();
     void resetCatalogueFilters();
-    void openTeamPicker();
+    void showTeamDirectory();
+    void leaveTeamDirectory();
+    bool teamDirectoryIsCurrent() const;
     void browseSelectedTeam(const backend::Team& team);
     void renderTeamProfile();
     QStringList renderTeamLinks() const;
@@ -336,6 +338,7 @@ private:
     void applyFormatFilter();
     void populateRows();
     void populateResultCards();
+    void scheduleGridScrollRestore();
     void updatePager();
     void goToPage(int page);
     void openByRef(const QString& ref);
@@ -451,6 +454,8 @@ private:
     void hideSearchSuggestions();
     bool searchInFlight_ = false;
     int savedResultsScroll_ = 0;
+    bool restoreGridScroll_ = false;
+    bool gridRestoreScheduled_ = false;
     QString savedSelectedRef_;
     void setSearchInFlight(bool active);
     QToolButton* homeButton_ = nullptr;
@@ -490,7 +495,9 @@ private:
     QWidget* pageIntro_ = nullptr;
     bool introInDiscovery_ = false;
     QWidget* sidebar_ = nullptr;
+    QStackedWidget* contentStack_ = nullptr;
     QWidget* searchContent_ = nullptr;
+    QWidget* teamDirectory_ = nullptr;
     QLabel* sidebarBrandName_ = nullptr;
     QHBoxLayout* sidebarBrandLayout_ = nullptr;
     bool sidebarExpanded_ = true;

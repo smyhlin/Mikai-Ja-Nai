@@ -100,9 +100,9 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
 
     teamsButton_ = new QToolButton(sidebar_);
     teamsButton_->setObjectName(QStringLiteral("catalogueTeamsButton"));
-    teamsButton_->setText(tr("Teams…"));
-    teamsButton_->setToolTip(tr("Teams…"));
-    teamsButton_->setAccessibleName(tr("Teams…"));
+    teamsButton_->setText(tr("Teams"));
+    teamsButton_->setToolTip(tr("Teams"));
+    teamsButton_->setAccessibleName(tr("Teams"));
     teamsButton_->setCheckable(true);
     teamsButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     teamsButton_->setIconSize(sidebarGlyphBox);
@@ -113,7 +113,9 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     sidebarLayout->addLayout(navLayout);
     sidebarLayout->addStretch(1);
 
-    searchContent_ = new QWidget(this);
+    contentStack_ = new QStackedWidget(this);
+    searchContent_ = new QWidget(contentStack_);
+    contentStack_->addWidget(searchContent_);
     searchContent_->setObjectName(QStringLiteral("searchContent"));
     rootLayout_ = new QVBoxLayout(searchContent_);
     rootLayout_->setContentsMargins(theme::kSpacingLarge, theme::kSpacingLarge,
@@ -121,7 +123,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     rootLayout_->setSpacing(theme::kSpacingMedium);
 
     pageLayout->addWidget(sidebar_, 0);
-    pageLayout->addWidget(searchContent_, 1);
+    pageLayout->addWidget(contentStack_, 1);
 
     // The header is one row: the title search takes the free width, its action
     // and the passive quota pill sit beside it.
@@ -367,10 +369,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
         showCatalogueFilters();
         updateHomeIndicator();
     });
-    connect(teamsButton_, &QToolButton::clicked, this, [this] {
-        openTeamPicker();
-        updateHomeIndicator();
-    });
+    connect(teamsButton_, &QToolButton::clicked, this, &SearchPage::showTeamDirectory);
     refreshHeaderIcons();
     loadDictionaries();
 
@@ -644,6 +643,8 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     }
     resultsGridScroll_->viewport()->installEventFilter(this);
     resultsGridScroll_->setWidget(resultsGridHost_);
+    connect(resultsGridScroll_->verticalScrollBar(), &QScrollBar::rangeChanged, this,
+            &SearchPage::scheduleGridScrollRestore);
     resultsViewStack_->addWidget(resultsGridScroll_);
 
     results_ = new QListWidget(resultsViewStack_);
@@ -1190,11 +1191,12 @@ void SearchPage::syncResultsSortToolbar() {
 void SearchPage::updateHomeIndicator() {
     // Synchronize primary sidebar navigation states across Home, Filtered
     // Catalogue, Search Results, and Teams browse modes.
-    if (homeButton_ != nullptr) homeButton_->setChecked(homeCurrent_);
-    if (teamsButton_ != nullptr) teamsButton_->setChecked(!homeCurrent_ && teamBrowseMode_);
+    const bool directoryCurrent = teamDirectoryIsCurrent();
+    if (homeButton_ != nullptr) homeButton_->setChecked(homeCurrent_ && !directoryCurrent);
+    if (teamsButton_ != nullptr) teamsButton_->setChecked(directoryCurrent || (!homeCurrent_ && teamBrowseMode_));
     if (filtersButton_ != nullptr) {
         const int activeCount = activeCatalogueFilterCount(catalogueQuery_);
-        const bool active = !homeCurrent_ && !teamBrowseMode_ &&
+        const bool active = !directoryCurrent && !homeCurrent_ && !teamBrowseMode_ &&
                             hasExplicitCatalogueCriteria(catalogueQuery_);
         filtersButton_->setChecked(active);
         const QString label = activeCount > 0 ? tr("Filters (%1)").arg(activeCount) : tr("Filters");
@@ -1262,9 +1264,9 @@ void SearchPage::retranslateUi() {
         filtersButton_->setAccessibleName(tr("Filters"));
     }
     if (teamsButton_ != nullptr) {
-        teamsButton_->setText(tr("Teams…"));
-        teamsButton_->setToolTip(tr("Teams…"));
-        teamsButton_->setAccessibleName(tr("Teams…"));
+        teamsButton_->setText(tr("Teams"));
+        teamsButton_->setToolTip(tr("Teams"));
+        teamsButton_->setAccessibleName(tr("Teams"));
     }
     if (resultsHeading_ != nullptr) {
         // The heading names the mode the page is in, never the request that is
@@ -1486,6 +1488,7 @@ void SearchPage::closeTransientOverlays() {
 
 void SearchPage::returnHome() {
     closeTransientOverlays();
+    leaveTeamDirectory();
     if (browseMode_ && !teamBrowseMode_ && !discoveryScroll_->isHidden() &&
         query_->text().isEmpty()) {
         ++requestSeq_;
@@ -1501,6 +1504,10 @@ void SearchPage::returnHome() {
 bool SearchPage::escapeSearch() {
     if (keyHints_ != nullptr && keyHints_->isVisible()) {
         keyHints_->close();
+        return true;
+    }
+    if (teamDirectoryIsCurrent()) {
+        leaveTeamDirectory();
         return true;
     }
     returnHome();

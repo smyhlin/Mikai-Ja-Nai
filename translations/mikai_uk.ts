@@ -8339,8 +8339,8 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="1265"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="1266"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="1267"/>
-        <source>Teams…</source>
-        <translation>Команди…</translation>
+        <source>Teams</source>
+        <translation>Команди</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="817"/>
@@ -9487,6 +9487,10 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="1447"/>
         <source>subs</source>
         <translation>субтитри</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
     </message>
 </context>
 <context>

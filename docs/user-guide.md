@@ -22,7 +22,7 @@ Windows setup registers the scheme for the current user. Linux packages advertis
 | --- | --- |
 | Search by title | **Ctrl+K**, type the title, then press **Enter**. |
 | Browse recent or airing titles | **Home**, then **Currently airing**, **Latest updates**, or **Release schedule**. |
-| Explore by genre or team | A **Quick Categories** chip, **Filters**, or **Teams…**. |
+| Explore by genre or team | A **Quick Categories** chip, **Filters**, or **Teams**. |
 | Return to a title you opened | **Home → Recently opened**. |
 | Start independent playback | **Open video → Video file…** or **Video URL…**. |
 
@@ -51,9 +51,9 @@ If filter choices are missing because the catalogue dictionaries did not load, *
 
 ## Browse translation teams
 
-Open **Teams…** to open the **Teams Directory**. Type in **Search teams** (debounced search), filter by **Voice** (`haveVoice`) or **Subtitles** (`haveSubs`), and sort ascending or descending. Scrolling to the bottom automatically loads additional pages. Checked teams appear in a persistent **Selected teams** chip strip with **Clear selected**; choose **Filter catalogue** to apply them as catalogue criteria.
+Choose **Teams** in the sidebar. The directory replaces the catalogue content while keeping the sidebar in view. Type in **Search teams** (debounced search), filter by **Voice** (`haveVoice`) or **Subtitles** (`haveSubs`), and sort ascending or descending. Scrolling to the bottom automatically loads additional pages. Checked teams appear in a persistent **Selected teams** chip strip with **Clear selected**; choose **Filter catalogue** to apply them as catalogue criteria.
 
-Highlight a row (or double-click / press **Enter**) and choose **Browse anime** to open that team's **Team Profile**: a structured hero card with a monogram badge, **Teams › Team Name** breadcrumb navigation, horizontal social/website/donate links, locale-formatted view and anime totals, a **Ukrainian Posters** gallery, and in-team search, sort, and format filtering. You can also jump directly to any team's profile by clicking its pill in the **Teams:** row on a title page.
+Highlight a row and choose **Browse anime**, or press **Enter** on the row to open that team's **Team Profile**: a structured hero card with a monogram badge, **Teams › Team Name** breadcrumb navigation, horizontal social/website/donate links, locale-formatted view and anime totals, a **Ukrainian Posters** gallery, and in-team search, sort, and format filtering. Use **← Teams** to return to the directory with your search and selection intact, or **Home** to return to recommendations. You can also jump directly to any team's profile by clicking its pill in the **Teams:** row on a title page.
 
 ## Choose a title, release and episode
 
