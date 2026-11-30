@@ -31,6 +31,8 @@ class TestPublicApiUi : public QObject {
   void titleSectionHeadersLetTheGradientThrough();
   void gradientPreviewKeepsItsLatestColorAndCancelRestoresIt();
   void aComponentsTabOutlivesTheProvisionerItsWindowOwns();
+  void nativeMaintenanceDefersAutomaticSetupUntilFreshInventory();
+  void filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance();
   void providerPreferenceLeadsMoonAndFallsBackDeterministically();
   void moonLeadsTheProviderTabsAndReleaseChips();
   void aTitleWithoutMoonKeepsItsFirstProvider();

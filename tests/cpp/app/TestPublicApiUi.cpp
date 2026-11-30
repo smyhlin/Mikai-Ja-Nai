@@ -23,6 +23,7 @@
 #include <state/WatchHistory.hpp>
 #include <support/I18n.hpp>
 #include <support/Labels.hpp>
+#include <support/PlaybackLink.hpp>
 #include <theme/Metrics.hpp>
 #include <theme/Theme.hpp>
 #include <workers/Runner.hpp>
@@ -3365,4 +3366,105 @@ void TestPublicApiUi::cancellingSearchLeavesAnActionableStateAndIgnoresItsLateRe
   retry->click();
   QTRY_VERIFY_WITH_TIMEOUT(results->count() > 0, 20000);
   QVERIFY(!state->isVisible());
+}
+
+
+void TestPublicApiUi::nativeMaintenanceDefersAutomaticSetupUntilFreshInventory() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::MainWindow window(client);
+  window.setNativeMaintenancePending(true);
+  auto* tab = window.findChild<mikai::app::ComponentStoreTab*>();
+  auto* runner = window.findChild<mikai::app::Runner*>();
+  QVERIFY(tab && runner);
+  const auto drain = qScopeGuard([runner] {
+    runner->cancel();
+    if (!runner->waitForDone(10000)) qFatal("Maintenance-gate workers did not stop");
+  });
+  QSignalSpy inventory(tab, &mikai::app::ComponentStoreTab::inventoryUpdated);
+  int prompts = 0;
+  int inventoryAtPrompt = -1;
+  QTimer dismiss;
+  dismiss.setInterval(10);
+  connect(&dismiss, &QTimer::timeout, &window, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr || modal->objectName() != QLatin1String("animeJanaiSetupPrompt")) return;
+    ++prompts;
+    inventoryAtPrompt = inventory.count();
+    modal->reject();
+  });
+  dismiss.start();
+  window.resize(1120, 800);
+  window.show();
+  QTRY_VERIFY_WITH_TIMEOUT(tab->inventoryReady() && !tab->acquisitionRunning(), 20000);
+  QVERIFY(!tab->setupPrompt().isEmpty());
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 0);
+
+  const int initialSnapshots = inventory.count();
+  window.setNativeMaintenancePending(false);
+  QTRY_VERIFY_WITH_TIMEOUT(inventory.count() > initialSnapshots, 20000);
+  QTRY_COMPARE_WITH_TIMEOUT(prompts, 1, 10000);
+  QVERIFY2(inventoryAtPrompt > initialSnapshots,
+           "setup was offered from the snapshot taken before recovery settled");
+  window.setNativeMaintenancePending(false);
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 1);
+}
+
+void TestPublicApiUi::filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::MainWindow window(client, mikai::app::MainWindow::StartupMode::FilePlayer);
+  window.setNativeMaintenancePending(true);
+  auto* tab = window.findChild<mikai::app::ComponentStoreTab*>();
+  auto* runner = window.findChild<mikai::app::Runner*>();
+  QVERIFY(tab && runner);
+  const auto drain = qScopeGuard([runner] {
+    runner->cancel();
+    if (!runner->waitForDone(10000)) qFatal("File-player maintenance workers did not stop");
+  });
+  QSignalSpy inventory(tab, &mikai::app::ComponentStoreTab::inventoryUpdated);
+  int prompts = 0;
+  int inventoryAtPrompt = -1;
+  QTimer dismiss;
+  dismiss.setInterval(10);
+  connect(&dismiss, &QTimer::timeout, &window, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr || modal->objectName() != QLatin1String("animeJanaiSetupPrompt")) return;
+    ++prompts;
+    inventoryAtPrompt = inventory.count();
+    modal->reject();
+  });
+  dismiss.start();
+  window.resize(1120, 800);
+  window.show();
+  QTRY_VERIFY_WITH_TIMEOUT(tab->inventoryReady() && !tab->acquisitionRunning(), 20000);
+  QVERIFY(!tab->setupPrompt().isEmpty());
+  const int initialSnapshots = inventory.count();
+  window.setNativeMaintenancePending(false);
+  QTRY_VERIFY_WITH_TIMEOUT(inventory.count() > initialSnapshots && !tab->acquisitionRunning(), 20000);
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 0);
+
+  // Exercise the application's real explicit-request route without creating a
+  // player or downloading any native payload: the title emits the same signal
+  // its player's setup action emits, and MainWindow owns the deferred prompt.
+  window.setNativeMaintenancePending(true);
+  mikai::app::PlaybackLink link;
+  link.ref = QStringLiteral("7428");
+  QVERIFY(window.openMedia(mikai::app::formatPlaybackLink(link)));
+  QTRY_VERIFY_WITH_TIMEOUT(visibleTitle(window) != nullptr, 10000);
+  auto* title = visibleTitle(window);
+  Q_EMIT title->playerComponentSetupRequested();
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 0);
+  const int beforeExplicitCompletion = inventory.count();
+  window.setNativeMaintenancePending(false);
+  QTRY_COMPARE_WITH_TIMEOUT(prompts, 1, 20000);
+  QVERIFY(inventoryAtPrompt > beforeExplicitCompletion);
 }

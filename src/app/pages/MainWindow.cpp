@@ -191,10 +191,12 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
     componentsTab_->setComponentProvisioner(componentProvisioner_);
     componentsTab_->setRunner(runner_);
     connect(componentsTab_, &ComponentStoreTab::inventoryUpdated, this, [this] {
-        if (!automaticSetupAllowed_ || setupDeclined_ || setupPromptOffered_ ||
+        if (nativeMaintenancePending_ ||
+            (!automaticSetupAllowed_ && !deferredSetupRequested_) ||
+            setupDeclined_ || setupPromptOffered_ ||
             componentsTab_ == nullptr || !componentsTab_->inventoryReady() ||
             componentsTab_->acquisitionRunning() ||
-            componentsTab_->setupPrompt().isEmpty()) return;
+            (!deferredSetupRequested_ && componentsTab_->setupPrompt().isEmpty())) return;
         offerAnimeJanaiSetup();
     });
     connect(componentsTab_, &ComponentStoreTab::acquisitionProgress, this,
@@ -1296,8 +1298,12 @@ void MainWindow::setNativeMaintenancePending(bool pending) {
 }
 
 void MainWindow::offerAnimeJanaiSetup() {
-    if (nativeMaintenancePending_ || setupDeclined_ || setupPromptOffered_ || setupPromptScheduled_ ||
-        componentsTab_ == nullptr) return;
+    if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr) return;
+    if (nativeMaintenancePending_) {
+        deferredSetupRequested_ = true;
+        return;
+    }
+    if (setupPromptScheduled_) return;
     setupPromptScheduled_ = true;
     // The ask runs its own nested loop, so the queued turn keeps it out of the
     // caller's frame: that caller - a player's button handler or the inventory
@@ -1310,8 +1316,15 @@ void MainWindow::offerAnimeJanaiSetup() {
 }
 
 void MainWindow::showAnimeJanaiSetupPrompt(SettingsDialog* settings) {
-    if (nativeMaintenancePending_ || setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr ||
-        componentsTab_->acquisitionRunning()) return;
+    if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr) return;
+    if (nativeMaintenancePending_) {
+        deferredSetupRequested_ = true;
+        return;
+    }
+    if (componentsTab_->acquisitionRunning()) return;
+    // Consume the request only when its fresh inventory can be evaluated. An
+    // older scan may have queued this turn just before the follow-up started.
+    deferredSetupRequested_ = false;
     // Both ends of the nested loop are guarded: this window may be deleted
     // while the ask owns the loop, and the caller's dialog may be gone before
     // the answer is read.

@@ -222,6 +222,9 @@ private:
     /// two inventory results cannot queue two asks.
     bool setupPromptScheduled_ = false;
     bool nativeMaintenancePending_ = false;
+    /// An explicit setup request during recovery waits for fresh inventory.
+    /// It does not turn ordinary file-player launches into automatic prompts.
+    bool deferredSetupRequested_ = false;
     std::shared_ptr<std::atomic<bool>> updateCheckAlive_ = std::make_shared<std::atomic<bool>>(true);
     bool updateCheckInFlight_ = false;
     bool updateCheckManualRequested_ = false;
