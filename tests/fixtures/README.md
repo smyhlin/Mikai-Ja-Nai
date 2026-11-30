@@ -59,6 +59,7 @@ gate consumes it.
 | File | Geometry | Depth | Codec | fps | Duration | What it is for |
 |---|---|---|---|---|---|---|
 | `motion_320x180_24fps_8bit_hevc.mp4` | 320×180 | 8 | HEVC Main | 24 | 12 s | The primary clip. `external_media_probe` needs 320×180, >10 s and colourful pixels. |
+| `unknown_duration_32x32_24fps.h264` | 32×32 | 8 | Raw H.264 elementary stream | 24 | 8 s of frames; no container duration | Committed 2.4 KB black-frame fixture for unknown-duration elapsed time and relative keyboard seeking. |
 | `motion_320x180_23976fps_8bit_hevc.mp4` | 320×180 | 8 | HEVC Main | 24000/1001 | 12 s | 23.976 cadence against the 24 fps twin. |
 | `motion_320x180_24fps_10bit_hevc.mp4` | 320×180 | 10 | HEVC Main10 | 24 | 12 s | Bit-depth switching at the probe geometry. |
 | `motion_1920x1080_24fps_8bit_hevc.mp4` | 1920×1080 | 8 | HEVC Main | 24 | 6 s | HD, limited range (tv) BT.709. |
@@ -78,6 +79,16 @@ gate consumes it.
 and adds independently generated `sine` sources: default English 440 Hz and
 non-default Ukrainian 880 Hz. Each track contains only its own tone; decoded
 signal checks distinguish them without relying on track labels.
+
+`unknown_duration_32x32_24fps.h264` contains synthetic black frames with no
+container timestamps or duration. Unlike endless lavfi inputs, it does not give
+mpv increasing demuxed timestamps from which to estimate a duration. The player
+regression checks that duration stays unknown while its elapsed clock advances.
+Reproduce it from the repository root with FFmpeg and libx264:
+
+```bash
+ffmpeg -v error -f lavfi -i color=size=32x32:rate=24:color=black -t 8 -an -c:v libx264 -preset ultrafast -tune zerolatency -f h264 tests/fixtures/media/unknown_duration_32x32_24fps.h264
+```
 
 ### The HDR regression clips (blocks 12–13)
 

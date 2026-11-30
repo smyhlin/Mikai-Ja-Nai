@@ -319,6 +319,7 @@ void PlayerController::connectSession() {
         pendingDroppedSubtitles_.clear();
         pendingDroppedAudio_.clear();
         pendingDroppedTracksEpoch_ = 0;
+        loadedMediaEpoch_ = 0;
         endHoldSpeed();
         cancelPendingReferenceCapture(
             QStringLiteral("native.reference.sourceChanged"),

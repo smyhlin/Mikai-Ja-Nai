@@ -920,6 +920,7 @@ private:
     QStringList pendingDroppedSubtitles_;
     QStringList pendingDroppedAudio_;
     uint64_t pendingDroppedTracksEpoch_ = 0;
+    uint64_t loadedMediaEpoch_ = 0;
     int videoScaleMode_ = 0;
     int debandPreset_ = 0;
 

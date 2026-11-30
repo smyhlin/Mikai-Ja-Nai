@@ -476,6 +476,7 @@ void PlayerController::applyPendingPause() {
 void PlayerController::onMediaLoaded(quint64 mediaToken) {
     if (closed_ || session_ == nullptr) return;
     if (mediaToken != episodeMediaToken()) return;
+    loadedMediaEpoch_ = session_->sourceEpoch();
     attachPendingDroppedTracks();
     if (errorActive_) {
         errorActive_ = false;
@@ -768,7 +769,8 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
     }
     // Audio dropped into an existing player is a sidecar. Without a source it
     // remains valid standalone media; a real video in the drop takes priority.
-    if (mediaPath.isEmpty() && !hasVideo() && !audio.isEmpty()) mediaPath = audio.takeFirst();
+    const bool hasSource = session_ != nullptr && !session_->sourceUrl().isEmpty();
+    if (mediaPath.isEmpty() && !hasSource && !audio.isEmpty()) mediaPath = audio.takeFirst();
     if (mediaPath.isEmpty() && subtitles.isEmpty() && audio.isEmpty()) {
         flashStatus(tr("Drop a local video, subtitle or audio file, or a Mikai playback link."), true);
         return;
@@ -777,12 +779,16 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
         onMediaDropped(mediaPath);
         if (!engineReady_) return;
     }
-    pendingDroppedSubtitles_ = subtitles;
-    pendingDroppedAudio_ = audio;
+    // Repeated drops while a source is opening belong to the same load. Keep
+    // every pending sidecar until FILE_LOADED instead of replacing the queue.
+    for (const QString& path : subtitles)
+        if (!pendingDroppedSubtitles_.contains(path)) pendingDroppedSubtitles_.append(path);
+    for (const QString& path : audio)
+        if (!pendingDroppedAudio_.contains(path)) pendingDroppedAudio_.append(path);
     pendingDroppedTracksEpoch_ = session_ != nullptr ? session_->sourceEpoch() : 0;
     // loadfile is asynchronous. Sidecars in a multi-file drop belong to the new
     // file and are attached only once its FILE_LOADED notification arrives.
-    if (mediaPath.isEmpty() || hasVideo()) attachPendingDroppedTracks();
+    if (loadedMediaEpoch_ == pendingDroppedTracksEpoch_) attachPendingDroppedTracks();
 }
 
 void PlayerController::attachPendingDroppedTracks() {

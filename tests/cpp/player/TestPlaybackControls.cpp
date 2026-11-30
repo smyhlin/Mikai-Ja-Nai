@@ -889,8 +889,10 @@ void TestPlaybackControls::pendingResumeSurvivesPartialDurationAndSuppressesProg
 void TestPlaybackControls::unknownDurationKeepsClockAndDoesNotRewindOnKeyboardSeek() {
     if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
     if (!requireRuntime()) return;
+    // A raw elementary stream has no container duration or packet timestamps.
+    // Endless lavfi sources can still publish an increasing duration estimate.
     PlayerController controller(QStringLiteral("unknown duration"),
-        QStringLiteral("av://lavfi:testsrc2=size=320x180:rate=24"));
+        fixtureClip("unknown_duration_32x32_24fps.h264"));
     controller.showWindow();
     auto* window = controller.window();
     QVERIFY(QTest::qWaitForWindowExposed(window, 15000));
@@ -905,7 +907,7 @@ void TestPlaybackControls::unknownDurationKeepsClockAndDoesNotRewindOnKeyboardSe
     QSignalSpy seek(session, &VideoSession::seekRequested);
     QVERIFY(controller.handleKey(Qt::Key_Right, 0));
     QTRY_COMPARE_WITH_TIMEOUT(seek.count(), 1, 3000);
-    // The endless lavfi source need not support seeking. It must still never
+    // The raw elementary stream need not support seeking. It must still never
     // publish an invented absolute 0:00 target just because duration is unknown.
     QVERIFY(controller.position() >= before - 0.1);
     const double valid = controller.position();
@@ -984,12 +986,23 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     QCOMPARE(sub.write(sami), qint64(sami.size()));
     sub.close();
     PlayerController controller(QStringLiteral("sidecars"), fixtureClip());
-    QVERIFY(openPlayer(&controller));
+    controller.showWindow();
+    QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
     auto* session = controller.session();
+    // Hold delivery before FILE_LOADED/geometry to make the loading race
+    // deterministic. Both separate drops must remain on the opening video.
+    session->setPumpSuspended(true);
+    controller.startPlayer();
     session->setPaused(true);
     const uint64_t epoch = session->sourceEpoch();
     const QString source = session->sourceUrl();
-    controller.handleDroppedUrls({QUrl::fromLocalFile(audio), QUrl::fromLocalFile(subtitle)});
+    QVERIFY(!source.isEmpty());
+    QVERIFY(!session->hasVideo());
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
+    controller.handleDroppedUrls({QUrl::fromLocalFile(subtitle)});
+    QCOMPARE(session->sourceEpoch(), epoch);
+    QCOMPARE(session->sourceUrl(), source);
+    session->setPumpSuspended(false);
     const auto hasTrack = [session](const QString& path, mplayer::MediaTrackType type) {
         for (const auto& track : session->mediaTracks().tracks) {
             if (track.external && track.type == type &&
