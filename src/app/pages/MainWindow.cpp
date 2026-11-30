@@ -287,6 +287,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
 }
 
 MainWindow::~MainWindow() {
+    destroying_ = true;
     updateCheckAlive_->store(false);
     delete videoDrop_;
     videoDrop_ = nullptr;
@@ -596,6 +597,7 @@ void MainWindow::chooseMediaUrl() {
 }
 
 bool MainWindow::openMedia(const QString& source) {
+    if (destroying_) return false;
     const auto refuse = [this](const QString& detail) {
         qWarning().noquote() << "mikai: media open refused:" << detail;
         if (automaticSetupAllowed_) {
@@ -1913,7 +1915,7 @@ void MainWindow::openSettingsImpl(std::optional<mplayer::shell::ProcessingSettin
 
 bool MainWindow::openTitle(const QString& ref, const QString& poster, bool preserveHistory,
                            std::optional<PlaybackLink> pendingLink) {
-    if (ref.isEmpty()) {
+    if (destroying_ || ref.isEmpty()) {
         return false;
     }
     // The page being replaced has to acknowledge the close of every player it

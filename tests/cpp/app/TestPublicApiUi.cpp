@@ -3516,8 +3516,19 @@ void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
   QPointer<mikai::app::QualityCache> cache = window->findChild<mikai::app::QualityCache*>();
   QVERIFY(cache && runner);
   bool dependenciesAliveAtTitleDestruction = false;
-  connect(title.data(), &QObject::destroyed, this, [&] {
+  bool reentrantOpenRefused = false;
+  auto* const closingWindow = window.get();
+  const auto destructionObserver = connect(title.data(), &QObject::destroyed, this, [&] {
     dependenciesAliveAtTitleDestruction = !cache.isNull() && !runner.isNull();
+    // A native player's forced stop can drain queued playback-link calls while
+    // its owner is already destroying the page stack. Exercise that admission
+    // deterministically without requiring a live native stop transition.
+    reentrantOpenRefused = !closingWindow->openMedia(mikai::app::formatPlaybackLink(link));
+  });
+  // An assertion below may return before window.reset(); disconnect before any
+  // referenced local is destroyed, while the worker drain guard is still alive.
+  const auto disconnectDestructionObserver = qScopeGuard([destructionObserver] {
+    QObject::disconnect(destructionObserver);
   });
   // main() drains borrowed-client work before its scope ends. Keep that
   // independent lifetime precondition here; Runner destruction is nonblocking.
@@ -3529,6 +3540,7 @@ void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
   window.reset();
   QVERIFY(title.isNull());
   QVERIFY(dependenciesAliveAtTitleDestruction);
+  QVERIFY(reentrantOpenRefused);
   QVERIFY(cache.isNull());
   QVERIFY(runner.isNull());
 }

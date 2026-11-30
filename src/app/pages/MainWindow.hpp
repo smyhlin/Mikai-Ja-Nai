@@ -201,6 +201,8 @@ private:
     void answerMediaRuntimeResolved();
 
     backend::MikaiClient& client_;
+    /// Native teardown may process queued calls before QObject disconnects us.
+    bool destroying_ = false;
     gui::VideoDropTarget* videoDrop_ = nullptr;
     Runner* runner_ = nullptr;
     NativeComponentProvisioner* componentProvisioner_ = nullptr;
