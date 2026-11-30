@@ -142,7 +142,8 @@ QString statusText(PlayerController* player) {
 }
 
 bool activateRemedy(PlayerController* player, PlayerMenuModel::Action action) {
-    if (player == nullptr || player->remedyMenu() == nullptr) return false;
+    if (player == nullptr || !player->processingActive() || player->remedyMenu() == nullptr)
+        return false;
     const auto& rows = player->remedyMenu()->rows();
     for (int index = 0; index < rows.size(); ++index) {
         if (rows[index].enabled && rows[index].action == action) {
@@ -154,7 +155,8 @@ bool activateRemedy(PlayerController* player, PlayerMenuModel::Action action) {
 }
 
 int visibleRemedies(PlayerController* player) {
-    if (player == nullptr || player->remedyMenu() == nullptr) return 0;
+    if (player == nullptr || !player->processingActive() || player->remedyMenu() == nullptr)
+        return 0;
     int visible = 0;
     for (const auto& row : player->remedyMenu()->rows()) {
         if (row.enabled &&
@@ -734,6 +736,10 @@ int main(int argc, char** argv) {
     QPointer<PlayerController> originalPointer(original);
     const bool originalRemedy = activateRemedy(
         originalPointer, PlayerMenuModel::Action::TurnOffProcessing);
+    // Check the transient status before waiting for settled state or HTTP facts.
+    check(originalRemedy && statusPanelVisible(originalPointer) &&
+              !statusText(originalPointer).isEmpty(),
+          "the Quick Original remedy reports what it did");
     QTest::qWait(400);
     check(!mplayer::native::loadNativePreferences().enabled,
           "Original really turns the stored native request off");
@@ -743,9 +749,8 @@ int main(int argc, char** argv) {
           "Original leaves the Anime4K chain exactly as the player had it");
     check(readFacts(factsUrl).requests == requestsBeforeOriginal,
           "Original resolves no new stream: the fixture saw no request after it");
-    check(originalRemedy && visibleRemedies(originalPointer) == 0 &&
-              statusPanelVisible(originalPointer) && !statusText(originalPointer).isEmpty(),
-          "the Quick Original remedy retires its row and reports what it did");
+    check(originalRemedy && visibleRemedies(originalPointer) == 0,
+          "the Quick Original remedy retires its row");
     if (originalPointer) {
         check(originalPointer->requestClose(), "the Original player closes safely");
         delete originalPointer.data();
