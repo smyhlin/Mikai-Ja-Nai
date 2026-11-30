@@ -54,10 +54,6 @@ QString computeOpenSubtitlesMovieHash(const QString& localPath) {
 }
 constexpr qint64 kMaxSubtitleResponseBytes = 10 * 1024 * 1024;
 
-bool isSafeOpenSubtitlesDownloadUrl(const QUrl& url) {
-    return mikai::backend::isPublicHttpsUrl(url);
-}
-
 QNetworkRequest makeRequest(const QString& path, const QString& apiKey) {
     QNetworkRequest request{QUrl(QString::fromLatin1(kBaseUrl) + path)};
     // The service rejects a request without these two; the key is per account.
@@ -162,6 +158,17 @@ QByteArray postJson(const QNetworkRequest& request, const QByteArray& body,
 }
 
 }  // namespace
+
+bool isSafeOpenSubtitlesDownloadUrl(const QUrl& url) {
+    if (!mikai::backend::isPublicHttpsUrl(url) || url.port(443) != 443) return false;
+    // POST /download documents www.opensubtitles.com; the service also uses
+    // dl.opensubtitles.com. Do not extend this to arbitrary public hosts or a
+    // wildcard suffix: this policy is applied before every redirect hop.
+    // This is a host allowlist, not DNS answer/connection-address pinning.
+    const QString host = url.host().toLower();
+    return host == QLatin1String("www.opensubtitles.com") ||
+           host == QLatin1String("dl.opensubtitles.com");
+}
 
 OpenSubtitlesSearch searchOpenSubtitles(const QString& apiKey, const QString& query,
                                         const QString& languageCode, int timeoutMs) {
@@ -270,6 +277,7 @@ QByteArray downloadOpenSubtitles(const QString& apiKey, int fileId, QString* err
     }
 
     QNetworkRequest fileRequest{downloadUrl};
+    fileRequest.setMaximumRedirectsAllowed(5);
     fileRequest.setRawHeader("User-Agent", QByteArray(kUserAgent));
     fileRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                              QNetworkRequest::NoLessSafeRedirectPolicy);

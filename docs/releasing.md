@@ -246,7 +246,7 @@ against what was packaged, with the user store present and the preset selectable
 2. Confirm the engine appeared and no build log carries a shell error:
 
 ```bash
-S="$HOME/.local/share/Mikai Wrapper/native/animejanai/models/spatial"
+S="$HOME/.local/share/Mikai/Mikai Wrapper/native/animejanai/models/spatial"
 ls -l "$S"/*.engine
 grep -l "No such file or directory" "$S"/*.build.log      # must print nothing
 ```

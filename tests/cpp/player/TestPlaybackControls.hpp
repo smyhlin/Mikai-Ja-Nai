@@ -11,6 +11,7 @@ class TestPlaybackControls : public QObject {
 
 private slots:
     void initTestCase();
+    void subtitleDownloadsUseOnlyDocumentedHttpsHosts();
 
     void transportActionsUpdateTypedControllerAndSessionState();
     void nestedEnhancementMenuActivatesTheSelectedPreset();

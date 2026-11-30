@@ -26,6 +26,7 @@
 
 #include "MpvApi.hpp"
 #include "PlayerController.hpp"
+#include "shell/OpenSubtitlesClient.hpp"
 #include "DownloadedSubtitleStore.hpp"
 #include "PresetShortcuts.hpp"
 #include "PlayerMenuModel.hpp"
@@ -1046,4 +1047,24 @@ void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestructi
     }
     QVERIFY(!QFileInfo::exists(first));
     QVERIFY(!QFileInfo::exists(second));
+}
+
+void TestPlaybackControls::subtitleDownloadsUseOnlyDocumentedHttpsHosts() {
+    using mplayer::shell::isSafeOpenSubtitlesDownloadUrl;
+    QVERIFY(isSafeOpenSubtitlesDownloadUrl(QUrl(QStringLiteral("https://www.opensubtitles.com/download/file"))));
+    QVERIFY(isSafeOpenSubtitlesDownloadUrl(QUrl(QStringLiteral("https://DL.OPENSUBTITLES.COM:443/download/file"))));
+    const QStringList refused{
+        QStringLiteral("http://www.opensubtitles.com/download/file"),
+        QStringLiteral("https://www.opensubtitles.com:8443/download/file"),
+        QStringLiteral("https://user:secret@www.opensubtitles.com/download/file"),
+        QStringLiteral("https://example.com/file"),
+        QStringLiteral("https://www.opensubtitles.com.evil.example/file"),
+        QStringLiteral("https://arbitrary.opensubtitles.com/file"),
+        QStringLiteral("https://127.0.0.1/file"),
+        QStringLiteral("https://[::1]/file"),
+        QStringLiteral("https://169.254.169.254/file"),
+        QStringLiteral("//www.opensubtitles.com/download/file")};
+    for (const QString& value : refused) {
+        QVERIFY2(!isSafeOpenSubtitlesDownloadUrl(QUrl(value, QUrl::StrictMode)), qPrintable(value));
+    }
 }

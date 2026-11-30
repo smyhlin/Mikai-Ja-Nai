@@ -24,6 +24,8 @@ The application resolves its native data root in this order:
 2. `<applicationDir>/native`, when the application can create and remove a temporary write-probe directory beside the executable;
 3. Qt's `AppLocalDataLocation/native` (typically `~/.local/share/Mikai/Mikai Wrapper/native` on Linux).
 
+Application identity is established before resolving this path. If the canonical user-data store is absent, an existing non-linked legacy `~/.local/share/Mikai Wrapper/native` store is reused in place. An existing canonical store always takes precedence, including when it is rejected by the normal ownership checks; the resolver does not bypass an unsafe canonical path by silently selecting a different store. No automatic copy or merge is performed.
+
 The root must be writable for acquiring and using components/models. A read-only AppImage mount or protected installation directory should use the user-data fallback; do not change permissions on a system directory to force storage beside the executable. Application startup removes only stale work files and staging trees, not installed components, models or configuration. See [the native component store documentation](../native/README.md#component-store-ownership-pack-membership-and-cleanup).
 
 ## Components: acquire and verify

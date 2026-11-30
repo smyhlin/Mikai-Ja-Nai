@@ -1,7 +1,7 @@
 // OpenSubtitles.com REST v1, the two calls a subtitle picker needs.
 //
-// The service requires an API key on every request; this module never stores
-// one, it takes the caller's. Both calls block the calling thread and are meant
+// API requests require an API key; the temporary file request carries none.
+// This module never stores the caller's key. Both calls block the calling thread and are meant
 // to run on a worker.
 
 #pragma once
@@ -9,6 +9,7 @@
 #include <QByteArray>
 #include <QString>
 #include <QVector>
+#include <QUrl>
 
 namespace mplayer {
 namespace shell {
@@ -25,6 +26,10 @@ struct OpenSubtitlesSearch {
     QVector<OpenSubtitlesHit> hits;
     QString error;
 };
+
+/// Pure initial/redirect URL policy for the documented subtitle file hosts.
+/// DNS answer validation and connection pinning are separate concerns.
+bool isSafeOpenSubtitlesDownloadUrl(const QUrl& url);
 
 /// GET /subtitles with a free-text query and a language code ("uk", "en", …).
 OpenSubtitlesSearch searchOpenSubtitles(const QString& apiKey, const QString& query,
