@@ -3038,8 +3038,13 @@ void TestPublicApiUi::openSubtitlesSaveFailureKeepsDialogEditable() {
   dialog.show();
   auto* key = dialog.findChild<QLineEdit*>(QStringLiteral("openSubtitlesApiKeyEdit"));
   auto* save = dialog.findChild<QPushButton*>(QStringLiteral("settingsSaveButton"));
-  auto* status = dialog.findChild<QLabel*>(QStringLiteral("status"));
-  QVERIFY(key != nullptr && save != nullptr && status != nullptr);
+  auto* apiToken = dialog.findChild<QLineEdit*>(QStringLiteral("apiTokenEdit"));
+  QVERIFY(key != nullptr && save != nullptr && apiToken != nullptr);
+  // Presets, processing and AJI have their own status banners. The general
+  // page's scroll wrapper must not make this select another hidden banner.
+  auto* status = apiToken->parentWidget()->findChild<QLabel*>(
+      QStringLiteral("status"), Qt::FindDirectChildrenOnly);
+  QVERIFY(status != nullptr);
   QSignalSpy saved(&dialog, &mikai::app::SettingsDialog::settingsSaved);
 
   // A directory at the exact credential filename reliably refuses an atomic
