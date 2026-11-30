@@ -3490,3 +3490,35 @@ void TestPublicApiUi::filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenanc
   QTRY_COMPARE_WITH_TIMEOUT(prompts, 1, 20000);
   QVERIFY(inventoryAtPrompt > beforeExplicitCompletion);
 }
+
+void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  auto window = std::make_unique<mikai::app::MainWindow>(
+      client, mikai::app::MainWindow::StartupMode::FilePlayer);
+  window->setNativeMaintenancePending(true);
+  window->resize(1120, 800);
+  window->show();
+  mikai::app::PlaybackLink link;
+  link.ref = QStringLiteral("7428");
+  QVERIFY(window->openMedia(mikai::app::formatPlaybackLink(link)));
+  QTRY_VERIFY_WITH_TIMEOUT(visibleTitle(*window) != nullptr, 10000);
+  QPointer<mikai::app::TitlePage> title = visibleTitle(*window);
+  QPointer<mikai::app::QualityCache> cache = window->findChild<mikai::app::QualityCache*>();
+  QPointer<mikai::app::Runner> runner = window->findChild<mikai::app::Runner*>();
+  QVERIFY(cache && runner);
+  bool dependenciesAliveAtTitleDestruction = false;
+  connect(title.data(), &QObject::destroyed, this, [&] {
+    dependenciesAliveAtTitleDestruction = !cache.isNull() && !runner.isNull();
+  });
+  // Exercise direct destruction without a close event or an intervening turn
+  // that could dispose the title before its owner. The page must finish its
+  // shutdown while both borrowed dependencies remain valid.
+  window.reset();
+  QVERIFY(title.isNull());
+  QVERIFY(dependenciesAliveAtTitleDestruction);
+  QVERIFY(cache.isNull());
+  QVERIFY(runner.isNull());
+}

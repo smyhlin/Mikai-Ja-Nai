@@ -33,6 +33,7 @@ class TestPublicApiUi : public QObject {
   void aComponentsTabOutlivesTheProvisionerItsWindowOwns();
   void nativeMaintenanceDefersAutomaticSetupUntilFreshInventory();
   void filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance();
+  void directWindowDestructionKeepsTitleDependenciesAlive();
   void providerPreferenceLeadsMoonAndFallsBackDeterministically();
   void moonLeadsTheProviderTabsAndReleaseChips();
   void aTitleWithoutMoonKeepsItsFirstProvider();

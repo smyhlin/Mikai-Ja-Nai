@@ -300,6 +300,15 @@ MainWindow::~MainWindow() {
     runtimeSeq_ += 1;
     runtimePending_ = false;
     releaseRuntimeResolution();
+    // QObject deletes children in insertion order. The runner and quality
+    // cache were created before the page stack, while TitlePage's destructor
+    // still needs both during forced shutdown. Destroy every page (including
+    // one awaiting deleteLater) while those dependencies are alive.
+    QStackedWidget* pages = stack_;
+    stack_ = nullptr;
+    title_ = nullptr;
+    search_ = nullptr;
+    delete pages;
     // The close event covers the ordinary path, but a session that ends any
     // other way (a quit() that never delivers one) would otherwise leave the
     // entries unwritten. flushNow() is a no-op once the cache is clean, so
