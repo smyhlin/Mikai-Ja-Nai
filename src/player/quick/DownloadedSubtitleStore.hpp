@@ -15,7 +15,7 @@ public:
 
     QString save(const QByteArray& bytes) {
         if (!isValid() || bytes.isEmpty()) return {};
-        QByteArray prefix = bytes.first(1024).trimmed();
+        QByteArray prefix = bytes.left(1024).trimmed();
         if (prefix.startsWith("\xEF\xBB\xBF")) prefix = prefix.mid(3).trimmed();
         const QString suffix = prefix.startsWith("WEBVTT") ? QStringLiteral(".vtt")
             : (prefix.contains("[Script Info]") || prefix.contains("[Events]"))

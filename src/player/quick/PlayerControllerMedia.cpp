@@ -403,6 +403,13 @@ QString PlayerController::previewSourceUrl(const QString& fallbackUrl) const {
 
 bool PlayerController::openStream(const QString& url, int height, bool resume) {
     if (closed_ || url.isEmpty()) return false;
+    // Retire sidecars at the logical source boundary, including reopening the
+    // same URL. The later deferred core admission may safely rebind new drops.
+    pendingDroppedSubtitles_.clear();
+    pendingDroppedAudio_.clear();
+    pendingDroppedTracksSource_.clear();
+    pendingDroppedTracksEpoch_ = 0;
+    loadedMediaEpoch_ = 0;
     showOpeningOverlay();
     ++animeJanaiSequence_;
     if (animeJanaiCancellation_) animeJanaiCancellation_->store(true);
@@ -785,6 +792,7 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
         if (!pendingDroppedSubtitles_.contains(path)) pendingDroppedSubtitles_.append(path);
     for (const QString& path : audio)
         if (!pendingDroppedAudio_.contains(path)) pendingDroppedAudio_.append(path);
+    pendingDroppedTracksSource_ = session_ != nullptr ? session_->sourceUrl() : QString();
     pendingDroppedTracksEpoch_ = session_ != nullptr ? session_->sourceEpoch() : 0;
     // loadfile is asynchronous. Sidecars in a multi-file drop belong to the new
     // file and are attached only once its FILE_LOADED notification arrives.
@@ -793,9 +801,12 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
 
 void PlayerController::attachPendingDroppedTracks() {
     if (pendingDroppedSubtitles_.isEmpty() && pendingDroppedAudio_.isEmpty()) return;
-    if (session_ == nullptr || pendingDroppedTracksEpoch_ != session_->sourceEpoch()) {
+    if (session_ == nullptr || pendingDroppedTracksEpoch_ != session_->sourceEpoch() ||
+        pendingDroppedTracksSource_ != session_->sourceUrl()) {
         pendingDroppedSubtitles_.clear();
         pendingDroppedAudio_.clear();
+        pendingDroppedTracksSource_.clear();
+        pendingDroppedTracksEpoch_ = 0;
         return;
     }
     const auto attach = [this](const QStringList& paths, bool subtitle) {
@@ -812,6 +823,8 @@ void PlayerController::attachPendingDroppedTracks() {
     };
     const QStringList subtitles = std::exchange(pendingDroppedSubtitles_, {});
     const QStringList audio = std::exchange(pendingDroppedAudio_, {});
+    pendingDroppedTracksSource_.clear();
+    pendingDroppedTracksEpoch_ = 0;
     attach(subtitles, true);
     attach(audio, false);
     refreshTrackMenus();

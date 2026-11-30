@@ -29,7 +29,10 @@ private slots:
     void unknownDurationKeepsClockAndDoesNotRewindOnKeyboardSeek();
     void skipAndResumeIgnoreStalePositionReports();
     void explicitStartBypassesHistoryAtZeroAndShortOffsets();
+    void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp_data();
     void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp();
+    void queuedDroppedTracksAreRetiredBeforeDeferredReplacement_data();
+    void queuedDroppedTracksAreRetiredBeforeDeferredReplacement();
     void downloadedSubtitlesRemainAvailableUntilStoreDestruction();
     void skipForwardUsesEightyFiveSecondsWhenReachable();
     void skipAtEndDoesNotRestartTheSource();

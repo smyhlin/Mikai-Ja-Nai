@@ -510,14 +510,19 @@ void TestPlaybackControls::variantTransitionPreservesPositionPauseRateAndFirstRe
                  const auto speed = coreNumber(session, "speed");
                  return speed && std::abs(*speed - 1.25) < 0.01;
              }, 10000), "variant swap lost the playback rate");
-    QVERIFY(!reportedPositions.isEmpty());
+    QVERIFY2(std::abs(controller.position() - 2.0) < 0.35,
+             "the controller lost the carried playhead during the paused swap");
+
+    QVERIFY(startPlaying(&controller));
+    QVERIFY(settleUntil([&] { return session->position() > 2.2; }, 5000));
+    // An exactly preserved paused position does not owe a redundant changed
+    // signal. Resuming must produce one, and the first report across the whole
+    // transition must still never expose the replacement's initial zero.
+    QTRY_VERIFY_WITH_TIMEOUT(!reportedPositions.isEmpty(), 5000);
     QVERIFY2(reportedPositions.first() >= 1.5,
              qPrintable(QStringLiteral("controller reported the new timeline before restoring "
                                        "the carried playhead: %1")
                             .arg(reportedPositions.first())));
-
-    QVERIFY(startPlaying(&controller));
-    QVERIFY(settleUntil([&] { return session->position() > 2.2; }, 5000));
     const double playingPosition = session->position();
     const uint64_t pausedSwapEpoch = session->sourceEpoch();
     controller.applyVariant({mplayer::shell::QualityEntry{720, first}},
@@ -972,9 +977,16 @@ void TestPlaybackControls::explicitStartBypassesHistoryAtZeroAndShortOffsets() {
     }
 }
 
+void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp_data() {
+    QTest::addColumn<bool>("deferredContext");
+    QTest::newRow("before-native-context") << true;
+    QTest::newRow("with-native-context") << false;
+}
+
 void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp() {
     if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
     if (!requireRuntime()) return;
+    QFETCH(bool, deferredContext);
     QTemporaryDir files;
     QVERIFY(files.isValid());
     const QString audio = files.filePath(QStringLiteral("external.m4a"));
@@ -986,9 +998,17 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     QCOMPARE(sub.write(sami), qint64(sami.size()));
     sub.close();
     PlayerController controller(QStringLiteral("sidecars"), fixtureClip());
-    controller.showWindow();
-    QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
     auto* session = controller.session();
+    if (!deferredContext) QVERIFY(openPlayer(&controller));
+    QCOMPARE(session->isContextReady(), !deferredContext);
+    QSignalSpy loads(session, &VideoSession::mediaLoaded);
+    QSignalSpy epochs(session, &VideoSession::sourceEpochChanged);
+    uint64_t observedLoadedEpoch = 0;
+    const auto loadedConnection = QObject::connect(session, &VideoSession::mediaLoaded,
+        session, [session, &observedLoadedEpoch](quint64) {
+            observedLoadedEpoch = session->sourceEpoch();
+        });
+    const auto disconnectLoaded = qScopeGuard([&] { QObject::disconnect(loadedConnection); });
     // Hold delivery before FILE_LOADED/geometry to make the loading race
     // deterministic. Both separate drops must remain on the opening video.
     session->setPumpSuspended(true);
@@ -1002,6 +1022,10 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     controller.handleDroppedUrls({QUrl::fromLocalFile(subtitle)});
     QCOMPARE(session->sourceEpoch(), epoch);
     QCOMPARE(session->sourceUrl(), source);
+    if (deferredContext) {
+        controller.showWindow();
+        QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
+    }
     session->setPumpSuspended(false);
     const auto hasTrack = [session](const QString& path, mplayer::MediaTrackType type) {
         for (const auto& track : session->mediaTracks().tracks) {
@@ -1010,20 +1034,40 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
         }
         return false;
     };
-    QVERIFY(settleUntil([&] {
+    const bool attached = settleUntil([&] {
         return hasTrack(audio, mplayer::MediaTrackType::Audio) &&
                hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
-    }, 10000));
-    QCOMPARE(session->sourceEpoch(), epoch);
+    }, 10000);
+    if (!attached) {
+        qWarning() << "sidecar state: captured epoch" << epoch
+                   << "current epoch" << session->sourceEpoch()
+                   << "load signals" << loads << "epoch signals" << epochs
+                   << "track snapshot ready" << session->mediaTracks().ready
+                   << "status" << controller.statusText();
+        for (const auto& track : session->mediaTracks().tracks) {
+            qWarning() << "track" << track.id << int(track.type) << track.external
+                       << track.externalFilename;
+        }
+    }
+    QVERIFY(attached);
+    QCOMPARE(loads.count(), 1);
+    // Context initialization may itself advance the core epoch. Bind this
+    // assertion to the single actual FILE_LOADED event, then also ask mpv for
+    // the primary path so controller bookkeeping alone cannot satisfy it.
+    const uint64_t loadedEpoch = observedLoadedEpoch;
+    QVERIFY(loadedEpoch != 0);
+    QCOMPARE(session->sourceEpoch(), loadedEpoch);
+    if (!deferredContext) QCOMPARE(loadedEpoch, epoch);
     QCOMPARE(session->sourceUrl(), source);
+    QCOMPARE(coreText(session, "path").value_or(QString()), source);
     QSignalSpy links(&controller, &PlayerController::playbackLinkRequested);
     const QUrl link(QStringLiteral("mikai-janai://play?ref=123&provider=moon&episode=Special%201&t=0"));
     controller.handleDroppedUrls({link});
     QCOMPARE(links.count(), 1);
     QCOMPARE(links.first().first().toString(), link.toString(QUrl::FullyEncoded));
-    QCOMPARE(session->sourceEpoch(), epoch);
+    QCOMPARE(session->sourceEpoch(), loadedEpoch);
     controller.handleDroppedUrls({QUrl(QStringLiteral("https://example.invalid/video.mp4"))});
-    QCOMPARE(session->sourceEpoch(), epoch);
+    QCOMPARE(session->sourceEpoch(), loadedEpoch);
     QVERIFY(!controller.statusText().isEmpty());
 
     // Order-independent multi-file drop: the audio file appears before the new
@@ -1032,10 +1076,57 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     controller.handleDroppedUrls({QUrl::fromLocalFile(audio), QUrl::fromLocalFile(replacement),
                                   QUrl::fromLocalFile(subtitle)});
     QVERIFY(settleUntil([&] {
-        return session->sourceEpoch() != epoch && session->sourceUrl() == replacement &&
+        return session->sourceEpoch() != loadedEpoch && session->sourceUrl() == replacement &&
                hasTrack(audio, mplayer::MediaTrackType::Audio) &&
                hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
     }, 15000));
+}
+
+void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacement_data() {
+    QTest::addColumn<QString>("replacement");
+    QTest::newRow("same-source-reopened") << fixtureClip();
+    QTest::newRow("different-source") << fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
+}
+
+void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacement() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    QFETCH(QString, replacement);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString audio = files.filePath(QStringLiteral("retired.m4a"));
+    QVERIFY(QFile::copy(fixtureClip("two_audio_tones_320x180.mp4"), audio));
+    PlayerController controller(QStringLiteral("retired sidecar"), fixtureClip());
+    auto* session = controller.session();
+    QVERIFY(!session->isContextReady());
+    session->setPumpSuspended(true);
+    controller.startPlayer();
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
+    QSignalSpy loads(session, &VideoSession::mediaLoaded);
+    controller.handleDroppedUrls({QUrl::fromLocalFile(replacement)});
+    QCOMPARE(session->sourceUrl(), replacement);
+    QVERIFY(!session->isContextReady());
+    controller.showWindow();
+    QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
+    session->setPumpSuspended(false);
+    QTRY_VERIFY_WITH_TIMEOUT(loads.count() == 1 && session->hasVideo() &&
+                            session->mediaTracks().ready, 15000);
+    const auto hasRetiredAudio = [&] {
+        for (const auto& track : session->mediaTracks().tracks) {
+            if (track.external && track.type == mplayer::MediaTrackType::Audio &&
+                QFileInfo(track.externalFilename).absoluteFilePath() == QFileInfo(audio).absoluteFilePath()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    QVERIFY(!hasRetiredAudio());
+    // The same file can still be attached deliberately after the replacement
+    // is loaded; only the abandoned pending drop must have been retired.
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
+    QVERIFY(settleUntil(hasRetiredAudio, 10000));
+    QCOMPARE(session->sourceUrl(), replacement);
+    QCOMPARE(loads.count(), 1);
 }
 
 void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestruction() {
@@ -1058,6 +1149,16 @@ void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestructi
         QVERIFY(secondFile.open(QIODevice::ReadOnly));
         QCOMPARE(secondFile.readAll(), vtt);
         secondFile.close();
+        // Format sniffing is bounded even for short payloads, and never
+        // truncates the bytes retained for mpv at either side of that bound.
+        for (const qsizetype size : {qsizetype(1), qsizetype(1023), qsizetype(1024), qsizetype(1025)}) {
+            const QByteArray bytes(size, 'x');
+            const QString path = store.save(bytes);
+            QVERIFY(!path.isEmpty());
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll(), bytes);
+        }
         QVERIFY(store.save({}).isEmpty());
         QVERIFY(QFileInfo::exists(first) && QFileInfo::exists(second));
     }

@@ -316,9 +316,18 @@ void PlayerController::connectSession() {
         cumulativeSeekAnchor_ = -1.0;
         seekGateTimer_.invalidate();
         seekGateTarget_.reset();
-        pendingDroppedSubtitles_.clear();
-        pendingDroppedAudio_.clear();
-        pendingDroppedTracksEpoch_ = 0;
+        // Opening before the Quick render context exists defers loadfile.
+        // Its first admission advances the core epoch without replacing the
+        // logical source that owns drops queued in the meantime.
+        if (session_ != nullptr && !pendingDroppedTracksSource_.isEmpty() &&
+            pendingDroppedTracksSource_ == session_->sourceUrl()) {
+            pendingDroppedTracksEpoch_ = epoch;
+        } else {
+            pendingDroppedSubtitles_.clear();
+            pendingDroppedAudio_.clear();
+            pendingDroppedTracksSource_.clear();
+            pendingDroppedTracksEpoch_ = 0;
+        }
         loadedMediaEpoch_ = 0;
         endHoldSpeed();
         cancelPendingReferenceCapture(

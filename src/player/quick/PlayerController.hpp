@@ -919,6 +919,7 @@ private:
     std::unique_ptr<DownloadedSubtitleStore> subtitleStore_;
     QStringList pendingDroppedSubtitles_;
     QStringList pendingDroppedAudio_;
+    QString pendingDroppedTracksSource_;
     uint64_t pendingDroppedTracksEpoch_ = 0;
     uint64_t loadedMediaEpoch_ = 0;
     int videoScaleMode_ = 0;
