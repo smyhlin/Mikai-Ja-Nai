@@ -72,6 +72,8 @@ QByteArray updaterFixtureScript(mikai::backend::InstallKind kind) {
 class PortableUpdateFixture {
 public:
     QTemporaryDir temp;
+    // Preserve the literal brackets: Start-Process -WorkingDirectory treats
+    // these as wildcard syntax even though they are valid Windows path text.
     QString target = temp.filePath(QStringLiteral("install [portable] 'quoted'"));
     QString source = temp.filePath(QStringLiteral("archive source"));
     QString packageName = QStringLiteral("mikai-9.9.9-fixture");
@@ -310,7 +312,7 @@ void TestUpdateCheck::portableUpdaterPublishesVersionedPackageAndPreservesUserFi
     QVERIFY(fixture.initialize());
     QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
     const auto result = fixture.run();
-    QCOMPARE(result.exitCode, 0);
+    QVERIFY2(result.exitCode == 0, result.output.constData());
     QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.replacement);
     QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("native/model.bin"))), QByteArray("user model"));
     QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral(".custom-setting"))), QByteArray("user setting"));

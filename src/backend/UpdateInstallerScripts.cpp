@@ -264,7 +264,13 @@ try {
     [IO.Directory]::Move($TargetDir, $backup)
     [IO.Directory]::Move($replacement, $TargetDir)
     $published = $true
-    Start-Process -FilePath (Join-Path $TargetDir $RelativeExe) -WorkingDirectory $TargetDir | Out-Null
+    # Start-Process resolves WorkingDirectory through PowerShell's wildcard
+    # provider. Native path properties preserve literal brackets/apostrophes.
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = [IO.Path]::Combine($TargetDir, $RelativeExe)
+    $startInfo.WorkingDirectory = $TargetDir
+    $startInfo.UseShellExecute = $true
+    [Diagnostics.Process]::Start($startInfo) | Out-Null
 } catch {
     $failed = $true
     Write-Warning $_.Exception.Message
