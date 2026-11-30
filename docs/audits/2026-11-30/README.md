@@ -1,60 +1,56 @@
 # Repository audit — 2026-11-30
 
-This audit produced coordinated fixes for playback continuity, catalogue state, bounded resource use, installation safety and release integrity. The integration vehicle is [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357). The baseline is [811f997, v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/tree/811f997b39642cc258a7d818a0c131c65d4fd023). Findings and tests below distinguish the original repository from changes proposed during the audit.
+This audit supplies fixes for playback, catalogue state, bounded resource use, installation safety and release integrity through [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357). The baseline is [811f997, v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/tree/811f997b39642cc258a7d818a0c131c65d4fd023).
 
-**Implemented does not mean fully validated or ready to close.** The acceptance boundary is the executed evidence table and the limitations in each component report. The integrating maintainer will replace the interim results with final build, CTest, CI and sanitizer results before deciding which issues can close.
+**Implemented does not mean validated or ready to close.** [validation.md](validation.md) owns final integration results; focused runs below retain their exact source and platform limits.
 
 ## Scope and coverage tiers
 
-The baseline contains **890 tracked files**. The complete GitHub intake contains **328 issues and 24 pull requests**, with **96 discussion comments**: 290 closed issues, 38 open issues, 21 merged PRs and three closed unmerged PRs. All numbered records from #1 through #352 were reconciled. There were no PR reviews, inline review comments or linked GitHub image/video attachments in that intake. New findings #353–356 expand the open-backlog ledger to **42 issues**; PR #357 is separate from that count.
+The baseline contains **890 tracked files**. The GitHub intake contains **328 issues, 24 PRs and 96 discussion comments**: 290 closed issues, 38 open issues, 21 merged PRs and three closed unmerged PRs. Records #1–352 were reconciled. No PR reviews, inline comments or linked GitHub image/video attachments were present. New findings #353–356 and #358 expand the backlog ledger to **43 issues**: **42 supplied implementations and one partial implementation**. PR #357 is separate. New findings occupy a separate matrix section; the original intake is preserved.
 
 Coverage has four distinct levels:
 
 | Tier | Evidence and meaning |
 |---|---|
-| Complete inventory | All 890 baseline paths are identified in [repository-inventory.json](repository-inventory.json), with identity/size data and scan provenance. Pattern scans read immutable Git blobs at the recorded scan revision; this is not a claim that every line received semantic review. |
-| Exhaustive GitHub intake | Every original issue/PR body and discussion was retrieved with pagination and reconciled totals. The [inventory](github-inventory.md) and [structured matrix](github-issue-matrix.json) preserve disposition, requirement excerpts, evidence links and follow-ups. |
-| Focused semantic review | Agents traced named call paths, ownership, failure handling and issue acceptance conditions. Component manifests distinguish these reads from inventory-only files and delegated work. |
-| Executed verification | Only recorded builds, tests and experiments count as execution evidence. Added tests, source inspection, mocked services and native hardware checks are different kinds of evidence. |
+| Complete inventory | All 890 baseline paths are identified in [repository-inventory.json](repository-inventory.json), with identity/size data and scan provenance. The path set comes from `811f997`; content scans read immutable blobs at `2d820ba`: 788 UTF-8 text files and 102 binary/non-UTF-8 files. This is neither a final-head inventory nor a claim that every line received semantic review. |
+| Exhaustive GitHub intake | Every original issue/PR body and discussion was retrieved and totals reconciled; the [inventory](github-inventory.md) and [matrix](github-issue-matrix.json) preserve requirements, dispositions and links. |
+| Focused semantic review | Named call paths, ownership and failure handling were traced; manifests distinguish semantic reads from inventory-only and delegated files. |
+| Executed verification | Recorded execution, source inspection, mocked services and hardware checks establish different evidence levels. |
 
-The backend manifest covers 235 files; the player manifest covers 333. Their scopes overlap delegated app and test ownership, so these counts must not be added to infer unique deep coverage. Historical closed issues were reconciled, not individually re-proven at the current head. Examples needing that distinction include deferred account/device authentication in #37, the first-class Teams view expectation in #134, and stale status prose in #15/#16. Existing false-positive closures are preserved instead of generating duplicate findings.
+Backend/player manifests cover 235/333 files at separate workstream snapshots, with overlapping scopes; do not add them into a deep-review total. Closed issues were reconciled, not individually re-proven. Deferred authentication (#37), first-class Teams navigation (#134), stale prose (#15/#16) and documented false-positive closures retain their historical qualifications.
 
 ## Main risk and fix groups
 
-**Playback intent and source identity.** Shared timestamps, saved-history offers, seek gates, source refresh and playlist changes now have distinct responsibilities. A successful dub/provider change commits the matching playlist; a failed transition reports a nonfatal error in the requesting player. Resume logic waits for usable duration, and temporary subtitle files survive subsequent attachments. Keyboard, PiP, mute and speed controls are brought into agreement with their advertised behavior. Multi-session, EOF and native-window acceptance scenarios still matter.
+**Playback and catalogue state.** Explicit timestamps, saved-history offers, source refresh and playlists preserve their distinct intent. Failed transitions report to the requesting player. Keyboard, PiP, mute and speed behavior match their controls. Search cancellation, team sorting, structured license filters, dictionary retry, localized chips and scroll restoration receive targeted fixes.
 
-**Bounded GUI and network work.** Sparse numeric catalogues retain actual sources plus visible placeholders instead of allocating the declared range. Shared episode ownership replaces permanent retention across release and player changes. Negative source and card-detail caches recover and expire; empty result-index buckets retire. Artwork gains byte and pixel limits. Model downloads enforce catalogue-derived byte ceilings, but still buffer within those ceilings: streaming to disk is not claimed.
+**Bounded work and lifetimes.** Sparse ranges retain actual sources plus visible placeholders; shared ownership retires episode records after their consumers finish. Caches expire, empty card indexes retire, and artwork receives byte/pixel limits. Models stream through exact-pin verification and bounded 64 KiB publication copies.
 
-**Durability and recovery.** Updater helpers now target the package payload correctly and protect against modifying a running installation or losing a previous payload during failure. Uninstall cleanup respects registration ownership. Credential storage failures remain visible and retryable instead of reporting Saved. Interrupted native-runtime installations now recover under the same process lock as acquisition and pruning, using verified component identity; ambiguous copies remain preserved with diagnostics.
+**Durability and trust.** Updaters stage verified replacement payloads and check rollback; uninstall respects ownership; credential failures remain retryable. Current-release native recovery shares installer/pruner locks and preserves historical or ambiguous copies. Window teardown preserves borrowed dependencies. OpenSubtitles hop guards are supplied, but DNS connection pinning remains unresolved. Nightly publication verifies assets/provenance and then moves its tag; GitHub does not provide an atomic asset/tag transaction.
 
-**Trust boundaries and release provenance.** OpenSubtitles redirects are checked per hop with a narrow HTTPS host/port policy. DNS-to-connection pinning remains unresolved. Nightly publication now uses validated package selection, source/provenance and existing rights gates, verifies remote assets, and explicitly moves the tag after verification. GitHub release assets and tags cannot be updated as one atomic transaction; the detailed report states the remaining interruption behavior.
+## Complete 43-issue backlog ledger
 
-**Catalogue usability.** Cancellation, team-scoped sorting, structured license filters, checkbox activation, dictionary retry, localized chips and scroll restoration receive targeted fixes. Settings separate HDR, ordinary playback and update controls. These changes preserve a user's current intent across asynchronous completion and navigation.
-
-## Complete 42-issue backlog ledger
-
-**I** = implementation supplied, with acceptance evidence still governed by the tables/reports; **P** = partial implementation with a material remaining boundary; **W** = further implementation in progress. These are audit dispositions, not GitHub closure decisions. The first 38 rows existed at intake; the last four are newly documented defects.
+**I** = implementation supplied, with acceptance evidence governed by the reports; **P** = partial implementation with a material remaining boundary. These are audit dispositions, not GitHub closure decisions. The first 38 rows existed at intake; the last five are newly documented defects.
 
 | Issue | Result or remaining boundary | Status |
 |---|---|---|
 | [#315](https://github.com/smyhlin/Mikai-Ja-Nai/issues/315) | Initial Watch selection skips persisted watched runs. | I |
 | [#316](https://github.com/smyhlin/Mikai-Ja-Nai/issues/316) | Negative source cache expires and supports explicit retry. | I |
-| [#317](https://github.com/smyhlin/Mikai-Ja-Nai/issues/317) | Sparse ranges create only visible missing slots; boundary fixtures added. | I |
+| [#317](https://github.com/smyhlin/Mikai-Ja-Nai/issues/317) | Sparse ranges create only visible missing slots; maximum-range sanitizer case passed. | I |
 | [#318](https://github.com/smyhlin/Mikai-Ja-Nai/issues/318) | Label-only episodes retain identity in selection and links. | I |
 | [#319](https://github.com/smyhlin/Mikai-Ja-Nai/issues/319) | OS playback-link registration and command parsing added. | I |
 | [#320](https://github.com/smyhlin/Mikai-Ja-Nai/issues/320) | Browser/copy actions resolve a canonical slug before dispatch. | I |
 | [#321](https://github.com/smyhlin/Mikai-Ja-Nai/issues/321) | Detail lookup separates in-flight requests from expiring success cache. | I |
 | [#322](https://github.com/smyhlin/Mikai-Ja-Nai/issues/322) | Artwork download and decode receive byte/pixel ceilings. | I |
 | [#323](https://github.com/smyhlin/Mikai-Ja-Nai/issues/323) | Retired cards remove empty lookup buckets. | I |
-| [#324](https://github.com/smyhlin/Mikai-Ja-Nai/issues/324) | Shared episode ownership and retirement plateau fixtures replace permanent retention. | I |
+| [#324](https://github.com/smyhlin/Mikai-Ja-Nai/issues/324) | Shared episode ownership replaces permanent retention; targeted retirement/delayed-lookup sanitizer cases passed. | I |
 | [#325](https://github.com/smyhlin/Mikai-Ja-Nai/issues/325) | Chosen source owns subsequent playlist; unavailable gaps stay explicit. | I |
-| [#326](https://github.com/smyhlin/Mikai-Ja-Nai/issues/326) | Verified recovery, shared install/prune locks and checked rollback implemented; 17 isolated transaction tests passed. | I |
+| [#326](https://github.com/smyhlin/Mikai-Ja-Nai/issues/326) | Current-release recovery, shared locks and checked rollback supplied; 17 isolated cases passed; historical/ambiguous copies preserved. | I |
 | [#327](https://github.com/smyhlin/Mikai-Ja-Nai/issues/327) | Initialize application identity before native-store discovery; safe legacy fallback. | I |
 | [#328](https://github.com/smyhlin/Mikai-Ja-Nai/issues/328) | Typed extraction failures reach the requesting live player. | I |
 | [#329](https://github.com/smyhlin/Mikai-Ja-Nai/issues/329) | AJI validation/extraction observes operation cancellation. | I |
 | [#330](https://github.com/smyhlin/Mikai-Ja-Nai/issues/330) | Explicit link offsets, including zero, use exact start intent. | I |
 | [#331](https://github.com/smyhlin/Mikai-Ja-Nai/issues/331) | Cancel restores actionable results and rejects late responses. | I |
-| [#332](https://github.com/smyhlin/Mikai-Ja-Nai/issues/332) | Sort/order preserve team scope and query. | I |
+| [#332](https://github.com/smyhlin/Mikai-Ja-Nai/issues/332) | Sort/order preserve team scope; explicit navigation also wins over queued initial home loading. | I |
 | [#333](https://github.com/smyhlin/Mikai-Ja-Nai/issues/333) | License-holder chips use structured filters and removable state. | I |
 | [#334](https://github.com/smyhlin/Mikai-Ja-Nai/issues/334) | Checkbox indicator, row and Space each toggle once. | I |
 | [#335](https://github.com/smyhlin/Mikai-Ja-Nai/issues/335) | Grid return restores saved scroll after layout. | I |
@@ -63,8 +59,8 @@ The backend manifest covers 235 files; the player manifest covers 333. Their sco
 | [#338](https://github.com/smyhlin/Mikai-Ja-Nai/issues/338) | Real rewind clears stale offsets; unresolved resume offers suppress writes. | I |
 | [#339](https://github.com/smyhlin/Mikai-Ja-Nai/issues/339) | Refresh/retry preserve playhead and pause intent. | I |
 | [#340](https://github.com/smyhlin/Mikai-Ja-Nai/issues/340) | Redirect guards implemented; DNS connection pinning remains open. | P |
-| [#341](https://github.com/smyhlin/Mikai-Ja-Nai/issues/341) | Sidecars attach correctly; custom links route to the strict app parser. | I |
-| [#342](https://github.com/smyhlin/Mikai-Ja-Nai/issues/342) | Catalogue byte ceilings implemented; downloads remain buffered. | P |
+| [#341](https://github.com/smyhlin/Mikai-Ja-Nai/issues/341) | Sidecars survive deferred source admission and retire on reopen; custom links use the strict app parser. | I |
+| [#342](https://github.com/smyhlin/Mikai-Ja-Nai/issues/342) | Streamed pinned files, bounded publication, cancellation and immutable-store behavior; five real graph proofs passed. | I |
 | [#343](https://github.com/smyhlin/Mikai-Ja-Nai/issues/343) | F11 matches fullscreen help and PiP controls. | I |
 | [#344](https://github.com/smyhlin/Mikai-Ja-Nai/issues/344) | Skip/resume use the shared seek gate. | I |
 | [#345](https://github.com/smyhlin/Mikai-Ja-Nai/issues/345) | Unknown duration preserves elapsed time and relative seeking. | I |
@@ -79,10 +75,11 @@ The backend manifest covers 235 files; the player manifest covers 333. Their sco
 | [#354](https://github.com/smyhlin/Mikai-Ja-Nai/issues/354) | Portable update payload placement, process checks and rollback corrected. | I |
 | [#355](https://github.com/smyhlin/Mikai-Ja-Nai/issues/355) | Nightly asset verification, stale cleanup and explicit tag movement corrected. | I |
 | [#356](https://github.com/smyhlin/Mikai-Ja-Nai/issues/356) | Credential write/delete failure prevents false Saved feedback. | I |
+| [#358](https://github.com/smyhlin/Mikai-Ja-Nai/issues/358) | MainWindow destroys pages while their borrowed worker/cache dependencies are alive. | I |
 
 ## Executed evidence and pending verification
 
-This table records the integrator's interim observations. Final combined-run evidence must supersede these entries, especially after the sparse-ownership and runtime-recovery follow-ups.
+Separate runs establish separate claims. The final combined revision remains pending in [validation.md](validation.md); each focused result applies only to its recorded revision, environment and selected checks.
 
 | Check | Recorded result | Interpretation / pending work |
 |---|---|---|
@@ -93,16 +90,21 @@ This table records the integrator's interim observations. Final combined-run evi
 | Standalone updater suite | 23 passed; one Windows-only skip | Does not replace execution of Windows updater helpers. |
 | Packaging Python suite | 47-case suite; one case unexecutable here without ISCC/PowerShell, one Qt SDK skip | Final environment-qualified result pending; not reported as 47 passes. |
 | Cross-built PE and format checks | Three PE checks and two format checks passed | Fixture/package-contract evidence, not native installer execution. |
-| Final Linux/Windows CI and CTest | Pending | Record exact revision, environment, failures, skips and reruns. |
-| ASan and hardware playback | Pending | No sanitizer-clean or GPU-performance claim. |
+| Focused ASan/UBSan at `2d820ba` | Five selected suites passed; three critical FeedRender cases explicitly ran without skips | Linux/offscreen, leak detection disabled; see [sanitizer report](sanitizer-validation.md). Not final-head coverage. |
+| Native FeedRender focus/layout at `0bbe34f` | Two targeted cases passed; four Qt passes including initialization/cleanup, no skips | Private XCB/Openbox and software OpenGL; not the whole native suite. |
+| Native VideoScaling at `179921b` / integrated `e3c11e4` | 14 passed, zero failed/skipped | Real presentation and fresh-frame fixtures; Linux software OpenGL. |
+| Native Debug PlaybackControls at `7edcd64` | 28 passed, zero failed/skipped; launcher exit 0 | Real mpv and private XCB/Openbox; [follow-up report](player-native-followup.md). No Windows/device/inference claim. |
+| Model streaming at `2539e7b` / integrated `70d2e10` | Native catalogue 17 passed; Downloads 30 passed/one opt-in skip; five real graph proofs passed | [Recorded proof](backend-model-streaming-proof.json): all four HF graphs plus the smallest pinned spatial graph; no Windows or inference claim. |
+| Final combined Linux/Windows CI and CTest | Pending | Record exact revision, process results, failures, skips and reruns in [validation.md](validation.md). |
+| Hardware playback and installer execution | Pending | No GPU-performance, native Windows installer or all-device claim. |
 
 ## Priority and remaining acceptance work
 
-First, exercise the combined #326 startup worker, inventory refresh and prompt gate alongside the full suite. Its isolated transaction and production-validator proofs are recorded in the backend report. Retain #340 as partial until hostname validation is bound to the actual network connection; redirect checks alone cannot provide that guarantee.
+Complete combined #326 startup/recovery/inventory and #358 destruction validation. The initial destruction fixture had passing Qt assertions but launcher exit 2; its worker drain was corrected, and the failed process is not counted as a pass. #340 remains partial until validation is bound to the actual connection.
 
-Next, execute the final integrated suites and investigate differences against baseline. #317/#324 specifically need the maximum-range, delayed-extraction, release-switch and retirement tests plus sanitizer evidence. The broader playback matrix must cover concurrent players, failed EOF advance, source gaps, explicit-zero links and unresolved history offers. Component reports retain smaller missing fixtures, including cache eviction, canonical-link context menus, grid scroll and localized chip transitions.
+The #317/#324 critical cases have frozen-source sanitizer proof; final-head and broader multi-player teardown remain separate. Concurrent-player/EOF failures, cache eviction, canonical links, grid scroll and localized-chip transitions retain their missing acceptance fixtures.
 
-Finally, validate Windows registration/uninstall and updater execution, actual desktop link launches, hardware decoding/HDR/native enhancement, real streaming and supported GPU/driver combinations. Hosted nightly execution must satisfy existing publication gates; this audit neither grants redistribution clearance nor promises atomic GitHub release replacement.
+Windows registration/updating, desktop link launches, hardware decoding/HDR/native enhancement and supported GPU/driver combinations need platform proof. Five model downloads do not prove every catalogue row or inference. Hosted nightly execution retains its publication gates.
 
 ## Detailed evidence
 
@@ -113,4 +115,5 @@ Finally, validate Windows registration/uninstall and updater execution, actual d
 - [Nightly publication contract, failure limits and API references](nightly-publication.md).
 - [OpenSubtitles DNS, TLS, HTTP/2 and proxy follow-up](subtitle-connection-policy.md), based on pinned official Qt source.
 - [Repository inventory and coverage provenance](repository-inventory.json).
+- [Frozen-source sanitizer proof](sanitizer-validation.md), [native player follow-up](player-native-followup.md), [model streaming proof](backend-model-streaming-proof.json), and [final integration validation](validation.md).
 - [Integration PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357), which supplies the final reviewable changes and CI history.
