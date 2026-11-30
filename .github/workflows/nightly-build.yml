@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Publish even if main has not moved since the last nightly
+        description: Publish even if the default branch has not moved since the last nightly
         required: false
         default: true
         type: boolean
@@ -20,31 +20,33 @@ concurrency:
 
 jobs:
   check:
-    name: Check if main has new commits
+    name: Validate default-branch source and check for new commits
     runs-on: ubuntu-24.04
     outputs:
       should_build: ${{ steps.diff.outputs.should_build }}
-      commit: ${{ steps.diff.outputs.commit }}
-      short_sha: ${{ steps.diff.outputs.short_sha }}
-      stamp: ${{ steps.diff.outputs.stamp }}
+      commit: ${{ steps.ref.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Compare HEAD with existing nightly tag
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Require a scheduled or dispatched default-branch commit
+        id: ref
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python packaging/ci/release.py validate-nightly
+      - name: Compare validated source with existing nightly tag
         id: diff
         env:
           FORCE_BUILD: ${{ inputs.force || 'false' }}
+          COMMIT_SHA: ${{ steps.ref.outputs.commit }}
         run: |
-          HEAD_SHA="$(git rev-parse HEAD)"
-          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
-          STAMP="$(date -u +%Y%m%d)"
           LAST_NIGHTLY="$(git rev-list -n 1 nightly 2>/dev/null || true)"
-          echo "commit=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
-          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
-          if [ "$FORCE_BUILD" = "true" ] || [ -z "$LAST_NIGHTLY" ] || [ "$HEAD_SHA" != "$LAST_NIGHTLY" ]; then
+          if [ "$FORCE_BUILD" = "true" ] || [ -z "$LAST_NIGHTLY" ] || [ "$COMMIT_SHA" != "$LAST_NIGHTLY" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
@@ -59,11 +61,46 @@ jobs:
     with:
       source-ref: ${{ needs.check.outputs.commit }}
 
-  publish:
-    name: Publish rolling nightly prerelease
+  prepare:
+    name: Assemble verified nightly packages, source and provenance
     needs: [check, build]
     if: needs.check.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mikai-*
+          path: collected
+      - name: Bind packages and evidence to the validated source commit
+        env:
+          COMMIT_SHA: ${{ needs.check.outputs.commit }}
+        run: >-
+          python packaging/ci/release.py assemble --tag nightly
+          --commit "$COMMIT_SHA" --artifacts collected --output nightly-artifacts
+      - name: Preserve preparation even when publication is blocked
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mikai-nightly-source-provenance
+          path: nightly-artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish verified rolling nightly after redistribution gates
+    needs: [check, prepare]
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    # The existing release environment must allow the default branch as well as
+    # version tags; its configured reviewer policy applies to both channels.
+    environment: release
     permissions:
       contents: write
     steps:
@@ -72,39 +109,19 @@ jobs:
           ref: ${{ needs.check.outputs.commit }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mikai-*
-          path: collected
-      - name: Collect nightly packages and generate SHA256SUMS
-        id: stage
-        run: |
-          mkdir -p nightly-artifacts
-          find collected -type f \( -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.exe' -o -name '*.zip' \) -exec cp -f {} nightly-artifacts/ \;
-          (cd nightly-artifacts && sha256sum * > SHA256SUMS)
-          ls -la nightly-artifacts
-      - name: Publish or update rolling nightly prerelease
+          name: mikai-nightly-source-provenance
+          path: nightly-artifacts
+      - name: Gate, upload and verify assets before retiring stale names and moving the tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           COMMIT_SHA: ${{ needs.check.outputs.commit }}
-          SHORT_SHA: ${{ needs.check.outputs.short_sha }}
-          STAMP: ${{ needs.check.outputs.stamp }}
-        run: |
-          NOTES="Automated nightly build from \`main\` commit \`${SHORT_SHA}\` (${STAMP} UTC).
-
-          > **Experimental channel:** Nightly builds include the latest unreleased changes and may be less stable than stable releases."
-          if gh release view nightly >/dev/null 2>&1; then
-            gh release edit nightly \
-              --target "$COMMIT_SHA" \
-              --title "Nightly ${STAMP}-${SHORT_SHA}" \
-              --notes "$NOTES" \
-              --prerelease
-            gh release upload nightly nightly-artifacts/* --clobber
-          else
-            gh release create nightly nightly-artifacts/* \
-              --target "$COMMIT_SHA" \
-              --title "Nightly ${STAMP}-${SHORT_SHA}" \
-              --notes "$NOTES" \
-              --prerelease
-          fi
+        run: >-
+          python packaging/ci/release.py publish-nightly
+          --directory nightly-artifacts --commit "$COMMIT_SHA"
