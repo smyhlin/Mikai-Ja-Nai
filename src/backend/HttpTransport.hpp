@@ -54,7 +54,7 @@ struct HttpFetchOptions {
     qint64 maxResponseBytes = 0;
     // Validate the initial URL and every redirect before that destination is contacted.
     // Credential-bearing requests still stay on their original origin.
-    std::function<bool(const QUrl&)> acceptUrl;
+    std::function<bool(const QUrl&)> acceptUrl = {};
 };
 
 enum class HttpMethod { Get, Post, Put, Patch, Delete };

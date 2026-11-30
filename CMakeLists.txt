@@ -76,6 +76,8 @@ add_library(mikai_backend STATIC
   src/backend/UpdateFeed.cpp
   src/backend/UpdateFeed.hpp
   src/backend/UpdateCheck.cpp
+  src/backend/UpdateInstallerScripts.cpp
+  src/backend/UpdateInstallerScripts.hpp
   src/backend/UpdateCheck.hpp
   src/backend/Runtime.cpp
   src/backend/Runtime.hpp
