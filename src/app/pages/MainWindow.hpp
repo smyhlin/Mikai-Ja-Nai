@@ -78,6 +78,10 @@ public:
     /// The component tab owns the worker; open settings keep their draft values.
     void refreshComponentInventory();
 
+    /// Suppress optional setup prompts until startup recovery has settled.
+    /// Clearing the gate requests a new inventory before setup is reconsidered.
+    void setNativeMaintenancePending(bool pending);
+
 protected:
     void closeEvent(QCloseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -217,6 +221,7 @@ private:
     /// True between scheduling a setup offer and the turn that presents it, so
     /// two inventory results cannot queue two asks.
     bool setupPromptScheduled_ = false;
+    bool nativeMaintenancePending_ = false;
     std::shared_ptr<std::atomic<bool>> updateCheckAlive_ = std::make_shared<std::atomic<bool>>(true);
     bool updateCheckInFlight_ = false;
     bool updateCheckManualRequested_ = false;

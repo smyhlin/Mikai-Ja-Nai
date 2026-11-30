@@ -877,6 +877,7 @@ void MainWindow::answerMediaRuntimeResolved() {
 }
 
 void MainWindow::ensureNativeComponents() {
+    if (nativeMaintenancePending_) return;
     // Observed before the runtime check, so the device and the pack it resolves
     // to are named in the log even when the selection is Standard and the
     // component check returns immediately.
@@ -1288,8 +1289,14 @@ void MainWindow::refreshComponentInventory() {
     if (componentsTab_ != nullptr) componentsTab_->refresh();
 }
 
+void MainWindow::setNativeMaintenancePending(bool pending) {
+    if (nativeMaintenancePending_ == pending) return;
+    nativeMaintenancePending_ = pending;
+    if (!pending) refreshComponentInventory();
+}
+
 void MainWindow::offerAnimeJanaiSetup() {
-    if (setupDeclined_ || setupPromptOffered_ || setupPromptScheduled_ ||
+    if (nativeMaintenancePending_ || setupDeclined_ || setupPromptOffered_ || setupPromptScheduled_ ||
         componentsTab_ == nullptr) return;
     setupPromptScheduled_ = true;
     // The ask runs its own nested loop, so the queued turn keeps it out of the
@@ -1303,7 +1310,7 @@ void MainWindow::offerAnimeJanaiSetup() {
 }
 
 void MainWindow::showAnimeJanaiSetupPrompt(SettingsDialog* settings) {
-    if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr ||
+    if (nativeMaintenancePending_ || setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr ||
         componentsTab_->acquisitionRunning()) return;
     // Both ends of the nested loop are guarded: this window may be deleted
     // while the ask owns the loop, and the caller's dialog may be gone before

@@ -306,12 +306,12 @@ void startNativeMaintenance(mikai::app::Runner& runner, mikai::app::MainWindow* 
                 qInfo("mikai: removed %lld abandoned native entries", nativePruned);
             if (updatesPruned > 0)
                 qInfo("mikai: pruned %lld stale staged update(s)", updatesPruned);
-            if (!target.isNull() && (!recovered.isEmpty() || !errors.isEmpty()))
-                target->refreshComponentInventory();
+            if (!target.isNull()) target->setNativeMaintenancePending(false);
         },
-        [](const mikai::backend::Failure& failure) {
+        [target](const mikai::backend::Failure& failure) {
             qWarning().noquote() << "mikai: native maintenance:"
                 << mplayer::native::redactNativeDiagnosticText(mikai::backend::failureLine(failure));
+            if (!target.isNull()) target->setNativeMaintenancePending(false);
         });
 }
 
@@ -501,6 +501,9 @@ int main(int argc, char** argv) {
             ? mikai::app::MainWindow::StartupMode::Application
             : mikai::app::MainWindow::StartupMode::FilePlayer;
         mikai::app::MainWindow window(client, startupMode);
+        // The initial component scan can finish before recovery. Do not offer
+        // missing-component downloads from that transient inventory.
+        window.setNativeMaintenancePending(true);
         window.show();
         // After the first paint: the runtime is resolved on a worker rather than
         // blocking show(), and the app is fully usable without a runtime - home,
