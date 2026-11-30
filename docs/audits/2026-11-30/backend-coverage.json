@@ -8,7 +8,7 @@
     "Windows-specific helpers, DPAPI, reparse permissions and native GPU runtime behavior require Windows/GPU CI or hardware.",
     "Recovery validates only the compiled current AJI/RIFE releases. Historical/ambiguous/unverified candidates are retained rather than guessed; power-loss durability and Windows execution are not proved by Linux rename-failure fixtures.",
     "OpenSubtitles URL hop checks do not provide DNS connection pinning.",
-    "Model downloads remain bounded in-memory buffers; full streaming-to-file from #342 is not implemented."
+    "The initial 9500aa3e snapshot still used bounded in-memory model downloads; the separately fingerprinted #342 follow-up implements streaming-to-file."
   ],
   "counts": {
     "files": 235,
@@ -13767,6 +13767,178 @@
       "note": "Enumerated, fingerprinted and scanned for risk-bearing operations. No claim of line-by-line manual review or exhaustive behavioral proof.",
       "risk_anchors": {},
       "issues": []
+    }
+  ],
+  "followups": [
+    {
+      "issue": 342,
+      "base": "0bbe34ffdf45a1e9eb6cd26ef4442e6220235ec9",
+      "source_commit": "2539e7b9586fbbd35670acdc8f9931591cf3e501",
+      "note": "These 16 file fingerprints supersede corresponding initial snapshot entries for this follow-up only. Two new NativeModelFiles source/header paths extend the inventory; original snapshot counts/depths are retained rather than relabelled as a fresh exhaustive review.",
+      "files": [
+        {
+          "path": "CMakeLists.txt",
+          "bytes": 37945,
+          "lines": 908,
+          "sha256": "8e0598601e40aabb8f194376e33e6987c331bd726c6926fcce3a041783aa04e5",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/app/dialogs/ComponentStoreTabAcquisition.cpp",
+          "bytes": 68178,
+          "lines": 1361,
+          "sha256": "e79e4265a01ec221aba36899cbb6f38cb5dd8a56d50681bc0190a0bdba5ed556",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/app/dialogs/UpscalersPanel.cpp",
+          "bytes": 17408,
+          "lines": 417,
+          "sha256": "9d145c852bc40c2444f8bdb84c7f221c6cb6be4af5bbef28a88a687b21374882",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/backend/Downloads.cpp",
+          "bytes": 49190,
+          "lines": 1132,
+          "sha256": "6180322bb2279c37045604ab2df04bff4801f18b8d9b59769b8482cf43d9f75d",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/backend/Downloads.hpp",
+          "bytes": 4675,
+          "lines": 91,
+          "sha256": "507636afe963d45bd7db7912fe8bfd6c728148e5b59d54aedd0a09e89b3c30ad",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/player/native/models/NativeModelFiles.cpp",
+          "bytes": 5515,
+          "lines": 118,
+          "sha256": "088ae1a0cc6b6f15625de7bda3e140e6a903341a61d24a3a3ee8616af631f027",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/player/native/models/NativeModelFiles.hpp",
+          "bytes": 911,
+          "lines": 24,
+          "sha256": "884f97f1db2f97474396ea7f54b1510261cbdc4198dd7387ccfa74aa0ce12375",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/player/native/models/NativeSpatialAssets.cpp",
+          "bytes": 32213,
+          "lines": 775,
+          "sha256": "ce53a1bfe7757ab9ce1c0f687672a18bc070cded4cc803a94121ef82073a8227",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/player/native/models/NativeSpatialAssets.hpp",
+          "bytes": 7167,
+          "lines": 174,
+          "sha256": "2fd64dee33dbdcdd885f580b928c684472bd063708051ecc307344a1e8f48ea8",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/player/native/models/NativeUpscalers.cpp",
+          "bytes": 13131,
+          "lines": 287,
+          "sha256": "192aed59e028fc2ab91e227582a733580add8339671be50760a7aa77943a2953",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "src/player/native/models/NativeUpscalers.hpp",
+          "bytes": 3644,
+          "lines": 83,
+          "sha256": "6ed021665f42f0e384a81b7bbecbe04e628f18de147049cdb24ccff21bc07480",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "tests/cpp/backend/TestDownloads.cpp",
+          "bytes": 44071,
+          "lines": 1042,
+          "sha256": "956157e8ad37887dde114064344765b2e04bce7095835973c895568928169ddf",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "tests/cpp/backend/TestDownloads.hpp",
+          "bytes": 3631,
+          "lines": 75,
+          "sha256": "40589f0160d3ae5322e3d1f2c453c3948ec1554fcf67d2adcf95f3ad4989c143",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "tests/cpp/native/TestUpscalerCatalog.cpp",
+          "bytes": 19368,
+          "lines": 413,
+          "sha256": "0fdb815501e8118a9b88b4993edd9956c375fa0e205619dca1f7bad131646e09",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "tests/cpp/native/TestUpscalerCatalog.hpp",
+          "bytes": 920,
+          "lines": 24,
+          "sha256": "20815088d16fbb13928bfe4165f9cc5323db9418d48051dd6d5eff733455f340",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        },
+        {
+          "path": "translations/mikai_uk.ts",
+          "bytes": 870496,
+          "lines": 15242,
+          "sha256": "4f7e42c77a502f382c9a6478537d58b1b582064030953253cb8d89c3917a2417",
+          "review_depth": "targeted-change-and-regression-review",
+          "issues": [
+            342
+          ]
+        }
+      ],
+      "evidence": "backend-model-streaming-proof.json",
+      "integrated_commit": "70d2e108bb64b1f541531ccc5f75e619e8cf08e6"
     }
   ]
 }

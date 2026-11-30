@@ -17,6 +17,8 @@ The workstream started at `811f997b39642cc258a7d818a0c131c65d4fd023`. The covera
 | Inventory and pattern scan | 182 | The file was enumerated, fingerprinted and scanned; this does not establish that every line was manually reviewed. |
 | Delegated OS integration review | 6 | Inventory is present here; the root workstream owns implementation and deeper review. |
 
+The later #342 follow-up starts from integration commit `0bbe34f` and ends at workstream commit `2539e7b`. The coverage file preserves the original snapshot and adds a separate 16-file hash delta, including the two new `NativeModelFiles` paths; it does not retroactively label unrelated integration edits as manually reviewed.
+
 The inventory includes substantial native patches and tests. Counting them as covered inventory must not be confused with proving GPU behavior, binary ABI compatibility on every platform, or every line of third-party patch code. Fingerprints describe this workstream's snapshot; the consolidated repository inventory describes every original path at its explicitly recorded integration snapshot.
 
 ## Findings and delivered behavior
@@ -24,7 +26,7 @@ The inventory includes substantial native patches and tests. Counting them as co
 | Issue | Finding | Result in this audit |
 |---|---|---|
 | [#322](https://github.com/smyhlin/Mikai-Ja-Nai/issues/322) | Artwork downloads and compressed image expansion could consume excessive memory. | A default encoded-response ceiling and independent decoded-dimension/pixel limits are implemented. |
-| [#342](https://github.com/smyhlin/Mikai-Ja-Nai/issues/342) | Model call sites ignored catalogue byte counts and downloaded into unrestricted buffers. | Catalogue byte counts now cap acquisition; **partial** against the requested streaming design because these model callers still use bounded in-memory buffers. |
+| [#342](https://github.com/smyhlin/Mikai-Ja-Nai/issues/342) | Model call sites ignored catalogue byte counts and downloaded into unrestricted buffers. | Streaming file acquisition and bounded file publication now replace whole-graph buffers at all three model workers, with exact pins, owned temporary cleanup and publisher checks at every hop. |
 | [#329](https://github.com/smyhlin/Mikai-Ja-Nai/issues/329) | AJI validation/extraction waits did not consistently observe cancellation. | Cancellation predicates reach shared work scopes and bounded subprocess waits; downloaded pinned files stop at their byte budget. |
 | [#326](https://github.com/smyhlin/Mikai-Ja-Nai/issues/326) | Interrupted installation backups could be aged away or mishandled before a verified canonical installation existed. | Current-release AJI/RIFE recovery, publication and stage pruning share process locks. Unique verified backups can be restored; ambiguous/unverified copies survive with diagnostics. |
 | [#327](https://github.com/smyhlin/Mikai-Ja-Nai/issues/327) | Application identity and native-root caching could strand legacy stores. | Safe legacy-root discovery is implemented here; application-identity ordering and asynchronous maintenance are integrated by the root workstream. |
@@ -36,11 +38,17 @@ The inventory includes substantial native patches and tests. Counting them as co
 
 The shared [HTTP transport](../../../src/backend/HttpTransport.cpp) enforces byte ceilings when headers become available, while receiving data, and when draining the final bytes. The final check also covers replies that are already finished when the caller receives them. Cancellation, timeout and over-limit failures return no partial successful body.
 
-[MikaiClient](../../../src/backend/MikaiClient.cpp) gives ordinary artwork fetches a **16 MiB** default ceiling. An absent or nonpositive caller override cannot silently select unlimited artwork buffering. Model acquisition in `UpscalersPanel` and `ComponentStoreTabAcquisition` supplies each catalogue entry's expected byte count. The existing file-download path also checks expected bytes during transfer, rather than discovering an oversized response only after the whole file has been written.
+[MikaiClient](../../../src/backend/MikaiClient.cpp) gives ordinary artwork fetches a **16 MiB** default ceiling. An absent or nonpositive caller override cannot silently select unlimited artwork buffering. The initial model fix supplied each catalogue entry's expected byte count. The follow-up now routes all three model workers in `UpscalersPanel` and `ComponentStoreTabAcquisition` through the existing `downloadToFile` path, which rejects an oversized response during transfer.
 
 The [image decoder](../../../src/gui/ImageDecode.cpp) independently rejects unknown/invalid dimensions, either dimension above **32,768**, or an image above **32 × 1024 × 1024 pixels**, including the requested scaled decode. This matters because a small compressed file can expand far beyond its encoded network size.
 
-These controls do not claim constant-memory processing of arbitrarily large models. The model call sites still receive a complete, bounded `QByteArray`. A streaming-to-`QSaveFile` API and corresponding caller changes remain an explicit part of #342 rather than being described as completed.
+The model workers now own a `QTemporaryDir` for their entire operation. The downloader streams to a private sibling partial and only publishes the temporary download after its exact size and SHA-256 match. The new file overloads of `installUpscalerFile` and `publishSpatialAssetFile` use a shared **64 KiB** copy/verification primitive. They recheck the source before publication and while copying it, so a changed disk file cannot inherit the earlier network verdict. The existing byte APIs remain available for compatibility, but these workers no longer acquire a whole-graph `QByteArray`.
+
+Owned-root and reparse checks remain in force. Upscaler catalogue installers take a per-target process lock, verify both existing graph bytes and the existing registration before treating a repeated install as a no-op, and refuse conflicting files or records. A private sibling stays owned by RAII through registration; failures discard this operation's new copy. Spatial staging is also RAII-owned, with open-file scopes ending before directory cleanup or publication, including the Windows path. The licence manifest and notice remain beside every published spatial graph.
+
+The callers retain their existing **120-second** component-store and **300-second** upscaler-panel overall deadlines, alongside the downloader's 60-second idle limit. Existing progress callbacks and nested work cancellation scopes remain connected. A policy-controlled download permits at most five redirects. Raw GitHub spatial downloads remain on `raw.githubusercontent.com`; Hugging Face downloads allow only the explicit HTTPS/443 publisher and CDN/LFS names reviewed against its [download documentation](https://huggingface.co/docs/hub/en/models-downloading) and [machine-readable endpoint list](https://huggingface.co/.well-known/meta.json). No arbitrary `*.hf.co`, S3 or CloudFront host is admitted, and a remote response cannot expand the policy.
+
+[backend-model-streaming-proof.json](backend-model-streaming-proof.json) records the exact source hashes and validation boundaries. A generated 128 MiB source was refused after reading its 1 MiB pin plus one byte; every requested read was at most 64 KiB. This establishes bounded reads and early refusal, not an exact process peak-RSS number for Qt/TLS internals. A separate live check acquired **all four upscaler graphs and one 740,318-byte spatial graph**, 9,311,483 bytes in total, using the compiled pins and actual publisher redirects. Registration, spatial licence retention, idempotence and cancelled spatial staging passed inside disposable storage. No model inference or GPU work ran. Exact hostname policy is also separate from DNS connection pinning, which remains open under #340.
 
 ### 2. Redirect policy and cancellation
 
@@ -109,11 +117,15 @@ All destructive-looking operations below used newly created isolated fixtures. N
 | Compiled `TestNativeInstallRecovery` through the production isolated launcher | **17 passed, 0 failed, 0 skipped; launcher exit 0**. | Deterministic validator tests state transitions, cancellation, symlinks, competing locks and pruning exclusion. |
 | Production AJI/RIFE validator proof | Exit 0 for AJI restore/idempotence and rejection of changed bytes, unknown entries and ambiguous backups; RIFE size-only fixture rejected. | AJI fixture binaries are headers, not executed libraries; no genuine RIFE model payload downloaded. |
 | Synthetic credential proof | Save/load/clear, failed removal, legacy retention and successful retry passed. | Private XDG configuration path asserted before file operations. |
+| Streaming follow-up `TestUpscalerCatalog` through the production isolated launcher | **17 passed, 0 failed, 0 skipped; launcher exit 0**. | Includes bounded generated input, wrong pins, preserved existing records, cancellation and spatial refusal. |
+| Streaming follow-up `TestDownloads` through the production isolated launcher | **30 passed, 0 failed, 1 opt-in network skip; launcher exit 0**. | Includes oversize, exact pins, trickle deadline, local-copy deadline, blocked redirect contact, redirect cap and allowed CDN handoff. |
+| Compiled publisher live proof | **5 real pinned graph cases passed; launcher exit 0**. | All four upscalers plus one spatial graph; disposable publication only, no user store, inference or hardware benchmark. |
+| Changed UI compilation and translation release | Both UI translation units pass configured compiler flags; 24 new messages translated, `lrelease` reports 2,776 finished and 0 unfinished. | Focused compilation is not a substitute for the consolidated full build. |
 | Full integrated CTest / Windows / GPU execution | Reported by the consolidated audit when available. | Not inferred from the standalone results above. |
 
 The initial standalone updater run exposed a useful gap only when exercised through the real test launcher: the helper correctly detached the replacement, but the tiny synthetic replacement could outlive its test and violate the launcher's descendant contract. The fix appends a **fixture-only `wait`** so the helper reaps its finite synthetic child. Production relaunch behavior and the launcher's leak guard remain unchanged. The complete isolated updater suite then passed with no surviving descendants.
 
-Evidence logs on the audit host are `/tmp/mikai-audit-20261130/backend-update-isolated.log`, `backend-native-recovery-isolated.log`, `backend-update-repro.json` and the generated validator/credential proof sources in that directory. The lasting regression tests are in the repository; temporary logs are supporting session evidence, not the sole implementation record.
+Evidence logs on the audit host are `/tmp/mikai-audit-20261130/backend-update-isolated.log`, `backend-native-recovery-isolated.log`, `backend-update-repro.json` and the generated validator/credential proof sources in that directory. Streaming logs and the standalone live-proof source are under `/tmp/mikai-audit-20261130/model-streaming/`; their durable summary is the linked JSON report. The lasting regression tests are in the repository; temporary logs are supporting session evidence, not the sole implementation record.
 
 ## Commit provenance
 
@@ -127,5 +139,6 @@ The implementation was prepared on an isolated worktree and cherry-picked into i
 | `b828028b` | `745187b` | Genuine versioned Linux launcher and contained-link support. |
 | `85ed29c3` | `40941f9` | Reap finite updater fixture children under the real launcher. |
 | `9500aa3e` | `c672e05` | Verified current-release native recovery and shared installation/pruning locks. |
+| `2539e7b` | `70d2e10` | Streaming model acquisition/publication, exact publisher policy, deadlines, regressions and Ukrainian messages. |
 
-The remaining material boundaries are explicit: **#340 still lacks DNS connection pinning; #342 still lacks streaming model acquisition; Windows and GPU behavior need their own execution evidence; recovery deliberately preserves historical or ambiguous candidates instead of inventing identity.**
+The remaining material boundaries are explicit: **#340 still lacks DNS connection pinning; Windows and GPU behavior need their own execution evidence; recovery deliberately preserves historical or ambiguous candidates instead of inventing identity.**

@@ -1,0 +1,318 @@
+{
+  "repository": "smyhlin/Mikai-Ja-Nai",
+  "review_date": "2026-11-30",
+  "source_commit": "2539e7b9586fbbd35670acdc8f9931591cf3e501",
+  "base": "0bbe34ffdf45a1e9eb6cd26ef4442e6220235ec9",
+  "issue": 342,
+  "platform": "Linux x86_64, Qt 6.12.0, GCC 16.2.1",
+  "isolation": "Production mikai_test_launcher; disposable executable/native store; separate XDG data/config/cache; runtime/model overrides cleared.",
+  "validation": {
+    "TestUpscalerCatalog": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "launcher_exit": 0
+    },
+    "TestDownloads": {
+      "passed": 30,
+      "failed": 0,
+      "skipped": 1,
+      "skip_reason": "existing opt-in mirror network test",
+      "launcher_exit": 0
+    },
+    "ui_translation_units": {
+      "ComponentStoreTabAcquisition.cpp": "syntax check passed with configured project compiler flags",
+      "UpscalersPanel.cpp": "syntax check passed with configured project compiler flags"
+    },
+    "translations": {
+      "new_finished_messages": 24,
+      "lrelease_finished": 2776,
+      "lrelease_unfinished": 0
+    },
+    "bounded_copy_fixture": {
+      "generated_source_bytes": 134217728,
+      "expected_bytes": 1048576,
+      "bytes_read_before_refusal": 1048577,
+      "largest_read_bytes": 65536
+    },
+    "live_publication": {
+      "passed": true,
+      "launcher_exit": 0,
+      "total_graph_bytes": 9311483,
+      "models": [
+        {
+          "bytes": 2492908,
+          "downloaded": true,
+          "filename": "realesr-animevideov3-4x-fp32.onnx",
+          "kind": "upscaler",
+          "passed": true,
+          "progress_bytes": 2492908,
+          "reason": "",
+          "registered": true,
+          "sha256": "78baa685a1a92cac6e14ab2af2a8ad0ef56fa48629563b1414e3a7acc54d86e2"
+        },
+        {
+          "bytes": 1253495,
+          "downloaded": true,
+          "filename": "realesr-animevideov3-4x-fp16.onnx",
+          "kind": "upscaler",
+          "passed": true,
+          "progress_bytes": 1253495,
+          "reason": "",
+          "registered": true,
+          "sha256": "3e8ba0496441c428408c9b8f1192d956100095f4a978322aa93fcd630ce144c9"
+        },
+        {
+          "bytes": 2412381,
+          "downloaded": true,
+          "filename": "2xHFA2kCompact-fp32-opset17.onnx",
+          "kind": "upscaler",
+          "passed": true,
+          "progress_bytes": 2412381,
+          "reason": "",
+          "registered": true,
+          "sha256": "eef4f756cebad996c95d11aa863cba0d70174ec2865f87d5b1bb5cc69578ff3c"
+        },
+        {
+          "bytes": 2412381,
+          "downloaded": true,
+          "filename": "2xHFA2k-compact-multijpg-fp32-opset17.onnx",
+          "kind": "upscaler",
+          "passed": true,
+          "progress_bytes": 2412381,
+          "reason": "",
+          "registered": true,
+          "sha256": "aac5853cc061a53126d733c16e0a2532ec4c029c1449fdede40d5139c995d3ff"
+        },
+        {
+          "bytes": 740318,
+          "cancelled_staging_removed": true,
+          "downloaded": true,
+          "filename": "2x_AnimeJaNai_HD_V3.1_Performance_SPANF3_b5f48_unshuffle_fp16.onnx",
+          "idempotent": true,
+          "kind": "spatial",
+          "notice_retained": true,
+          "passed": true,
+          "published": true,
+          "reason": "",
+          "sha256": "7b804d87320f37b7269d6e27796046fbd975e95e2aa1f65d5557f52a36282716"
+        }
+      ]
+    },
+    "independent_review": "A separate agent read the committed pin, redirect, ownership, cancellation, publication and call-site changes and reported no concrete blocking finding; this was not an independent runtime or Windows execution."
+  },
+  "publisher_head_observations": [
+    {
+      "source_path": "/buckets/smyhlin/realesr-animevideov3-bucket/resolve/model.onnx",
+      "status": 302,
+      "content_length": "1018",
+      "linked_size": "2492908",
+      "redirect_scheme": "https",
+      "redirect_host": "us.aws.cdn.hf.co",
+      "redirect_port": 443
+    },
+    {
+      "source_path": "/buckets/smyhlin/realesr-animevideov3-bucket/resolve/model_fp16.onnx",
+      "status": 302,
+      "content_length": "1042",
+      "linked_size": "1253495",
+      "redirect_scheme": "https",
+      "redirect_host": "us.aws.cdn.hf.co",
+      "redirect_port": 443
+    },
+    {
+      "source_path": "/nesaorg/2xHFA2kCompact_fp32_opset17/resolve/main/2xHFA2kCompact_fp32_opset17.onnx",
+      "status": 302,
+      "content_length": "1114",
+      "linked_size": "2412381",
+      "redirect_scheme": "https",
+      "redirect_host": "us.aws.cdn.hf.co",
+      "redirect_port": 443
+    },
+    {
+      "source_path": "/nesaorg/2xHFA2k_compact_multijpg_fp32_opset17/resolve/main/2xHFA2k_compact_multijpg_fp32_opset17.onnx",
+      "status": 302,
+      "content_length": "1156",
+      "linked_size": "2412381",
+      "redirect_scheme": "https",
+      "redirect_host": "us.aws.cdn.hf.co",
+      "redirect_port": 443
+    }
+  ],
+  "primary_policy_sources": [
+    "https://huggingface.co/docs/hub/en/models-downloading",
+    "https://huggingface.co/.well-known/meta.json",
+    "https://huggingface.co/docs/hub/en/storage-buckets-s3"
+  ],
+  "limits": [
+    "No GPU inference, image-quality or throughput claim; only file acquisition, hashing, ONNX container registration and store publication.",
+    "Live proof downloaded all four compiled upscaler pins and one of five spatial pins; it did not download every spatial graph.",
+    "Windows runtime behavior requires its own execution; shared Qt code and read-only cross-platform review do not replace Windows CI.",
+    "Maximum requested chunk size and early refusal were verified, not an exact process peak-RSS bound across Qt/TLS/platform buffers.",
+    "Exact-host policy does not pin DNS answers to socket destinations. #340 remains a separate unresolved DNS/proxy/TLS transport requirement.",
+    "Publisher CDN names may change; unknown hosts fail closed until the explicit policy is reviewed."
+  ],
+  "source_files": [
+    {
+      "path": "CMakeLists.txt",
+      "bytes": 37945,
+      "lines": 908,
+      "sha256": "8e0598601e40aabb8f194376e33e6987c331bd726c6926fcce3a041783aa04e5",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/app/dialogs/ComponentStoreTabAcquisition.cpp",
+      "bytes": 68178,
+      "lines": 1361,
+      "sha256": "e79e4265a01ec221aba36899cbb6f38cb5dd8a56d50681bc0190a0bdba5ed556",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/app/dialogs/UpscalersPanel.cpp",
+      "bytes": 17408,
+      "lines": 417,
+      "sha256": "9d145c852bc40c2444f8bdb84c7f221c6cb6be4af5bbef28a88a687b21374882",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/backend/Downloads.cpp",
+      "bytes": 49190,
+      "lines": 1132,
+      "sha256": "6180322bb2279c37045604ab2df04bff4801f18b8d9b59769b8482cf43d9f75d",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/backend/Downloads.hpp",
+      "bytes": 4675,
+      "lines": 91,
+      "sha256": "507636afe963d45bd7db7912fe8bfd6c728148e5b59d54aedd0a09e89b3c30ad",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/player/native/models/NativeModelFiles.cpp",
+      "bytes": 5515,
+      "lines": 118,
+      "sha256": "088ae1a0cc6b6f15625de7bda3e140e6a903341a61d24a3a3ee8616af631f027",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/player/native/models/NativeModelFiles.hpp",
+      "bytes": 911,
+      "lines": 24,
+      "sha256": "884f97f1db2f97474396ea7f54b1510261cbdc4198dd7387ccfa74aa0ce12375",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/player/native/models/NativeSpatialAssets.cpp",
+      "bytes": 32213,
+      "lines": 775,
+      "sha256": "ce53a1bfe7757ab9ce1c0f687672a18bc070cded4cc803a94121ef82073a8227",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/player/native/models/NativeSpatialAssets.hpp",
+      "bytes": 7167,
+      "lines": 174,
+      "sha256": "2fd64dee33dbdcdd885f580b928c684472bd063708051ecc307344a1e8f48ea8",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/player/native/models/NativeUpscalers.cpp",
+      "bytes": 13131,
+      "lines": 287,
+      "sha256": "192aed59e028fc2ab91e227582a733580add8339671be50760a7aa77943a2953",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "src/player/native/models/NativeUpscalers.hpp",
+      "bytes": 3644,
+      "lines": 83,
+      "sha256": "6ed021665f42f0e384a81b7bbecbe04e628f18de147049cdb24ccff21bc07480",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "tests/cpp/backend/TestDownloads.cpp",
+      "bytes": 44071,
+      "lines": 1042,
+      "sha256": "956157e8ad37887dde114064344765b2e04bce7095835973c895568928169ddf",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "tests/cpp/backend/TestDownloads.hpp",
+      "bytes": 3631,
+      "lines": 75,
+      "sha256": "40589f0160d3ae5322e3d1f2c453c3948ec1554fcf67d2adcf95f3ad4989c143",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "tests/cpp/native/TestUpscalerCatalog.cpp",
+      "bytes": 19368,
+      "lines": 413,
+      "sha256": "0fdb815501e8118a9b88b4993edd9956c375fa0e205619dca1f7bad131646e09",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "tests/cpp/native/TestUpscalerCatalog.hpp",
+      "bytes": 920,
+      "lines": 24,
+      "sha256": "20815088d16fbb13928bfe4165f9cc5323db9418d48051dd6d5eff733455f340",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    },
+    {
+      "path": "translations/mikai_uk.ts",
+      "bytes": 870496,
+      "lines": 15242,
+      "sha256": "4f7e42c77a502f382c9a6478537d58b1b582064030953253cb8d89c3917a2417",
+      "review_depth": "targeted-change-and-regression-review",
+      "issues": [
+        342
+      ]
+    }
+  ],
+  "integrated_commit": "70d2e108bb64b1f541531ccc5f75e619e8cf08e6"
+}
