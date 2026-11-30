@@ -55,6 +55,17 @@ UpdateToolResult runUpdateTool(const QString& program, const QStringList& argume
     return {process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1, process.readAll()};
 }
 
+QByteArray updaterFixtureScript(mikai::backend::InstallKind kind) {
+    QByteArray script = mikai::backend::updateInstallerScript(kind);
+#ifdef Q_OS_LINUX
+    // The production helper intentionally detaches the restarted application.
+    // Our replacement is a finite shell fixture: reap that owned child before
+    // the helper exits so the isolated launcher sees no surviving descendant.
+    script.append("\nwait\n");
+#endif
+    return script;
+}
+
 class PortableUpdateFixture {
 public:
     QTemporaryDir temp;
@@ -114,7 +125,7 @@ public:
                          const QProcessEnvironment& environment = QProcessEnvironment::systemEnvironment()) {
 #ifdef Q_OS_WIN
         const QString script = temp.filePath(QStringLiteral("apply-update.ps1"));
-        if (!writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(kind))) return {};
+        if (!writeUpdateFixtureFile(script, updaterFixtureScript(kind))) return {};
         return runUpdateTool(QStringLiteral("powershell.exe"),
             {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
              QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
@@ -122,7 +133,7 @@ public:
              QStringLiteral("0")}, temp.path(), environment);
 #else
         const QString script = temp.filePath(QStringLiteral("apply-update.sh"));
-        if (!writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(kind))) return {};
+        if (!writeUpdateFixtureFile(script, updaterFixtureScript(kind))) return {};
         return runUpdateTool(QStringLiteral("/bin/sh"),
             {script, QString::number(pid), archive, target, relativeExe, QStringLiteral("0")},
             temp.path(), environment);
@@ -532,7 +543,7 @@ void TestUpdateCheck::appImageUpdaterStagesBeforeReplacingOriginal() {
         const QByteArray replacement = QByteArrayLiteral("#!/bin/sh\nprintf launched > \"$0.launched\"\n");
         QVERIFY(writeUpdateFixtureFile(target, "old image", true));
         QVERIFY(writeUpdateFixtureFile(package, replacement));
-        QVERIFY(writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(mikai::backend::InstallKind::LinuxAppImage)));
+        QVERIFY(writeUpdateFixtureFile(script, updaterFixtureScript(mikai::backend::InstallKind::LinuxAppImage)));
         QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
         if (failCopy) {
             QVERIFY(failingUpdateTool(temp, QStringLiteral("cp"), false, true, &environment));
