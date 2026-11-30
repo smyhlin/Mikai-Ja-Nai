@@ -887,7 +887,7 @@ void TitlePage::fillEpisodes(int index) {
     int highestNumber = 0;
     bool numbered = knownTotal > 0 && !grouped.isEmpty();
     for (auto it = grouped.constBegin(); numbered && it != grouped.constEnd(); ++it) {
-        for (const EpisodeEntryPtr entry : it.value()) {
+        for (const EpisodeEntryPtr& entry : it.value()) {
             bool ok = false;
             const int value = entry->number.toInt(&ok);
             if (!ok || value <= 0) {
@@ -1014,7 +1014,7 @@ void TitlePage::fillEpisodes(int index) {
             {QStringLiteral("animeCanon"), tr("Anime canon")},
             {QStringLiteral("filler"), tr("Filler")}};
         QSet<QString> availableTypes;
-        for (const EpisodeEntryPtr entry : state.entries) {
+        for (const EpisodeEntryPtr& entry : state.entries) {
             if (entry == nullptr || entry->unavailable) continue;
             for (const auto& type : types) {
                 if (!type.first.isEmpty() && entry->kind == type.first)
