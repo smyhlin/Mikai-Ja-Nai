@@ -2,15 +2,15 @@
 
 ## Scope and evidence limits
 
-Repository: smyhlin/Mikai-Ja-Nai. Base: `811f997b39642cc258a7d818a0c131c65d4fd023`. Agent checkout: `/mnt/EVO870/Projects/Mikai-Ja-Nai-audit-player-20261130`, branch `audit/2026-11-30-player`. Commits: `4f812cbe0a3e1df65d9a6b6dcbbbf135b6c920d1` and `d1723a3`.
+Repository: smyhlin/Mikai-Ja-Nai. Base: `811f997b39642cc258a7d818a0c131c65d4fd023`. Commits: `1e9ddae` and `a97bc68`.
 
 The complete assigned inventory is in `player-coverage.json`: 333 tracked files, 146,097 lines, SHA-256 per file, owner, coverage tier, targeted region, and syntactic risk indicators. This includes originally assigned app files subsequently delegated to issue_audit/root. Counts describe inventory, not proof of correctness. Fifteen files contain targeted fixes/regression work; thirteen received additional focused semantic reads. The remaining files received an inventory/pattern scan or are assigned to another agent. No claim is made that all 146,097 lines were deeply reviewed. GUI/backend/native sources are audited by other agents and are not completely included in this manifest.
 
-No native builds or tests were run from this checkout by this agent; root owns centralized isolated integration testing. `git diff --check` passed before both commits. Root reported a pre-change 81-suite baseline under isolated Xvfb + kwin_x11 + software OpenGL with failures in an existing PlaybackControls variant-transition assertion and two VideoScaling rendering assertions. Sequential post-change reruns are pending. These baseline failures are not represented as new regressions or dismissed as environmental without verification. Windows, hardware GPU paths, real CDN streaming, GPU performance, and signed installer execution remain unverified here.
+No native builds or tests were run from this checkout by this agent; root owns centralized isolated integration testing. `git diff --check` passed before both commits. Root reported a pre-change 81-suite baseline under isolated Xvfb + software OpenGL (the intended kwin_x11 WM was later proved unable to start because of an installed-library ABI mismatch) with failures in an existing PlaybackControls variant-transition assertion and two VideoScaling rendering assertions. Sequential post-change reruns are pending. These baseline failures are not represented as new regressions or dismissed as environmental without verification. Windows, hardware GPU paths, real CDN streaming, GPU performance, and signed installer execution remain unverified here.
 
-## Changes ready for integration
+## Integrated changes
 
-### `4f812cbe0a3e1df65d9a6b6dcbbbf135b6c920d1` — playback intent and Quick input contracts
+### `1e9ddae` — playback intent and Quick input contracts
 
 | Issue | Confirmed fault | Implemented behavior | Regression evidence to execute |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Important event-order finding: VideoSession publishes duration and FILE_LOADED b
 
 The existing public TestPlaybackControls suite registers eight new cases; no separate test target or build registration is required. New header DownloadedSubtitleStore.hpp is header-only.
 
-### `d1723a3` — truthful settings persistence feedback
+### `a97bc68` — truthful settings persistence feedback
 
 Confirmed by the former Save flow: `saveOpenSubtitlesApiKey()` could return false, but SettingsDialog merely logged it, continued committing previews/preferences, emitted settingsSaved and displayed Saved. The typed key survived in the edit field, but the UI claimed a successful Save.
 
@@ -51,7 +51,7 @@ New translation sources sent to root: Next episode; Previous episode; Picture in
 - mpv core: inspected source token semantics, load/geometry ordering, per-request identity structures, initial node conversion code, and async unfiltered capture state. Native/GPU portions and every call in MpvHandle are not fully audited by this agent.
 - Settings: inspected language/appearance preview commit/Cancel, partial-save wording, credentials and system-integration fallible ordering. No global transaction is claimed across the independent stores.
 
-## Independent review of root change c7a70bb
+## Independent review of root change fe597ab
 
 Read installer registry install/uninstall rules, XDG generated/legacy exact matching, SystemDefaultPlayer ownership/rollback path and CLI URL parsing. No new blocker found in the reviewed changes. Uninstall operations for handlers require both owner marker and exact installation command; only empty registration scaffolding is pruned; recursive removal is restricted to the precise application QSettings namespace. XDG legacy acceptance retains full-file equality and current/missing executable checks. CLI consumes one literal URL argument and invokes strict app playback-link parsing. Root's gio test exercises actual Desktop Entry expansion with spaces and Ukrainian names. Native Windows installer execution remains a validation gap; static contract checks are not a substitute for it.
 

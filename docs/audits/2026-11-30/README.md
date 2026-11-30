@@ -12,7 +12,7 @@ Coverage has four distinct levels:
 
 | Tier | Evidence and meaning |
 |---|---|
-| Complete inventory | All 890 baseline paths are identified in [repository-inventory.json](repository-inventory.json), with identity/size data and scan provenance. Pattern scans examined working content; this is not a claim that every line received semantic review. |
+| Complete inventory | All 890 baseline paths are identified in [repository-inventory.json](repository-inventory.json), with identity/size data and scan provenance. Pattern scans read immutable Git blobs at the recorded scan revision; this is not a claim that every line received semantic review. |
 | Exhaustive GitHub intake | Every original issue/PR body and discussion was retrieved with pagination and reconciled totals. The [inventory](github-inventory.md) and [structured matrix](github-issue-matrix.json) preserve disposition, requirement excerpts, evidence links and follow-ups. |
 | Focused semantic review | Agents traced named call paths, ownership, failure handling and issue acceptance conditions. Component manifests distinguish these reads from inventory-only files and delegated work. |
 | Executed verification | Only recorded builds, tests and experiments count as execution evidence. Added tests, source inspection, mocked services and native hardware checks are different kinds of evidence. |
