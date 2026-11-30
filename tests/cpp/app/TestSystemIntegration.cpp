@@ -14,10 +14,17 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
+#include <QScopeGuard>
 #include <QUrl>
 
 #include <QUuid>
 #include <QString>
+
+#ifdef Q_OS_LINUX
+#include <cerrno>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+#endif
 
 #ifdef Q_OS_WIN
 #include <QtCore/qt_windows.h>
@@ -317,14 +324,26 @@ void TestSystemIntegration::xdgPlaybackLinksLaunchAsOneLiteralArgument() {
 #else
   const QString gio = QStandardPaths::findExecutable(QStringLiteral("gio"));
   if (gio.isEmpty()) QSKIP("gio is needed to exercise actual Desktop Entry URL expansion.");
+  // gio exits after launching its application. Adopt that one fixture child
+  // here and reap its exact PID before the enclosing launcher checks for leaks.
+  // This does not relax the launcher's strict descendant-lifetime contract.
+  int previousSubreaper = 0;
+  QCOMPARE(::prctl(PR_GET_CHILD_SUBREAPER, &previousSubreaper), 0);
+  QCOMPARE(::prctl(PR_SET_CHILD_SUBREAPER, 1), 0);
+  const auto restoreSubreaper = qScopeGuard([previousSubreaper] {
+    ::prctl(PR_SET_CHILD_SUBREAPER, previousSubreaper);
+  });
   XdgSandbox sandbox;
   QVERIFY(sandbox.dir.isValid());
   const QString executable = sandbox.dir.filePath(QString::fromUtf8("player space/Мікай"));
   const QString output = sandbox.dir.filePath(QStringLiteral("arguments.txt"));
+  const QString childPidPath = sandbox.dir.filePath(QStringLiteral("recorder.pid"));
   QVERIFY(QDir().mkpath(QFileInfo(executable).absolutePath()));
   QFile recorder(executable);
   QVERIFY(recorder.open(QIODevice::WriteOnly));
-  const QByteArray script("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$MIKAI_PROTOCOL_TEST_OUTPUT\"\n");
+  const QByteArray script("#!/bin/sh\n"
+      "printf '%s\\n' \"$$\" > \"$MIKAI_PROTOCOL_TEST_PID\"\n"
+      "printf '%s\\n' \"$@\" > \"$MIKAI_PROTOCOL_TEST_OUTPUT\"\n");
   QCOMPARE(recorder.write(script), qint64(script.size()));
   recorder.close();
   QVERIFY(recorder.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
@@ -341,15 +360,33 @@ void TestSystemIntegration::xdgPlaybackLinksLaunchAsOneLiteralArgument() {
   };
   for (const QString& input : inputs) {
     QFile::remove(output);
+    QFile::remove(childPidPath);
     QProcess process;
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("MIKAI_PROTOCOL_TEST_OUTPUT"), output);
+    environment.insert(QStringLiteral("MIKAI_PROTOCOL_TEST_PID"), childPidPath);
     process.setProcessEnvironment(environment);
     process.start(gio, {QStringLiteral("launch"), entry, input});
     QVERIFY(process.waitForFinished(5000));
     QCOMPARE(process.exitStatus(), QProcess::NormalExit);
     QCOMPARE(process.exitCode(), 0);
-    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo(output).size() > 0, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo(childPidPath).size() > 0, 5000);
+    QFile childPidFile(childPidPath);
+    QVERIFY(childPidFile.open(QIODevice::ReadOnly));
+    bool pidValid = false;
+    const pid_t childPid = childPidFile.readAll().trimmed().toInt(&pidValid);
+    QVERIFY(pidValid && childPid > 0);
+    int childStatus = 0;
+    pid_t reaped = 0;
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+      if (reaped == childPid) return true;
+      reaped = ::waitpid(childPid, &childStatus, WNOHANG);
+      return reaped == childPid || (reaped < 0 && errno != EINTR);
+    })(), 5000);
+    QCOMPARE(reaped, childPid);
+    QVERIFY(WIFEXITED(childStatus));
+    QCOMPARE(WEXITSTATUS(childStatus), 0);
+    QVERIFY(QFileInfo(output).size() > 0);
     QFile arguments(output);
     QVERIFY(arguments.open(QIODevice::ReadOnly));
     const QList<QByteArray> actual = arguments.readAll().trimmed().split('\n');
