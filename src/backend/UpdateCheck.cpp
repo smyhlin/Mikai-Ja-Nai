@@ -6,6 +6,7 @@
 #include "UpdateInstallerScripts.hpp"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,6 +19,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QStandardPaths>
 #include <QUrl>
@@ -27,7 +29,7 @@ namespace mikai::backend {
 namespace {
 
 constexpr auto kLatestReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/latest";
-constexpr auto kNightlyReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/tags/nightly";
+constexpr auto kNightlyReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases?per_page=50";
 constexpr int kTimeoutMs = 10000;
 
 bool parseVersion(QString value, int (&parts)[4], QString* canonical = nullptr, bool requireV = false) {
@@ -155,14 +157,18 @@ UpdateCheckResult parseNightlyReleaseResponse(const QByteArray& response,
         return {};
     }
     const QString tag = release.value(QStringLiteral("tag_name")).toString().trimmed();
-    if (tag != QLatin1String("nightly")) return {};
+    static const QRegularExpression versionedTag(
+        QStringLiteral("\\Anightly-([0-9a-f]{40})-[1-9][0-9]{0,19}-[1-9][0-9]{0,9}\\z"));
+    const auto versionedMatch = versionedTag.match(tag);
+    const bool legacy = tag == QLatin1String("nightly");
+    if (!legacy && !versionedMatch.hasMatch()) return {};
 
     const QUrl releaseUrl(release.value(QStringLiteral("html_url")).toString(), QUrl::StrictMode);
     if (!releaseUrl.isValid() || releaseUrl.scheme() != QLatin1String("https") ||
         releaseUrl.host() != QLatin1String("github.com") || releaseUrl.port() != -1 ||
         !releaseUrl.userName().isEmpty() || !releaseUrl.password().isEmpty() ||
         !releaseUrl.query().isEmpty() || !releaseUrl.fragment().isEmpty() ||
-        releaseUrl.path() != QLatin1String("/smyhlin/Mikai-Ja-Nai/releases/tag/nightly")) {
+        releaseUrl.path() != QStringLiteral("/smyhlin/Mikai-Ja-Nai/releases/tag/") + tag) {
         return {};
     }
 
@@ -180,27 +186,62 @@ UpdateCheckResult parseNightlyReleaseResponse(const QByteArray& response,
             downloadUrl.host() != QLatin1String("github.com") || downloadUrl.port() != -1 ||
             !downloadUrl.userName().isEmpty() || !downloadUrl.password().isEmpty() ||
             !downloadUrl.query().isEmpty() || !downloadUrl.fragment().isEmpty() ||
-            !downloadUrl.path().startsWith(QStringLiteral("/smyhlin/Mikai-Ja-Nai/releases/download/nightly/"))) {
+            name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\')) ||
+            name == QLatin1String(".") || name == QLatin1String("..") ||
+            downloadUrl.path() != QStringLiteral("/smyhlin/Mikai-Ja-Nai/releases/download/") +
+                                      tag + QLatin1Char('/') + name) {
             continue;
         }
         assets.append(UpdateAsset{name, downloadUrl, size});
     }
 
-    QString commitSha = release.value(QStringLiteral("target_commitish")).toString().trimmed();
+    QString commitSha = legacy ? release.value(QStringLiteral("target_commitish")).toString().trimmed()
+                               : versionedMatch.captured(1);
+    if (!legacy) {
+        // Count the cohort expected from the publisher; a draft or a partially
+        // visible release is never better than the previous complete nightly.
+        QSet<QString> names;
+        QString packageVersion;
+        static const QRegularExpression portable(
+            QStringLiteral("\\Amikai-([0-9]+(?:\\.[0-9]+){2,3})-windows-x64-portable\\.zip\\z"));
+        for (const UpdateAsset& asset : assets) {
+            if (names.contains(asset.name)) return {};
+            names.insert(asset.name);
+            const auto match = portable.match(asset.name);
+            if (match.hasMatch()) {
+                if (!packageVersion.isEmpty()) return {};
+                packageVersion = match.captured(1);
+            }
+        }
+        if (packageVersion.isEmpty()) return {};
+        const QString stem = QStringLiteral("mikai-") + packageVersion;
+        const QSet<QString> required = {
+            stem + QStringLiteral("-windows-x64-portable.zip"),
+            stem + QStringLiteral("-windows-x64-setup.exe"),
+            stem + QStringLiteral("-linux-x86_64.tar.gz"),
+            stem + QStringLiteral("-windows-x64-verification.zip"),
+            stem + QStringLiteral("-linux-x86_64-verification.zip"),
+            stem + QStringLiteral("-source.tar.gz"),
+            QStringLiteral("third-party.json"), QStringLiteral("provenance.json"),
+            QStringLiteral("RELEASE-NOTES.txt"), QStringLiteral("SHA256SUMS")};
+        if (names != required) return {};
+    }
     const QString title = release.value(QStringLiteral("name")).toString().trimmed();
     // Prefer the trailing SHA token (e.g. "Nightly 20261121-2cd1d64") so an
     // 8-digit YYYYMMDD date prefix is never mistaken for the commit hash.
     static const QRegularExpression trailingShaPattern(
         QStringLiteral("(?:^|[-_\\s])([0-9a-fA-F]{7,40})$"));
     static const QRegularExpression fallbackShaPattern(QStringLiteral("([0-9a-fA-F]{7,40})"));
-    if (commitSha.isEmpty() || commitSha == QLatin1String("main")) {
+    if (legacy && (commitSha.isEmpty() || commitSha == QLatin1String("main"))) {
         auto match = trailingShaPattern.match(title);
         if (!match.hasMatch()) match = fallbackShaPattern.match(title);
         if (match.hasMatch()) commitSha = match.captured(1);
     }
     const QString shortRemote = commitSha.left(7).toLower();
-    const QString shortLocal = currentBuildRevision.trimmed().left(7).toLower();
-    const bool sameCommit = !shortRemote.isEmpty() && !shortLocal.isEmpty() && shortRemote == shortLocal;
+    const QString local = currentBuildRevision.trimmed().toLower();
+    const bool compareFull = !legacy && local.size() == 40;
+    const bool sameCommit = !shortRemote.isEmpty() && !local.isEmpty() &&
+        (compareFull ? commitSha == local : shortRemote == local.left(7));
 
     UpdateCheckResult out;
     out.status = (allowChannelSwitch || !sameCommit) ? UpdateCheckStatus::UpdateAvailable
@@ -213,8 +254,45 @@ UpdateCheckResult parseNightlyReleaseResponse(const QByteArray& response,
     out.tagName = tag;
     out.assets = std::move(assets);
     out.isPrerelease = true;
-    out.commitSha = shortRemote;
+    out.commitSha = legacy ? shortRemote : commitSha;
     return out;
+}
+
+UpdateCheckResult parseNightlyReleaseListResponse(const QByteArray& response,
+                                                  const QString& currentBuildRevision,
+                                                  bool allowChannelSwitch) {
+    const QJsonDocument document = QJsonDocument::fromJson(response);
+    if (!document.isArray()) return {};
+    UpdateCheckResult latest;
+    UpdateCheckResult legacy;
+    QDateTime latestPublished;
+    bool foundNightlyEntry = false;
+    for (const auto& item : document.array()) {
+        const QJsonObject release = item.toObject();
+        const QString tag = release.value(QStringLiteral("tag_name")).toString();
+        if (tag != QLatin1String("nightly") && !tag.startsWith(QLatin1String("nightly-"))) continue;
+        if (release.value(QStringLiteral("draft")) == QJsonValue(true)) continue;
+        foundNightlyEntry = true;
+        if (release.value(QStringLiteral("prerelease")) != QJsonValue(true)) continue;
+        auto candidate = parseNightlyReleaseResponse(
+            QJsonDocument(release).toJson(QJsonDocument::Compact), currentBuildRevision,
+            allowChannelSwitch);
+        if (candidate.status == UpdateCheckStatus::Failed) continue;
+        if (candidate.tagName == QLatin1String("nightly")) {
+            legacy = std::move(candidate);
+            continue;
+        }
+        const QDateTime published = QDateTime::fromString(
+            release.value(QStringLiteral("published_at")).toString(), Qt::ISODate);
+        if (published.isValid() && (!latestPublished.isValid() || published > latestPublished)) {
+            latestPublished = published;
+            latest = std::move(candidate);
+        }
+    }
+    if (latestPublished.isValid()) return latest;
+    if (legacy.status != UpdateCheckStatus::Failed) return legacy;
+    if (!foundNightlyEntry) legacy.errorKind = UpdateCheckErrorKind::NoReleasePublished;
+    return legacy;
 }
 
 UpdateCheckResult checkForUpdates(const QString& currentVersion, UpdateChannel channel,
@@ -231,7 +309,7 @@ UpdateCheckResult checkForUpdates(const QString& currentVersion, UpdateChannel c
     request.setTransferTimeout(kTimeoutMs);
     HttpFetchOptions options;
     options.timeoutMs = kTimeoutMs;
-    options.maxResponseBytes = 256 * 1024;
+    options.maxResponseBytes = channel == UpdateChannel::Nightly ? 2 * 1024 * 1024 : 256 * 1024;
     const HttpFetchResult response = runBlockingFetch(transportManagerForThread(), request, options);
     if (response.cancelled || response.timedOut || response.responseTooLarge || response.status != 200) {
         UpdateCheckResult failed;
@@ -252,7 +330,7 @@ UpdateCheckResult checkForUpdates(const QString& currentVersion, UpdateChannel c
         return failed;
     }
     UpdateCheckResult parsed = channel == UpdateChannel::Nightly
-                                   ? parseNightlyReleaseResponse(response.body, currentBuildRevision, allowChannelSwitch)
+                                   ? parseNightlyReleaseListResponse(response.body, currentBuildRevision, allowChannelSwitch)
                                    : parseLatestReleaseResponse(response.body, currentVersion);
     if (parsed.status == UpdateCheckStatus::Failed && parsed.errorKind == UpdateCheckErrorKind::None) {
         parsed.errorKind = UpdateCheckErrorKind::InvalidResponse;

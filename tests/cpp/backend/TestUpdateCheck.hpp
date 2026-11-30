@@ -11,6 +11,7 @@ private slots:
   void parsesReleaseAssetsAndSha256Sums();
     void selectsExactlyOneChecksummedPlatformPackage();
     void parsesNightlyPrereleaseAndChannelSwitch();
+    void selectsNewestCompleteVersionedNightly();
     void portablePackageRootRequiresSafePackageLayout();
     void portableUpdaterPublishesVersionedPackageAndPreservesUserFiles();
     void portableUpdaterResolvesVersionedLauncher();

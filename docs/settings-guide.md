@@ -108,9 +108,9 @@ Under **Application → Access**, the **Playback** card contains **Debanding** a
 | --- | --- |
 | **Check for updates automatically** | After Save, future startups check GitHub. You can also check from the main window on demand. |
 | **Download verified updates automatically** | The app can fetch and verify supported update assets after a background check. Applying an update still requires the install prompt. |
-| **Stable** / **Nightly** | Selects the published stable or pre-release feed. Saving a changed channel initiates a check. |
+| **Stable** / **Nightly** | Selects the published stable or pre-release feed. Saving a changed channel initiates a check. Nightly prefers the newest complete versioned prerelease available from GitHub. |
 
-Keep **Stable** unless you intend to use a pre-release build. In-app installation depends on platform and package. Use the [manual upgrade steps](installing.md#first-launch-and-updates) for a portable copy or system-managed package when appropriate. A failed asset or checksum check stops the in-app install.
+Keep **Stable** unless you intend to use a pre-release build. In-app installation depends on platform and package. Use the [manual upgrade steps](installing.md#first-launch-and-updates) for a portable copy or system-managed package when appropriate. A failed asset or checksum check stops the in-app install. The release workflow can promote a nightly only after package verification and redistribution clearance. The release list may therefore contain only an older nightly. [Release status](release-status.md)
 
 ## Video scaling
 

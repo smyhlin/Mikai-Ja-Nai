@@ -197,7 +197,8 @@ class ReleaseContractTests(unittest.TestCase):
         return mock.patch.dict(os.environ, {
             'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/main',
             'DEFAULT_BRANCH': 'main', 'GITHUB_REPOSITORY': 'fixture/repository',
-            'GITHUB_OUTPUT': str(self.root / 'nightly-fixture-output')}, clear=False)
+            'GITHUB_OUTPUT': str(self.root / 'nightly-fixture-output'),
+            'GITHUB_RUN_ID': '9742', 'GITHUB_RUN_ATTEMPT': '2'}, clear=False)
 
     def test_nightly_assembly_reuses_verified_exact_bundle_without_unrelated_installers(self):
         directory = self.make_nightly_bundle()
@@ -237,13 +238,101 @@ class ReleaseContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'default branch'):
                     release.verify_nightly(directory, self.commit)
 
-    def test_nightly_workflow_prepares_artifacts_without_release_writes(self):
+    def test_nightly_workflow_reserves_writes_for_verified_promotion(self):
         workflow = (SCRIPT.parents[2] / '.github/workflows/nightly-build.yml').read_text(encoding='utf-8')
-        self.assertIn('release.py assemble --tag nightly', workflow)
-        self.assertIn('release.py verify-nightly', workflow)
-        self.assertIn('name: mikai-nightly-source-provenance', workflow)
-        self.assertNotIn('contents: write', workflow)
-        self.assertNotIn('publish-nightly', workflow)
+        prepare, publish = workflow.split('\n  publish:\n')
+        self.assertIn('release.py assemble --tag nightly', prepare)
+        self.assertIn('release.py verify-nightly', prepare)
+        self.assertIn('name: mikai-nightly-source-provenance', prepare)
+        self.assertNotIn('contents: write', prepare)
+        self.assertIn('needs: [check, prepare]', publish)
+        self.assertIn('environment: release', publish)
+        self.assertIn('contents: write', publish)
+        self.assertIn('release.py publish-nightly', publish)
+
+    def test_nightly_promotion_isolated_from_previous_release_and_ref(self):
+        directory = self.make_nightly_bundle()
+        tag = f'nightly-{self.commit}-9742-2'
+        ref_path = f'refs/tags/{tag}'
+        listing_path = 'repos/{owner}/{repo}/releases?per_page=100'
+        previous = {'tag_name': 'nightly', 'draft': False, 'prerelease': True, 'id': 41}
+        draft = {'tag_name': tag, 'draft': True, 'prerelease': True, 'id': 42}
+        expected = sorted(p.name for p in directory.iterdir() if p.name != 'SHA256SUMS')
+        expected.append('SHA256SUMS')
+        remote = [{'name': name, 'size': (directory / name).stat().st_size,
+                   'state': 'uploaded', 'id': index + 1,
+                   'digest': 'sha256:' + self.checksum(directory / name)}
+                  for index, name in enumerate(expected)]
+
+        for corrupted in (True, False):
+            with self.subTest(corrupted=corrupted):
+                remote[0]['digest'] = ('sha256:' + '0' * 64 if corrupted
+                                       else 'sha256:' + self.checksum(directory / expected[0]))
+                listings = [previous.copy()]
+                refs = {'refs/tags/nightly': 'a' * 40}
+                events = []
+                real_git = release.git
+
+                def fake_git(*args):
+                    if args == ('ls-remote', '--heads', 'origin', 'refs/heads/main'):
+                        return f'{self.commit}\trefs/heads/main'
+                    if args[:3] != ('ls-remote', '--refs', 'origin'):
+                        return real_git(*args)
+                    self.assertEqual(args[3], ref_path)
+                    return f'{refs[ref_path]}\t{ref_path}' if ref_path in refs else ''
+
+                def pages(path):
+                    if path == listing_path:
+                        return listings
+                    self.assertEqual(path, 'repos/{owner}/{repo}/releases/42/assets?per_page=100')
+                    events.append('assets-read')
+                    return remote
+
+                def fake_gh(*args, **kwargs):
+                    if args[:4] == ('api', '--method', 'POST', 'repos/{owner}/{repo}/git/refs'):
+                        self.assertEqual(args[4:], ('-f', f'ref={ref_path}', '-f', f'sha={self.commit}'))
+                        self.assertNotIn(ref_path, refs)
+                        refs[ref_path] = self.commit
+                        events.append('tag-created')
+                    elif args[:3] == ('release', 'create', tag):
+                        self.assertIn('--draft', args)
+                        self.assertIn('--prerelease', args)
+                        self.assertIn('--verify-tag', args)
+                        listings.append(draft.copy())
+                        events.append('draft-created')
+                    elif args[:3] == ('release', 'upload', tag):
+                        self.assertEqual([Path(p).name for p in args[3:]], expected)
+                        events.append('uploaded')
+                    elif args[:4] == ('api', '--method', 'PATCH', 'repos/{owner}/{repo}/releases/42'):
+                        self.assertIn('draft=false', args)
+                        self.assertIn('make_latest=false', args)
+                        listings[1]['draft'] = False
+                        events.append('promoted')
+                        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(listings[1]))
+                    else:
+                        self.fail(f'unexpected remote operation: {args}')
+
+                with self.nightly_environment(), mock.patch.object(release, 'git', side_effect=fake_git), \
+                     mock.patch.object(release, 'github_pages', side_effect=pages), \
+                     mock.patch.object(release, 'gh', side_effect=fake_gh):
+                    if corrupted:
+                        with self.assertRaisesRegex(RuntimeError, 'digest mismatch'):
+                            release.publish_nightly(directory, self.commit)
+                    else:
+                        release.publish_nightly(directory, self.commit)
+                        # A retry of a completed attempt is inspection only.
+                        release.publish_nightly(directory, self.commit)
+                self.assertEqual(listings[0], previous)
+                self.assertEqual(refs['refs/tags/nightly'], 'a' * 40)
+                self.assertEqual(events, ['tag-created', 'draft-created', 'uploaded', 'assets-read'] +
+                                 ([] if corrupted else ['promoted', 'assets-read']))
+
+    def test_public_nightly_checks_rights_before_any_remote_operation(self):
+        directory = self.make_nightly_bundle(ready=False)
+        with self.nightly_environment(), mock.patch.object(release, 'gh') as gh:
+            with self.assertRaisesRegex(RuntimeError, 'PUBLICATION BLOCKED'):
+                release.publish_nightly(directory, self.commit)
+            gh.assert_not_called()
 
     def test_nightly_rejects_extra_even_checksummed_files_and_duplicate_sums(self):
         directory = self.make_nightly_bundle()

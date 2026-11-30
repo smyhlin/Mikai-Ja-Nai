@@ -1,5 +1,6 @@
 """Validate trusted release refs, assemble source/provenance, and fail closed on rights."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -225,8 +227,106 @@ def nightly_manifest(directory, commit):
 def verify_nightly(directory, commit):
     validate_nightly(commit)
     nightly_manifest(directory, commit)
-    print(f'Verified nightly package set at {commit}. Public nightly publication is paused.')
+    print(f'Verified nightly package set at {commit}.')
 
+
+
+def gh(*args, **kwargs):
+    return subprocess.run(['gh', *args], cwd=ROOT, check=True, **kwargs)
+
+
+def github_pages(path):
+    pages = json.loads(gh('api', '--paginate', '--slurp', path, capture_output=True,
+                          text=True).stdout)
+    return [row for page in pages for row in page]
+
+
+def nightly_release_tag(commit):
+    run_id = os.environ['GITHUB_RUN_ID']
+    attempt = os.environ['GITHUB_RUN_ATTEMPT']
+    if not re.fullmatch(r'[1-9][0-9]{0,19}', run_id) or not re.fullmatch(r'[1-9][0-9]{0,9}', attempt):
+        raise RuntimeError('Invalid nightly workflow run identity')
+    return f'nightly-{commit}-{run_id}-{attempt}'
+
+
+def require_current_nightly_source(commit):
+    branch = f'refs/heads/{os.environ["DEFAULT_BRANCH"]}'
+    if git('ls-remote', '--heads', 'origin', branch) != f'{commit}\t{branch}':
+        raise RuntimeError('Nightly source was superseded before promotion')
+
+
+def require_nightly_tag(tag, commit):
+    ref = f'refs/tags/{tag}'
+    record = f'{commit}\t{ref}'
+    existing = git('ls-remote', '--refs', 'origin', ref)
+    if not existing:
+        gh('api', '--method', 'POST', 'repos/{owner}/{repo}/git/refs',
+           '-f', f'ref={ref}', '-f', f'sha={commit}', stdout=subprocess.DEVNULL)
+        existing = git('ls-remote', '--refs', 'origin', ref)
+    if existing != record:
+        raise RuntimeError('Nightly version tag does not identify the verified source commit')
+
+
+def verify_remote_nightly_assets(release_id, directory, checksums):
+    remote = github_pages(f'repos/{{owner}}/{{repo}}/releases/{release_id}/assets?per_page=100')
+    by_name = {asset['name']: asset for asset in remote}
+    if len(by_name) != len(remote) or set(by_name) != set(checksums):
+        raise RuntimeError('Nightly remote asset set does not match the verified bundle')
+    for name, sha in checksums.items():
+        asset = by_name[name]
+        if (asset.get('state') != 'uploaded' or asset.get('size') != (directory / name).stat().st_size
+                or type(asset.get('id')) is not int or asset['id'] <= 0):
+            raise RuntimeError(f'Nightly asset upload incomplete: {name}')
+        server_digest = asset.get('digest')
+        if not server_digest:
+            with tempfile.TemporaryFile() as stream:
+                gh('api', f'repos/{{owner}}/{{repo}}/releases/assets/{asset["id"]}',
+                   '-H', 'Accept: application/octet-stream', stdout=stream)
+                stream.seek(0)
+                server_digest = 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest()
+        if server_digest != 'sha256:' + sha:
+            raise RuntimeError(f'Nightly asset digest mismatch: {name}')
+
+
+def publish_nightly(directory, commit):
+    validate_nightly(commit)
+    checksums = nightly_manifest(directory, commit)
+    require_current_nightly_source(commit)
+    tag = nightly_release_tag(commit)
+    listings = github_pages('repos/{owner}/{repo}/releases?per_page=100')
+    existing = [row for row in listings if row.get('tag_name') == tag]
+    if existing:
+        # An attempt owns a new tag. Restarting an incomplete attempt with a
+        # different bundle would mix assets, so an Actions rerun gets a new tag.
+        if len(existing) != 1 or existing[0].get('draft') is not False:
+            raise RuntimeError('A nightly draft already exists for this attempt; rerun the workflow')
+        require_nightly_tag(tag, commit)
+        verify_remote_nightly_assets(existing[0]['id'], directory, checksums)
+        return
+
+    require_nightly_tag(tag, commit)
+    title = f'Nightly {datetime.now(timezone.utc):%Y%m%d}-{commit[:7]}'
+    gh('release', 'create', tag, '--verify-tag', '--draft', '--prerelease',
+       '--title', title, '--notes-file', str(directory / 'RELEASE-NOTES.txt'))
+    drafts = [row for row in github_pages('repos/{owner}/{repo}/releases?per_page=100')
+              if row.get('tag_name') == tag and row.get('draft') is True
+              and row.get('prerelease') is True]
+    if len(drafts) != 1 or type(drafts[0].get('id')) is not int or drafts[0]['id'] <= 0:
+        raise RuntimeError('Could not identify the new nightly draft')
+    release_id = drafts[0]['id']
+    names = sorted(set(checksums) - {'SHA256SUMS'}) + ['SHA256SUMS']
+    gh('release', 'upload', tag, *(str(directory / name) for name in names))
+    verify_remote_nightly_assets(release_id, directory, checksums)
+    require_nightly_tag(tag, commit)
+    require_current_nightly_source(commit)
+    response = gh('api', '--method', 'PATCH', f'repos/{{owner}}/{{repo}}/releases/{release_id}',
+                  '-F', 'draft=false', '-F', 'prerelease=true', '-f', 'make_latest=false',
+                  capture_output=True, text=True)
+    published = json.loads(response.stdout)
+    if (published.get('tag_name') != tag or published.get('draft') is not False
+            or published.get('prerelease') is not True):
+        raise RuntimeError('Published nightly identity does not match the verified draft')
+    print(f'Published verified nightly {tag}')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -245,6 +345,9 @@ def main():
     nightly_verify = sub.add_parser('verify-nightly')
     nightly_verify.add_argument('--directory', type=Path, required=True)
     nightly_verify.add_argument('--commit', required=True)
+    nightly_publish = sub.add_parser('publish-nightly')
+    nightly_publish.add_argument('--directory', type=Path, required=True)
+    nightly_publish.add_argument('--commit', required=True)
     args = parser.parse_args()
     if args.command == 'validate':
         validate(args.tag)
@@ -254,6 +357,8 @@ def main():
         validate_nightly(args.commit)
     elif args.command == 'verify-nightly':
         verify_nightly(args.directory.resolve(), args.commit)
+    elif args.command == 'publish-nightly':
+        publish_nightly(args.directory.resolve(), args.commit)
     else:
         gate(args.directory.resolve())
 

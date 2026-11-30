@@ -5,6 +5,9 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLockFile>
 #include <QDeadlineTimer>
 #include <QRegularExpression>
@@ -368,6 +371,52 @@ void TestUpdateCheck::parsesNightlyPrereleaseAndChannelSwitch() {
     const auto forcedSwitch =
         mikai::backend::parseNightlyReleaseResponse(json, QStringLiteral("abcdef1"), true);
     QCOMPARE(forcedSwitch.status, UpdateCheckStatus::UpdateAvailable);
+}
+
+void TestUpdateCheck::selectsNewestCompleteVersionedNightly() {
+    const auto release = [](const QString& commit, const QString& published, bool draft) {
+        const QString base = QStringLiteral("https://github.com/smyhlin/Mikai-Ja-Nai/releases/");
+        const QString tag = QStringLiteral("nightly-%1-9742-2").arg(commit);
+        QJsonArray assets;
+        for (const char* name : {"mikai-0.2.4.2-windows-x64-portable.zip",
+                                "mikai-0.2.4.2-windows-x64-setup.exe",
+                                "mikai-0.2.4.2-linux-x86_64.tar.gz",
+                                "mikai-0.2.4.2-windows-x64-verification.zip",
+                                "mikai-0.2.4.2-linux-x86_64-verification.zip",
+                                "mikai-0.2.4.2-source.tar.gz", "SHA256SUMS",
+                                "third-party.json", "provenance.json", "RELEASE-NOTES.txt"}) {
+            assets.append(QJsonObject{{QStringLiteral("name"), QString::fromLatin1(name)},
+                                      {QStringLiteral("size"), 4096},
+                                      {QStringLiteral("browser_download_url"),
+                                       base + QStringLiteral("download/") + tag +
+                                           QLatin1Char('/') + QString::fromLatin1(name)}});
+        }
+        return QJsonObject{{QStringLiteral("tag_name"), tag},
+                           {QStringLiteral("html_url"), base + QStringLiteral("tag/") + tag},
+                           {QStringLiteral("published_at"), published},
+                           {QStringLiteral("name"), QStringLiteral("Nightly fixture")},
+                           {QStringLiteral("draft"), draft},
+                           {QStringLiteral("prerelease"), true},
+                           {QStringLiteral("assets"), assets}};
+    };
+    const QString expected(40, QLatin1Char('b'));
+    auto earlier = release(QString(40, QLatin1Char('a')), QStringLiteral("2026-11-25T00:00:00Z"), false);
+    auto latest = release(expected, QStringLiteral("2026-11-26T00:00:00Z"), false);
+    auto draft = release(QString(40, QLatin1Char('c')), QStringLiteral("2026-11-27T00:00:00Z"), true);
+    auto incomplete = release(QString(40, QLatin1Char('d')), QStringLiteral("2026-11-28T00:00:00Z"), false);
+    auto incompleteAssets = incomplete.value(QStringLiteral("assets")).toArray();
+    incompleteAssets.removeLast();
+    incomplete.insert(QStringLiteral("assets"), incompleteAssets);
+    const QByteArray json = QJsonDocument(QJsonArray{draft, earlier, incomplete, latest}).toJson();
+    using mikai::backend::parseNightlyReleaseListResponse;
+    const auto available = parseNightlyReleaseListResponse(json, QString(40, QLatin1Char('a')));
+    QCOMPARE(available.status, UpdateCheckStatus::UpdateAvailable);
+    QCOMPARE(available.commitSha, expected);
+    QCOMPARE(available.assets.size(), 10);
+    QCOMPARE(parseNightlyReleaseListResponse(json, expected).status, UpdateCheckStatus::UpToDate);
+    const QString samePrefix = expected.left(7) + QString(33, QLatin1Char('f'));
+    QCOMPARE(parseNightlyReleaseListResponse(json, samePrefix).status, UpdateCheckStatus::UpdateAvailable);
+    QCOMPARE(parseNightlyReleaseListResponse("[{}]").status, UpdateCheckStatus::Failed);
 }
 
 void TestUpdateCheck::portablePackageRootRequiresSafePackageLayout() {
