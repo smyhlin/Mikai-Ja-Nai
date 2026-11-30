@@ -47,6 +47,7 @@
 #include <QtCore/QTimer>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTemporaryFile>
+#include <QtCore/QTranslator>
 #include <QtCore/QStringList>
 #include <QtCore/QUrl>
 #include <QtCore/QUrlQuery>
@@ -1654,6 +1655,25 @@ void TestPublicApiUi::teamBrowsingAndFilteringKeepSelectionsConsistent() {
   search->setText(QStringLiteral("Other"));
   QTRY_COMPARE_WITH_TIMEOUT(rows->count(), 1, 10000);
   QVERIFY(rows->item(0)->text().startsWith(QStringLiteral("Other Team")));
+
+  class DirectoryTranslator final : public QTranslator {
+  public:
+    bool isEmpty() const override { return false; }
+    QString translate(const char* context, const char* source, const char*, int) const override {
+      if (QByteArrayView(context) == "mikai::app::SearchPage" &&
+          QByteArrayView(source) == "Browse anime") return QStringLiteral("Translated browse action");
+      return {};
+    }
+  } translation;
+  const QString originalBrowseText = browse->text();
+  QVERIFY(QCoreApplication::installTranslator(&translation));
+  const auto restoreLanguage = qScopeGuard([&] { QCoreApplication::removeTranslator(&translation); });
+  QTRY_COMPARE(browse->text(), QStringLiteral("Translated browse action"));
+  QCOMPARE(search->text(), QStringLiteral("Other"));
+  QCOMPARE(rows->count(), 1);
+  QVERIFY(QCoreApplication::removeTranslator(&translation));
+  QTRY_COMPARE(browse->text(), originalBrowseText);
+
   QVERIFY(!browse->isEnabled());
   rows->setCurrentRow(0);
   browse->click();
