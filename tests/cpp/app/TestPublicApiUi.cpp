@@ -2976,6 +2976,27 @@ void TestPublicApiUi::openSubtitlesApiKeyMigratesOutOfQSettings() {
   QVERIFY(mikai::gui::saveOpenSubtitlesApiKey(QString()));
   QVERIFY(!QFileInfo::exists(path));
   QCOMPARE(mikai::gui::loadOpenSubtitlesApiKey(), QString());
+
+  // A directory at the credential path deterministically rejects QFile::remove
+  // even when the test runs as an administrator. Clearing must report failure
+  // and preserve the legacy value until the file store can be cleared.
+  QVERIFY(QDir().mkpath(path));
+  QFile sentinel(QDir(path).filePath(QStringLiteral("sentinel")));
+  QVERIFY(sentinel.open(QIODevice::WriteOnly));
+  QVERIFY(sentinel.write("owned fixture") > 0);
+  sentinel.close();
+  settings.setValue(QStringLiteral("access/openSubtitlesApiKey"),
+                    QStringLiteral("mk_clear_failure_synthetic"));
+  settings.sync();
+  QString clearReason;
+  QVERIFY(!mikai::gui::saveOpenSubtitlesApiKey(QString(), &clearReason));
+  QVERIFY(!clearReason.isEmpty());
+  QVERIFY(QFileInfo::exists(sentinel.fileName()));
+  QVERIFY(settings.contains(QStringLiteral("access/openSubtitlesApiKey")));
+  QVERIFY(QDir(path).removeRecursively());
+  QVERIFY(mikai::gui::saveOpenSubtitlesApiKey(QString(), &clearReason));
+  QVERIFY(clearReason.isEmpty());
+  QVERIFY(!settings.contains(QStringLiteral("access/openSubtitlesApiKey")));
 #else
   QSKIP("the 0600-file fallback is the non-Windows store; Windows uses DPAPI");
 #endif
