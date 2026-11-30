@@ -3499,6 +3499,13 @@ void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
   auto window = std::make_unique<mikai::app::MainWindow>(
       client, mikai::app::MainWindow::StartupMode::FilePlayer);
   window->setNativeMaintenancePending(true);
+  QPointer<mikai::app::Runner> runner = window->findChild<mikai::app::Runner*>();
+  QVERIFY(runner);
+  const auto drainBeforeClientDestruction = qScopeGuard([runner] {
+    if (runner.isNull()) return;
+    runner->cancel();
+    if (!runner->waitForDone(10000)) qFatal("Direct-destruction fixture workers did not stop");
+  });
   window->resize(1120, 800);
   window->show();
   mikai::app::PlaybackLink link;
@@ -3507,12 +3514,15 @@ void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
   QTRY_VERIFY_WITH_TIMEOUT(visibleTitle(*window) != nullptr, 10000);
   QPointer<mikai::app::TitlePage> title = visibleTitle(*window);
   QPointer<mikai::app::QualityCache> cache = window->findChild<mikai::app::QualityCache*>();
-  QPointer<mikai::app::Runner> runner = window->findChild<mikai::app::Runner*>();
   QVERIFY(cache && runner);
   bool dependenciesAliveAtTitleDestruction = false;
   connect(title.data(), &QObject::destroyed, this, [&] {
     dependenciesAliveAtTitleDestruction = !cache.isNull() && !runner.isNull();
   });
+  // main() drains borrowed-client work before its scope ends. Keep that
+  // independent lifetime precondition here; Runner destruction is nonblocking.
+  runner->cancel();
+  QVERIFY(runner->waitForDone(10000));
   // Exercise direct destruction without a close event or an intervening turn
   // that could dispose the title before its owner. The page must finish its
   // shutdown while both borrowed dependencies remain valid.
