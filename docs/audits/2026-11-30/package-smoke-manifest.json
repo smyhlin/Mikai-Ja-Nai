@@ -1,0 +1,160 @@
+{
+  "schema": "mikai.audit.evidence-sha256/1",
+  "recorded_utc": "2026-11-30T03:16:10.278870+00:00",
+  "root": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136",
+  "run_id": 46340974896,
+  "artifact_id": 15343192450,
+  "pr_head": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+  "ci_built_commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+  "original_strict_aggregate_passed": false,
+  "files": {
+    "artifact/evidence/verification.json": {
+      "bytes": 1997,
+      "sha256": "dfb02135e2acd84ebdbfa5bd0c4c62b513184cf72eb39f47c3a8cd616fd7bce9"
+    },
+    "artifact/packages/SHA256SUMS": {
+      "bytes": 100,
+      "sha256": "effffa34124f58bf5e2b226ab4c31cff4b345e91a02ec03ce72e270152402ee9"
+    },
+    "artifact/packages/mikai-0.2.4.2-linux-x86_64.tar.gz": {
+      "bytes": 100433934,
+      "sha256": "aa7ac3b2e9bc481b7844a20791b2b953d6d5f0e6baa2af856bfb956bb2fabdb9"
+    },
+    "artifact-download.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "artifact-metadata.json": {
+      "bytes": 791,
+      "sha256": "0a011cbea9a6511d27a35d92e51c2cc97aa9ef42100c7f7c32f50d0f2ecfed26"
+    },
+    "bundled-probe-packaged-abi.log": {
+      "bytes": 7066,
+      "sha256": "db39554e059ce7e8cb7575e03292c121918fa24386b0e8153c726710cf6c4c7a"
+    },
+    "central-probe-packaged-abi.log": {
+      "bytes": 7066,
+      "sha256": "a11f50ecc04685853635b84d17c0e1c5f055c59b9bbcd3f5c56e4599db9fcab9"
+    },
+    "current-ci-source-provenance.json": {
+      "bytes": 1412,
+      "sha256": "987528fb468a7f1db1026531c257ae6b3031711bca1c4fcb528b0c7b70dffb49"
+    },
+    "derived-configure-input.json": {
+      "bytes": 12344,
+      "sha256": "a08c52c455e995450799637b09f05ba93b4316a503ac0ebe2ca6219a9ad6b624"
+    },
+    "elf-preflight-inputs.json": {
+      "bytes": 215536,
+      "sha256": "bcb29c788e13968094427803384af9acccf7d4d378161c106846e4c56e4d3e04"
+    },
+    "helper-closure-classification.json": {
+      "bytes": 85400,
+      "sha256": "8530c314dd172c97b72a506c33762533b54bb6d03ec7b423ff2686db7a8c7391"
+    },
+    "loader-preflight.json": {
+      "bytes": 2526,
+      "sha256": "02d48634523f24893d56f900274ab5ca0f6f720601bcee8865a1911996c73470"
+    },
+    "main-no-library-override.log": {
+      "bytes": 5371,
+      "sha256": "35ea0fd624d7e5a6998a0fcdda5bd4332e61fdecc166f1afe93cefa21e0cac82"
+    },
+    "mikai-linux-x86_64-artifact-15343192450.zip": {
+      "bytes": 257137475,
+      "sha256": "65393baa50bc7125f569555bb38869c567d0e4ce594146d2fe02dcf5fbc9c150"
+    },
+    "mpv-no-library-override.log": {
+      "bytes": 13344,
+      "sha256": "40e2f25ee758c58b45cf05a8648f2934227d982d4efcab21eb4b8b94a2acfec3"
+    },
+    "package-smoke-progress.json": {
+      "bytes": 5030,
+      "sha256": "94354395fbbc989ef785f1b77bb147afb3c35a376fd417b8aa514d4b449dd802"
+    },
+    "package-smoke-proof.json": {
+      "bytes": 8867,
+      "sha256": "d7cbdd1cc3c2359daf79d0a796ec0867a1d017feb81a9b4570631080dd573920"
+    },
+    "package-smoke-proof.md": {
+      "bytes": 8165,
+      "sha256": "cc08cc84b2f479ce958321f0e662b7a068ed27feb6922e8c91a4cc52c4abc58a"
+    },
+    "package-verification.json": {
+      "bytes": 1997,
+      "sha256": "dfb02135e2acd84ebdbfa5bd0c4c62b513184cf72eb39f47c3a8cd616fd7bce9"
+    },
+    "preparation.json": {
+      "bytes": 3245,
+      "sha256": "1c5a36fcb6252bbda79c819e2c4dd5896b3d50cbe96f3b03904584162bf94e86"
+    },
+    "preparation.md": {
+      "bytes": 4961,
+      "sha256": "13cfa0abc9688b5d6a21bfb7b0888737cda435faca6f205ab01d38c80664db63"
+    },
+    "probe-build/mpv_surface_smoke": {
+      "bytes": 5832712,
+      "sha256": "365b9ad6bdc1b519214351495b11e969034509d803e5c7ca03e4bbc01909406c"
+    },
+    "probe-build.log": {
+      "bytes": 10791,
+      "sha256": "6b079ed4cb79aa05296374005166639f1f0dcb063fa069c90c10ae202be2fb37"
+    },
+    "probe-configure.log": {
+      "bytes": 2195,
+      "sha256": "6fc7fcfce4b3e63a62e33a9c9b9e6b12bcdc94db5ed7a82dc73bc4640caafa99"
+    },
+    "probe-worktree.log": {
+      "bytes": 130,
+      "sha256": "f38d485a3bbf4baef8ce040739d2be003a25872c97d47fa3322982b36c8fa459"
+    },
+    "process-cleanup-check.json": {
+      "bytes": 771,
+      "sha256": "e8f7d8b7d8e6a031abd7b58a0ced9e1c6e6be2293ad146a540909045630b3350"
+    },
+    "runtime-evidence/loader.512501": {
+      "bytes": 512087,
+      "sha256": "ea6820b52ab9ad09e6dff7679f091912e4a581b4c4241e39b75d08ef07958a38"
+    },
+    "runtime-evidence/mpv_surface_smoke.png": {
+      "bytes": 138306,
+      "sha256": "b2bd18d3a7425efa5a09eb7cb78593a97985b8d5ee933acd0ea40e87f8a88596"
+    },
+    "runtime-evidence/observer.json": {
+      "bytes": 2308,
+      "sha256": "44b04877b5793dab50d7e11b6729e24e74172d9ada8e7397f2140cabba0a71be"
+    },
+    "runtime-evidence/probe-output.log": {
+      "bytes": 10158,
+      "sha256": "6d87a0914edddabb05880d83edec04426ae65ccb561edb4494852daa58cccac8"
+    },
+    "runtime-evidence/render-summary-maps.txt": {
+      "bytes": 147131,
+      "sha256": "f0081912a9bab810f616f296bea034a984e37c0b21980b911e0474b4cbc63ee3"
+    },
+    "runtime-evidence/selected-module-maps.txt": {
+      "bytes": 124183,
+      "sha256": "9cc9e6efebc40292c3d61472887f20ce4ae39d257849d4c003db4abba5c3c92c"
+    },
+    "shipped-elf-dynamic.json": {
+      "bytes": 159716,
+      "sha256": "ebfbc49837dad31ffc7142499bd434bd6730294426ea57c4e6c7d794d65633ff"
+    },
+    "shipped-libraries-before.json": {
+      "bytes": 29052,
+      "sha256": "10a53d89734bf56a8c6d9b3e91add88860e3cc26f39a10e84aaf85fa5df81e35"
+    },
+    "smoke-verdict.json": {
+      "bytes": 18654,
+      "sha256": "7405ff39ce509807e568b2f528135ad8896d18f1b1b07b73c33c5b74a8206937"
+    },
+    "smoke-wrapper.log": {
+      "bytes": 7067,
+      "sha256": "31730676c0ca45570c9b8ef29f8c73f79e6209102daed85e1cb652eb7de03e11"
+    },
+    "unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv/libmpv.so.2": {
+      "bytes": 3772097,
+      "sha256": "9059e12bbdcd398226d6d2689bb6c142dff2cfabe4e3323ae505d21bd1ee1693"
+    }
+  }
+}

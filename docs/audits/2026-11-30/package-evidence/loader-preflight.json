@@ -1,0 +1,49 @@
+{
+  "main-no-library-override": {
+    "command": [
+      "/lib64/ld-linux-x86-64.so.2",
+      "--list",
+      "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mikai-0.2.4.2"
+    ],
+    "exit_code": 0,
+    "LD_LIBRARY_PATH": null,
+    "log": "main-no-library-override.log",
+    "version_errors": [],
+    "selected_key_libraries": [
+      "libQt6Core.so.6 => /mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/../lib/libQt6Core.so.6 (0x00007f4aba000000)",
+      "libstdc++.so.6 => /usr/lib/libstdc++.so.6 (0x00007f4ab9c00000)"
+    ]
+  },
+  "mpv-no-library-override": {
+    "command": [
+      "/lib64/ld-linux-x86-64.so.2",
+      "--list",
+      "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv/libmpv.so.2"
+    ],
+    "exit_code": 0,
+    "LD_LIBRARY_PATH": null,
+    "log": "mpv-no-library-override.log",
+    "version_errors": [],
+    "selected_key_libraries": [
+      "libavcodec.so.63 => /mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv/libavcodec.so.63 (0x00007efe78c00000)",
+      "libavformat.so.63 => /mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv/libavformat.so.63 (0x00007efe78200000)",
+      "libavutil.so.61 => /mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv/libavutil.so.61 (0x00007efe77e00000)",
+      "libstdc++.so.6 => /usr/lib/libstdc++.so.6 (0x00007efe76200000)"
+    ]
+  },
+  "central-probe-packaged-abi": {
+    "command": [
+      "/lib64/ld-linux-x86-64.so.2",
+      "--list",
+      "/mnt/EVO870/Projects/Mikai-Ja-Nai-audit-20261130/build/audit-linux/mpv_surface_smoke"
+    ],
+    "exit_code": 0,
+    "LD_LIBRARY_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv:/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/lib",
+    "log": "central-probe-packaged-abi.log",
+    "version_errors": [],
+    "selected_key_libraries": [
+      "libQt6Core.so.6 => /mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/lib/libQt6Core.so.6 (0x00007f09bae00000)",
+      "libstdc++.so.6 => /usr/lib/libstdc++.so.6 (0x00007f09baa00000)"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "status": "prepared; awaiting exact current artifact",
+  "sourceHead": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+  "workflow_run_id": 46340974896,
+  "artifact_id": null,
+  "expected_artifact_name": "mikai-linux-x86_64",
+  "expected_package_name": "mikai-0.2.4.2-linux-x86_64.tar.gz",
+  "ci_private_runtime_distinction": "ordinary CI smoke stages the validated bundled extraction closure; this additional proof targets exact shipped archive RUNPATHs plus shipped Qt/plugins",
+  "central_probe": {
+    "path": "/mnt/EVO870/Projects/Mikai-Ja-Nai-audit-20261130/build/audit-linux/mpv_surface_smoke",
+    "bytes": 5817304,
+    "sha256": "fc00b5528b0b99ce045834ca15132e529cbd1cfa9105f384a2a3c6016286dcf0",
+    "build_source": "145a2d3e19ee4421c0dbd5615753f60d551417e6",
+    "source_delta_to_current": "documentation only",
+    "default_selection_compatible": false,
+    "reason": "MIKAI_LINUX_BUNDLE_MPV=0 and MIKAI_LINUX_SYSTEM_MPV_MODULE=/usr/lib/libmpv.so.2.6.0; ProbeRuntime gives no explicit hint"
+  },
+  "abi_prerequisites": [
+    "Qt_6.12",
+    "GLIBCXX_3.4.31",
+    "CXXABI_1.3.15",
+    "GLIBC_2.38"
+  ],
+  "source_sha256": {
+    ".github/workflows/ci.yml": "ec024917c91ffc5b3e1dcbe2d10b9a60d509deef06e48f775a8ae75bfba82fa3",
+    "packaging/ci/build.py": "8a97263381b14248ab31ba7faacd1f50c8189ea5411ee9857949f58b09167f1c",
+    "cmake/MikaiLinuxMpv.cmake": "e469b2cf5679cb481eed106adc0bdbd457993a49cb5ef15bd3996917af6cce8c",
+    "cmake/MikaiProbes.cmake": "c710c78dfa6f5bfa2e57786ccd6e9d897e576cc53d561dac5fac3f6e0c1ba332",
+    "src/probes/player/mpv_surface_smoke.cpp": "0af75f2ca43de4bf0d17489a9923751e0195b9a244478fe87d22476068b0713d",
+    "src/probes/shared/ProbeRuntime.hpp": "85199329a2a4a1cd6fadb9751ab082ea71844a43abb518c12a327574c8d6a961",
+    "src/player/native/bundle/NativeRuntimeSelection.cpp": "bbf61835f33778132137f3cb22f5cf7615a389432cacf8e960d503d78e53c701"
+  },
+  "execution_started": false,
+  "build_started": false,
+  "artifact_acquired": false,
+  "root": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136",
+  "acceptance": [
+    "current artifact metadata must identify workflow46340974896, sourcec1a5136, exact Linux artifact, unexpired",
+    "verification.json schema/profile/status/commit and package bytes/SHA-256 must match",
+    "use matching CI bundled probe if present; otherwise one authorized separate bundled-mode build of existing target only",
+    "ABI preflight against first-selected packaged C++ and Qt libraries before main execution",
+    "exact observed module equals extracted stage/bin/mpv/libmpv.so.2; host mpv selection fails",
+    "existing probe RESULT: PASS, process0 and nonempty PNG required; exit77 is not PASS",
+    "actual loaded Qt/plugin/FFmpeg paths retained and checked against package ownership; host GL/libc dependencies described separately",
+    "raw stdout/stderr, dynamic-loader traces/maps, package/probe/module/library hashes, environment, timings and process cleanup recorded"
+  ],
+  "limits": [
+    "preparation only; no runtime PASS",
+    "no older artifact or Wine",
+    "no source/package-code changes or fabricated bundle.json",
+    "no frozen ASan/central build reconfiguration",
+    "no GPU/HDR/inference or software-only decoder claim"
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "schema": "mikai.audit.packaged-smoke/1",
+  "recorded_utc": "2026-11-30T03:16:10.278870+00:00",
+  "run_id": 46340974896,
+  "linux_job_id": 141592303085,
+  "artifact_id": 15343192450,
+  "artifact_name": "mikai-linux-x86_64",
+  "pr_head": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+  "ci_built_commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+  "identical_head_and_merge_tree": "e4a5b8a7b1ac55abda9c7f7662ba9a94e1b75bff",
+  "artifact_zip": {
+    "bytes": 257137475,
+    "sha256": "65393baa50bc7125f569555bb38869c567d0e4ce594146d2fe02dcf5fbc9c150"
+  },
+  "package": {
+    "name": "mikai-0.2.4.2-linux-x86_64.tar.gz",
+    "bytes": 100433934,
+    "sha256": "aa7ac3b2e9bc481b7844a20791b2b953d6d5f0e6baa2af856bfb956bb2fabdb9"
+  },
+  "packaged_module": {
+    "path": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv/libmpv.so.2",
+    "sha256": "9059e12bbdcd398226d6d2689bb6c142dff2cfabe4e3323ae505d21bd1ee1693"
+  },
+  "probe": {
+    "source_commit": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+    "bytes": 5832712,
+    "sha256": "365b9ad6bdc1b519214351495b11e969034509d803e5c7ca03e4bbc01909406c",
+    "source_sha256": {
+      "src/probes/player/mpv_surface_smoke.cpp": "0af75f2ca43de4bf0d17489a9923751e0195b9a244478fe87d22476068b0713d",
+      "src/probes/shared/ProbeRuntime.hpp": "85199329a2a4a1cd6fadb9751ab082ea71844a43abb518c12a327574c8d6a961",
+      "src/player/native/bundle/NativeRuntimeSelection.cpp": "bbf61835f33778132137f3cb22f5cf7615a389432cacf8e960d503d78e53c701",
+      "cmake/MikaiLinuxMpv.cmake": "e469b2cf5679cb481eed106adc0bdbd457993a49cb5ef15bd3996917af6cce8c",
+      "cmake/MikaiProbes.cmake": "c710c78dfa6f5bfa2e57786ccd6e9d897e576cc53d561dac5fac3f6e0c1ba332"
+    },
+    "configure_command": [
+      "cmake",
+      "-S",
+      "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/source",
+      "-B",
+      "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/probe-build",
+      "-G",
+      "Ninja",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_CXX_COMPILER=/usr/bin/c++",
+      "-DMIKAI_DISABLE_IPO=ON",
+      "-DMIKAI_BUILD_PROBES=ON",
+      "-DMIKAI_WITH_NATIVE=OFF",
+      "-DMIKAI_WITH_MODEL_INSPECTION=OFF",
+      "-DMIKAI_LINUX_BUNDLE_MPV=ON",
+      "-DMIKAI_LINUX_DEPLOY_QT=OFF",
+      "-DMIKAI_TEST_NATIVE_QPA=ON",
+      "-DMIKAI_TEST_SCRATCH_ROOT=/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unused-test-scratch",
+      "-DMIKAI_LINUX_MPV_ARCHIVE=/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/configure-input/verified-package-runtime.tar",
+      "-DMIKAI_LINUX_MPV_EXPECTED_SHA256=7de816535f45dcd7a7c0a2fe2a18038926c1e07c990adba53a630adcc664bcea"
+    ],
+    "build_command": [
+      "cmake",
+      "--build",
+      "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/probe-build",
+      "--target",
+      "mpv_surface_smoke",
+      "--parallel",
+      "2"
+    ],
+    "build_exit_code": 0,
+    "build_seconds": 158.03316405499936,
+    "derived_configure_archive_sha256": "7de816535f45dcd7a7c0a2fe2a18038926c1e07c990adba53a630adcc664bcea"
+  },
+  "gates": {
+    "shipped_main_unoverridden_loader_resolution": {
+      "passed": true,
+      "runpath": "$ORIGIN/../lib",
+      "LD_LIBRARY_PATH": null,
+      "LD_PRELOAD": null,
+      "LD_AUDIT": null,
+      "scope": "ELF dependency resolution on this HomePc host; not a full application startup or all plugin/QML paths"
+    },
+    "packaged_mpv_ffmpeg_render": {
+      "passed": true,
+      "probe_exit_code": 0,
+      "wrapper_exit_code": 0,
+      "probe_seconds": 4.448237053991761,
+      "wrapper_seconds": 7.898785883997334,
+      "exact_module_emitted": true,
+      "exact_module_mapped": true,
+      "packaged_ffmpeg_loaded": true,
+      "packaged_qxcb_loaded": true,
+      "result_lines": [
+        "hasVideo=1 playing=1 contextReady=1 video=640x360 position=1.560 earlierPosition=0.240 duration=2.600",
+        "hwdec-current=no",
+        "framebuffer=640x360 picture band=640x360 at 0,0 nonblack=230400/230400 motion=36472/230400 PNG=written",
+        "RESULT: PASS"
+      ],
+      "png": {
+        "width": 640,
+        "height": 360,
+        "bytes": 138306,
+        "sha256": "b2bd18d3a7425efa5a09eb7cb78593a97985b8d5ee933acd0ea40e87f8a88596"
+      },
+      "environment": {
+        "LD_LIBRARY_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv:/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/lib",
+        "QT_PLUGIN_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/plugins",
+        "QT_QPA_PLATFORM_PLUGIN_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/plugins/platforms",
+        "QT_QPA_PLATFORM": "xcb",
+        "QT_OPENGL": "software",
+        "LIBGL_ALWAYS_SOFTWARE": "1",
+        "MIKAI_LIVE": "0",
+        "LD_DEBUG": "libs,files,versions",
+        "LD_DEBUG_OUTPUT": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/runtime-evidence/loader",
+        "XDG_CONFIG_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/cfg",
+        "XDG_DATA_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/data",
+        "XDG_CACHE_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/cache",
+        "XDG_STATE_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/state",
+        "XDG_RUNTIME_DIR": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/run",
+        "TMPDIR": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/tmp",
+        "HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/home"
+      }
+    },
+    "fully_packaged_only_helper_qt_closure": {
+      "passed": false,
+      "host_qt_dependency": "/usr/lib/libQt6OpenGLWidgets.so.6.12.0",
+      "packaged_qt_library_count": 7,
+      "host_qt_library_count": 1,
+      "classification": "The helper directly requires QtOpenGLWidgets through VideoSurface/QOpenGLWidget. The shipped main direct and transitive loader closure do not require it. The unused shipped Designer plugin also declares this dependency; it was not loaded in this run. This is a limit of the helper proof, not evidence of a main-application startup defect."
+    }
+  },
+  "private_mpv_unoverridden_loader": {
+    "exit_code": 0,
+    "version_errors": [],
+    "runpath": "$ORIGIN",
+    "LD_LIBRARY_PATH": null,
+    "packaged_ffmpeg_resolution": true
+  },
+  "original_strict_aggregate_passed": false,
+  "original_strict_harness_exit_code": 1,
+  "shipped_regular_library_files_hashed": 197,
+  "shipped_libraries_changed": [],
+  "probe_source_unchanged": true,
+  "shipped_elf_records_inspected": 224,
+  "unused_designer_plugin_caveat": [
+    "plugins/designer/libqquickwidget.so"
+  ],
+  "cleanup": {
+    "checked_unix": 1796008491.7051232,
+    "recorded_pids": {
+      "runner_pid": {
+        "pid": 494809,
+        "exists": false,
+        "cmdline": null
+      },
+      "download_pid": {
+        "pid": 494812,
+        "exists": false,
+        "cmdline": null
+      },
+      "probe_build_runner_pid": {
+        "pid": 507441,
+        "exists": false,
+        "cmdline": null
+      },
+      "probe_build_pid": {
+        "pid": 507722,
+        "exists": false,
+        "cmdline": null
+      },
+      "smoke_runner_pid": {
+        "pid": 512396,
+        "exists": false,
+        "cmdline": null
+      },
+      "observer_pid": {
+        "pid": 512500,
+        "exists": false,
+        "cmdline": null
+      },
+      "probe_pid": {
+        "pid": 512501,
+        "exists": false,
+        "cmdline": null
+      }
+    },
+    "matching_processes": []
+  },
+  "limits": [
+    "Exactly one generated lavfi clip in the existing mpv_surface_smoke helper; no full packaged main application launch.",
+    "Rendering uses explicit package library/plugin paths; unoverridden ELF loader checks are separate.",
+    "Host glibc, libstdc++, graphics and other system libraries remain in use; this is not a portable-distribution or hardware matrix.",
+    "Software OpenGL requested; hwdec-current=no for this generated sample. No claim that every loaded graphics library is software-only.",
+    "Optional native/model inspection support compiled OFF. No inference, TensorRT, Vulkan or DirectML runtime proof.",
+    "No claim that every shipped optional plugin has a complete dependency closure.",
+    "The helper was locally built from the identical source tree, not the absent original CI helper binary.",
+    "The derived configure archive is not the original pinned/upstream CI runtime archive; actual render loaded unchanged files from the verified CI package."
+  ]
+}

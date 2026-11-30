@@ -1,0 +1,3759 @@
+{
+  "checked_unix": 1796008465.0767138,
+  "shipped_elf_count": 224,
+  "main_needed": [
+    "libQt6QuickControls2.so.6",
+    "libQt6Quick.so.6",
+    "libQt6Qml.so.6",
+    "libQt6Network.so.6",
+    "libQt6Widgets.so.6",
+    "libQt6OpenGL.so.6",
+    "libQt6Gui.so.6",
+    "libGLX.so.0",
+    "libOpenGL.so.0",
+    "libQt6DBus.so.6",
+    "libQt6Core.so.6",
+    "libstdc++.so.6",
+    "libm.so.6",
+    "libgcc_s.so.1",
+    "libc.so.6"
+  ],
+  "all_shipped_openglwidgets_needed": {
+    "plugins/designer/libqquickwidget.so": {
+      "needed": [
+        "libQt6Designer.so.6",
+        "libQt6QuickWidgets.so.6",
+        "libQt6Xml.so.6",
+        "libQt6OpenGLWidgets.so.6",
+        "libQt6Widgets.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    }
+  },
+  "all_shipped_openglwidgets_files": [],
+  "main_loader_mentions_openglwidgets": false,
+  "probe_needed": [
+    "libQt6Network.so.6",
+    "libQt6OpenGLWidgets.so.6",
+    "libQt6Widgets.so.6",
+    "libQt6OpenGL.so.6",
+    "libQt6Gui.so.6",
+    "libGLX.so.0",
+    "libOpenGL.so.0",
+    "libQt6DBus.so.6",
+    "libQt6Core.so.6",
+    "libstdc++.so.6",
+    "libm.so.6",
+    "libgcc_s.so.1",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+  ],
+  "elf": {
+    "bin/mikai-0.2.4.2": {
+      "needed": [
+        "libQt6QuickControls2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Widgets.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGLX.so.0",
+        "libOpenGL.so.0",
+        "libQt6DBus.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../lib"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/ajn-mvtools.so": {
+      "needed": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libFLAC.so.8": {
+      "needed": [
+        "libogg.so.0",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libX11-xcb.so.1": {
+      "needed": [],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libX11.so.6": {
+      "needed": [
+        "libxcb.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXau.so.6": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXdmcp.so.6": {
+      "needed": [
+        "libbsd.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXext.so.6": {
+      "needed": [
+        "libX11.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXfixes.so.3": {
+      "needed": [
+        "libX11.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXpresent.so.1": {
+      "needed": [
+        "libX11.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXrandr.so.2": {
+      "needed": [
+        "libXext.so.6",
+        "libXrender.so.1",
+        "libX11.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXrender.so.1": {
+      "needed": [
+        "libX11.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXss.so.1": {
+      "needed": [
+        "libX11.so.6",
+        "libXext.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libXv.so.1": {
+      "needed": [
+        "libX11.so.6",
+        "libXext.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libapparmor.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libasound.so.2": {
+      "needed": [
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libass.so.9": {
+      "needed": [
+        "libm.so.6",
+        "libfribidi.so.0",
+        "libharfbuzz.so.0",
+        "libunibreak.so.1",
+        "libfontconfig.so.1",
+        "libfreetype.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libasyncns.so.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libavcodec.so.63": {
+      "needed": [
+        "libswresample.so.7",
+        "libavutil.so.61",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libavdevice.so.63": {
+      "needed": [
+        "libavfilter.so.12",
+        "libavformat.so.63",
+        "libavcodec.so.63",
+        "libavutil.so.61",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libavfilter.so.12": {
+      "needed": [
+        "libswscale.so.10",
+        "libavformat.so.63",
+        "libavcodec.so.63",
+        "libswresample.so.7",
+        "libavutil.so.61",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libavformat.so.63": {
+      "needed": [
+        "libavcodec.so.63",
+        "libavutil.so.61",
+        "libm.so.6",
+        "libssl.so.3",
+        "libcrypto.so.3",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libavutil.so.61": {
+      "needed": [
+        "libm.so.6",
+        "libcrypto.so.3",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libbluray.so.2": {
+      "needed": [
+        "libxml2.so.2",
+        "libfontconfig.so.1",
+        "libfreetype.so.6",
+        "libudfread.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libbrotlicommon.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libbrotlidec.so.1": {
+      "needed": [
+        "libbrotlicommon.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libbsd.so.0": {
+      "needed": [
+        "libmd.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libbz2.so.1.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libcap.so.2": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libcdio.so.19": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libcdio_cdda.so.2": {
+      "needed": [
+        "libcdio.so.19",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libcdio_paranoia.so.2": {
+      "needed": [
+        "libcdio.so.19",
+        "libcdio_cdda.so.2",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libcrypto.so.3": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libdbus-1.so.3": {
+      "needed": [
+        "libsystemd.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libdvdnav.so.4": {
+      "needed": [
+        "libdvdread.so.8",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libdvdread.so.8": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libexpat.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libfontconfig.so.1": {
+      "needed": [
+        "libfreetype.so.6",
+        "libexpat.so.1",
+        "libuuid.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libfreetype.so.6": {
+      "needed": [
+        "libpng16.so.16",
+        "libz.so.1",
+        "libbrotlidec.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libfribidi.so.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libgcrypt.so.20": {
+      "needed": [
+        "libgpg-error.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libglib-2.0.so.0": {
+      "needed": [
+        "libpcre.so.3",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libgpg-error.so.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libgraphite2.so.3": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libharfbuzz.so.0": {
+      "needed": [
+        "libglib-2.0.so.0",
+        "libfreetype.so.6",
+        "libgraphite2.so.3",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libicudata.so.70": {
+      "needed": [],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libicuuc.so.70": {
+      "needed": [
+        "libicudata.so.70",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libjpeg.so.8": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/liblcms2.so.2": {
+      "needed": [
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libluajit-5.1.so.2": {
+      "needed": [
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/liblz4.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/liblzma.so.5": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libmd.so.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libmpv.so.2": {
+      "needed": [
+        "libass.so.9",
+        "libavcodec.so.63",
+        "libavfilter.so.12",
+        "libavformat.so.63",
+        "libavutil.so.61",
+        "libplacebo.so.387",
+        "libswresample.so.7",
+        "libswscale.so.10",
+        "libcdio_paranoia.so.2",
+        "libcdio_cdda.so.2",
+        "libcdio.so.19",
+        "libm.so.6",
+        "libdvdnav.so.4",
+        "liblcms2.so.2",
+        "libavdevice.so.63",
+        "libbluray.so.2",
+        "libluajit-5.1.so.2",
+        "libuchardet.so.0",
+        "libXfixes.so.3",
+        "libX11.so.6",
+        "libz.so.1",
+        "libasound.so.2",
+        "libpulse.so.0",
+        "libjpeg.so.8",
+        "libXss.so.1",
+        "libXext.so.6",
+        "libXpresent.so.1",
+        "libXrandr.so.2",
+        "libXv.so.1",
+        "libEGL.so.1",
+        "libvulkan.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libogg.so.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libopus.so.0": {
+      "needed": [
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libpcre.so.3": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libplacebo.so.387": {
+      "needed": [
+        "libunwind.so.8",
+        "libshaderc_shared.so.1",
+        "libvulkan.so.1",
+        "liblcms2.so.2",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libpng16.so.16": {
+      "needed": [
+        "libz.so.1",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libpulse.so.0": {
+      "needed": [
+        "libpulsecommon-15.99.so",
+        "libm.so.6",
+        "libdbus-1.so.3",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libpulsecommon-15.99.so": {
+      "needed": [
+        "libm.so.6",
+        "libsndfile.so.1",
+        "libdbus-1.so.3",
+        "libX11-xcb.so.1",
+        "libX11.so.6",
+        "libxcb.so.1",
+        "libsystemd.so.0",
+        "libasyncns.so.0",
+        "libapparmor.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libshaderc_shared.so.1": {
+      "needed": [
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libsndfile.so.1": {
+      "needed": [
+        "libFLAC.so.8",
+        "libvorbis.so.0",
+        "libvorbisenc.so.2",
+        "libopus.so.0",
+        "libogg.so.0",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libssl.so.3": {
+      "needed": [
+        "libcrypto.so.3",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libswresample.so.7": {
+      "needed": [
+        "libavutil.so.61",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libswscale.so.10": {
+      "needed": [
+        "libavutil.so.61",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libsystemd.so.0": {
+      "needed": [
+        "liblzma.so.5",
+        "libzstd.so.1",
+        "liblz4.so.1",
+        "libcap.so.2",
+        "libgcrypt.so.20",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libuchardet.so.0": {
+      "needed": [
+        "libstdc++.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libudfread.so.0": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libunibreak.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libunwind.so.8": {
+      "needed": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2",
+        "liblzma.so.5"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libuuid.so.1": {
+      "needed": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libvorbis.so.0": {
+      "needed": [
+        "libm.so.6",
+        "libogg.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libvorbisenc.so.2": {
+      "needed": [
+        "libvorbis.so.0",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libvulkan.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libxcb.so.1": {
+      "needed": [
+        "libXau.so.6",
+        "libXdmcp.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libxml2.so.2": {
+      "needed": [
+        "libicuuc.so.70",
+        "libz.so.1",
+        "liblzma.so.5",
+        "libm.so.6",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libz.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "bin/mpv/libzstd.so.1": {
+      "needed": [
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Core.so.6.12.0": {
+      "needed": [
+        "libicui18n.so.73",
+        "libicuuc.so.73",
+        "libicudata.so.73",
+        "libzstd.so.1",
+        "libglib-2.0.so.0",
+        "libz.so.1",
+        "libgthread-2.0.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6DBus.so.6.12.0": {
+      "needed": [
+        "libdbus-1.so.3",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6EglFSDeviceIntegration.so.6.12.0": {
+      "needed": [
+        "libEGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6EglFsKmsGbmSupport.so.6.12.0": {
+      "needed": [
+        "libdrm.so.2",
+        "libQt6EglFsKmsSupport.so.6",
+        "libgbm.so.1",
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libxkbcommon.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6EglFsKmsSupport.so.6.12.0": {
+      "needed": [
+        "libdrm.so.2",
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Gui.so.6.12.0": {
+      "needed": [
+        "libEGL.so.1",
+        "libX11.so.6",
+        "libglib-2.0.so.0",
+        "libQt6DBus.so.6",
+        "libxkbcommon.so.0",
+        "libGL.so.1",
+        "libz.so.1",
+        "libfreetype.so.6",
+        "libfontconfig.so.1",
+        "libgthread-2.0.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6LabsFolderListModel.so.6.12.0": {
+      "needed": [
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Network.so.6.12.0": {
+      "needed": [
+        "libzstd.so.1",
+        "libgssapi_krb5.so.2",
+        "libQt6Core.so.6",
+        "libbrotlidec.so.1",
+        "libbrotlicommon.so.1",
+        "libz.so.1",
+        "libresolv.so.2",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6OpenGL.so.6.12.0": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Qml.so.6.12.0": {
+      "needed": [
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QmlMeta.so.6.12.0": {
+      "needed": [
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QmlModels.so.6.12.0": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QmlWorkerScript.so.6.12.0": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Quick.so.6.12.0": {
+      "needed": [
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libxkbcommon.so.0",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2.so.6.12.0": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2Basic.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2BasicStyleImpl.so.6",
+        "libQt6QuickControls2.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2BasicStyleImpl.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2FluentWinUI3.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2FluentWinUI3StyleImpl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickControls2Fusion.so.6",
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2FluentWinUI3StyleImpl.so.6.12.0": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2Fusion.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2FusionStyleImpl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickControls2Basic.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2FusionStyleImpl.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2Imagine.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2ImagineStyleImpl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickControls2Basic.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2ImagineStyleImpl.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2Impl.so.6.12.0": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2Material.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2MaterialStyleImpl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickControls2Basic.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2MaterialStyleImpl.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2Universal.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2UniversalStyleImpl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickControls2Basic.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickControls2UniversalStyleImpl.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickDialogs2.so.6.12.0": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6QuickDialogs2QuickImpl.so.6",
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickDialogs2Utils.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickDialogs2QuickImpl.so.6.12.0": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickDialogs2Utils.so.6",
+        "libxkbcommon.so.0",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickDialogs2Utils.so.6.12.0": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickEffects.so.6.12.0": {
+      "needed": [
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickLayouts.so.6.12.0": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickShapes.so.6.12.0": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6QuickTemplates2.so.6.12.0": {
+      "needed": [
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Svg.so.6.12.0": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libz.so.1",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6WaylandClient.so.6.12.0": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6Widgets.so.6.12.0": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6WlShellIntegration.so.6.12.0": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libxkbcommon.so.0",
+        "libQt6WaylandClient.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libwayland-cursor.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libQt6XcbQpa.so.6.12.0": {
+      "needed": [
+        "libxcb-cursor.so.0",
+        "libxcb-icccm.so.4",
+        "libxcb-util.so.1",
+        "libxcb-image.so.0",
+        "libxcb-keysyms.so.1",
+        "libxcb-randr.so.0",
+        "libxcb-render.so.0",
+        "libxcb-render-util.so.0",
+        "libxcb-shape.so.0",
+        "libxcb-shm.so.0",
+        "libxcb-sync.so.1",
+        "libxcb.so.1",
+        "libxcb-xfixes.so.0",
+        "libxcb-xkb.so.1",
+        "libxkbcommon.so.0",
+        "libglib-2.0.so.0",
+        "libX11-xcb.so.1",
+        "libX11.so.6",
+        "libxkbcommon-x11.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libgthread-2.0.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN"
+      ],
+      "rpath": []
+    },
+    "lib/libicudata.so.73.2": {
+      "needed": [],
+      "runpath": [],
+      "rpath": [
+        "$ORIGIN"
+      ]
+    },
+    "lib/libicui18n.so.73.2": {
+      "needed": [
+        "libicuuc.so.73",
+        "libicudata.so.73",
+        "libpthread.so.0",
+        "libdl.so.2",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [],
+      "rpath": [
+        "$ORIGIN"
+      ]
+    },
+    "lib/libicuuc.so.73.2": {
+      "needed": [
+        "libicudata.so.73",
+        "libpthread.so.0",
+        "libdl.so.2",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [],
+      "rpath": [
+        "$ORIGIN"
+      ]
+    },
+    "plugins/designer/libqquickwidget.so": {
+      "needed": [
+        "libQt6Designer.so.6",
+        "libQt6QuickWidgets.so.6",
+        "libQt6Xml.so.6",
+        "libQt6OpenGLWidgets.so.6",
+        "libQt6Widgets.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/egldeviceintegrations/libqeglfs-emu-integration.so": {
+      "needed": [
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libEGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/egldeviceintegrations/libqeglfs-kms-egldevice-integration.so": {
+      "needed": [
+        "libdrm.so.2",
+        "libQt6EglFsKmsSupport.so.6",
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/egldeviceintegrations/libqeglfs-kms-integration.so": {
+      "needed": [
+        "libdrm.so.2",
+        "libQt6EglFsKmsGbmSupport.so.6",
+        "libQt6EglFsKmsSupport.so.6",
+        "libgbm.so.1",
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/egldeviceintegrations/libqeglfs-x11-integration.so": {
+      "needed": [
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libX11.so.6",
+        "libX11-xcb.so.1",
+        "libxcb.so.1",
+        "libEGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/generic/libqevdevkeyboardplugin.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/generic/libqevdevmouseplugin.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/generic/libqevdevtabletplugin.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/generic/libqevdevtouchplugin.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/generic/libqtuiotouchplugin.so": {
+      "needed": [
+        "libQt6Network.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/help/libhelpplugin.so": {
+      "needed": [
+        "libQt6Help.so.6",
+        "libQt6QmlCompiler.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Sql.so.6",
+        "libQt6Widgets.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/iconengines/libqsvgicon.so": {
+      "needed": [
+        "libQt6Svg.so.6",
+        "libxkbcommon.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqgif.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqicns.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqico.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqjpeg.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqsvg.so": {
+      "needed": [
+        "libQt6Svg.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqtga.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqtiff.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libz.so.1",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqwbmp.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/imageformats/libqwebp.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/networkinformation/libqconnman.so": {
+      "needed": [
+        "libQt6DBus.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/networkinformation/libqglib.so": {
+      "needed": [
+        "libgobject-2.0.so.0",
+        "libgio-2.0.so.0",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/networkinformation/libqnetworkmanager.so": {
+      "needed": [
+        "libQt6DBus.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforminputcontexts/libibusplatforminputcontextplugin.so": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Gui.so.6",
+        "libQt6DBus.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqeglfs.so": {
+      "needed": [
+        "libQt6EglFSDeviceIntegration.so.6",
+        "libEGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqlinuxfb.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libdrm.so.2",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqminimal.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libfreetype.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqminimalegl.so": {
+      "needed": [
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libxkbcommon.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqoffscreen.so": {
+      "needed": [
+        "libX11.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqvkkhrdisplay.so": {
+      "needed": [
+        "libfreetype.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqvnc.so": {
+      "needed": [
+        "libQt6Network.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqwayland.so": {
+      "needed": [
+        "libQt6WaylandClient.so.6",
+        "libwayland-client.so.0",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platforms/libqxcb.so": {
+      "needed": [
+        "libQt6XcbQpa.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libxkbcommon-x11.so.0",
+        "libxcb-cursor.so.0",
+        "libxcb-icccm.so.4",
+        "libxcb-util.so.1",
+        "libxcb-image.so.0",
+        "libxcb-keysyms.so.1",
+        "libxcb-randr.so.0",
+        "libxcb-render-util.so.0",
+        "libxcb-shm.so.0",
+        "libxcb-sync.so.1",
+        "libxcb-xfixes.so.0",
+        "libxcb-render.so.0",
+        "libxcb-shape.so.0",
+        "libxcb-xkb.so.1",
+        "libxcb.so.1",
+        "libX11-xcb.so.1",
+        "libX11.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platformthemes/libqgtk3.so": {
+      "needed": [
+        "libX11.so.6",
+        "libgtk-3.so.0",
+        "libgdk-3.so.0",
+        "libpangocairo-1.0.so.0",
+        "libpango-1.0.so.0",
+        "libharfbuzz.so.0",
+        "libatk-1.0.so.0",
+        "libcairo-gobject.so.2",
+        "libcairo.so.2",
+        "libgdk_pixbuf-2.0.so.0",
+        "libgio-2.0.so.0",
+        "libgobject-2.0.so.0",
+        "libglib-2.0.so.0",
+        "libQt6Gui.so.6",
+        "libQt6DBus.so.6",
+        "libQt6Core.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/platformthemes/libqxdgdesktopportal.so": {
+      "needed": [
+        "libQt6Gui.so.6",
+        "libQt6DBus.so.6",
+        "libQt6Core.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/printsupport/libcupsprintersupport.so": {
+      "needed": [
+        "libcups.so.2",
+        "libQt6PrintSupport.so.6",
+        "libxkbcommon.so.0",
+        "libQt6Widgets.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmllint/libqdslintplugin.so": {
+      "needed": [
+        "libQt6QmlCompiler.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmllint/libquicklintplugin.so": {
+      "needed": [
+        "libQt6QmlCompiler.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmlls/libqmllsquickplugin.so": {
+      "needed": [
+        "libQt6QmlCompiler.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_debugger.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_inspector.so": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_local.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_messages.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_native.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_nativedebugger.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_preview.so": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_profiler.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_quickeventreplay.so": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_quickprofiler.so": {
+      "needed": [
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_server.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/qmltooling/libqmldbg_tcp.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqlibase.so": {
+      "needed": [
+        "libfbclient.so.2",
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqlite.so": {
+      "needed": [
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqlmimer.so": {
+      "needed": [
+        "libmimerapi.so",
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqlmysql.so": {
+      "needed": [
+        "libmysqlclient.so.21",
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqloci.so": {
+      "needed": [
+        "libclntsh.so.23.1",
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqlodbc.so": {
+      "needed": [
+        "libodbc.so.2",
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/sqldrivers/libqsqlpsql.so": {
+      "needed": [
+        "libpq.so.5",
+        "libQt6Sql.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/tls/libqcertonlybackend.so": {
+      "needed": [
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/tls/libqopensslbackend.so": {
+      "needed": [
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-decoration-client/libadwaita.so": {
+      "needed": [
+        "libQt6Svg.so.6",
+        "libwayland-client.so.0",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libQt6DBus.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-decoration-client/libbradient.so": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-graphics-integration-client/libdmabuf-server.so": {
+      "needed": [
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libwayland-client.so.0",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-graphics-integration-client/libdrm-egl-server.so": {
+      "needed": [
+        "libEGL.so.1",
+        "libQt6OpenGL.so.6",
+        "libwayland-client.so.0",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so": {
+      "needed": [
+        "libEGL.so.1",
+        "libwayland-client.so.0",
+        "libwayland-egl.so.1",
+        "libQt6OpenGL.so.6",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-graphics-integration-client/libshm-emulation-server.so": {
+      "needed": [
+        "libQt6OpenGL.so.6",
+        "libwayland-client.so.0",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-graphics-integration-client/libvulkan-server.so": {
+      "needed": [
+        "libQt6OpenGL.so.6",
+        "libwayland-client.so.0",
+        "libQt6WaylandClient.so.6",
+        "libwayland-cursor.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-shell-integration/libfullscreen-shell-v1.so": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libxkbcommon.so.0",
+        "libQt6WaylandClient.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libwayland-cursor.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-shell-integration/libivi-shell.so": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libxkbcommon.so.0",
+        "libQt6WaylandClient.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libwayland-cursor.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-shell-integration/libqt-shell.so": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libxkbcommon.so.0",
+        "libQt6WaylandClient.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libwayland-cursor.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-shell-integration/libwl-shell-plugin.so": {
+      "needed": [
+        "libQt6WlShellIntegration.so.6",
+        "libxkbcommon.so.0",
+        "libQt6WaylandClient.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libwayland-client.so.0",
+        "libwayland-cursor.so.0",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/wayland-shell-integration/libxdg-shell.so": {
+      "needed": [
+        "libwayland-client.so.0",
+        "libxkbcommon.so.0",
+        "libQt6WaylandClient.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libwayland-cursor.so.0",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/xcbglintegrations/libqxcb-egl-integration.so": {
+      "needed": [
+        "libQt6XcbQpa.so.6",
+        "libEGL.so.1",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libxkbcommon-x11.so.0",
+        "libxcb-cursor.so.0",
+        "libxcb-icccm.so.4",
+        "libxcb-util.so.1",
+        "libxcb-image.so.0",
+        "libxcb-keysyms.so.1",
+        "libxcb-randr.so.0",
+        "libxcb-render-util.so.0",
+        "libxcb-shm.so.0",
+        "libxcb-sync.so.1",
+        "libxcb-xfixes.so.0",
+        "libxcb-render.so.0",
+        "libxcb-shape.so.0",
+        "libxcb-xkb.so.1",
+        "libxcb.so.1",
+        "libX11-xcb.so.1",
+        "libX11.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "plugins/xcbglintegrations/libqxcb-glx-integration.so": {
+      "needed": [
+        "libQt6XcbQpa.so.6",
+        "libxcb-glx.so.0",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libxkbcommon.so.0",
+        "libxkbcommon-x11.so.0",
+        "libxcb-cursor.so.0",
+        "libxcb-icccm.so.4",
+        "libxcb-util.so.1",
+        "libxcb-image.so.0",
+        "libxcb-keysyms.so.1",
+        "libxcb-randr.so.0",
+        "libxcb-render-util.so.0",
+        "libxcb-shm.so.0",
+        "libxcb-sync.so.1",
+        "libxcb-xfixes.so.0",
+        "libxcb-render.so.0",
+        "libxcb-shape.so.0",
+        "libxcb-xkb.so.1",
+        "libX11-xcb.so.1",
+        "libX11.so.6",
+        "libxcb.so.1",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/Qt/labs/folderlistmodel/libqmlfolderlistmodelplugin.so": {
+      "needed": [
+        "libQt6LabsFolderListModel.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQml/Models/libmodelsplugin.so": {
+      "needed": [
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQml/WorkerScript/libworkerscriptplugin.so": {
+      "needed": [
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQml/libqmlplugin.so": {
+      "needed": [
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Basic/impl/libqtquickcontrols2basicstyleimplplugin.so": {
+      "needed": [
+        "libQt6QuickControls2BasicStyleImpl.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Basic/libqtquickcontrols2basicstyleplugin.so": {
+      "needed": [
+        "libQt6QuickControls2Basic.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/FluentWinUI3/impl/libqtquickcontrols2fluentwinui3styleimplplugin.so": {
+      "needed": [
+        "libQt6QuickControls2FluentWinUI3StyleImpl.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/FluentWinUI3/libqtquickcontrols2fluentwinui3styleplugin.so": {
+      "needed": [
+        "libxkbcommon.so.0",
+        "libQt6QuickControls2FluentWinUI3.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6QuickControls2FluentWinUI3StyleImpl.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Fusion/impl/libqtquickcontrols2fusionstyleimplplugin.so": {
+      "needed": [
+        "libQt6QuickControls2FusionStyleImpl.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Fusion/libqtquickcontrols2fusionstyleplugin.so": {
+      "needed": [
+        "libQt6QuickControls2Fusion.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Imagine/impl/libqtquickcontrols2imaginestyleimplplugin.so": {
+      "needed": [
+        "libQt6QuickControls2ImagineStyleImpl.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Imagine/libqtquickcontrols2imaginestyleplugin.so": {
+      "needed": [
+        "libQt6QuickControls2Imagine.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Material/impl/libqtquickcontrols2materialstyleimplplugin.so": {
+      "needed": [
+        "libQt6QuickControls2MaterialStyleImpl.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Material/libqtquickcontrols2materialstyleplugin.so": {
+      "needed": [
+        "libQt6QuickControls2Material.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Universal/impl/libqtquickcontrols2universalstyleimplplugin.so": {
+      "needed": [
+        "libQt6QuickControls2UniversalStyleImpl.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/Universal/libqtquickcontrols2universalstyleplugin.so": {
+      "needed": [
+        "libQt6QuickControls2Universal.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/impl/libqtquickcontrols2implplugin.so": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Controls/libqtquickcontrols2plugin.so": {
+      "needed": [
+        "libQt6QuickControls2Impl.so.6",
+        "libQt6QuickControls2.so.6",
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Dialogs/libqtquickdialogsplugin.so": {
+      "needed": [
+        "libQt6QuickDialogs2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Dialogs/quickimpl/libqtquickdialogs2quickimplplugin.so": {
+      "needed": [
+        "libQt6QuickDialogs2QuickImpl.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Effects/libeffectsplugin.so": {
+      "needed": [
+        "libQt6QuickEffects.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Layouts/libqquicklayoutsplugin.so": {
+      "needed": [
+        "libQt6QuickLayouts.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Shapes/libqmlshapesplugin.so": {
+      "needed": [
+        "libQt6QuickShapes.so.6",
+        "libxkbcommon.so.0",
+        "libQt6Quick.so.6",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Templates/libqtquicktemplates2plugin.so": {
+      "needed": [
+        "libQt6QuickTemplates2.so.6",
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libQt6QmlModels.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/Window/libquickwindowplugin.so": {
+      "needed": [
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../../lib"
+      ],
+      "rpath": []
+    },
+    "qml/QtQuick/libqtquick2plugin.so": {
+      "needed": [
+        "libQt6Quick.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6Gui.so.6",
+        "libGL.so.1",
+        "libxkbcommon.so.0",
+        "libQt6QmlMeta.so.6",
+        "libQt6QmlModels.so.6",
+        "libQt6QmlWorkerScript.so.6",
+        "libQt6Qml.so.6",
+        "libQt6Network.so.6",
+        "libQt6Core.so.6",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ],
+      "runpath": [
+        "$ORIGIN/../../lib"
+      ],
+      "rpath": []
+    }
+  }
+}

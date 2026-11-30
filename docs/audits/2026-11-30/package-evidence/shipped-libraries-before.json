@@ -1,0 +1,790 @@
+{
+  "bin/mpv/ajn-mvtools.so": {
+    "bytes": 3028625,
+    "sha256": "76e230e627e719c8abef7b3719ed119dfe4428787e7d6239914e0b963949d3a6"
+  },
+  "bin/mpv/libFLAC.so.8": {
+    "bytes": 257481,
+    "sha256": "5e8634fc115ad41c63dcb7e3aaa8198624d8e54ec3f112d2ba63886b5ba2fda2"
+  },
+  "bin/mpv/libX11-xcb.so.1": {
+    "bytes": 17185,
+    "sha256": "9f000c71a26024c22d21c39c5cccb9ba323095d978c6a40df978beba33bd3b88"
+  },
+  "bin/mpv/libX11.so.6": {
+    "bytes": 1340409,
+    "sha256": "50515040ef24caa11cee41c8a45f9cc2636050a5b971c69934dd7dd86b0a8d38"
+  },
+  "bin/mpv/libXau.so.6": {
+    "bytes": 22481,
+    "sha256": "8eb5c1ad7774b6c3a8f0d8f721dfc6937e9ae05df14fd0c8440cf5947de7c282"
+  },
+  "bin/mpv/libXdmcp.so.6": {
+    "bytes": 30617,
+    "sha256": "671b14507041a197681daf7c0207a7a2e7698c0f3c735c409319ad3e5b6bc0ca"
+  },
+  "bin/mpv/libXext.so.6": {
+    "bytes": 87057,
+    "sha256": "e1e50abcca5b1c0eb7487bda4eb521b433a580e777849d8b7e55f8af46bb278a"
+  },
+  "bin/mpv/libXfixes.so.3": {
+    "bytes": 34977,
+    "sha256": "f22299b4b284f627a128a46ce5a16979b6bb02470bfc5f795259adc61e94960e"
+  },
+  "bin/mpv/libXpresent.so.1": {
+    "bytes": 17681,
+    "sha256": "6fc356b24a4955b85af82638a9faafb3ec747bb272a110ffd7ac393d948f6f24"
+  },
+  "bin/mpv/libXrandr.so.2": {
+    "bytes": 52225,
+    "sha256": "5b9730e5765397124f36dd877b9e3f3b5648e80728d03a82a1c33336b5da596c"
+  },
+  "bin/mpv/libXrender.so.1": {
+    "bytes": 51745,
+    "sha256": "0a2b0a10351a06310b4cbd509441da526fdbd34ba606d282c5df55e913a45c12"
+  },
+  "bin/mpv/libXss.so.1": {
+    "bytes": 18481,
+    "sha256": "43600730c44c5829ba8ca20fee13ee85eca1b8565e34fca5b282622d756aeb88"
+  },
+  "bin/mpv/libXv.so.1": {
+    "bytes": 26169,
+    "sha256": "8141adbd1bfc24d90cc81b4a5d72c02cdf2593429578fa0a7110a15ee0c95e74"
+  },
+  "bin/mpv/libapparmor.so.1": {
+    "bytes": 85665,
+    "sha256": "cb6d43e9be598cd3076d926b34970eb639d1f56f7a7b9f9250f7eb1e0d683a84"
+  },
+  "bin/mpv/libasound.so.2": {
+    "bytes": 1113785,
+    "sha256": "e1c3a7636b431f5e5ed0c056cf146cf96041efb5ff4ce5c8e5e46d88e3849967"
+  },
+  "bin/mpv/libass.so.9": {
+    "bytes": 1140009,
+    "sha256": "89bf635f81cb79aef99d809b19a0a91fe099ecba3f768ec60a08fdb496fe97b8"
+  },
+  "bin/mpv/libasyncns.so.0": {
+    "bytes": 30225,
+    "sha256": "dffd10da80f405b07f9401fe215a0d29f171aada02deb6f64d4557cc8cf9e130"
+  },
+  "bin/mpv/libavcodec.so.63": {
+    "bytes": 14815457,
+    "sha256": "24f7cb78bcb8819f3722d3ea63a11851c62b21048178ca9de747ef787aeee0ab"
+  },
+  "bin/mpv/libavdevice.so.63": {
+    "bytes": 68833,
+    "sha256": "499f3933c67ef5dde17ca2db8d3a469766c32a9f627fd504b16f31e29419ac99"
+  },
+  "bin/mpv/libavfilter.so.12": {
+    "bytes": 4605345,
+    "sha256": "7f35635dd35c5b38ff021d33b0a868312db365793569b4af74f7cbfcabb6de83"
+  },
+  "bin/mpv/libavformat.so.63": {
+    "bytes": 2997729,
+    "sha256": "5942dd8eccac7479d2b862fde7e5235a6765323d32af897cd9f1e62ca4f050f2"
+  },
+  "bin/mpv/libavutil.so.61": {
+    "bytes": 1035425,
+    "sha256": "519ec9c5468edda3695638e9ca2d25cc2568307053d75d8359c7aab001db974d"
+  },
+  "bin/mpv/libbluray.so.2": {
+    "bytes": 356249,
+    "sha256": "92e6667c30034220ec02818811269c75e98e8636a931a37ee9a1c5c6fdff5208"
+  },
+  "bin/mpv/libbrotlicommon.so.1": {
+    "bytes": 140593,
+    "sha256": "2486f398b38cd4c4ec46f0ff49541a399f86bdbd77ff8f5ff29dbf2283e65080"
+  },
+  "bin/mpv/libbrotlidec.so.1": {
+    "bytes": 55377,
+    "sha256": "33e54a8ed6589df37016bc6f9fa4c6e6786406c1d58aad0e94877c490608f7bc"
+  },
+  "bin/mpv/libbsd.so.0": {
+    "bytes": 94337,
+    "sha256": "39a515f306a02796f69247f6ef47f401062bea93399625c7805309890ca28200"
+  },
+  "bin/mpv/libbz2.so.1.0": {
+    "bytes": 79569,
+    "sha256": "ffd5476666071a5adc2392215e0583dcced2c4fa20ca8d4878ef1e520b69b946"
+  },
+  "bin/mpv/libcap.so.2": {
+    "bytes": 43337,
+    "sha256": "b3c270ccabb48dea4252335ac996e23948e107eb9af5f8b26a3ad9b5800305ec"
+  },
+  "bin/mpv/libcdio.so.19": {
+    "bytes": 163897,
+    "sha256": "0d332d798a96ad0bcb14818d3ef1b7696728dc9e4486c9a56633025d2d200735"
+  },
+  "bin/mpv/libcdio_cdda.so.2": {
+    "bytes": 39073,
+    "sha256": "a92622575713ef45c605da1e688d08a2fc5731b5e995a0c3ad6180aa7a3a19c0"
+  },
+  "bin/mpv/libcdio_paranoia.so.2": {
+    "bytes": 35321,
+    "sha256": "306986369c8a86578c745a66941e116afbf20b3e64f9ad5a772d6c6d5815912a"
+  },
+  "bin/mpv/libcrypto.so.3": {
+    "bytes": 4611673,
+    "sha256": "3da04e208f5d347a585094424a2c4946629fa44b5e151bb03576b06392dd48d9"
+  },
+  "bin/mpv/libdbus-1.so.3": {
+    "bytes": 336329,
+    "sha256": "ac242aea5525c3f15132e404dedbcf3b57b345c986e3bcd77752564b44361f8a"
+  },
+  "bin/mpv/libdvdnav.so.4": {
+    "bytes": 86177,
+    "sha256": "7726be5423cf74e4d115dec968b2c8f7ac3c873a7eeb9f01de2a841cc5bab28c"
+  },
+  "bin/mpv/libdvdread.so.8": {
+    "bytes": 137761,
+    "sha256": "b8297cea28ce62fc455588e28a40ab7ef1a526df56639026943c1724e1e2c979"
+  },
+  "bin/mpv/libexpat.so.1": {
+    "bytes": 203905,
+    "sha256": "8b412d74b0150824ac00fe9c06fc01835973f0f6dbab5d59b1193e03c60abab9"
+  },
+  "bin/mpv/libfontconfig.so.1": {
+    "bytes": 307353,
+    "sha256": "691bf31ff28523a5838465996aa4e1dd5a135a16eb5b7cea1141daa5de468fc9"
+  },
+  "bin/mpv/libfreetype.so.6": {
+    "bytes": 822873,
+    "sha256": "b2ab2f9e76da3e32bbbf8602d05e54388fd5203fd478fa43f5368dbcde00ffac"
+  },
+  "bin/mpv/libfribidi.so.0": {
+    "bytes": 113025,
+    "sha256": "cce5eefa05949c135427903bceba9836db295a893dfda7be468b7f2f2a67607c"
+  },
+  "bin/mpv/libgcrypt.so.20": {
+    "bytes": 1313913,
+    "sha256": "91fb8a6d0021c7916952ca8e3cc47d67bf7ac8fb8ca7601cb71e400d3b87d756"
+  },
+  "bin/mpv/libglib-2.0.so.0": {
+    "bytes": 1335889,
+    "sha256": "ba29d8fc41af098068c72f1aeca98114a3bd0d3ad134c8a335bb8aefab3203d8"
+  },
+  "bin/mpv/libgpg-error.so.0": {
+    "bytes": 156929,
+    "sha256": "5f6355312c2fc788cb60f8e98c04739007578f3a273875a64a6de0aba51ccce6"
+  },
+  "bin/mpv/libgraphite2.so.3": {
+    "bytes": 162553,
+    "sha256": "5836e238853b7081af07f1af552d3316fc97911ccee9f922f3ef536782f00d48"
+  },
+  "bin/mpv/libharfbuzz.so.0": {
+    "bytes": 863561,
+    "sha256": "d9922bdece82194f6d8349faede764f739fe2bbf2ab909e9c7c186de0f75b5a6"
+  },
+  "bin/mpv/libicudata.so.70": {
+    "bytes": 29479649,
+    "sha256": "d64278c5f93f11c320f9b98628a32ba13f1fc3d999464370d9da45d455c6b0fc"
+  },
+  "bin/mpv/libicuuc.so.70": {
+    "bytes": 2240409,
+    "sha256": "9af752144a83c5b829a871e2fe149a93cf1fd5d1f8ee2c75df951b9c05a4ffe9"
+  },
+  "bin/mpv/libjpeg.so.8": {
+    "bytes": 528649,
+    "sha256": "cbaab064bd5460066927e01466539151cc6cfb1e206c229f2051266b48712290"
+  },
+  "bin/mpv/liblcms2.so.2": {
+    "bytes": 404681,
+    "sha256": "16728f251ee48d95bd2632975c47ea42281b36c59a0c701c0e112169b8217002"
+  },
+  "bin/mpv/libluajit-5.1.so.2": {
+    "bytes": 545433,
+    "sha256": "939d7a1787ae345c3a19b75e69ead81233397850e4b642dd7e6edd38d321b87a"
+  },
+  "bin/mpv/liblz4.so.1": {
+    "bytes": 130849,
+    "sha256": "2178e815ae326cb309943f6deddc9f3c8f6468bb466db4410217b1e508f49ef1"
+  },
+  "bin/mpv/liblzma.so.5": {
+    "bytes": 176297,
+    "sha256": "aec74313f9bce2a3f187524b78389d3d85be39d3cfc143e5207f74bf0452acbe"
+  },
+  "bin/mpv/libmd.so.0": {
+    "bytes": 51433,
+    "sha256": "1ba5df90b9ffe68f4c23c8308a62522634649c32f014abf159deaef0fcb633b0"
+  },
+  "bin/mpv/libmpv.so.2": {
+    "bytes": 3772097,
+    "sha256": "9059e12bbdcd398226d6d2689bb6c142dff2cfabe4e3323ae505d21bd1ee1693"
+  },
+  "bin/mpv/libogg.so.0": {
+    "bytes": 43569,
+    "sha256": "d595a5ce2e1a4231be9a6cc7d8e951f48775ebb41c43fedd50f2cf36fe32f380"
+  },
+  "bin/mpv/libopus.so.0": {
+    "bytes": 384257,
+    "sha256": "a031220ff696a0170d682a26a08ab8f56397c9618fdf56961ce7b2559e73daa4"
+  },
+  "bin/mpv/libpcre.so.3": {
+    "bytes": 481041,
+    "sha256": "aa2bf65c360600824a380a46f41f85db528754a10b026ec37c687a4b3d2fe7a9"
+  },
+  "bin/mpv/libplacebo.so.387": {
+    "bytes": 1491905,
+    "sha256": "685d67bc20497aec33b1cb6e4f6f7b3c9834a8e65b36b4bc1758f007abd612df"
+  },
+  "bin/mpv/libpng16.so.16": {
+    "bytes": 246585,
+    "sha256": "59f835f25e59ce9c536048f8ef361e2dad9134917a44e1dd71750eace18cfa36"
+  },
+  "bin/mpv/libpulse.so.0": {
+    "bytes": 343240,
+    "sha256": "60bca2ca8a804c89c5eb63fcb35beb336073367fa936bca5852ba95826930660"
+  },
+  "bin/mpv/libpulsecommon-15.99.so": {
+    "bytes": 570049,
+    "sha256": "1c1558167e1adac179b3db1b4a78ce548cf8dc82fddbf83912543a9d573ef36c"
+  },
+  "bin/mpv/libshaderc_shared.so.1": {
+    "bytes": 10510089,
+    "sha256": "a0d2acc33450e45d5dfda9bbe9bf9f6995624e3749923c2197d687063389e088"
+  },
+  "bin/mpv/libsndfile.so.1": {
+    "bytes": 516777,
+    "sha256": "324720b2f50860ddc208195563603658c2f10d88780305bd0965c7a47620db81"
+  },
+  "bin/mpv/libssl.so.3": {
+    "bytes": 701433,
+    "sha256": "ef0b2f833f8167279fa91f9c14034218278418be44fe012744289ebdebb705e4"
+  },
+  "bin/mpv/libswresample.so.7": {
+    "bytes": 125009,
+    "sha256": "f0af6b3d8c819e446598b357e039e07b70024259f9328bd8f6d3843f88b28ce2"
+  },
+  "bin/mpv/libswscale.so.10": {
+    "bytes": 1195497,
+    "sha256": "bb78f549d03124edcf153ea6f2d158e9ce15a0df9301e80ed98e74b76b2278b2"
+  },
+  "bin/mpv/libsystemd.so.0": {
+    "bytes": 834769,
+    "sha256": "d9abd00b384cc50691b599451b6cb0bdfcc45b1041552b1e563d6d5bc04a5c1c"
+  },
+  "bin/mpv/libuchardet.so.0": {
+    "bytes": 198313,
+    "sha256": "271dce31a1d1762cc28e030796594c71a4dde66c70dff01406890c7e566cd982"
+  },
+  "bin/mpv/libudfread.so.0": {
+    "bytes": 42425,
+    "sha256": "7e5aa4cac53a7602b02267beb1a3211d728280b847469338e5fd5b04722291db"
+  },
+  "bin/mpv/libunibreak.so.1": {
+    "bytes": 58505,
+    "sha256": "49f16f253131573162dcf3bff7ae90477b0fd222a68be7a13c23fc8872d40d75"
+  },
+  "bin/mpv/libunwind.so.8": {
+    "bytes": 68689,
+    "sha256": "89daeb1563f556f0f4c94a4e4d977e2b92b7ae9040213ac697b109f186d59f10"
+  },
+  "bin/mpv/libuuid.so.1": {
+    "bytes": 34505,
+    "sha256": "76ef42de9be5b035ce2a6e4159d64687777b33081fe3389aad2c0946c6d8427a"
+  },
+  "bin/mpv/libvorbis.so.0": {
+    "bytes": 184505,
+    "sha256": "f51ff2ed0a3842d7814d94e2868f78bfbe63fde9cdb1805c4575ab8ef1709d20"
+  },
+  "bin/mpv/libvorbisenc.so.2": {
+    "bytes": 697689,
+    "sha256": "6bd5c69cfe0728e176f9663b4767f11e043694f83c41b7cc60ba2cdcef6fb4a2"
+  },
+  "bin/mpv/libvulkan.so.1": {
+    "bytes": 755889,
+    "sha256": "60c1059985f2f2c163b3dc20565fc0584021118743763154b62ae9ec4644e9ad"
+  },
+  "bin/mpv/libxcb.so.1": {
+    "bytes": 191777,
+    "sha256": "99b3f79752ab179799a828aa07bc3d5f0d0bee0bde12ad1fe1d221d03cf602fa"
+  },
+  "bin/mpv/libxml2.so.2": {
+    "bytes": 2021385,
+    "sha256": "9b2653b54013e2729aac2b3f7ecb0da02c8e11c94947272937b3c12a83ba6ce1"
+  },
+  "bin/mpv/libz.so.1": {
+    "bytes": 113537,
+    "sha256": "afffb3b597273580bb13bd93cd4992ac447dca56ccc5a83415e26d21a56c3380"
+  },
+  "bin/mpv/libzstd.so.1": {
+    "bytes": 863129,
+    "sha256": "ae9e1895fd40e013589afcec4aad9d846aea9eae46ce1d570cb24f640ebcc44e"
+  },
+  "lib/libQt6Core.so.6.12.0": {
+    "bytes": 7693352,
+    "sha256": "26341368e3f2017ab9e33a3faa8806ae87fd59f2f8491f4c5aa7e8c1053b8a05"
+  },
+  "lib/libQt6DBus.so.6.12.0": {
+    "bytes": 894184,
+    "sha256": "678d0bf82548e35680a93615d476d79405f1d4beec4ce405236e04bc64ea14eb"
+  },
+  "lib/libQt6EglFSDeviceIntegration.so.6.12.0": {
+    "bytes": 319768,
+    "sha256": "512704d1a788f73c64318baca8fb7ff80c46c0cd8b87cb3a021b433f8abaa874"
+  },
+  "lib/libQt6EglFsKmsGbmSupport.so.6.12.0": {
+    "bytes": 236656,
+    "sha256": "782dbba1604b58d72b9d1bb8e5927ca055da4e93a0b9d5906183699b5d437653"
+  },
+  "lib/libQt6EglFsKmsSupport.so.6.12.0": {
+    "bytes": 195056,
+    "sha256": "3727e903fd06b0de0804ccaa9e938262c82e879ac5479802c935af35201c322e"
+  },
+  "lib/libQt6Gui.so.6.12.0": {
+    "bytes": 11572856,
+    "sha256": "392cf5a2fed77ca7b861484ae0f25a2f7f54789024e79518c6c28e1ddf5b4b1a"
+  },
+  "lib/libQt6LabsFolderListModel.so.6.12.0": {
+    "bytes": 139128,
+    "sha256": "71904a6c57b0e961bdf6c07fcedb47558771b0c7dc32e599e3f27a1e39aaffbf"
+  },
+  "lib/libQt6Network.so.6.12.0": {
+    "bytes": 2153672,
+    "sha256": "973d87ea5fc92dafb82aac307c32b7646cbd6640d06bc3f7d8b6c1771077603f"
+  },
+  "lib/libQt6OpenGL.so.6.12.0": {
+    "bytes": 710760,
+    "sha256": "8452e1c7f849a81f38fa2e99fbcd066c24902892fcfa4ce0e188f4691dc2d106"
+  },
+  "lib/libQt6Qml.so.6.12.0": {
+    "bytes": 6808432,
+    "sha256": "53d4866ee32ea978858a396a2545c699e964a32668cc2b0945790a3bbab4f713"
+  },
+  "lib/libQt6QmlMeta.so.6.12.0": {
+    "bytes": 180712,
+    "sha256": "f5938565c3b5df8467cfe129a5ab0ae08f06ccff9559c4f2fadc06af5557c2d9"
+  },
+  "lib/libQt6QmlModels.so.6.12.0": {
+    "bytes": 1276136,
+    "sha256": "f97db37a1e255a8f3cfbf7327333fad3cb9b697d42038f9e1e2547471b25a216"
+  },
+  "lib/libQt6QmlWorkerScript.so.6.12.0": {
+    "bytes": 89616,
+    "sha256": "c38c2a97372a50f3a0719c231d6d3dcdea81f453f5384689885e22b595c704f5"
+  },
+  "lib/libQt6Quick.so.6.12.0": {
+    "bytes": 8393168,
+    "sha256": "3b75b0bb058b3e0457892afb5f877e87d6f34829e19b713d749b3f76eec9e2bd"
+  },
+  "lib/libQt6QuickControls2.so.6.12.0": {
+    "bytes": 105328,
+    "sha256": "d7331bd109f681b00d24c66029c8bc4bb5aaca2be8f6995c4163e3d8a5d086d2"
+  },
+  "lib/libQt6QuickControls2Basic.so.6.12.0": {
+    "bytes": 3485944,
+    "sha256": "0c4db05f5fd4cf91634ae4bbff90b43f2632fc22b0eaf782652443d86da5550a"
+  },
+  "lib/libQt6QuickControls2BasicStyleImpl.so.6.12.0": {
+    "bytes": 114560,
+    "sha256": "565fddf29889990c23df83dfbf92f6a06229153dd800298f69579962d09fc236"
+  },
+  "lib/libQt6QuickControls2FluentWinUI3.so.6.12.0": {
+    "bytes": 4344568,
+    "sha256": "1a85c4e866067b4b351939d5577a5b5bab6a45078153b23799e09b67385215eb"
+  },
+  "lib/libQt6QuickControls2FluentWinUI3StyleImpl.so.6.12.0": {
+    "bytes": 278152,
+    "sha256": "e1f051dd7685111604976143ad9a1728576595e96c043464ca904ad1a215d7fa"
+  },
+  "lib/libQt6QuickControls2Fusion.so.6.12.0": {
+    "bytes": 2886776,
+    "sha256": "c161d56fa0860ce54362d0075374b512bb1c0864cbbf07083aad695006d9c7b4"
+  },
+  "lib/libQt6QuickControls2FusionStyleImpl.so.6.12.0": {
+    "bytes": 241792,
+    "sha256": "f77f5adf8ce521b49fff594d4ed1f6005680858289a2ec752f938b41688bd327"
+  },
+  "lib/libQt6QuickControls2Imagine.so.6.12.0": {
+    "bytes": 4578808,
+    "sha256": "8701793ae2899a5cdb9b05b39f52588c456a41bf379708617d578aa1a6f3a413"
+  },
+  "lib/libQt6QuickControls2ImagineStyleImpl.so.6.12.0": {
+    "bytes": 88576,
+    "sha256": "3a5ffe2b663f3c02e051229fb688161b77a2747c3e3984169dafd8ee9d5100d7"
+  },
+  "lib/libQt6QuickControls2Impl.so.6.12.0": {
+    "bytes": 418672,
+    "sha256": "ce3001a80ed66cbf26357da9ed442fb57f05cbb0eded1848188be3437a08bc47"
+  },
+  "lib/libQt6QuickControls2Material.so.6.12.0": {
+    "bytes": 3580184,
+    "sha256": "82965415ea097456b7d14f87bf79af0d0c0813ea89b3c93b0ea9fd6357c030df"
+  },
+  "lib/libQt6QuickControls2MaterialStyleImpl.so.6.12.0": {
+    "bytes": 435712,
+    "sha256": "e130d61facafead026baa673ba7608553d2910b6f07fee3c08555b29530e9162"
+  },
+  "lib/libQt6QuickControls2Universal.so.6.12.0": {
+    "bytes": 3026680,
+    "sha256": "6654139406a1cfe74241f817a6029f14c3a0ef6e662f949179f3d7b2849cb7e9"
+  },
+  "lib/libQt6QuickControls2UniversalStyleImpl.so.6.12.0": {
+    "bytes": 184192,
+    "sha256": "8bdefc05f2e8ca7eccee88972bd8e1b20c7ce10648704406ec9b279cda50eaff"
+  },
+  "lib/libQt6QuickDialogs2.so.6.12.0": {
+    "bytes": 191600,
+    "sha256": "9e79337ac529002114efdf156be209f04a02edbbba1e085bd9f965588c4d5e28"
+  },
+  "lib/libQt6QuickDialogs2QuickImpl.so.6.12.0": {
+    "bytes": 4644728,
+    "sha256": "d72217abfc31ed47e2e5f4402029a7317bf510cd3eec9c14afb95aa3b17de0a3"
+  },
+  "lib/libQt6QuickDialogs2Utils.so.6.12.0": {
+    "bytes": 35312,
+    "sha256": "04c4937afe9aa3c19858410fa79f416f603796da990b2623601a1ae0a9265763"
+  },
+  "lib/libQt6QuickEffects.so.6.12.0": {
+    "bytes": 380528,
+    "sha256": "046f3b35bb8eb725ab2a4361fa668be40675353ab38df7cdfd3cbecc02754b6c"
+  },
+  "lib/libQt6QuickLayouts.so.6.12.0": {
+    "bytes": 422256,
+    "sha256": "c077d1a132f158c3301d75594758dd08eccb41bc7a2a0b69350865a3562052b6"
+  },
+  "lib/libQt6QuickShapes.so.6.12.0": {
+    "bytes": 393904,
+    "sha256": "35cf3e0d515c7b755d0932b6bceae5a733b99871ca52adb8c88739cacff316df"
+  },
+  "lib/libQt6QuickTemplates2.so.6.12.0": {
+    "bytes": 2966896,
+    "sha256": "e6e7427f4a8d60867d932ecec6d58059f20a24f52bb77dc4b90dd29815037087"
+  },
+  "lib/libQt6Svg.so.6.12.0": {
+    "bytes": 683112,
+    "sha256": "ad54290bfb1929296b1662375d1902ad9810162051f51ff00bce3b2843bdbf2c"
+  },
+  "lib/libQt6WaylandClient.so.6.12.0": {
+    "bytes": 1263952,
+    "sha256": "28423e53b5c6f6c69d50068be70467f15826027e6d965b68411e9daad30712dc"
+  },
+  "lib/libQt6Widgets.so.6.12.0": {
+    "bytes": 8172264,
+    "sha256": "ae894c4a328a883311faf7449dcdd1ec70e6be25784e5676cb9977fe437d01c4"
+  },
+  "lib/libQt6WlShellIntegration.so.6.12.0": {
+    "bytes": 39408,
+    "sha256": "03b88400fcbbaeb19448b39cc1db9bd1cbc7e870ce5827eeb7254103e634549d"
+  },
+  "lib/libQt6XcbQpa.so.6.12.0": {
+    "bytes": 779720,
+    "sha256": "fe274149676867bb59884a3bb0aa5ae6b2365a92f1e7449ea12a4dc267a53fa3"
+  },
+  "lib/libicudata.so.73.2": {
+    "bytes": 32035888,
+    "sha256": "4f182a855296cf96d39f75c9028b12765a78fe6afff3d3781d633110525b7a8b"
+  },
+  "lib/libicui18n.so.73.2": {
+    "bytes": 4477136,
+    "sha256": "a18e48266e59efff3ec872d9dc5cc99b776e180b8ede57269d354e6bc6595778"
+  },
+  "lib/libicuuc.so.73.2": {
+    "bytes": 2571736,
+    "sha256": "b76380b2c15c8ff8b3c94576ac98b40d34fc0a091db4a89324d72e271c7699f0"
+  },
+  "plugins/designer/libqquickwidget.so": {
+    "bytes": 27328,
+    "sha256": "7259f37fdc2032d373ff48b3a4165469c68f2ddbad37dc3cc5a4208971783bc6"
+  },
+  "plugins/egldeviceintegrations/libqeglfs-emu-integration.so": {
+    "bytes": 35400,
+    "sha256": "1e337b4872b2e121b42ddc96c2f8f2d2ff8ac1cf316d16aa76ed6096c680fce2"
+  },
+  "plugins/egldeviceintegrations/libqeglfs-kms-egldevice-integration.so": {
+    "bytes": 182864,
+    "sha256": "b0667a9cfac316748dbaa0ea0bb1d210a4fab52827b8e245cb91f89637a91adc"
+  },
+  "plugins/egldeviceintegrations/libqeglfs-kms-integration.so": {
+    "bytes": 19016,
+    "sha256": "aab4ad2b9eb6e63285528f8033bc90805fb3d1b83cd89d34c826ee0e31dfd4df"
+  },
+  "plugins/egldeviceintegrations/libqeglfs-x11-integration.so": {
+    "bytes": 27208,
+    "sha256": "0fef7c20fb7101c14af8364083a3c1189d747e426bcb4583c4b047d5fee66ebb"
+  },
+  "plugins/generic/libqevdevkeyboardplugin.so": {
+    "bytes": 68552,
+    "sha256": "ef18d01f3a305ace09d2090169adc08701333337e5e4a8cda47d09c60aca7a86"
+  },
+  "plugins/generic/libqevdevmouseplugin.so": {
+    "bytes": 60864,
+    "sha256": "6687ce702ef9f59abc343ee84ed3dbc3632b68f1042d32afd52a56304c5d9635"
+  },
+  "plugins/generic/libqevdevtabletplugin.so": {
+    "bytes": 56264,
+    "sha256": "58ded2aa69be32828a522266431f33a95b936caf09def7bcc27325ba2df7b425"
+  },
+  "plugins/generic/libqevdevtouchplugin.so": {
+    "bytes": 142656,
+    "sha256": "fb973c106f3b3a680c36c0ec4b0bb0e7253c824b1be3a5810e2f31fc41fb6fc6"
+  },
+  "plugins/generic/libqtuiotouchplugin.so": {
+    "bytes": 92992,
+    "sha256": "f2309a67f0856db60872807b502344d641f412896fc7c1ba99bf512e7a8313e2"
+  },
+  "plugins/help/libhelpplugin.so": {
+    "bytes": 23104,
+    "sha256": "7472ac64e4f0e6c3eae3c971fc6e223a0ab55ece5c5575e4539f3eb4d56ca276"
+  },
+  "plugins/iconengines/libqsvgicon.so": {
+    "bytes": 68152,
+    "sha256": "5c83c91f83f7a528ad054d1031b338c21e9d7c3aca3d02bf98518ec5d89d65af"
+  },
+  "plugins/imageformats/libqgif.so": {
+    "bytes": 43576,
+    "sha256": "c84d1245e6824a2176079c5d72234b0a2a805b10214037b1229e8bc2c4ff62ca"
+  },
+  "plugins/imageformats/libqicns.so": {
+    "bytes": 47672,
+    "sha256": "36c77e14da63b8a6c2a09892240cd003fa31b4d7e0a1c1e3ff442baedf15b952"
+  },
+  "plugins/imageformats/libqico.so": {
+    "bytes": 39480,
+    "sha256": "9423748bb76c7a26197f7f5c437e25ce21aa3ff2717e5c6cc9c35d552b46f28e"
+  },
+  "plugins/imageformats/libqjpeg.so": {
+    "bytes": 539192,
+    "sha256": "aedd3e4f7a233365dcef9f016bd64f05575dd49aba69ce923fc99f214f5384ee"
+  },
+  "plugins/imageformats/libqsvg.so": {
+    "bytes": 27192,
+    "sha256": "b178be1a99734997111e740a54b2ac0649e66b73d51ce259f13cc6c7534861c9"
+  },
+  "plugins/imageformats/libqtga.so": {
+    "bytes": 31288,
+    "sha256": "b0efbd5a9c43151335f9490b0403ef0dcd7e77fbd06ecef9f16da7b4a80849c3"
+  },
+  "plugins/imageformats/libqtiff.so": {
+    "bytes": 1018440,
+    "sha256": "4ec0307bc51f16f4812a781ab2facfdf45e06f427a103435d70ed29768808332"
+  },
+  "plugins/imageformats/libqwbmp.so": {
+    "bytes": 23096,
+    "sha256": "d7200eb7ab8542b4a99836c39c1f638b4f10bce171b9d0e71dd272bba5bb06d4"
+  },
+  "plugins/imageformats/libqwebp.so": {
+    "bytes": 523000,
+    "sha256": "4b22639fb50987b5aec000690b165d7406ee4486a11d4c02b86c8a14e321f162"
+  },
+  "plugins/networkinformation/libqconnman.so": {
+    "bytes": 81592,
+    "sha256": "59c2c9e4860dcf8d951770cb665e6dda44517c8b54ed6ea7a627e8ce0d91c923"
+  },
+  "plugins/networkinformation/libqglib.so": {
+    "bytes": 23224,
+    "sha256": "8e978c49756b441464463ac743f733553e05e7a68cd4751c429876ebe0a149c3"
+  },
+  "plugins/networkinformation/libqnetworkmanager.so": {
+    "bytes": 81600,
+    "sha256": "46a019a556c37d05aee27e436884b5c99bb6c14bdc5616c9968d0ee9e05fc658"
+  },
+  "plugins/platforminputcontexts/libcomposeplatforminputcontextplugin.so": {
+    "bytes": 31440,
+    "sha256": "45aaae8084b7fa779198d157ad86ab4b531ba2dac1f7878a31f406f2ca81f273"
+  },
+  "plugins/platforminputcontexts/libibusplatforminputcontextplugin.so": {
+    "bytes": 181200,
+    "sha256": "804c433df38fa569cfc7519feeafd79af04d8ad704f029578407e7fa05582b65"
+  },
+  "plugins/platforms/libqeglfs.so": {
+    "bytes": 19000,
+    "sha256": "e1041cf05c62d6cbe087f483765f5ba746150d6f205d6c73e33967e25460cb10"
+  },
+  "plugins/platforms/libqlinuxfb.so": {
+    "bytes": 418488,
+    "sha256": "ad25c4ba5d9c3c4f0d309e49f4c58a1ee414849cce3459922e51ff227e17ff5f"
+  },
+  "plugins/platforms/libqminimal.so": {
+    "bytes": 39480,
+    "sha256": "65b076f7bcfcc1dfa2da0bfff3a40f6429d7b0470569d6569f8d8fe2d5314b1a"
+  },
+  "plugins/platforms/libqminimalegl.so": {
+    "bytes": 43584,
+    "sha256": "a768d21ffdf42dedfe79e68e6672ef5daf1e4ce84086f1ca52d3ca36cb0bb64a"
+  },
+  "plugins/platforms/libqoffscreen.so": {
+    "bytes": 117312,
+    "sha256": "b03cc26de26de6e09adceaf7ab2866ebbae39d88d893e0a5032e3ea55f190a67"
+  },
+  "plugins/platforms/libqvkkhrdisplay.so": {
+    "bytes": 237504,
+    "sha256": "85812de2f714114edb5540245bacf2781582be044fd4d8aea087c94e630fd2df"
+  },
+  "plugins/platforms/libqvnc.so": {
+    "bytes": 122296,
+    "sha256": "06b3346cc502993ffe14a771a42b85923bd176324550a42cb8959718f94aab54"
+  },
+  "plugins/platforms/libqwayland.so": {
+    "bytes": 19000,
+    "sha256": "1ade530571b63a433d192110121a11bae023cc58d8a6e586a352936ac0d6c7c2"
+  },
+  "plugins/platforms/libqxcb.so": {
+    "bytes": 19000,
+    "sha256": "8611ee4e2315bcf4b38e14e2714b553e227e489a5cfaaa40b692fff9f2ac272a"
+  },
+  "plugins/platformthemes/libqgtk3.so": {
+    "bytes": 237384,
+    "sha256": "9a8157d6b1ae49e790f0d84b93d350616f92c97cbb3df673b3a63aa8b6351e7f"
+  },
+  "plugins/platformthemes/libqxdgdesktopportal.so": {
+    "bytes": 155712,
+    "sha256": "67fe302dbb46f498dc6b7fc7d1d54d5939f55635ad988b9af730c2e25a31ea4a"
+  },
+  "plugins/printsupport/libcupsprintersupport.so": {
+    "bytes": 125896,
+    "sha256": "f40a394dfaaee3630e59bf46613d26e0fa69015ec08c86130c36727d96e3ce49"
+  },
+  "plugins/qmllint/libqdslintplugin.so": {
+    "bytes": 57904,
+    "sha256": "f13bb2cc71340f3620398f1a891fd93369ce85b9478815490e133ac5a046f830"
+  },
+  "plugins/qmllint/libquicklintplugin.so": {
+    "bytes": 186944,
+    "sha256": "8950e4aff985772a65bb3affe7bcc07ca9c45573e3767d09c081359b745a6023"
+  },
+  "plugins/qmlls/libqmllsquickplugin.so": {
+    "bytes": 2934912,
+    "sha256": "a5d9d3c7cebc6dfe8e4d7d4f12a2d4d53a0cead470e8c5c6a02eea6fc653b379"
+  },
+  "plugins/qmltooling/libqmldbg_debugger.so": {
+    "bytes": 261952,
+    "sha256": "93f51a58ca2dfe54786e77b706cd435cd702dcaec644d2346b341ff369d73980"
+  },
+  "plugins/qmltooling/libqmldbg_inspector.so": {
+    "bytes": 118208,
+    "sha256": "52d64a897f43af03afa017e1770788c9b449528cba37d499e431eccb46a0fe2b"
+  },
+  "plugins/qmltooling/libqmldbg_local.so": {
+    "bytes": 27456,
+    "sha256": "a7963f4dca76f87f279ff281db088a1cc76f2716de7674c581dd18b2003d0b12"
+  },
+  "plugins/qmltooling/libqmldbg_messages.so": {
+    "bytes": 27328,
+    "sha256": "857ba3e07c6c9765c99d60b086388c7a6410f789048a27bbef1e89d0f8f412d6"
+  },
+  "plugins/qmltooling/libqmldbg_native.so": {
+    "bytes": 43808,
+    "sha256": "88ac11cdf94327c823d2dab991c9196e076f2d83089661920c9202915b8bfc3d"
+  },
+  "plugins/qmltooling/libqmldbg_nativedebugger.so": {
+    "bytes": 64072,
+    "sha256": "fadf0b802bbc891f9c577687d3965c5b565368eef0714766825c3fd79891800d"
+  },
+  "plugins/qmltooling/libqmldbg_preview.so": {
+    "bytes": 487232,
+    "sha256": "4ee017966e61292aa6462e488802256f8d624b330843cf743c43f573538995a1"
+  },
+  "plugins/qmltooling/libqmldbg_profiler.so": {
+    "bytes": 125888,
+    "sha256": "24bc23da83717d29b83fdc8a81acdf0850a4a4e0a37600bbb043d3ba5d0cd57a"
+  },
+  "plugins/qmltooling/libqmldbg_quickeventreplay.so": {
+    "bytes": 35528,
+    "sha256": "bc1698740d96119e171191743f05e23720c095614e39b3ca57b6db2bfb479954"
+  },
+  "plugins/qmltooling/libqmldbg_quickprofiler.so": {
+    "bytes": 35528,
+    "sha256": "87d5730a886a63602e6c1d0d4f700a10ebd69d28d2c7a849c05661078ca8e65f"
+  },
+  "plugins/qmltooling/libqmldbg_server.so": {
+    "bytes": 101568,
+    "sha256": "6f7f663ba7aa221360ddd28670020ae9e41cc689dbdd6ab2729271fe864a3bd9"
+  },
+  "plugins/qmltooling/libqmldbg_tcp.so": {
+    "bytes": 23232,
+    "sha256": "8d9da26e02cef0240d3948340f564d2af291a70f15d29a19293390676f65a6c5"
+  },
+  "plugins/sqldrivers/libqsqlibase.so": {
+    "bytes": 146232,
+    "sha256": "d54b1ef999899fb0c5310b5853cd84e214b5d6e86251298593d5fa84cfa54c27"
+  },
+  "plugins/sqldrivers/libqsqlite.so": {
+    "bytes": 1612424,
+    "sha256": "4c8ab4925fadc88ca8185e5173b618dd101e62fb7565b251369728148507e24f"
+  },
+  "plugins/sqldrivers/libqsqlmimer.so": {
+    "bytes": 93112,
+    "sha256": "6217f9a256f1f5d6e07a83bfb688046fbff66fcf084d698e991c493b316eaf15"
+  },
+  "plugins/sqldrivers/libqsqlmysql.so": {
+    "bytes": 102104,
+    "sha256": "47050a4ba37854b96610bcc148c992de35da8d12fb7907ae0d8f860b02e62341"
+  },
+  "plugins/sqldrivers/libqsqloci.so": {
+    "bytes": 138424,
+    "sha256": "d84395adabd88369d7e209dd4f2a21895a88c300e85542e062b381b36bd51262"
+  },
+  "plugins/sqldrivers/libqsqlodbc.so": {
+    "bytes": 125624,
+    "sha256": "ebb109734ff8dbc187ec0db82bb07fe320dd9582f095a1a4f82eb5b2d57d98bd"
+  },
+  "plugins/sqldrivers/libqsqlpsql.so": {
+    "bytes": 117688,
+    "sha256": "d7ef23d3e8e8bffab53b18f716d30dfc9d476a537df2b4b1189ab20984f9fbc4"
+  },
+  "plugins/tls/libqcertonlybackend.so": {
+    "bytes": 100928,
+    "sha256": "06589a3be6fc031cf9342c754c44682da1da3ad4e5f04979ff9e58d140364650"
+  },
+  "plugins/tls/libqopensslbackend.so": {
+    "bytes": 363104,
+    "sha256": "d6f153ea607720b1ea08fb66d224be3c012d5023cee983a22735ae11c03709d2"
+  },
+  "plugins/wayland-decoration-client/libadwaita.so": {
+    "bytes": 122040,
+    "sha256": "225a5289c9518ea4a61a31daf881524309ff150a57601944eed37699e079da54"
+  },
+  "plugins/wayland-decoration-client/libbradient.so": {
+    "bytes": 43576,
+    "sha256": "c7f7f5547ad55202de8a35dfa0765a7c67a8404dee19eb07c568ee3d64f49cc9"
+  },
+  "plugins/wayland-graphics-integration-client/libdmabuf-server.so": {
+    "bytes": 31376,
+    "sha256": "06de14b9f4af7f3a89f8136b21bf3178c9e7d5957496a034ea5c3cc41f1cc23a"
+  },
+  "plugins/wayland-graphics-integration-client/libdrm-egl-server.so": {
+    "bytes": 31360,
+    "sha256": "18e9efba44e96184c60581f13273285bf787d8f2e21231eb2f4b14a357a7dd44"
+  },
+  "plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so": {
+    "bytes": 80584,
+    "sha256": "a18ea802b7cde98dbfb0769c8ff69b1fa7cd49750078567a8462f297e30665e4"
+  },
+  "plugins/wayland-graphics-integration-client/libshm-emulation-server.so": {
+    "bytes": 31368,
+    "sha256": "571b172fb331e199f3c63c09d2cded3b585cd81cedeb2a15bddbb1540beb0017"
+  },
+  "plugins/wayland-graphics-integration-client/libvulkan-server.so": {
+    "bytes": 31360,
+    "sha256": "8d8ac1c33618dc979c50497541bd7c0f5012ed34248de5b05fc15077b7e20fac"
+  },
+  "plugins/wayland-shell-integration/libfullscreen-shell-v1.so": {
+    "bytes": 35480,
+    "sha256": "411e4a8b431937b0b54b7d72e1c7669c475ce91e31832808995387cd88e35306"
+  },
+  "plugins/wayland-shell-integration/libivi-shell.so": {
+    "bytes": 60184,
+    "sha256": "b50baea26ba1a06806086e067b247eedaa6562dfe151e56fc1a90cf00b66c9dc"
+  },
+  "plugins/wayland-shell-integration/libqt-shell.so": {
+    "bytes": 47736,
+    "sha256": "7b07043f423d73168b74b80a39ffe01b2e6bd091a155c2d3388e60fcaabb8772"
+  },
+  "plugins/wayland-shell-integration/libwl-shell-plugin.so": {
+    "bytes": 19008,
+    "sha256": "644dd3a2a0cec928f16350088d90e0fe81db3364e386c498e43e5145a769f7d7"
+  },
+  "plugins/wayland-shell-integration/libxdg-shell.so": {
+    "bytes": 146808,
+    "sha256": "69dee3d9eb391e4d167fb9c077a6bf2f0d7a074ce0a7d62ff6b6e34f50984f8c"
+  },
+  "plugins/xcbglintegrations/libqxcb-egl-integration.so": {
+    "bytes": 55880,
+    "sha256": "01088ab95461d805bd558ce9d651e07b20215958f7febf4ec099c710cfcef5e7"
+  },
+  "plugins/xcbglintegrations/libqxcb-glx-integration.so": {
+    "bytes": 76392,
+    "sha256": "af8bb94f80cdbed024770705f5ce1ec77cd543d379f539bd6463b26dc2ad7caa"
+  }
+}
