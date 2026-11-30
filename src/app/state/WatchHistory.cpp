@@ -20,214 +20,18 @@
 
 #include <cmath>
 #include <mutex>
+#include <utility>
 
 namespace mikai::app {
 namespace {
 
 QString defaultKey() { return QString::fromUtf8(kWatchHistoryKey); }
 
-class HistoryWriter {
-public:
-    static HistoryWriter& instance() {
-        static HistoryWriter writer;
-        return writer;
-    }
+using History = QMap<QString, TitleWatchProgress>;
 
-    static QString filePathForKey(const QString& key) {
-        if (key != defaultKey()) return {};
-        const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        if (dataDir.isEmpty()) return {};
-        return QDir(dataDir).filePath(QStringLiteral("watch_history.json"));
-    }
-
-    QString snapshot(const QString& key) {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        const auto cached = latest_.constFind(key);
-        if (cached != latest_.constEnd()) {
-            return cached.value();
-        }
-
-        const QString path = filePathForKey(key);
-        if (!path.isEmpty()) {
-            for (const QString& candidate : {path, path + QStringLiteral(".bak")}) {
-                QFile file(candidate);
-                if (file.open(QIODevice::ReadOnly)) {
-                    const QByteArray data = file.readAll();
-                    QJsonParseError parseError{};
-                    if (QJsonDocument::fromJson(data, &parseError).isObject() &&
-                        parseError.error == QJsonParseError::NoError) {
-                        const QString payload = QString::fromUtf8(data);
-                        latest_.insert(key, payload);
-                        return payload;
-                    }
-                }
-            }
-        }
-
-        QSettings settings;
-        const QString payload = settings.value(key).toString();
-        latest_.insert(key, payload);
-        return payload;
-    }
-
-    void submit(QString key, QString payload) {
-        bool shouldWriteImmediately = false;
-        {
-            const std::lock_guard<std::mutex> lock(mutex_);
-            latest_.insert(key, payload);
-            bool updated = false;
-            for (Item& item : pending_) {
-                if (item.key == key) {
-                    item.payload = std::move(payload);
-                    updated = true;
-                    break;
-                }
-            }
-            if (!updated) {
-                pending_.append(Item{std::move(key), std::move(payload)});
-            }
-            QCoreApplication* app = QCoreApplication::instance();
-            if (app != nullptr && QThread::currentThread() == app->thread()) {
-                ensureTimerLocked(app);
-                if (flushTimer_ != nullptr && !flushTimer_->isActive()) {
-                    flushTimer_->start();
-                }
-            } else {
-                shouldWriteImmediately = true;
-            }
-        }
-        if (shouldWriteImmediately) {
-            flush();
-        }
-    }
-
-    void flush() {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        QCoreApplication* app = QCoreApplication::instance();
-        if (app != nullptr && QThread::currentThread() == app->thread() &&
-            flushTimer_ != nullptr) {
-            flushTimer_->stop();
-        }
-        if (pending_.isEmpty()) {
-            if (!writeFailed_) {
-                latest_.clear();
-            }
-            return;
-        }
-        if (app == nullptr) {
-            return;
-        }
-        QList<Item> items;
-        items.swap(pending_);
-
-        bool saved = true;
-        QList<Item> failedItems;
-        QSettings settings;
-        bool settingsTouched = false;
-        for (const Item& item : items) {
-            const QString path = filePathForKey(item.key);
-            if (!path.isEmpty()) {
-                QDir().mkpath(QFileInfo(path).absolutePath());
-                if (item.payload.isEmpty()) {
-                    QFile::remove(path);
-                    QFile::remove(path + QStringLiteral(".bak"));
-                } else {
-                    QFile existing(path);
-                    if (existing.exists() && existing.open(QIODevice::ReadOnly)) {
-                        const QByteArray prev = existing.readAll();
-                        existing.close();
-                        QSaveFile bak(path + QStringLiteral(".bak"));
-                        if (bak.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
-                            bak.write(prev) == prev.size()) {
-                            bak.commit();
-                        }
-                    }
-                    QSaveFile out(path);
-                    const QByteArray encoded = item.payload.toUtf8();
-                    if (out.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
-                        out.write(encoded) == encoded.size() && out.commit()) {
-                        if (settings.contains(item.key)) {
-                            settings.remove(item.key);
-                            settingsTouched = true;
-                        }
-                    } else {
-                        saved = false;
-                        failedItems.append(item);
-                    }
-                }
-            } else {
-                settingsTouched = true;
-                if (item.payload.isEmpty()) {
-                    settings.remove(item.key);
-                } else {
-                    settings.setValue(item.key, item.payload);
-                }
-            }
-        }
-        if (settingsTouched) {
-            settings.sync();
-            saved = saved && (settings.status() == QSettings::NoError);
-        }
-        if (!saved) {
-            qWarning() << "mikai: could not save episode history, settings status:"
-                       << settings.status();
-            for (Item& failed : failedItems) {
-                pending_.append(std::move(failed));
-            }
-            writeFailed_ = true;
-        } else {
-            writeFailed_ = false;
-            latest_.clear();
-        }
-    }
-
-    ~HistoryWriter() = default;
-
-private:
-    struct Item {
-        QString key;
-        QString payload;
-    };
-
-    void ensureTimerLocked(QCoreApplication* app) {
-        if (flushTimer_ != nullptr) return;
-        auto* timer = new QTimer(app);
-        timer->setSingleShot(true);
-        timer->setInterval(500);
-        QObject::connect(timer, &QTimer::timeout, app, [this] { flush(); });
-        QObject::connect(app, &QCoreApplication::aboutToQuit, app, [this] { flush(); });
-        flushTimer_ = timer;
-    }
-
-    std::mutex mutex_;
-    QPointer<QTimer> flushTimer_;
-    QHash<QString, QString> latest_;
-    QList<Item> pending_;
-    bool writeFailed_ = false;
-};
-
-}  // namespace
-
-void WatchHistory::flushHistoryWrites() {
-    HistoryWriter::instance().flush();
-}
-
-WatchHistory::WatchHistory(const QString& settingsKey)
-    : key_(settingsKey.isEmpty() ? defaultKey() : settingsKey) {
-    load();
-}
-
-void WatchHistory::load() {
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    loadLocked();
-}
-
-void WatchHistory::loadLocked() {
-    titles_.clear();
-    const QByteArray raw = HistoryWriter::instance().snapshot(key_).toUtf8();
-    if (raw.isEmpty()) {
-        return;
-    }
+History parseHistory(const QByteArray& raw) {
+    History titles;
+    if (raw.isEmpty()) return titles;
     QJsonParseError error{};
     const QJsonDocument document = QJsonDocument::fromJson(raw, &error);
     if (error.error != QJsonParseError::NoError || !document.isObject()) {
@@ -235,7 +39,7 @@ void WatchHistory::loadLocked() {
                              << (error.error != QJsonParseError::NoError
                                      ? error.errorString()
                                      : QStringLiteral("expected an object"));
-        return;
+        return titles;
     }
     const QJsonObject root = document.object();
     for (auto it = root.constBegin(); it != root.constEnd(); ++it) {
@@ -269,18 +73,14 @@ void WatchHistory::loadLocked() {
         if (progress.current.isEmpty() && progress.watched.isEmpty() && progress.offsets.isEmpty()) {
             continue;
         }
-        titles_.insert(it.key(), progress);
+        titles.insert(it.key(), progress);
     }
+    return titles;
 }
 
-void WatchHistory::save() {
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    saveLocked();
-}
-
-void WatchHistory::saveLocked() {
+QByteArray serializeHistory(const History& titles) {
     QJsonObject root;
-    for (auto it = titles_.constBegin(); it != titles_.constEnd(); ++it) {
+    for (auto it = titles.constBegin(); it != titles.constEnd(); ++it) {
         QJsonObject record;
         if (!it->current.isEmpty()) {
             record.insert(QStringLiteral("current"), it->current);
@@ -309,73 +109,219 @@ void WatchHistory::saveLocked() {
         }
         root.insert(it.key(), record);
     }
-    HistoryWriter::instance().submit(
-        key_, root.isEmpty()
-                 ? QString()
-                 : QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)));
+    return root.isEmpty() ? QByteArray{} : QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
+class HistoryWriter {
+public:
+    static HistoryWriter& instance() {
+        static HistoryWriter writer;
+        return writer;
+    }
+
+    struct Entry {
+        History titles;
+        bool dirty = false;
+    };
+
+    // Lock the whole update, including cache admission and marking the new
+    // state dirty. Instances sharing a key see the same parsed document.
+    auto lock() { return std::unique_lock(mutex_); }
+
+    Entry& entry(const QString& key) {
+        auto it = entries_.find(key);
+        if (it == entries_.end()) {
+            it = entries_.insert(key, Entry{parseHistory(read(key)), false});
+        }
+        return it.value();
+    }
+
+    // Routine progress may follow several times within one viewing session.
+    // Explicit history edits can advance the next write without postponing it.
+    void changed(const QString& key, int delayMs = 500) {
+        entries_[key].dirty = true;
+        auto* app = QCoreApplication::instance();
+        if (app == nullptr) return;
+        queuedDelayMs_ = queuedDelayMs_ == 0 ? delayMs : qMin(queuedDelayMs_, delayMs);
+        if (timerQueued_) return;
+        timerQueued_ = true;
+        QMetaObject::invokeMethod(app, [this, app] {
+            const auto lock = this->lock();
+            timerQueued_ = false;
+            const int delay = std::exchange(queuedDelayMs_, 0);
+            if (delay == 0) return;
+            if (!timer_) {
+                auto* timer = new QTimer(app);
+                timer->setSingleShot(true);
+                QObject::connect(timer, &QTimer::timeout, app, [this] { flush(); });
+                QObject::connect(app, &QCoreApplication::aboutToQuit, app, [this] { flush(); });
+                timer_ = timer;
+            }
+            if (!timer_->isActive() || timer_->remainingTime() > delay) timer_->start(delay);
+        }, Qt::QueuedConnection);
+    }
+
+    void flush() {
+        const auto lock = this->lock();
+        auto* app = QCoreApplication::instance();
+        if (app == nullptr) return;
+        queuedDelayMs_ = 0;
+        if (QThread::currentThread() == app->thread() && timer_) timer_->stop();
+
+        QSettings settings;
+        for (auto it = entries_.begin(); it != entries_.end();) {
+            if (!it->dirty || write(it.key(), serializeHistory(it->titles), settings)) {
+                it = entries_.erase(it);
+            } else {
+                ++it;  // Keep the entire merged, dirty state available for retry.
+            }
+        }
+    }
+
+private:
+    static QString filePath(const QString& key) {
+        if (key != defaultKey()) return {};
+        const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        return dataDir.isEmpty() ? QString{} : QDir(dataDir).filePath(QStringLiteral("watch_history.json"));
+    }
+
+    static QByteArray read(const QString& key) {
+        const QString path = filePath(key);
+        if (!path.isEmpty()) {
+            for (const QString& candidate : {path, path + QStringLiteral(".bak")}) {
+                QFile file(candidate);
+                if (file.open(QIODevice::ReadOnly)) {
+                    const QByteArray bytes = file.readAll();
+                    if (QJsonDocument::fromJson(bytes).isObject()) return bytes;
+                }
+            }
+        }
+        return QSettings().value(key).toString().toUtf8();
+    }
+
+    static bool writeFile(const QString& path, const QByteArray& bytes) {
+        QSaveFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+    }
+
+    static bool removeFile(const QString& path) {
+        return !QFileInfo::exists(path) || QFile::remove(path);
+    }
+
+    static bool write(const QString& key, const QByteArray& bytes, QSettings& settings) {
+        const QString path = filePath(key);
+        bool saved = true;
+        if (path.isEmpty()) {
+            if (bytes.isEmpty()) settings.remove(key);
+            else settings.setValue(key, QString::fromUtf8(bytes));
+        } else if (bytes.isEmpty()) {
+            // A failed deletion must stay visible to the writer. Remove the
+            // fallback first so it cannot resurrect a successfully cleared file.
+            saved = removeFile(path + QStringLiteral(".bak")) && removeFile(path);
+        } else {
+            saved = QDir().mkpath(QFileInfo(path).absolutePath());
+            if (saved) {
+                QFile existing(path);
+                if (existing.open(QIODevice::ReadOnly)) {
+                    const QByteArray previous = existing.readAll();
+                    existing.close();
+                    // Preserve a valid recovery copy when the primary is corrupt.
+                    if (QJsonDocument::fromJson(previous).isObject()) {
+                        writeFile(path + QStringLiteral(".bak"), previous);
+                    }
+                }
+                saved = writeFile(path, bytes);
+            }
+        }
+        if (saved && !path.isEmpty() && settings.contains(key)) settings.remove(key);
+        settings.sync();
+        if (!saved || settings.status() != QSettings::NoError) {
+            qWarning().noquote() << "mikai: could not persist episode history:" << key;
+            return false;
+        }
+        return true;
+    }
+
+    std::mutex mutex_;
+    QHash<QString, Entry> entries_;
+    QPointer<QTimer> timer_;
+    bool timerQueued_ = false;
+    int queuedDelayMs_ = 0;
+};
+
+}  // namespace
+
+void WatchHistory::flushHistoryWrites() {
+    HistoryWriter::instance().flush();
+}
+
+WatchHistory::WatchHistory(const QString& settingsKey)
+    : key_(settingsKey.isEmpty() ? defaultKey() : settingsKey) {}
+
 TitleWatchProgress WatchHistory::progress(const QString& ref) const {
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    // Built under the lock, returned after it is released.
-    const TitleWatchProgress copy = titles_.value(ref);
-    return copy;
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    return titles.value(ref);
 }
 
 QString WatchHistory::current(const QString& ref) const {
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    const auto it = titles_.constFind(ref);
-    return it != titles_.constEnd() ? it->current : QString();
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    const auto it = titles.constFind(ref);
+    return it != titles.constEnd() ? it->current : QString();
 }
 
 bool WatchHistory::isWatched(const QString& ref, const QString& episode) const {
     if (episode.isEmpty()) {
         return false;
     }
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    const auto it = titles_.constFind(ref);
-    return it != titles_.constEnd() && it->watched.contains(episode);
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    const auto it = titles.constFind(ref);
+    return it != titles.constEnd() && it->watched.contains(episode);
 }
 
 void WatchHistory::setCurrent(const QString& ref, const QString& episode) {
     if (ref.isEmpty() || episode.isEmpty()) {
         return;
     }
-    // One critical section: load, mutate and save under the same lock, so a
-    // second writer cannot slip in between and lose this write.
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    // Several title pages may outlive each other; merge the latest records before writing.
-    loadLocked();
-    auto it = titles_.find(ref);
-    if (it != titles_.end() && it->current == episode) {
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    auto it = titles.find(ref);
+    if (it != titles.end() && it->current == episode) {
         return;
     }
-    if (it == titles_.end()) {
-        it = titles_.insert(ref, TitleWatchProgress{});
+    if (it == titles.end()) {
+        it = titles.insert(ref, TitleWatchProgress{});
     }
     it->current = episode;
-    saveLocked();
+    writer.changed(key_);
 }
 
 void WatchHistory::setWatched(const QString& ref, const QString& episode, bool watched) {
     if (ref.isEmpty() || episode.isEmpty()) {
         return;
     }
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    loadLocked();
-    if (setWatchedLocked(ref, episode, watched)) {
-        saveLocked();
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    if (setWatchedLocked(titles, ref, episode, watched)) {
+        writer.changed(key_);
     }
 }
 
-bool WatchHistory::setWatchedLocked(const QString& ref, const QString& episode, bool watched) {
-    auto it = titles_.find(ref);
-    const bool known = it != titles_.end() && it->watched.contains(episode);
+bool WatchHistory::setWatchedLocked(History& titles, const QString& ref, const QString& episode, bool watched) {
+    auto it = titles.find(ref);
+    const bool known = it != titles.end() && it->watched.contains(episode);
     if (watched == known) {
         return false;
     }
-    if (it == titles_.end()) {
-        it = titles_.insert(ref, TitleWatchProgress{});
+    if (it == titles.end()) {
+        it = titles.insert(ref, TitleWatchProgress{});
     }
     if (watched) {
         it->watched.append(episode);
@@ -387,7 +333,7 @@ bool WatchHistory::setWatchedLocked(const QString& ref, const QString& episode, 
     }
     if (it->current.isEmpty() && it->watched.isEmpty() && it->offsets.isEmpty() &&
         it->durations.isEmpty()) {
-        titles_.erase(it);
+        titles.erase(it);
     }
     return true;
 }
@@ -408,11 +354,12 @@ void WatchHistory::setEpisodesWatched(const QString& ref, const QStringList& epi
         return;
     }
 
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    loadLocked();
-    auto it = titles_.find(ref);
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    auto it = titles.find(ref);
     if (watched) {
-        if (it != titles_.end()) {
+        if (it != titles.end()) {
             for (const QString& episode : it->watched) {
                 requested.remove(episode);
             }
@@ -420,8 +367,8 @@ void WatchHistory::setEpisodesWatched(const QString& ref, const QStringList& epi
         if (requested.isEmpty()) {
             return;
         }
-        if (it == titles_.end()) {
-            it = titles_.insert(ref, TitleWatchProgress{});
+        if (it == titles.end()) {
+            it = titles.insert(ref, TitleWatchProgress{});
         }
         it->watched.reserve(it->watched.size() + requested.size());
         for (const QString& episode : episodes) {
@@ -433,7 +380,7 @@ void WatchHistory::setEpisodesWatched(const QString& ref, const QStringList& epi
             }
         }
     } else {
-        if (it == titles_.end()) {
+        if (it == titles.end()) {
             return;
         }
         const qsizetype removed = it->watched.removeIf(
@@ -443,16 +390,18 @@ void WatchHistory::setEpisodesWatched(const QString& ref, const QStringList& epi
         }
         if (it->current.isEmpty() && it->watched.isEmpty() && it->offsets.isEmpty() &&
             it->durations.isEmpty()) {
-            titles_.erase(it);
+            titles.erase(it);
         }
     }
-    saveLocked();
+    writer.changed(key_);
 }
 
 void WatchHistory::clear() {
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    titles_.clear();
-    saveLocked();
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    titles.clear();
+    writer.changed(key_);
 }
 
 
@@ -460,9 +409,11 @@ double WatchHistory::offset(const QString& ref, const QString& episode) const {
     if (ref.isEmpty() || episode.isEmpty()) {
         return 0.0;
     }
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    const auto it = titles_.constFind(ref);
-    if (it == titles_.constEnd()) {
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    const auto it = titles.constFind(ref);
+    if (it == titles.constEnd()) {
         return 0.0;
     }
     // A watched episode is not resumed, even if an offset survived an older
@@ -477,9 +428,11 @@ double WatchHistory::duration(const QString& ref, const QString& episode) const 
     if (ref.isEmpty() || episode.isEmpty()) {
         return 0.0;
     }
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    const auto it = titles_.constFind(ref);
-    if (it == titles_.constEnd() || it->watched.contains(episode)) {
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    const auto it = titles.constFind(ref);
+    if (it == titles.constEnd() || it->watched.contains(episode)) {
         return 0.0;
     }
     return it->durations.value(episode, 0.0);
@@ -489,16 +442,21 @@ void WatchHistory::clearOffset(const QString& ref, const QString& episode) {
     if (ref.isEmpty() || episode.isEmpty()) {
         return;
     }
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
-    loadLocked();
-    auto it = titles_.find(ref);
-    if (it == titles_.end()) {
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
+    auto it = titles.find(ref);
+    if (it == titles.end()) {
         return;
     }
     const bool hadOffset = it->offsets.remove(episode) > 0;
-    it->durations.remove(episode);
-    if (hadOffset) {
-        saveLocked();
+    const bool hadDuration = it->durations.remove(episode) > 0;
+    if (hadOffset || hadDuration) {
+        if (it->current.isEmpty() && it->watched.isEmpty() && it->offsets.isEmpty() &&
+            it->durations.isEmpty()) {
+            titles.erase(it);
+        }
+        writer.changed(key_);
     }
 }
 
@@ -522,21 +480,21 @@ void WatchHistory::setOffset(const QString& ref, const QString& episode, double 
     // Finishing a stream without an end-of-file event (a live HLS edge, a
     // dropped connection at the credits) has to count as watched too, which is
     // why the threshold lives here and not only in the ended handler.
-    const std::lock_guard<std::mutex> lock(titlesMutex_);
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    auto& titles = writer.entry(key_).titles;
     if (duration > 0.0 && position >= duration * 0.9) {
-        loadLocked();
-        if (setWatchedLocked(ref, episode, true)) {
-            saveLocked();
+        if (setWatchedLocked(titles, ref, episode, true)) {
+            writer.changed(key_);
         }
         return;
     }
-    loadLocked();
-    auto it = titles_.find(ref);
-    if (it != titles_.end() && it->watched.contains(episode)) {
+    auto it = titles.find(ref);
+    if (it != titles.end() && it->watched.contains(episode)) {
         return;
     }
-    if (it == titles_.end()) {
-        it = titles_.insert(ref, TitleWatchProgress{});
+    if (it == titles.end()) {
+        it = titles.insert(ref, TitleWatchProgress{});
     }
     if (qFuzzyCompare(it->offsets.value(episode, -1.0), position)) {
         return;
@@ -545,7 +503,8 @@ void WatchHistory::setOffset(const QString& ref, const QString& episode, double 
     if (duration > 0.0) {
         it->durations.insert(episode, duration);
     }
-    saveLocked();
+    constexpr int kProgressFlushDelayMs = 15 * 1000;
+    writer.changed(key_, kProgressFlushDelayMs);
 }
 
 }  // namespace mikai::app

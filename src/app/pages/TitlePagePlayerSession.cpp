@@ -258,6 +258,14 @@ void TitlePage::openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qual
                     noteEpisodeProgress(number, position, duration);
                 }
             });
+    connect(session->controller, &mplayer::quick::PlayerController::playingChanged, this,
+            [this, sessionId] {
+                const PlayerSession* current = sessionById(sessionId);
+                if (current != nullptr && current->controller != nullptr &&
+                    !current->controller->playing()) {
+                    WatchHistory::flushHistoryWrites();
+                }
+            });
     connect(session->controller, &mplayer::quick::PlayerController::episodeResumeDeclined, this,
             [this, sessionId](int playlistIndex) {
                 PlayerSession* session = sessionById(sessionId);
@@ -285,6 +293,7 @@ void TitlePage::openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qual
                                            .toString();
                 if (!number.isEmpty()) {
                     setEpisodeWatched(number, true);
+                    WatchHistory::flushHistoryWrites();
                 }
                 // P0-08: host-driven auto-advance. PlayerController owns neither
                 // the playlist nor the decision: it only dedupes and emits.
@@ -355,6 +364,7 @@ void TitlePage::disposeSession(quint64 sessionId, bool forced) {
     if (session == nullptr) {
         return;
     }
+    WatchHistory::flushHistoryWrites();
     auto* controller = session->controller.data();
     for (auto waiting = trackWaiters_.begin(); waiting != trackWaiters_.end();) {
         auto& waiters = waiting.value();

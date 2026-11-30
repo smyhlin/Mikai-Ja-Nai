@@ -163,6 +163,30 @@ void TestWatchHistory::writesAfterAFlushRemainDurable() {
   QVERIFY(reloaded.isWatched(ref, QStringLiteral("12")));
 }
 
+void TestWatchHistory::workerChangesAreSharedAndOnlyPersistAtFlush() {
+  const QString key = QString::fromLatin1(kTestSettingsKey);
+  WatchHistory first(key);
+  WatchHistory second(key);
+  std::thread worker([&first] {
+    for (int index = 0; index < 250; ++index) {
+      first.setCurrent(QString::number(index), QStringLiteral("1"));
+    }
+    first.setOffset(QStringLiteral("220"), QStringLiteral("1"), 115.0, 1400.0);
+  });
+  worker.join();
+
+  QVERIFY(!QSettings().contains(key));
+  QCOMPARE(second.offset(QStringLiteral("220"), QStringLiteral("1")), 115.0);
+  second.setWatched(QStringLiteral("219"), QStringLiteral("1"), true);
+  WatchHistory::flushHistoryWrites();
+  QVERIFY(QSettings().contains(key));
+
+  WatchHistory reloaded(key);
+  QCOMPARE(reloaded.current(QStringLiteral("249")), QStringLiteral("1"));
+  QVERIFY(reloaded.isWatched(QStringLiteral("219"), QStringLiteral("1")));
+  QCOMPARE(reloaded.offset(QStringLiteral("220"), QStringLiteral("1")), 115.0);
+}
+
 void TestWatchHistory::clearingHistoryRemovesThePersistedAndPendingSnapshot() {
   const QString ref = QStringLiteral("7428");
   WatchHistory store(QString::fromLatin1(kTestSettingsKey));
