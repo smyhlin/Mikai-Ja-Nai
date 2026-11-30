@@ -19,6 +19,7 @@ class TestPagers : public QObject {
   void searchRangeLabelClampsTheLastPageToTheTotal();
   void searchRangeLabelHandlesAnEmptyResultSet();
   void episodeRangeLabelCountsOneFortyPerPage();
+  void maximumEpisodeRangeDoesNotOverflowItsLastPage();
 
   // RangePager widget.
   void pagerLabelsEachPageWithItsRange();

@@ -22,8 +22,8 @@ namespace mikai::app {
 QString pageRangeLabel(int page, int pageSize, int totalEntries) {
     const int size = pageSize > 0 ? pageSize : 1;
     const int total = totalEntries > 0 ? totalEntries : 0;
-    const int start = (page - 1) * size;
-    const int end = qMin(page * size, total);
+    const qint64 start = (static_cast<qint64>(page) - 1) * size;
+    const qint64 end = qMin(static_cast<qint64>(page) * size, static_cast<qint64>(total));
     if (end <= start) {
         return QString::number(start + 1);
     }
@@ -455,11 +455,11 @@ QString RangePager::chipLabel(int target) const {
     if (numbers_.isEmpty()) {
         return pageRangeLabel(target, pageSize_, entries_);
     }
-    const int start = (target - 1) * pageSize_;
+    const qint64 start = (static_cast<qint64>(target) - 1) * pageSize_;
     if (start >= numbers_.size()) {
         return numbers_.last();
     }
-    const int end = qMin(target * pageSize_, numbers_.size());
+    const qint64 end = qMin(static_cast<qint64>(target) * pageSize_, static_cast<qint64>(numbers_.size()));
     const QString first = numbers_.at(start);
     if (end <= start) {
         return first;

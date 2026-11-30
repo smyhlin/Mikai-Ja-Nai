@@ -417,7 +417,7 @@ void TitlePage::scrollToEpisodes() {
         if (!state.rendered) {
             renderTabPage(stateIndex);
         }
-        for (EpisodeEntry* entry : state.entries) {
+        for (EpisodeEntryPtr entry : state.entries) {
             if (entryIsPlayable(entry) && entry->button != nullptr &&
                 entry->button->isEnabled()) {
                 target = entry->button;
