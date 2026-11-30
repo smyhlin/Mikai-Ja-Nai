@@ -99,7 +99,7 @@ The final hosted result belongs to the exact pushed PR revision and is reported 
 
 ## Remaining boundaries
 
-The #340 allowlisted HTTPS/443 and redirect-hop guards are implemented, but DNS validation is not yet bound to the actual connection. The pinned-source analysis documents HTTP/2 authority, TLS name validation, relative redirects and proxy semantics that a correct connection-level implementation must preserve. See [the specific follow-up contract](subtitle-connection-policy.md). This remains a partial implementation and an open issue.
+The #340 allowlisted HTTPS/443 and redirect-hop guards are implemented, but DNS validation is not yet bound to the actual connection. The pinned-source analysis documents HTTP/2 authority, TLS name validation, relative redirects and proxy semantics that a correct connection-level implementation must preserve. See [the specific follow-up contract](subtitle-connection-policy.md). This was the boundary of the original integration. GitHub closed #340 as Not planned for that backlog pass. The later [subtitle follow-up](subtitle-connection-policy.md) records direct address pinning and its proxy policy.
 
 This audit does not establish a real GPU/HDR performance matrix, all-device behavior, native AI inference, all graph variants, every historical issue's acceptance scenario, or a complete multi-player concurrency proof. The software-renderer results are useful functional evidence with those limits. Historical authentication/Teams product contracts retain their qualifications in the inventory. No nightly release, release tag, real updater installation, unrelated service, or real native component store was changed by the validation work.
 

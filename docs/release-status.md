@@ -7,9 +7,9 @@ Published packages, release-specific changes and checksums are available on the 
 | Scope | Recorded result |
 | --- | --- |
 | Published stable | [v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2), with the assets and checksums below. |
-| Source audit | [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) at `98d25cb`. Its [CI run](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46400284003) passed 82 Linux and 83 Windows CTest entries, plus the Windows installer lifecycle check. |
-| Additional workflow lanes | The sanitizer matrix and exact packaged-runtime renderer lane are manual-dispatch jobs and were skipped in this PR run. |
-| Publication | The source changes have separate verification from the stable assets. Scheduled nightly preparation yields an Actions staging artifact. |
+| Source audit | [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) and [PR #359](https://github.com/smyhlin/Mikai-Ja-Nai/pull/359) landed as `5520f33`. The [main CI run](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46487658906) passed 82 Linux and 83 Windows CTest entries. |
+| Additional workflow lanes | The sanitizer matrix and exact packaged-runtime renderer lane are manual-dispatch jobs and were skipped in that push run. |
+| Publication | The stable assets predate the source audit. Nightly packages are staged in Actions and are eligible for versioned prerelease promotion after the source, package and redistribution checks pass. The checked-in base profiles currently block public promotion. |
 
 ### v0.2.4.2 hotfix — Windows runtime DLL fix & playback/settings hardening (`#261`–`#306`) — 2026-11-25
 
