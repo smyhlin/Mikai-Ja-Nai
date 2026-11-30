@@ -10,6 +10,7 @@
 #include <native/models/NativeUpscalers.hpp>
 #include <dialogs/settings/SettingsUi.hpp>
 #include <widgets/PageGlow.hpp>
+#include <widgets/TitleCard.hpp>
 #include <state/AppearanceStore.hpp>
 #include <state/NativeComponentProvisioner.hpp>
 #include <pages/MainWindow.hpp>
@@ -46,6 +47,7 @@
 #include <QtCore/QTimer>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTemporaryFile>
+#include <QtCore/QTranslator>
 #include <QtCore/QStringList>
 #include <QtCore/QUrl>
 #include <QtCore/QUrlQuery>
@@ -402,6 +404,7 @@ class ApiFixture final : public QObject {
   }
 
   QStringList catalogueTitles() const {
+    if (!catalogueOverride.isEmpty()) return catalogueOverride;
     return {QStringLiteral("Probe"), QStringLiteral("Second Probe"), teamCatalogueTitle()};
   }
   QString teamName() const { return QStringLiteral("Fixture Team"); }
@@ -410,6 +413,7 @@ class ApiFixture final : public QObject {
   }
   QString teamCatalogueTitle() const { return QStringLiteral("Team Probe"); }
   bool licensed = false;
+  QStringList catalogueOverride;
   /// Which release list the player endpoint answers with: empty for the
   /// original single-release fixture, "providers" for one release per provider,
   /// "without-moon" for the pair that has no Moon source, "shared" for two
@@ -563,7 +567,8 @@ class ApiFixture final : public QObject {
         rows.append(QJsonObject{
             {QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"),
                 title == QStringLiteral("Probe") ? 7428 :
-                    title == QStringLiteral("Second Probe") ? 7429 : 7430}}},
+                    title == QStringLiteral("Second Probe") ? 7429 :
+                        catalogueOverride.isEmpty() ? 7430 : 10000 + catalogueOverride.indexOf(title)}}},
             {QStringLiteral("titles"), QJsonObject{{QStringLiteral("english"), title}}},
             {QStringLiteral("format"), format},
             {QStringLiteral("year"), 2024}});
@@ -747,23 +752,6 @@ bool indicatorChangesRendering(QWidget* surface, QWidget* indicator) {
   const QImage withoutIndicator = renderSurface();
   indicator->show();
   return withIndicator != withoutIndicator;
-}
-
-// One modal session on the team picker. The modal dialog blocks the caller, so
-// the session runs from a timer while it is open.
-void runPickerSession(QWidget& page, const std::function<void(QDialog*, bool&)>& step) {
-  QTimer driver;
-  driver.setInterval(20);
-  QObject::connect(&driver, &QTimer::timeout, &page, [&driver, &step] {
-    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-    if (modal == nullptr) return;
-    bool finished = false;
-    step(modal, finished);
-    if (finished) driver.stop();
-  });
-  driver.start();
-  QTest::mouseClick(button(page, "catalogueTeamsButton"), Qt::LeftButton);
-  driver.stop();
 }
 
 
@@ -1647,81 +1635,144 @@ void TestPublicApiUi::teamBrowsingAndFilteringKeepSelectionsConsistent() {
                             .arg(results->item(row)->text())));
   }
 
-  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueTeamsButton") != nullptr, 10000);
-  bool compactTeams = false;
-  bool sawBrowseEnabled = false;
-  bool sawBrowseEnabledWithoutARow = false;
-  QString narrowedTeam;
-  runPickerSession(page, [&sawBrowseEnabled, &sawBrowseEnabledWithoutARow,
-                          &narrowedTeam, &compactTeams](QDialog* modal, bool& finished) {
-    auto* rows = modal->findChild<QListWidget*>(QStringLiteral("teamResultsList"));
-    auto* browse = modal->findChild<QPushButton*>(QStringLiteral("teamBrowseButton"));
-    auto* search = modal->findChild<QLineEdit*>(QStringLiteral("teamSearchEdit"));
-    if (rows == nullptr || browse == nullptr || search == nullptr) return;
-    if (search->text().isEmpty()) {
-      if (rows->count() == 0) return;
-      compactTeams = rows->sizeHintForRow(0) <= 64;
-      rows->setCurrentRow(0);
-      if (!browse->isEnabled()) return;
-      sawBrowseEnabled = true;
-      search->setText(QStringLiteral("Other"));
-      return;
-    }
-    if (rows->count() == 0) {
-      if (browse->isEnabled()) sawBrowseEnabledWithoutARow = true;
-      return;
-    }
-    if (rows->count() != 1) return;
-    narrowedTeam = rows->item(0)->text();
-    finished = true;
-    modal->reject();
-  });
-  QVERIFY2(compactTeams, "team choices still use the tall search-result row");
-  QVERIFY2(sawBrowseEnabled, "the picker never let a team be chosen");
-  QVERIFY2(narrowedTeam.startsWith(QStringLiteral("Other Team")),
-           qPrintable(QStringLiteral("unexpected team row text: %1").arg(narrowedTeam)));
-  QVERIFY2(!sawBrowseEnabledWithoutARow,
-           "the picker kept a team browsable after the search took it off the list");
+  auto* teams = page.findChild<QToolButton*>(QStringLiteral("catalogueTeamsButton"));
+  auto* home = page.findChild<QToolButton*>(QStringLiteral("homeButton"));
+  QVERIFY(teams != nullptr && home != nullptr);
+  teams->click();
 
-  runPickerSession(page, [](QDialog* modal, bool& finished) {
-    auto* rows = modal->findChild<QListWidget*>(QStringLiteral("teamResultsList"));
-    if (rows == nullptr || rows->count() == 0) return;
-    for (int row = 0; row < rows->count(); ++row) {
-      if (rows->item(row)->text().startsWith(QStringLiteral("Fixture Team"))) {
-        rows->item(row)->setCheckState(Qt::Checked);
-      }
+  auto* directory = page.findChild<QWidget*>(QStringLiteral("teamsDirectory"));
+  QVERIFY(directory != nullptr && directory->isVisible() && !directory->isWindow());
+  QVERIFY(QApplication::activeModalWidget() == nullptr);
+  QVERIFY(teams->isChecked() && !home->isChecked());
+  auto* rows = directory->findChild<QListWidget*>(QStringLiteral("teamResultsList"));
+  auto* browse = directory->findChild<QPushButton*>(QStringLiteral("teamBrowseButton"));
+  auto* search = directory->findChild<QLineEdit*>(QStringLiteral("teamSearchEdit"));
+  QVERIFY(rows != nullptr && browse != nullptr && search != nullptr);
+  QTRY_VERIFY_WITH_TIMEOUT(rows->count() >= 2, 10000);
+  QVERIFY(rows->sizeHintForRow(0) <= 64);
+  rows->setCurrentRow(0);
+  QVERIFY(browse->isEnabled());
+  search->setText(QStringLiteral("Other"));
+  QTRY_COMPARE_WITH_TIMEOUT(rows->count(), 1, 10000);
+  QVERIFY(rows->item(0)->text().startsWith(QStringLiteral("Other Team")));
+
+  class DirectoryTranslator final : public QTranslator {
+  public:
+    bool isEmpty() const override { return false; }
+    QString translate(const char* context, const char* source, const char*, int) const override {
+      if (QByteArrayView(context) == "mikai::app::SearchPage" &&
+          QByteArrayView(source) == "Browse anime") return QStringLiteral("Translated browse action");
+      return {};
     }
-    auto* filter = modal->findChild<QPushButton*>(QStringLiteral("teamFilterButton"));
-    if (filter == nullptr) return;
-    finished = true;
-    QTest::mouseClick(filter, Qt::LeftButton);
-  });
-  QTRY_VERIFY_WITH_TIMEOUT(QApplication::activeModalWidget() == nullptr, 10000);
+  } translation;
+  const QString originalBrowseText = browse->text();
+  QVERIFY(QCoreApplication::installTranslator(&translation));
+  const auto restoreLanguage = qScopeGuard([&] { QCoreApplication::removeTranslator(&translation); });
+  QTRY_COMPARE(browse->text(), QStringLiteral("Translated browse action"));
+  QCOMPARE(search->text(), QStringLiteral("Other"));
+  QCOMPARE(rows->count(), 1);
+  QVERIFY(QCoreApplication::removeTranslator(&translation));
+  QTRY_COMPARE(browse->text(), originalBrowseText);
+
+  QVERIFY(!browse->isEnabled());
+  rows->setCurrentRow(0);
+  browse->click();
+  QTRY_VERIFY_WITH_TIMEOUT(!directory->isVisible(), 10000);
+  QVERIFY(teams->isChecked());
+
+  auto* backToTeams = page.findChild<QPushButton*>(QStringLiteral("teamDirectoryButton"));
+  QVERIFY(backToTeams != nullptr);
+  backToTeams->click();
+  QTRY_VERIFY_WITH_TIMEOUT(directory->isVisible(), 10000);
+  QCOMPARE(search->text(), QStringLiteral("Other"));
+  QCOMPARE(rows->count(), 1);
+
+  home->click();
+  QTRY_VERIFY_WITH_TIMEOUT(!directory->isVisible(), 10000);
+  QVERIFY(home->isChecked() && !teams->isChecked());
+  teams->click();
+  QVERIFY(directory->isVisible());
+  search->clear();
+  QTRY_VERIFY_WITH_TIMEOUT(rows->count() >= 2, 10000);
+  const auto fixtureTeam = [](QListWidget* list) -> QListWidgetItem* {
+    for (int row = 0; row < list->count(); ++row) {
+      if (list->item(row)->text().startsWith(QStringLiteral("Fixture Team"))) return list->item(row);
+    }
+    return nullptr;
+  };
+  auto* item = fixtureTeam(rows);
+  QVERIFY(item != nullptr);
+  item->setCheckState(Qt::Checked);
+  auto* filter = directory->findChild<QPushButton*>(QStringLiteral("teamFilterButton"));
+  QVERIFY(filter != nullptr);
+  filter->click();
   QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Team Probe")), 20000);
-  QVERIFY2(!catalogueShows(page, QStringLiteral("Second Probe")),
-           "the team filter left a title outside the team in the catalogue");
+  QVERIFY(!catalogueShows(page, QStringLiteral("Second Probe")));
 
-  bool sawTheAppliedTeamChecked = false;
-  runPickerSession(page, [&sawTheAppliedTeamChecked](QDialog* modal, bool& finished) {
-    auto* rows = modal->findChild<QListWidget*>(QStringLiteral("teamResultsList"));
-    if (rows == nullptr || rows->count() == 0) return;
-    auto* filter = modal->findChild<QPushButton*>(QStringLiteral("teamFilterButton"));
-    if (filter == nullptr) return;
-    for (int row = 0; row < rows->count(); ++row) {
-      QListWidgetItem* item = rows->item(row);
-      if (!item->text().startsWith(QStringLiteral("Fixture Team"))) continue;
-      if (item->checkState() != Qt::Checked) return;
-      sawTheAppliedTeamChecked = true;
-      item->setCheckState(Qt::Unchecked);
-      finished = true;
-      QTest::mouseClick(filter, Qt::LeftButton);
-      return;
-    }
-  });
-  QVERIFY2(sawTheAppliedTeamChecked,
-           "the picker did not offer the team that is already filtered by");
-  QTRY_VERIFY_WITH_TIMEOUT(QApplication::activeModalWidget() == nullptr, 10000);
+  teams->click();
+  directory = page.findChild<QWidget*>(QStringLiteral("teamsDirectory"));
+  QVERIFY(directory != nullptr && directory->isVisible());
+  rows = directory->findChild<QListWidget*>(QStringLiteral("teamResultsList"));
+  QVERIFY(rows != nullptr);
+  QTRY_VERIFY_WITH_TIMEOUT(fixtureTeam(rows) != nullptr, 10000);
+  item = fixtureTeam(rows);
+  QCOMPARE(item->checkState(), Qt::Checked);
+  item->setCheckState(Qt::Unchecked);
+  filter = directory->findChild<QPushButton*>(QStringLiteral("teamFilterButton"));
+  QVERIFY(filter != nullptr);
+  filter->click();
   QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Second Probe")), 20000);
+}
+
+void TestPublicApiUi::gridReturnRevealsSelectedCardAfterReflow() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  for (int index = 0; index < 40; ++index) {
+    api.catalogueOverride.append(QStringLiteral("Grid fixture %1").arg(index));
+  }
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&runner] {
+    runner.cancel();
+    if (!runner.waitForDone(10000)) qFatal("Grid fixture workers did not stop");
+  });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1480, 860);
+  page.show();
+  auto* query = page.findChild<QLineEdit*>(QStringLiteral("searchQuery"));
+  auto* grid = page.findChild<QScrollArea*>(QStringLiteral("searchResultsGridScroll"));
+  auto* gridToggle = page.findChild<QToolButton*>(QStringLiteral("resultsGridButton"));
+  QVERIFY(query && grid && gridToggle);
+  query->setText(QStringLiteral("Grid fixture"));
+  QTest::keyClick(query, Qt::Key_Return);
+  gridToggle->click();
+  mikai::app::TitleCard* anchor = nullptr;
+  const auto selectedCard = [&] {
+    for (auto* card : grid->findChildren<mikai::app::TitleCard*>()) {
+      if (card->ref() == QStringLiteral("10039")) return card;
+    }
+    return static_cast<mikai::app::TitleCard*>(nullptr);
+  };
+  QTRY_VERIFY_WITH_TIMEOUT((anchor = selectedCard()) != nullptr && grid->isVisible(), 10000);
+  auto* scroll = grid->verticalScrollBar();
+  QTRY_VERIFY(scroll->maximum() > 0);
+  grid->ensureWidgetVisible(anchor);
+  const int savedPixels = scroll->value();
+  QVERIFY(savedPixels > 0);
+  connect(&page, &mikai::app::SearchPage::openRequested, &page, [&page] { page.hide(); });
+  anchor->click();
+  QVERIFY(!page.isVisible());
+
+  // The old pixel coordinate no longer describes the opened title once the
+  // flow breaks into more rows. Returning must reveal the same title.
+  page.resize(870, 630);
+  scroll->setValue(0);
+  page.show();
+  const auto topInContent = [&] { return anchor->mapTo(grid->widget(), QPoint()).y(); };
+  QTRY_VERIFY(topInContent() >= savedPixels + grid->viewport()->height());
+  QTRY_VERIFY(topInContent() < scroll->value() + grid->viewport()->height());
+  QVERIFY(topInContent() + anchor->height() > scroll->value());
 }
 
 void TestPublicApiUi::teamLinksShowServiceNamesAndOpenOnlyOnActivation() {

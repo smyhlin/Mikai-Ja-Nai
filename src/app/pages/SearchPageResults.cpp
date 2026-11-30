@@ -213,6 +213,7 @@ void SearchPage::search() {
     total_ = 0;
     savedResultsScroll_ = 0;
     savedSelectedRef_.clear();
+    restoreGridScroll_ = false;
     entries_.clear();
     results_->clear();
     pager_->hide();
@@ -222,6 +223,7 @@ void SearchPage::search() {
 }
 
 void SearchPage::showDiscovery() {
+    leaveTeamDirectory();
     placeIntro(true);
     discoveryScroll_->show();
     if (resultsViewStack_ != nullptr) resultsViewStack_->hide();
@@ -237,6 +239,7 @@ void SearchPage::showDiscovery() {
 }
 
 void SearchPage::showSearchResults() {
+    leaveTeamDirectory();
     placeIntro(false);
     discoveryScroll_->hide();
     if (resultsToolbar_ != nullptr) resultsToolbar_->show();
@@ -457,6 +460,7 @@ void SearchPage::populateResultCards() {
                         savedResultsScroll_ = resultsGridScroll_->verticalScrollBar()->value();
                     }
                     savedSelectedRef_ = ref;
+                    restoreGridScroll_ = true;
                     Q_EMIT openRequested(ref, poster);
                 });
         connect(card, &TitleCard::menuRequested, this, &SearchPage::animeCardMenu);
@@ -476,6 +480,7 @@ void SearchPage::populateResultCards() {
         if (const auto* detail = cachedDetail(card->ref())) card->applyDetail(*detail);
     }
     resultsGridHost_->updateGeometry();
+    scheduleGridScrollRestore();
 }
 
 void SearchPage::onError(const backend::Failure& failure) {
@@ -526,21 +531,43 @@ void SearchPage::updatePager() {
     pager_->setState(page_, pages_, total_);
 }
 
+void SearchPage::scheduleGridScrollRestore() {
+    if (!restoreGridScroll_ || gridRestoreScheduled_) return;
+    gridRestoreScheduled_ = true;
+    QTimer::singleShot(0, this, [this] {
+        gridRestoreScheduled_ = false;
+        if (savedSelectedRef_.isEmpty()) {
+            restoreGridScroll_ = false;
+            return;
+        }
+        if (!restoreGridScroll_ || homeCurrent_ || searchInFlight_ || !gridViewMode_ ||
+            !resultsGridScroll_->isVisible() || resultCards_.isEmpty()) return;
+
+        auto* scroll = resultsGridScroll_->verticalScrollBar();
+        const int viewportHeight = resultsGridScroll_->viewport()->height();
+        const int layoutHeight = resultsGridLayout_->heightForWidth(resultsGridHost_->width());
+        // A result rebuild and QScrollArea's range update can land on separate
+        // turns. Keep the anchor until both the card layout and scroll range fit.
+        if (viewportHeight <= 0 || layoutHeight > resultsGridHost_->height() ||
+            (layoutHeight > viewportHeight && scroll->maximum() == 0)) return;
+
+        restoreGridScroll_ = false;
+        scroll->setValue(savedResultsScroll_);
+        for (auto* card : resultCards_) {
+            if (card->ref() != savedSelectedRef_) continue;
+            const int top = card->mapTo(resultsGridHost_, QPoint()).y();
+            const int bottom = top + card->height();
+            if (bottom <= scroll->value() || top >= scroll->value() + viewportHeight) {
+                resultsGridScroll_->ensureWidgetVisible(card);
+            }
+            break;
+        }
+    });
+}
+
 void SearchPage::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    if (!homeCurrent_ && !searchInFlight_ && gridViewMode_ &&
-        resultsGridScroll_ != nullptr && resultsGridScroll_->isVisible()) {
-        const int targetScroll = savedResultsScroll_;
-        const int seq = requestSeq_;
-        const int teamSeq = catalogueRequestSeq_;
-        QTimer::singleShot(0, this, [this, targetScroll, seq, teamSeq] {
-            if (!homeCurrent_ && !searchInFlight_ && gridViewMode_ &&
-                seq == requestSeq_ && teamSeq == catalogueRequestSeq_ &&
-                resultsGridScroll_ != nullptr && resultsGridScroll_->verticalScrollBar() != nullptr) {
-                resultsGridScroll_->verticalScrollBar()->setValue(targetScroll);
-            }
-        });
-    }
+    scheduleGridScrollRestore();
     if (!homeCurrent_ && !searchInFlight_ && !gridViewMode_ &&
         results_ != nullptr && results_->isVisible()) {
         if (!savedSelectedRef_.isEmpty()) {
@@ -569,6 +596,7 @@ void SearchPage::goToPage(int page) {
     if (page >= 1 && page <= pages_ && page != page_) {
         savedResultsScroll_ = 0;
         savedSelectedRef_.clear();
+        restoreGridScroll_ = false;
         fetchPage(page);
     }
 }

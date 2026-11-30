@@ -42,6 +42,8 @@ struct HttpFetchResult {
     QuotaSnapshot quota;
     QString cacheControl;
     QByteArray etag;
+    // Raw Location from a single-hop request with an explicit manual policy.
+    QByteArray redirectLocation;
     // Present only when `HttpFetchOptions::collectHeaders` asked for it.
     QMap<QString, QString> headers;
 };
@@ -52,7 +54,7 @@ struct HttpFetchOptions {
     bool collectHeaders = false;
     std::function<void(qint64 received, qint64 total)> progress;
     qint64 maxResponseBytes = 0;
-    // Validate the initial URL and every redirect before that destination is contacted.
+    // Validate the initial URL and every followed redirect before contacting it.
     // Credential-bearing requests still stay on their original origin.
     std::function<bool(const QUrl&)> acceptUrl = {};
 };

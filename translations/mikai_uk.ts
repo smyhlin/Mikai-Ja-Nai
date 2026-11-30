@@ -3830,6 +3830,42 @@
         <source>The reply was not readable.</source>
         <translation>Не вдалося прочитати відповідь.</translation>
     </message>
+    <message>
+        <source>Download cancelled.</source>
+        <translation>Завантаження скасовано.</translation>
+    </message>
+    <message>
+        <source>The download timed out.</source>
+        <translation>Час очікування завантаження вичерпано.</translation>
+    </message>
+    <message>
+        <source>The service offered an unsafe download URL.</source>
+        <translation>Служба надала неприпустиму адресу завантаження.</translation>
+    </message>
+    <message>
+        <source>Subtitle file downloads require a direct connection.</source>
+        <translation>Для завантаження файлів субтитрів потрібне пряме з’єднання.</translation>
+    </message>
+    <message>
+        <source>Could not resolve the subtitle download host.</source>
+        <translation>Не вдалося визначити адресу сервера завантаження субтитрів.</translation>
+    </message>
+    <message>
+        <source>The subtitle download host resolved to a disallowed address.</source>
+        <translation>Сервер завантаження субтитрів має неприпустиму мережеву адресу.</translation>
+    </message>
+    <message>
+        <source>The subtitle file exceeded the size limit.</source>
+        <translation>Файл субтитрів перевищує ліміт розміру.</translation>
+    </message>
+    <message>
+        <source>The subtitle download redirect could not be followed.</source>
+        <translation>Не вдалося перейти за перенаправленням для завантаження субтитрів.</translation>
+    </message>
+    <message>
+        <source>The subtitle download failed.</source>
+        <translation>Не вдалося завантажити субтитри.</translation>
+    </message>
 </context>
 <context>
     <name>OverlayRoot</name>
@@ -8339,8 +8375,8 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="1265"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="1266"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="1267"/>
-        <source>Teams…</source>
-        <translation>Команди…</translation>
+        <source>Teams</source>
+        <translation>Команди</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="817"/>
@@ -9487,6 +9523,10 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPage.cpp" line="1447"/>
         <source>subs</source>
         <translation>субтитри</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
     </message>
 </context>
 <context>

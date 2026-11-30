@@ -74,6 +74,9 @@ UpdateCheckResult parseLatestReleaseResponse(const QByteArray& response,
 UpdateCheckResult parseNightlyReleaseResponse(const QByteArray& response,
                                               const QString& currentBuildRevision,
                                               bool allowChannelSwitch = false);
+UpdateCheckResult parseNightlyReleaseListResponse(const QByteArray& response,
+                                                   const QString& currentBuildRevision = {},
+                                                   bool allowChannelSwitch = false);
 
 // Detect how the current binary was installed so we only self-update writable
 // installs and refuse to overwrite system-managed packages (/usr, /opt, etc.).

@@ -129,7 +129,7 @@ The subtitle selector ends with a **Subtitle delay** group: **0.1 s earlier**, *
 
 Right-click the picture → **Subtitles ›** offers **From disk…** for local or network video and **OpenSubtitles…**. The second opens a search dialog seeded with the current caption and system language, with the language list selectable. Enter a free API key from opensubtitles.com — it is stored in the app-data folder, protected with Windows DPAPI on Windows and in a file only your user account can read elsewhere, never in the application's settings, and reused — then **Search**, pick a result and **Download and attach**. The file is written to a temporary folder that lives as long as the player and attached with the same `sub-add` path as a disk file, so it appears in the subtitle selector immediately.
 
-OpenSubtitles search needs network access and its own key. The request includes the search terms and selected language. Review those fields before searching, particularly when a local filename filled in the initial query.
+OpenSubtitles search needs network access and its own key. The request includes the search terms and selected language. Review those fields before searching, particularly when a local filename filled in the initial query. The file download uses a direct HTTPS connection to one of the service’s download hosts. If your network requires a proxy for that host, download the subtitle separately and attach it with **From disk…**.
 
 ## External subtitles and audio tracks
 

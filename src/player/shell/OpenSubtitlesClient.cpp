@@ -4,6 +4,7 @@
 #include <backend/Cancellation.hpp>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QEventLoop>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -13,9 +14,15 @@
 #include <QtCore/QTimer>
 #include <QtCore/QUrlQuery>
 #include <QtNetwork/QHostAddress>
+#include <QtNetwork/QHostInfo>
 #include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkProxy>
+#include <QtNetwork/QNetworkProxyFactory>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+#include <QtNetwork/QSslConfiguration>
+
+#include <algorithm>
 
 namespace mplayer {
 namespace shell {
@@ -53,6 +60,7 @@ QString computeOpenSubtitlesMovieHash(const QString& localPath) {
     return QStringLiteral("%1").arg(hash, 16, 16, QLatin1Char('0'));
 }
 constexpr qint64 kMaxSubtitleResponseBytes = 10 * 1024 * 1024;
+constexpr int kMaxSubtitleRedirects = 5;
 
 QNetworkRequest makeRequest(const QString& path, const QString& apiKey) {
     QNetworkRequest request{QUrl(QString::fromLatin1(kBaseUrl) + path)};
@@ -164,11 +172,158 @@ bool isSafeOpenSubtitlesDownloadUrl(const QUrl& url) {
     // POST /download documents www.opensubtitles.com; the service also uses
     // dl.opensubtitles.com. Do not extend this to arbitrary public hosts or a
     // wildcard suffix: this policy is applied before every redirect hop.
-    // This is a host allowlist, not DNS answer/connection-address pinning.
     const QString host = url.host().toLower();
     return host == QLatin1String("www.opensubtitles.com") ||
            host == QLatin1String("dl.opensubtitles.com");
 }
+
+bool isPublicOpenSubtitlesAddress(const QHostAddress& address) {
+    if (!address.isGlobal() || address.isPrivateUse() || address.isUniqueLocalUnicast() ||
+        address.isLinkLocal() || address.isLoopback() || address.isMulticast()) return false;
+    if (address.protocol() == QAbstractSocket::IPv4Protocol) {
+        return !address.isInSubnet(QHostAddress(QStringLiteral("0.0.0.0")), 8) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("100.64.0.0")), 10) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("192.0.0.0")), 24) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("192.0.2.0")), 24) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("198.18.0.0")), 15) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("198.51.100.0")), 24) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("203.0.113.0")), 24) &&
+               !address.isInSubnet(QHostAddress(QStringLiteral("240.0.0.0")), 4);
+    }
+    // Restrict IPv6 to global unicast, excluding transition and special-use
+    // prefixes. In particular an IPv4-mapped answer is never used as IPv6.
+    return address.protocol() == QAbstractSocket::IPv6Protocol &&
+           address.scopeId().isEmpty() &&
+           address.isInSubnet(QHostAddress(QStringLiteral("2000::")), 3) &&
+           !address.isInSubnet(QHostAddress(QStringLiteral("2001::")), 23) &&
+           !address.isInSubnet(QHostAddress(QStringLiteral("2001:db8::")), 32) &&
+           !address.isInSubnet(QHostAddress(QStringLiteral("2002::")), 16) &&
+           !address.isInSubnet(QHostAddress(QStringLiteral("3fff::")), 20);
+}
+
+namespace {
+
+QList<QHostAddress> resolveSubtitleHost(const QString& host, int timeoutMs) {
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QTimer cancelPoll;
+    QObject::connect(&cancelPoll, &QTimer::timeout, &loop, [&] {
+        if (mikai::backend::WorkCancellationScope::cancellationRequested()) loop.quit();
+    });
+    QList<QHostAddress> addresses;
+    bool finished = false;
+    const int lookup = QHostInfo::lookupHost(host, &loop, [&](const QHostInfo& result) {
+        if (result.error() == QHostInfo::NoError) addresses = result.addresses();
+        finished = true;
+        loop.quit();
+    });
+    timeout.start(timeoutMs);
+    cancelPoll.start(100);
+    loop.exec();
+    if (!finished) QHostInfo::abortHostLookup(lookup);
+    return addresses;
+}
+
+QNetworkRequest pinnedSubtitleRequest(const QUrl& logicalUrl, const QHostAddress& address) {
+    QUrl destination = logicalUrl;
+    destination.setHost(address.toString());
+    QNetworkRequest request(destination);
+    request.setPeerVerifyName(logicalUrl.host());
+    request.setRawHeader("Host", QUrl::toAce(logicalUrl.host()));
+    request.setRawHeader("User-Agent", QByteArray(kUserAgent));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+    request.setAttribute(QNetworkRequest::Http2DirectAttribute, false);
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+    auto ssl = request.sslConfiguration();
+    ssl.setAllowedNextProtocols({QByteArrayLiteral("http/1.1")});
+    request.setSslConfiguration(ssl);
+    return request;
+}
+
+QByteArray downloadPinnedSubtitle(QUrl logicalUrl, int timeoutMs, QString* error) {
+    const auto fail = [error](const char* message) {
+        if (error != nullptr) *error = QCoreApplication::translate("OpenSubtitlesClient", message);
+        return QByteArray();
+    };
+    const QDeadlineTimer deadline(qMax(0, timeoutMs));
+    QNetworkAccessManager manager;
+    manager.setProxy(QNetworkProxy::NoProxy);
+    for (int redirect = 0; redirect <= kMaxSubtitleRedirects; ++redirect) {
+        if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "Download cancelled."));
+        }
+        if (deadline.hasExpired()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The download timed out."));
+        }
+        if (!isSafeOpenSubtitlesDownloadUrl(logicalUrl)) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The service offered an unsafe download URL."));
+        }
+
+        // Decide against the logical URL so PAC and hostname proxy rules are
+        // honored. A proxy requiring its own DNS cannot enforce this policy.
+        const auto routes = QNetworkProxyFactory::proxyForQuery(QNetworkProxyQuery(logicalUrl));
+        if (routes.isEmpty() || routes.constFirst().type() != QNetworkProxy::NoProxy) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "Subtitle file downloads require a direct connection."));
+        }
+
+        const auto addresses = resolveSubtitleHost(logicalUrl.host(), int(deadline.remainingTime()));
+        if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "Download cancelled."));
+        }
+        if (deadline.hasExpired()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The download timed out."));
+        }
+        if (addresses.isEmpty()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "Could not resolve the subtitle download host."));
+        }
+        if (!std::all_of(addresses.cbegin(), addresses.cend(), isPublicOpenSubtitlesAddress)) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The subtitle download host resolved to a disallowed address."));
+        }
+
+        mikai::backend::HttpFetchResult fetch;
+        for (const QHostAddress& address : addresses) {
+            if (deadline.hasExpired()) break;
+            const mikai::backend::HttpFetchOptions options{
+                int(deadline.remainingTime()), false, {}, kMaxSubtitleResponseBytes};
+            fetch = mikai::backend::runBlockingFetch(
+                &manager, pinnedSubtitleRequest(logicalUrl, address), options);
+            if (fetch.status != 0 || fetch.timedOut || fetch.cancelled || fetch.responseTooLarge) break;
+        }
+        if (fetch.cancelled || mikai::backend::WorkCancellationScope::cancellationRequested()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "Download cancelled."));
+        }
+        if (fetch.timedOut || deadline.hasExpired()) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The download timed out."));
+        }
+        if (fetch.responseTooLarge) {
+            return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The subtitle file exceeded the size limit."));
+        }
+        if (fetch.status == 301 || fetch.status == 302 || fetch.status == 303 ||
+            fetch.status == 307 || fetch.status == 308) {
+            if (redirect == kMaxSubtitleRedirects || fetch.redirectLocation.isEmpty()) {
+                return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The subtitle download redirect could not be followed."));
+            }
+            const QUrl target = QUrl::fromEncoded(fetch.redirectLocation, QUrl::StrictMode);
+            if (!target.isValid()) {
+                return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The service offered an unsafe download URL."));
+            }
+            logicalUrl = logicalUrl.resolved(target);
+            continue;
+        }
+        if (fetch.status >= 200 && fetch.status < 300 && fetch.networkError.isEmpty() && !fetch.body.isEmpty()) {
+            return fetch.body;
+        }
+        return fail(QT_TRANSLATE_NOOP("OpenSubtitlesClient", "The subtitle download failed."));
+    }
+    return {};
+}
+
+}  // namespace
 
 OpenSubtitlesSearch searchOpenSubtitles(const QString& apiKey, const QString& query,
                                         const QString& languageCode, int timeoutMs) {
@@ -271,29 +426,7 @@ QByteArray downloadOpenSubtitles(const QString& apiKey, int fileId, QString* err
     const QString link = document.object().value(QStringLiteral("link")).toString().trimmed();
     if (link.isEmpty()) return fail(QStringLiteral("the service offered no file"));
 
-    const QUrl downloadUrl(link, QUrl::StrictMode);
-    if (!isSafeOpenSubtitlesDownloadUrl(downloadUrl)) {
-        return fail(QStringLiteral("the service offered an unsafe download URL"));
-    }
-
-    QNetworkRequest fileRequest{downloadUrl};
-    fileRequest.setMaximumRedirectsAllowed(5);
-    fileRequest.setRawHeader("User-Agent", QByteArray(kUserAgent));
-    fileRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                             QNetworkRequest::NoLessSafeRedirectPolicy);
-    mikai::backend::HttpFetchOptions options{timeoutMs, false, {}, kMaxSubtitleResponseBytes};
-    options.acceptUrl = isSafeOpenSubtitlesDownloadUrl;
-    const mikai::backend::HttpFetchResult fetch = mikai::backend::runBlockingFetch(
-        mikai::backend::transportManagerForThread(), fileRequest, options);
-    if (fetch.redirectRejected) return fail(QStringLiteral("the service offered an unsafe download URL"));
-    if (fetch.cancelled) return fail(QStringLiteral("cancelled"));
-    if (fetch.timedOut) return fail(QStringLiteral("the download timed out"));
-    if (fetch.responseTooLarge) return fail(QStringLiteral("the subtitle file exceeded the size limit"));
-    if (fetch.status < 200 || fetch.status >= 300 || fetch.body.isEmpty()) {
-        return fail(fetch.networkError.isEmpty() ? QStringLiteral("the download failed")
-                                                 : fetch.networkError);
-    }
-    return fetch.body;
+    return downloadPinnedSubtitle(QUrl(link, QUrl::StrictMode), timeoutMs, error);
 }
 
 }  // namespace shell

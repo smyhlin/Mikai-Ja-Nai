@@ -18,6 +18,7 @@ class TestPublicApiUi : public QObject {
   void licenseHolderChipUsesStructuredCatalogueFilters();
   void cancellingSearchLeavesAnActionableStateAndIgnoresItsLateReply();
   void teamBrowsingAndFilteringKeepSelectionsConsistent();
+  void gridReturnRevealsSelectedCardAfterReflow();
   void teamLinksShowServiceNamesAndOpenOnlyOnActivation();
   void homeAndEscapeReturnFromTeamAndSearch();
   void escapeCancelsPendingTeamNavigationAtHome();

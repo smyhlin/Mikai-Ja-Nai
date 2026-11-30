@@ -18,6 +18,7 @@ class TestWatchHistory : public QObject {
   void batchMarkingPreservesUnrelatedProgressAndPersists();
   void coalescedUpdatesFromSeparateInstancesKeepTheLatestMergedState();
   void writesAfterAFlushRemainDurable();
+  void workerChangesAreSharedAndOnlyPersistAtFlush();
   void anExternalSettingsRemovalIsNotShadowedByAnOldSnapshot();
   void clearingHistoryRemovesThePersistedAndPendingSnapshot();
   void aCorruptedBlobReadsAsEmpty();

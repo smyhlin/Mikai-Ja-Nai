@@ -1,5 +1,6 @@
 #include "TestPlaybackControls.hpp"
 
+#include <QHostAddress>
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -1219,6 +1220,16 @@ void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestructi
 }
 
 void TestPlaybackControls::subtitleDownloadsUseOnlyDocumentedHttpsHosts() {
+    using mplayer::shell::isPublicOpenSubtitlesAddress;
+    QVERIFY(isPublicOpenSubtitlesAddress(QHostAddress(QStringLiteral("1.1.1.1"))));
+    QVERIFY(isPublicOpenSubtitlesAddress(QHostAddress(QStringLiteral("2606:4700:4700::1111"))));
+    QVERIFY(!isPublicOpenSubtitlesAddress(QHostAddress(QHostAddress::LocalHost)));
+    QVERIFY(!isPublicOpenSubtitlesAddress(QHostAddress(QHostAddress::LocalHostIPv6)));
+    for (const auto& text : {QStringLiteral("10.2.0.1"), QStringLiteral("100.64.0.1"),
+                             QStringLiteral("fe80::1"), QStringLiteral("fd00::1"),
+                             QStringLiteral("192.0.2.1")}) {
+        QVERIFY(!isPublicOpenSubtitlesAddress(QHostAddress(text)));
+    }
     using mplayer::shell::isSafeOpenSubtitlesDownloadUrl;
     QVERIFY(isSafeOpenSubtitlesDownloadUrl(QUrl(QStringLiteral("https://www.opensubtitles.com/download/file"))));
     QVERIFY(isSafeOpenSubtitlesDownloadUrl(QUrl(QStringLiteral("https://DL.OPENSUBTITLES.COM:443/download/file"))));

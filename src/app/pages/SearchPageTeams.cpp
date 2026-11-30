@@ -3,126 +3,175 @@
 namespace mikai::app {
 using namespace search_page_detail;
 
-void SearchPage::openTeamPicker() {
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Teams directory"));
-    dialog.setObjectName(QStringLiteral("teamPickerDialog"));
-    dialog.setMinimumSize(theme::kSettingsDialogMinWidth, theme::kTeamPickerMinHeight);
-    dialog.resize(qMax(theme::kCatalogueFiltersWidth, 760),
-                  qMax(theme::kTeamPickerDefaultHeight, 600));
-    auto* layout = new QVBoxLayout(&dialog);
+namespace {
+
+class TeamsDirectory final : public QWidget {
+public:
+    using QWidget::QWidget;
+    std::function<void()> retranslate;
+
+protected:
+    void changeEvent(QEvent* event) override {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::LanguageChange && retranslate) retranslate();
+    }
+};
+
+QString teamRowLabel(const QVariantMap& team) {
+    QStringList details;
+    if (team.value(QStringLiteral("voice")).toBool()) details << QObject::tr("Voice");
+    if (team.value(QStringLiteral("subtitles")).toBool()) details << QObject::tr("Subs");
+    const int anime = team.value(QStringLiteral("anime")).toInt();
+    if (anime > 0) details << QObject::tr("%n anime", nullptr, anime);
+    const qint64 views = team.value(QStringLiteral("views")).toLongLong();
+    if (views > 0) {
+        QString count;
+        if (views >= 1000000) count = QStringLiteral("%1M").arg(views / 1000000.0, 0, 'f', 1);
+        else if (views >= 1000) count = QStringLiteral("%1K").arg(views / 1000.0, 0, 'f', 1);
+        else count = QLocale().toString(views);
+        details << QObject::tr("%1 views").arg(count);
+    }
+    const QString name = team.value(QStringLiteral("name")).toString();
+    return details.isEmpty()
+        ? name : QStringLiteral("%1  ·  %2").arg(name, details.join(QStringLiteral(" · ")));
+}
+
+}  // namespace
+
+bool SearchPage::teamDirectoryIsCurrent() const {
+    return teamDirectory_ != nullptr && contentStack_->currentWidget() == teamDirectory_;
+}
+
+void SearchPage::leaveTeamDirectory() {
+    if (!teamDirectoryIsCurrent()) return;
+    contentStack_->setCurrentWidget(searchContent_);
+    updateHomeIndicator();
+    scheduleGridScrollRestore();
+}
+
+void SearchPage::showTeamDirectory() {
+    hideSearchSuggestions();
+    closeTransientOverlays();
+    if (clearResetTimer_ != nullptr) clearResetTimer_->stop();
+    ++teamRequestSeq_;
+    if (teamDirectory_ != nullptr) {
+        contentStack_->setCurrentWidget(teamDirectory_);
+        updateHomeIndicator();
+        return;
+    }
+
+    auto* directory = new TeamsDirectory(contentStack_);
+    teamDirectory_ = directory;
+    directory->setObjectName(QStringLiteral("teamsDirectory"));
+    auto* layout = new QVBoxLayout(directory);
     layout->setContentsMargins(theme::kSpacingLarge, theme::kSpacingLarge,
                                theme::kSpacingLarge, theme::kSpacingLarge);
     layout->setSpacing(theme::kSpacingMedium);
 
-    auto* dirHeader = new QFrame(&dialog);
+    auto* dirHeader = new QFrame(directory);
     dirHeader->setObjectName(QStringLiteral("settingsCard"));
     auto* dirHeaderLayout = new QVBoxLayout(dirHeader);
     dirHeaderLayout->setContentsMargins(theme::kSpacingLarge, theme::kSpacingMedium,
                                         theme::kSpacingLarge, theme::kSpacingMedium);
     dirHeaderLayout->setSpacing(theme::kSpacingXs);
-    auto* dirTitle = new QLabel(tr("Ukrainian Dubbing & Subtitles Teams"), dirHeader);
+    auto* dirTitle = new QLabel(dirHeader);
     dirTitle->setObjectName(QStringLiteral("sectionHeading"));
-    auto* dirSub = new QLabel(
-        tr("Double-click a team to browse its anime catalogue, or check multiple teams to filter."),
-        dirHeader);
+    auto* dirSub = new QLabel(dirHeader);
     dirSub->setObjectName(QStringLiteral("muted"));
     dirSub->setWordWrap(true);
     dirHeaderLayout->addWidget(dirTitle);
     dirHeaderLayout->addWidget(dirSub);
     layout->addWidget(dirHeader);
-    auto* search = new QLineEdit(&dialog);
+    auto* search = new QLineEdit(directory);
     search->setObjectName(QStringLiteral("teamSearchEdit"));
-    search->setPlaceholderText(tr("Search teams (Ctrl+F or /)"));
-    search->setAccessibleName(tr("Search Ukrainian dubbing and subtitles teams"));
     search->setClearButtonEnabled(true);
-    auto* rows = new QListWidget(&dialog);
+    auto* rows = new QListWidget(directory);
     rows->setObjectName(QStringLiteral("teamResultsList"));
-    rows->setAccessibleName(tr("Teams directory list"));
-    rows->setAccessibleDescription(
-        tr("Press Enter to browse a team's anime, or Space to toggle catalogue filtering."));
     rows->setUniformItemSizes(true);
-    auto* focusSearchShortcut1 = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), &dialog);
-    auto* focusSearchShortcut2 = new QShortcut(QKeySequence(Qt::Key_Slash), &dialog);
+    auto* focusSearchShortcut1 = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), directory);
+    auto* focusSearchShortcut2 = new QShortcut(QKeySequence(Qt::Key_Slash), directory);
+    focusSearchShortcut1->setContext(Qt::WidgetWithChildrenShortcut);
+    focusSearchShortcut2->setContext(Qt::WidgetWithChildrenShortcut);
     const auto focusTeamSearch = [search] {
         search->setFocus(Qt::ShortcutFocusReason);
         search->selectAll();
     };
-    connect(focusSearchShortcut1, &QShortcut::activated, &dialog, focusTeamSearch);
-    connect(focusSearchShortcut2, &QShortcut::activated, &dialog, [search, focusTeamSearch] {
+    connect(focusSearchShortcut1, &QShortcut::activated, directory, focusTeamSearch);
+    connect(focusSearchShortcut2, &QShortcut::activated, directory, [search, focusTeamSearch] {
         if (!search->hasFocus()) focusTeamSearch();
     });
-    auto* more = new QPushButton(tr("Load more"), &dialog);
+    auto* more = new QPushButton(directory);
     more->setObjectName(QStringLiteral("teamLoadMoreButton"));
     theme::applyActionRole(more, theme::ActionRole::Ghost);
-    auto* browse = new QPushButton(tr("Browse anime"), &dialog);
+    auto* browse = new QPushButton(directory);
     browse->setObjectName(QStringLiteral("teamBrowseButton"));
     theme::applyActionRole(browse, theme::ActionRole::Secondary);
     browse->setEnabled(false);
-    auto* filterTeam = new QPushButton(tr("Filter catalogue"), &dialog);
+    auto* filterTeam = new QPushButton(directory);
     filterTeam->setObjectName(QStringLiteral("teamFilterButton"));
     theme::applyActionRole(filterTeam, theme::ActionRole::Primary);
-    auto* cancelBtn = new QPushButton(tr("Cancel"), &dialog);
+    auto* cancelBtn = new QPushButton(directory);
     cancelBtn->setObjectName(QStringLiteral("teamCancelButton"));
     theme::applyActionRole(cancelBtn, theme::ActionRole::Ghost);
-    connect(cancelBtn, &QPushButton::clicked, &dialog, &QDialog::reject);
+    connect(cancelBtn, &QPushButton::clicked, directory, [this, directory] {
+        leaveTeamDirectory();
+        teamDirectory_ = nullptr;
+        contentStack_->removeWidget(directory);
+        directory->deleteLater();
+    });
     auto* teamControlsRow = new QHBoxLayout();
     teamControlsRow->setContentsMargins(0, 0, 0, 0);
     teamControlsRow->setSpacing(theme::kSpacingSmall);
-    auto* voiceFilter = new QPushButton(tr("Voice"), &dialog);
+    auto* voiceFilter = new QPushButton(directory);
     voiceFilter->setObjectName(QStringLiteral("teamVoiceFilterButton"));
     voiceFilter->setCheckable(true);
-    voiceFilter->setToolTip(tr("Show only teams with Ukrainian voice dubbing"));
     theme::applyActionRole(voiceFilter, theme::ActionRole::Secondary);
-    auto* subsFilter = new QPushButton(tr("Subtitles"), &dialog);
+    auto* subsFilter = new QPushButton(directory);
     subsFilter->setObjectName(QStringLiteral("teamSubsFilterButton"));
     subsFilter->setCheckable(true);
-    subsFilter->setToolTip(tr("Show only teams with Ukrainian subtitles"));
     theme::applyActionRole(subsFilter, theme::ActionRole::Secondary);
     teamControlsRow->addWidget(voiceFilter);
     teamControlsRow->addWidget(subsFilter);
     teamControlsRow->addStretch(1);
 
-    auto* teamSortBox = new QComboBox(&dialog);
+    auto* teamSortBox = new QComboBox(directory);
     teamSortBox->setObjectName(QStringLiteral("teamSortCombo"));
-    teamSortBox->setToolTip(tr("Sort teams"));
-    teamSortBox->addItem(tr("Default order"), QString());
-    teamSortBox->addItem(tr("Most anime"), QStringLiteral("count"));
-    teamSortBox->addItem(tr("Recently updated"), QStringLiteral("updated"));
-    teamSortBox->addItem(tr("Name"), QStringLiteral("name"));
+    teamSortBox->addItem(QString(), QString());
+    teamSortBox->addItem(QString(), QStringLiteral("count"));
+    teamSortBox->addItem(QString(), QStringLiteral("updated"));
+    teamSortBox->addItem(QString(), QStringLiteral("name"));
     teamControlsRow->addWidget(teamSortBox);
 
-    auto* teamOrderBtn = new QPushButton(tr("↓ Desc"), &dialog);
+    auto* teamOrderBtn = new QPushButton(directory);
     teamOrderBtn->setObjectName(QStringLiteral("teamOrderButton"));
     teamOrderBtn->setCheckable(true);
-    teamOrderBtn->setToolTip(tr("Toggle ascending / descending order"));
     theme::applyActionRole(teamOrderBtn, theme::ActionRole::Secondary);
     teamControlsRow->addWidget(teamOrderBtn);
 
-    auto* selectedStrip = new FlowScrollHost(&dialog);
+    auto* selectedStrip = new FlowScrollHost(directory);
     selectedStrip->setObjectName(QStringLiteral("teamSelectedChipsStrip"));
     auto* selectedFlow = new FlowLayout(theme::kSpacingXs, theme::kSpacingXs);
     selectedFlow->setContentsMargins(0, 0, 0, 0);
     selectedStrip->setLayout(selectedFlow);
     selectedStrip->hide();
 
-    auto* state = new QLabel(&dialog);
+    auto* state = new QLabel(directory);
     state->setObjectName(QStringLiteral("muted"));
     layout->addWidget(search);
     layout->addLayout(teamControlsRow);
     layout->addWidget(selectedStrip);
-    auto* emptyCard = new QFrame(&dialog);
+    auto* emptyCard = new QFrame(directory);
     emptyCard->setObjectName(QStringLiteral("settingsCard"));
     auto* emptyLayout = new QVBoxLayout(emptyCard);
     emptyLayout->setContentsMargins(theme::kSpacingLarge, theme::kSpacingLarge,
                                     theme::kSpacingLarge, theme::kSpacingLarge);
     emptyLayout->setSpacing(theme::kSpacingSmall);
-    auto* emptyTitle = new QLabel(tr("No teams found"), emptyCard);
+    auto* emptyTitle = new QLabel(emptyCard);
     emptyTitle->setObjectName(QStringLiteral("sectionHeading"));
-    auto* emptySub = new QLabel(tr("Try a different name or clear Voice / Subtitles filters."), emptyCard);
+    auto* emptySub = new QLabel(emptyCard);
     emptySub->setObjectName(QStringLiteral("muted"));
     emptySub->setWordWrap(true);
-    auto* emptyResetBtn = new QPushButton(tr("Reset search & filters"), emptyCard);
+    auto* emptyResetBtn = new QPushButton(emptyCard);
     theme::applyActionRole(emptyResetBtn, theme::ActionRole::Secondary);
     emptyLayout->addWidget(emptyTitle);
     emptyLayout->addWidget(emptySub);
@@ -195,7 +244,6 @@ void SearchPage::openTeamPicker() {
         selectedFlow->addWidget(clearBtn);
         selectedStrip->show();
     };
-    refreshSelectedChips();
     const QPointer<QListWidget> guardedRows(rows);
     const QPointer<QPushButton> guardedMore(more);
     const QPointer<QLabel> guardedState(state);
@@ -213,8 +261,12 @@ void SearchPage::openTeamPicker() {
         }
         const int seq = ++*request;
         *inFlight = true;
-        if (guardedState) guardedState->setText(tr("Loading…"));
+        if (guardedState) {
+            guardedState->setProperty("teamsTotal", QVariant());
+            guardedState->setText(tr("Loading…"));
+        }
         if (guardedMore) {
+            guardedMore->setProperty("retry", false);
             guardedMore->setEnabled(false);
             guardedMore->setText(tr("Loading…"));
         }
@@ -237,36 +289,23 @@ void SearchPage::openTeamPicker() {
             *inFlight = false;
             if (guardedMore) guardedMore->setText(QObject::tr("Load more"));
             const backend::TeamsResult result = v.value<backend::TeamsResult>();
-            const auto formatCompact = [](qint64 n) -> QString {
-                if (n >= 1000000) return QStringLiteral("%1M").arg(n / 1000000.0, 0, 'f', 1);
-                if (n >= 1000) return QStringLiteral("%1K").arg(n / 1000.0, 0, 'f', 1);
-                return QLocale().toString(n);
-            };
             for (const auto& profile : result.items) {
-                // Populate off-list: itemChanged would erase seeded checks during initialization.
-                QStringList meta;
-                if (profile.has_voice) meta << QObject::tr("Voice");
-                if (profile.has_subs) meta << QObject::tr("Subs");
-                if (profile.anime_count > 0) {
-                    meta << QObject::tr("%n anime", nullptr, profile.anime_count);
-                }
-                if (profile.views_total > 0) {
-                    meta << QObject::tr("%1 views").arg(formatCompact(profile.views_total));
-                }
-                const QString rowText =
-                    meta.isEmpty()
-                        ? profile.team.name
-                        : QStringLiteral("%1  ·  %2").arg(profile.team.name, meta.join(QStringLiteral(" · ")));
-                auto* item = new QListWidgetItem(rowText);
+                // Populate off-list so itemChanged cannot discard seeded checks.
+                const QVariantMap data{
+                    {QStringLiteral("id"), profile.team.id},
+                    {QStringLiteral("slug"), profile.team.slug},
+                    {QStringLiteral("name"), profile.team.name},
+                    {QStringLiteral("voice"), profile.has_voice},
+                    {QStringLiteral("subtitles"), profile.has_subs},
+                    {QStringLiteral("anime"), profile.anime_count},
+                    {QStringLiteral("views"), profile.views_total}};
+                auto* item = new QListWidgetItem(teamRowLabel(data));
                 item->setSizeHint(QSize(0, 38));
                 if (!profile.description.trimmed().isEmpty()) {
                     item->setToolTip(profile.team.name + QStringLiteral("\n") +
                                      profile.description.trimmed().left(240));
                 }
-                item->setData(Qt::UserRole, QVariantMap{
-                    {QStringLiteral("id"), profile.team.id},
-                    {QStringLiteral("slug"), profile.team.slug},
-                    {QStringLiteral("name"), profile.team.name}});
+                item->setData(Qt::UserRole, data);
                 item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
                 item->setCheckState(pickedTeamIds->contains(profile.team.id)
                                         ? Qt::Checked : Qt::Unchecked);
@@ -278,6 +317,7 @@ void SearchPage::openTeamPicker() {
                 result.total.has_value() ? qMax(1, (total + 49) / 50)
                                          : page + (result.items.size() == 50 ? 1 : 0));
             if (guardedState) {
+                guardedState->setProperty("teamsTotal", total);
                 guardedState->setText(QObject::tr("%1 teams · page %2 of %3")
                                           .arg(total).arg(page).arg(*totalPages));
                 QAccessibleEvent ev(guardedState.data(), QAccessible::NameChanged);
@@ -288,39 +328,40 @@ void SearchPage::openTeamPicker() {
             guardedRows->setVisible(!isEmpty);
             if (guardedMore) guardedMore->setEnabled(page < *totalPages);
         }, [guardedState, guardedMore, guardedEmpty, request, inFlight, seq](const backend::Failure& failure) {
+            if (seq != *request || !guardedState) return;
             if (guardedEmpty) guardedEmpty->hide();
-            if (seq != *request) return;
             *inFlight = false;
             if (guardedState) guardedState->setText(failure.message);
             if (guardedMore) {
+                guardedMore->setProperty("retry", true);
                 guardedMore->setText(QObject::tr("Retry"));
                 guardedMore->setEnabled(true);
             }
         });
     };
-    auto* teamSearchTimer = new QTimer(&dialog);
+    auto* teamSearchTimer = new QTimer(directory);
     teamSearchTimer->setSingleShot(true);
     teamSearchTimer->setInterval(280);
-    connect(teamSearchTimer, &QTimer::timeout, &dialog,
+    connect(teamSearchTimer, &QTimer::timeout, directory,
             [fetch, search] { fetch(search->text().trimmed(), 1); });
-    connect(search, &QLineEdit::textChanged, &dialog,
+    connect(search, &QLineEdit::textChanged, directory,
             [teamSearchTimer](const QString&) { teamSearchTimer->start(); });
-    connect(search, &QLineEdit::returnPressed, &dialog, [teamSearchTimer, fetch, search] {
+    connect(search, &QLineEdit::returnPressed, directory, [teamSearchTimer, fetch, search] {
         teamSearchTimer->stop();
         fetch(search->text().trimmed(), 1);
     });
-    connect(voiceFilter, &QPushButton::toggled, &dialog,
+    connect(voiceFilter, &QPushButton::toggled, directory,
             [fetch, search](bool) { fetch(search->text().trimmed(), 1); });
-    connect(subsFilter, &QPushButton::toggled, &dialog,
+    connect(subsFilter, &QPushButton::toggled, directory,
             [fetch, search](bool) { fetch(search->text().trimmed(), 1); });
-    connect(teamSortBox, &QComboBox::currentIndexChanged, &dialog,
+    connect(teamSortBox, &QComboBox::currentIndexChanged, directory,
             [fetch, search](int) { fetch(search->text().trimmed(), 1); });
-    connect(teamOrderBtn, &QPushButton::toggled, &dialog,
+    connect(teamOrderBtn, &QPushButton::toggled, directory,
             [fetch, search, teamOrderBtn](bool asc) {
                 teamOrderBtn->setText(asc ? tr("↑ Asc") : tr("↓ Desc"));
                 fetch(search->text().trimmed(), 1);
             });
-    connect(emptyResetBtn, &QPushButton::clicked, &dialog,
+    connect(emptyResetBtn, &QPushButton::clicked, directory,
             [search, voiceFilter, subsFilter, teamSortBox, fetch] {
                 search->clear();
                 voiceFilter->setChecked(false);
@@ -328,11 +369,11 @@ void SearchPage::openTeamPicker() {
                 teamSortBox->setCurrentIndex(0);
                 fetch(QString(), 1);
             });
-    connect(more, &QPushButton::clicked, &dialog, [fetch, paging, totalPages, currentTerm] {
+    connect(more, &QPushButton::clicked, directory, [fetch, paging, totalPages, currentTerm] {
         if (*paging < *totalPages) fetch(*currentTerm, *paging + 1);
     });
     if (QScrollBar* vbar = rows->verticalScrollBar()) {
-        connect(vbar, &QScrollBar::valueChanged, &dialog,
+        connect(vbar, &QScrollBar::valueChanged, directory,
                 [fetch, paging, totalPages, currentTerm, inFlight, vbar](int value) {
                     if (*inFlight || *paging >= *totalPages || vbar->maximum() <= 0) return;
                     if (value >= vbar->maximum() - 120) {
@@ -349,7 +390,7 @@ void SearchPage::openTeamPicker() {
         selected->slug = data.value(QStringLiteral("slug")).toString();
         selected->name = data.value(QStringLiteral("name")).toString();
     };
-    connect(rows, &QListWidget::itemChanged, &dialog,
+    connect(rows, &QListWidget::itemChanged, directory,
             [pickedTeamIds, pickedTeamNames, selected, syncSelectedFromItem,
              refreshSelectedChips](QListWidgetItem* item) {
                 const QVariantMap data = item->data(Qt::UserRole).toMap();
@@ -364,37 +405,78 @@ void SearchPage::openTeamPicker() {
                 }
                 refreshSelectedChips();
             });
-    connect(rows, &QListWidget::currentItemChanged, &dialog, syncSelectedFromItem);
-    connect(rows, &QListWidget::itemDoubleClicked, &dialog,
-            [&dialog, syncSelectedFromItem](QListWidgetItem* item) {
-                if (item == nullptr) return;
-                syncSelectedFromItem(item);
-                dialog.accept();
-            });
-    connect(rows, &QListWidget::itemActivated, &dialog,
-            [&dialog, syncSelectedFromItem](QListWidgetItem* item) {
-                if (item == nullptr) return;
-                syncSelectedFromItem(item);
-                dialog.accept();
-            });
-    bool filterSelected = false;
-    connect(browse, &QPushButton::clicked, &dialog, [&dialog, selected] {
-        if (!selected->name.isEmpty()) dialog.accept();
+    connect(rows, &QListWidget::currentItemChanged, directory, syncSelectedFromItem);
+    const auto browseItem = [this, syncSelectedFromItem, selected](QListWidgetItem* item) {
+        if (item == nullptr || !teamDirectoryIsCurrent()) return;
+        syncSelectedFromItem(item);
+        if (!selected->name.isEmpty()) browseSelectedTeam(*selected);
+    };
+    connect(rows, &QListWidget::itemDoubleClicked, directory, browseItem);
+    connect(rows, &QListWidget::itemActivated, directory, browseItem);
+    connect(browse, &QPushButton::clicked, directory, [browseItem, rows] {
+        browseItem(rows->currentItem());
     });
-    fetch(QString(), 1);
-    connect(filterTeam, &QPushButton::clicked, &dialog, [&dialog, &filterSelected] {
-        filterSelected = true;
-        dialog.accept();
+    connect(filterTeam, &QPushButton::clicked, directory, [this, directory, pickedTeamIds] {
+        catalogueQuery_.teams = pickedTeamIds->values();
+        std::sort(catalogueQuery_.teams.begin(), catalogueQuery_.teams.end());
+        applyCatalogueFilters();
+        teamDirectory_ = nullptr;
+        contentStack_->removeWidget(directory);
+        directory->deleteLater();
     });
-    if (dialog.exec() == QDialog::Accepted && (filterSelected || !selected->name.isEmpty())) {
-        if (filterSelected) {
-            catalogueQuery_.teams.clear();
-            for (qint64 id : *pickedTeamIds) catalogueQuery_.teams.append(id);
-            applyCatalogueFilters();
+
+    directory->retranslate = [directory, dirTitle, dirSub, search, rows, more, browse,
+                              cancelBtn, voiceFilter, subsFilter, teamSortBox, teamOrderBtn,
+                              emptyTitle, emptySub, emptyResetBtn, state, paging, totalPages,
+                              inFlight, refreshSelectedChips] {
+        directory->setAccessibleName(tr("Teams directory"));
+        dirTitle->setText(tr("Ukrainian Dubbing & Subtitles Teams"));
+        dirSub->setText(tr("Double-click a team to browse its anime catalogue, or check multiple teams to filter."));
+        search->setPlaceholderText(tr("Search teams (Ctrl+F or /)"));
+        search->setAccessibleName(tr("Search Ukrainian dubbing and subtitles teams"));
+        rows->setAccessibleName(tr("Teams directory list"));
+        rows->setAccessibleDescription(
+            tr("Press Enter to browse a team's anime, or Space to toggle catalogue filtering."));
+        browse->setText(tr("Browse anime"));
+        cancelBtn->setText(tr("Back"));
+        voiceFilter->setText(tr("Voice"));
+        voiceFilter->setToolTip(tr("Show only teams with Ukrainian voice dubbing"));
+        subsFilter->setText(tr("Subtitles"));
+        subsFilter->setToolTip(tr("Show only teams with Ukrainian subtitles"));
+        teamSortBox->setToolTip(tr("Sort teams"));
+        teamSortBox->setItemText(0, tr("Default order"));
+        teamSortBox->setItemText(1, tr("Most anime"));
+        teamSortBox->setItemText(2, tr("Recently updated"));
+        teamSortBox->setItemText(3, tr("Name"));
+        teamOrderBtn->setText(teamOrderBtn->isChecked() ? tr("↑ Asc") : tr("↓ Desc"));
+        teamOrderBtn->setToolTip(tr("Toggle ascending / descending order"));
+        emptyTitle->setText(tr("No teams found"));
+        emptySub->setText(tr("Try a different name or clear Voice / Subtitles filters."));
+        emptyResetBtn->setText(tr("Reset search & filters"));
+        if (*inFlight) {
+            more->setText(tr("Loading…"));
+            state->setText(tr("Loading…"));
         } else {
-            browseSelectedTeam(*selected);
+            more->setText(more->property("retry").toBool() ? QObject::tr("Retry") : QObject::tr("Load more"));
+            const QVariant total = state->property("teamsTotal");
+            if (total.isValid()) {
+                state->setText(QObject::tr("%1 teams · page %2 of %3")
+                                   .arg(total.toInt()).arg(*paging).arg(*totalPages));
+            }
         }
-    }
+        const QSignalBlocker preserveChecks(rows);
+        for (int index = 0; index < rows->count(); ++index) {
+            auto* item = rows->item(index);
+            item->setText(teamRowLabel(item->data(Qt::UserRole).toMap()));
+        }
+        refreshSelectedChips();
+    };
+    directory->retranslate();
+    contentStack_->addWidget(directory);
+    contentStack_->setCurrentWidget(directory);
+    updateHomeIndicator();
+    fetch(QString(), 1);
+    search->setFocus(Qt::OtherFocusReason);
 }
 
 void SearchPage::browseTeam(const QString& ref) {
@@ -441,7 +523,7 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
         teamDirectoryButton_ = new QPushButton(tr("← Teams"), teamHeroCard_);
         teamDirectoryButton_->setObjectName(QStringLiteral("teamDirectoryButton"));
         theme::applyActionRole(teamDirectoryButton_, theme::ActionRole::Ghost);
-        connect(teamDirectoryButton_, &QPushButton::clicked, this, &SearchPage::openTeamPicker);
+        connect(teamDirectoryButton_, &QPushButton::clicked, this, &SearchPage::showTeamDirectory);
 
         teamBreadcrumbLabel_ = new QLabel(teamHeroCard_);
         teamBreadcrumbLabel_->setObjectName(QStringLiteral("muted"));

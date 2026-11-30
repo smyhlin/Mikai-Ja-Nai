@@ -1,8 +1,18 @@
 # Nightly publication audit and correction (#355)
 
-## Follow-up disposition
 
-The workflow now prepares and verifies nightly packages with read-only repository permissions. It retains the prepared bundle as an Actions artifact and runs the same source, integrity, provenance and redistribution checks. The public nightly release and its tag are preserved until a separately verified release generation can be promoted without altering the previous one. The historical notes below describe the superseded publisher.
+## Current publication contract
+
+1. The read-only workflow validates the default-branch commit and assembles the checksummed package cohort and provenance from the matching per-platform verification reports.
+2. A separate release-environment job checks the same bundle and the checked-in redistribution manifest before any GitHub write. It also requires the commit to still be the default-branch tip.
+3. An attempt owns a new `nightly-<commit>-<run-id>-<attempt>` tag and its draft. The job uploads assets, verifies the exact remote inventory and each byte count and digest, and confirms both the tag and source tip before promoting the draft.
+4. The app selects a complete published versioned prerelease by publication time. It keeps compatibility with the existing `nightly` release. Stable discovery still uses GitHub's stable-only endpoint.
+
+An incomplete draft remains unpublished. A workflow rerun uses a new attempt identifier. Older public releases and the legacy `nightly` tag are preserved. Both checked-in base profiles currently have `publicReleaseReady: false`, so the workflow retains its Actions artifact and public promotion stops at the gate.
+
+## Historical rolling publisher
+
+The remainder records the earlier scheme. Its in-place replacement and tag movement are historical.
 
 The previous nightly workflow recursively collected every `.exe`, `.zip`, `.tar.gz` and `.AppImage` found beneath downloaded CI artifacts. That bypassed `verification.json` package selection, source-commit binding, source/provenance assembly and the repository's existing redistribution gate. Updating a release's `target_commitish` does not move its existing Git tag, and uploading with `--clobber` only replaces equal filenames; old-version asset names survive. Root's remote audit observed a mixed-version nightly release. This source change does not repair, publish or delete any live release.
 

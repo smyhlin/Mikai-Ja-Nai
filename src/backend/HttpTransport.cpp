@@ -151,14 +151,17 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
     // Credential-bearing requests may redirect only within their origin.
     const bool hasCredential = hasCredentialHeader(request);
     QNetworkRequest effective = request;
-    if (hasCredential) {
+    const QVariant configuredRedirect = request.attribute(QNetworkRequest::RedirectPolicyAttribute);
+    const bool manualRedirect = configuredRedirect.isValid() &&
+                                configuredRedirect.toInt() == QNetworkRequest::ManualRedirectPolicy;
+    if (hasCredential && !manualRedirect) {
         effective.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                                QNetworkRequest::SameOriginRedirectPolicy);
     }
     const bool requireSameOrigin = hasCredential ||
         effective.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt() ==
             QNetworkRequest::SameOriginRedirectPolicy;
-    if (options.acceptUrl) {
+    if (options.acceptUrl && !manualRedirect) {
         effective.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                                QNetworkRequest::UserVerifiedRedirectPolicy);
     }
@@ -186,7 +189,7 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
     QTimer timer;
     QTimer abortDrainTimer;
     QUrl currentUrl = request.url();
-    if (options.acceptUrl) {
+    if (options.acceptUrl && !manualRedirect) {
         QObject::connect(reply, &QNetworkReply::redirected, &loop, [&](const QUrl& target) {
             const QUrl destination = currentUrl.resolved(target);
             const bool downgrade = currentUrl.scheme() == QLatin1String("https") &&
@@ -286,6 +289,9 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
         if (options.collectHeaders) {
             result.headers.insert(QString::fromUtf8(pair.first), QString::fromUtf8(pair.second));
         }
+    }
+    if (manualRedirect) {
+        result.redirectLocation = reply->rawHeader("Location");
     }
     if (reply->error() != QNetworkReply::NoError) {
         result.networkError = reply->errorString();
