@@ -2,6 +2,22 @@
 
 Published changes are recorded with their downloads on the [GitHub releases page](https://github.com/smyhlin/Mikai-Ja-Nai/releases). Artifact checksums live with each release, not in the documentation.
 
+## 0.2.4.2 — 2026-11-25
+
+- Fixed Windows startup by packaging the matching MinGW runtime. The previous package could fail with `pthread_cond_timedwait64` missing from `libwinpthread-1.dll`.
+- Added per-title favourite teams and playback links that can carry a provider, team, episode and start time.
+- Added live debanding controls, Non-linear stretch, and temporary 2× playback by holding the picture.
+
+[Release assets](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2) · [Verification and included changes](docs/release-status.md#v0242-hotfix--windows-runtime-dll-fix--playbacksettings-hardening-261306--2026-11-25)
+
+## 0.2.4.1 — 2026-11-24
+
+- Aligned catalogue and team queries with the live Mikai Public API v1.5.
+- Hardened playback and update worker lifetimes, watch-history persistence, and shared TensorRT runtime discovery.
+- Captured the updated [catalogue and player gallery](docs/images/README.md).
+
+[Release assets](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.1)
+
 ## 0.2.4 — 2026-11-22
 
 - **Categories Overhaul (#94–#113, 20 issues):**
@@ -33,11 +49,11 @@ Published changes are recorded with their downloads on the [GitHub releases page
 - SHA-256 verified in-app auto-updater (#15) and Stable/Nightly update channel switch (#16).
 - Mikai Public API v1.5 Tier 1 & Tier 3 endpoints (#37); open video by URL persistent history (#41).
 - Redesigned compact PiP (`PipControls.qml`: auto-hide on focus/mouse leave, full-surface drag, minimal overlay).
-- Player presentation is a native Qt Quick/QML window (`PlayerWindow`/`PlayerController`/`ClipWindow`) retaining the C++ playback engine; Compare, Clip, Media Information, Settings and Components remain Widgets interfaces.
+- Player presentation is a native Qt Quick/QML window (`PlayerWindow`/`PlayerController`/`ClipWindow`) retaining the C++ playback engine; Clip opens in its own Quick window. Compare, Media Information, Settings and Components use Widgets.
 - Security/stability fixes (#27–#42).
 - Qt Quick/QML hover preview & clip preload pipeline foundations; `MpvApi` wakeup callbacks.
 
-## 0.2.3 — Unreleased
+## 0.2.3
 
 This release introduces the player-only Qt Quick/QML frontend while retaining the C++ playback engine and Widgets application pages.
 
@@ -71,7 +87,7 @@ This release introduces the player-only Qt Quick/QML frontend while retaining th
   - Components backend dropdown immediately stores the global engine (`player/animejanai/backend`), which the Benchmark tab toolbar reflects and follows; release inventory scanning latch on executor rebinding.
 - Fix player startup by removing an unsupported Qt Quick accessibility property from the speed slider.
 - Player and discovery enhancements:
-  - Replace the player presentation with a native Qt Quick window and QML scene backed by a C++ `PlayerController` and the existing `VideoSession`; PiP changes the presentation of that same window/session rather than reopening media or creating another decoder. Playback and renderer lifetime remain in the player core, while Compare, Clip, Media Information, Settings and Components remain Widgets interfaces.
+  - Replace the player presentation with a native Qt Quick window and QML scene backed by a C++ `PlayerController` and the existing `VideoSession`; PiP changes the presentation of that same window/session rather than reopening media or creating another decoder. Playback and renderer lifetime remain in the player core, while Clip opens in its own Quick window. Compare, Media Information, Settings and Components use Widgets.
   - Keep frame composition tied to the live session and its current render target across window changes; stale media/session work is rejected rather than applied to a replacement source.
   - Replace stock `QMessageBox` resume playback prompt with a custom themed dialog matching app design tokens.
   - Remove vertical scrollbar from discovery feed for clean full-width display; vertical scrolling supported via mouse wheel and explicit Alt + mouse wheel.

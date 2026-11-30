@@ -9,12 +9,12 @@ This guide describes the repository's current CMake paths. Build outputs belong 
 | Windows x64 | MinGW-w64, MinGW Makefiles. CI pins the Qt kit's GCC 13.1.0; a local build uses any MinGW matching the installed Qt kit | Qt 6.12.0 `win64_mingw` kit with Core, Gui, Widgets, OpenGL, OpenGLWidgets, Network, LinguistTools, Qml, Quick and QuickControls2 | Pinned mpv DEV archive provides headers, import library and `libmpv-2.dll`; the separate CLI/updater archive is not used |
 | Linux x86_64 | GCC or Clang, Unix Makefiles | Qt 6.12+ (`Core`, `Gui`, `Widgets`, `OpenGL`, `OpenGLWidgets`, `Network`, `LinguistTools`, `Qml`, `Quick`, `QuickControls2`; `Test` when probes/tests enabled) | Developer builds need libmpv 0.35+ (client API 2) headers and a `libmpv.so.2` library. Runtime may use configured host `libmpv.so.2` or the opt-in pinned private bundle |
 
-- `project(mikai VERSION 0.2.3.2)` and `find_package(Qt6 6.12 REQUIRED ...)` in `CMakeLists.txt` are the authority for the version and minimum Qt; `CMakePresets.json` is schema v6 with `cmake_minimum_required(VERSION 3.25)`.
-- The Windows compiler must match the Qt kit it links against. The CI lane provisions Qt's own MinGW 13.1.0 (`packaging/ci/provision.py`); the recorded local package payload was built with GNU 16.2.0 from a w64devkit recipe, as `packaging/provenance/windows-runtime.json` states under `build.mingw`. The public packaging path deploys `libgcc_s_seh-1.dll`, `libstdc++-6.dll` and `libwinpthread-1.dll` from the Qt SDK when they exist there and only then falls back to the compiler directory, so the shipped runtime is the kit's, not an arbitrary PATH copy.
+- The `project(mikai VERSION ...)` and `find_package(Qt6 6.12 REQUIRED ...)` declarations in `CMakeLists.txt` are the authority for the version and minimum Qt; `CMakePresets.json` is schema v6 with `cmake_minimum_required(VERSION 3.25)`.
+- Match the Windows compiler to the Qt kit. CI provisions the Qt MinGW toolchain with `packaging/ci/provision.py`. The package prioritizes its explicit toolchain runtime DLL inputs. Keep the compiler, Qt kit and runtime DLL set together through configure and packaging.
 
 Both targets need a desktop OpenGL-capable environment. The player-only Qt Quick scene uses Qt's scene graph and shares the native OpenGL playback bridge; it does not add a second decoder or CPU frame-copy path. Optional AI paths require separate GPU-specific components and do not define the baseline player's requirements.
 
-On Debian/Ubuntu, install the compiler/build tools, desktop OpenGL development headers, Qt tools and mpv development headers/library. Even the bundled-runtime profile still needs development headers when compiling; add the distro mpv development package, for example:
+On Debian/Ubuntu, install the compiler/build tools, desktop OpenGL development headers and mpv development headers/library. Install the distribution's Qt packages only if they satisfy Qt 6.12. Otherwise use a separate Qt 6.12 kit and point CMake to that kit when configuring. Even the bundled-runtime profile still needs development headers when compiling; add the distro mpv development package, for example:
 
 ```bash
 sudo apt-get install build-essential cmake qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-tools-dev-tools libgl1-mesa-dev libmpv-dev p7zip-full
@@ -180,11 +180,7 @@ cmake --build build/linux-release --target dist
 - Do not point packaging output at user data, a populated release directory, or an existing deployment.
 - For release artifacts, follow [Releasing](releasing.md), which uses owned staging and names the output package.
 
-The Windows distribution assembly prefers SDK C++ runtime files and then verifies the pair the Windows loader actually uses: if `Qt6Core.dll` imports `__cxa_call_terminate`, the deployed `libstdc++-6.dll` must export it. `cmake/dist.cmake` does this with the configured `objdump` for the public package, and `packaging/windows/assemble-payload.py` (the runtime-contract check used by CI) applies the same rule. A successful package assembly does not establish that the installer has been installed or that the package works on a clean machine; see [release status](release-status.md) for the locally recorded startup check and its limits.
-
-Windows dependency closure also searches the configured MinGW compiler directory, not just
-the Qt SDK and verified mpv directories. Qt's runtime DLLs retain preference; missing,
-conflicting or non-allowlisted dependencies still fail packaging.
+The Windows distribution assembly checks the deployable dependency set. Prioritize the matching MinGW runtime through the packager's explicit runtime DLL arguments and let its symbol-closure gate compare PE imports with deployed DLL exports. That check detected the v0.2.4.1 Windows runtime mismatch addressed by v0.2.4.2. Installer startup and removal are separate checks. [Packaging](releasing.md#windows-x64) · [Release status](release-status.md)
 
 ## Tests and probes
 
