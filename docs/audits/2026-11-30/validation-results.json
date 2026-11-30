@@ -1103,7 +1103,10 @@
       "qt_failed": 0,
       "qt_skipped": 0,
       "launcher_exit_code": 0,
-      "report": "native-scaling-validation.md"
+      "report": "native-scaling-validation.md",
+      "tested_file_sha256": "862864fddd4d640e7dd39d010b4426307548a4affe9aacb2c96f3d9a6e25c016",
+      "committed_file_sha256": "4faadee9c3f58620c820268f39d2199c72843f17220a8f6bf0f2712f8d34bc1d",
+      "source_note": "The committed follow-up changes one diagnostic string after execution (the hidden surface could not create an engine to the native surface could not create an engine). Reversing only that string exactly reproduces the tested file SHA-256; predicates are unchanged. The later complete gate executed the integrated version."
     },
     "native_playback": {
       "workstream_commit": "7edcd647b3878952b85c6ffff14a9cc02d56b6ec",

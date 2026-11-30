@@ -54,7 +54,7 @@ It ran inside the private display wrapper and a private D-Bus session, using the
 | First direct-window fixture at 4d64146 | Six Qt passes, but launcher exit 2 after a worker accessed the fixture client after its scope ended. | The fixture now performs the production main-loop worker drain before destroying its borrowed client. This run remains a failed process, not a successful regression test. |
 | First sanitizer staging attempt | Failed before any Qt case because the tmpfs lacked room for staging the large instrumented binary. | A separate audit-owned SSD location was selected; successful reruns retain their own exact source identity. |
 | First native scaling comparison | The two pixel failures were reproduced under the verified private WM. | A window suppressed by WA_DontShowOnScreen could not provide the fresh native presentation the assertions required; fixtures now demand exposure and a fresh frame for the current source. Pixel thresholds and production renderer code were not relaxed. |
-| Debug sidecar work | An introduced short-buffer prefix assumption was detected before integration. | Bounded QByteArray::left is used; 1, 1023, 1024 and 1025-byte inputs retain their exact bytes. The corrected native suite passed. |
+| Debug sidecar work | An introduced short-buffer prefix assumption was detected during the Debug follow-up and fixed before the final validated gate. | Bounded QByteArray::left is used; 1, 1023, 1024 and 1025-byte inputs retain their exact bytes. The corrected native suite passed. |
 
 ### Teardown and descendant ownership
 
@@ -69,7 +69,7 @@ The Linux desktop integration test still uses the real gio launcher and checks e
 | Verification | Recorded result | Source / limitation |
 |---|---|---|
 | ASan + UBSan | Five selected suites passed; no sanitizer diagnostics. Three critical FeedRender cases also explicitly passed with no skips. | Frozen 2d820ba; Linux/offscreen; leak detection disabled. [Full scope](sanitizer-validation.md). |
-| Native VideoScaling | 14 passed, zero failed/skipped; launcher exit 0. | Tested source matches workstream 179921b, integrated as e3c11e4; private XCB/Openbox and software GL. [Report](native-scaling-validation.md). |
+| Native VideoScaling | 14 passed, zero failed/skipped; launcher exit 0. | Tested predicates match workstream 179921b; one diagnostic string changed after the run, as documented in the scaling report. Integrated as e3c11e4; private XCB/Openbox and software GL. [Report](native-scaling-validation.md). |
 | Native Debug PlaybackControls | 28 passed, zero failed/skipped; launcher exit 0. | Tested file hashes match 7edcd64, integrated as 405ed32; actual mpv source/track assertions. [Report](player-native-followup.md). |
 | Native FeedRender focus/layout | Two selected cases passed; four Qt passes including initialization and cleanup, zero skips; launcher exit 0. | 0bbe34f, private XCB/Openbox; not the full native FeedRender suite. |
 | Native installation recovery | 17 isolated cases passed, zero failures/skips; launcher exit 0. | Checked rollback, ambiguity preservation, shared locks and validation; the new suite also passed in the combined gate. |
