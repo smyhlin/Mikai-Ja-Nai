@@ -1,6 +1,6 @@
 # Catalogue, title page, history and playback-link audit
 
-Baseline: `811f997b39642cc258a7d818a0c131c65d4fd023` (v0.2.4.2). Implementation commits on the catalogue branch: `3dfc37bf80ae4fa9bb7652b0ee9759126d3c67bd` `779558de0cbd407afedaff62ffe3f4580d93dfc6` and the sparse/ownership series `f7d4eb70db1f351b265b9dc0bc141017732307b2`; integration commits may have different hashes after cherry-picking.
+Baseline: `811f997b39642cc258a7d818a0c131c65d4fd023` (v0.2.4.2). The initial catalogue changes are integrated as `9910549` (workstream `3dfc37b`), explicit source gaps as `e69ef14` (workstream `779558d`), and sparse/shared episode ownership as `5a2db8e` (workstream `f7d4eb7`). Later integration follow-ups and their executed source revisions are distinguished below.
 
 ## Outcome and verification boundary
 

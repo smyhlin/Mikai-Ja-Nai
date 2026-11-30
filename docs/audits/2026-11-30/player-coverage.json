@@ -17,7 +17,14 @@
       "VideoScaling hiddenPlaybackGetsFreshTextureAfterSeek playing fitted null",
       "VideoScaling paused portrait fill 960/960"
     ],
-    "baseline_context": "81 suites under isolated Xvfb + kwin_x11 software OpenGL at -j3; baseline failures predate these changes; sequential post-change rerun pending."
+    "baseline_context": "Historical 81-suite baseline under Xvfb/software OpenGL at -j3. The intended kwin_x11 process was later proved unable to start because of an installed-library ABI mismatch; this is not proof that the test failures were environmental. Verified Openbox reruns and subsequent fixes are documented separately.",
+    "later_execution_reports": [
+      "sanitizer-validation.md",
+      "native-scaling-validation.md",
+      "player-native-followup.md",
+      "validation.md"
+    ],
+    "snapshot_boundary": "File fingerprints, counts and review tiers remain those of the original snapshot_commit. Later execution reports do not reclassify inventory-only files or change that snapshot."
   },
   "summary": {
     "files": 333,

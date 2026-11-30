@@ -92,8 +92,8 @@ Separate runs establish separate claims. The final combined revision remains pen
 | Cross-built PE and format checks | Three PE checks and two format checks passed | Fixture/package-contract evidence, not native installer execution. |
 | Focused ASan/UBSan at `2d820ba` | Five selected suites passed; three critical FeedRender cases explicitly ran without skips | Linux/offscreen, leak detection disabled; see [sanitizer report](sanitizer-validation.md). Not final-head coverage. |
 | Native FeedRender focus/layout at `0bbe34f` | Two targeted cases passed; four Qt passes including initialization/cleanup, no skips | Private XCB/Openbox and software OpenGL; not the whole native suite. |
-| Native VideoScaling at `179921b` / integrated `e3c11e4` | 14 passed, zero failed/skipped | Real presentation and fresh-frame fixtures; Linux software OpenGL. |
-| Native Debug PlaybackControls at `7edcd64` | 28 passed, zero failed/skipped; launcher exit 0 | Real mpv and private XCB/Openbox; [follow-up report](player-native-followup.md). No Windows/device/inference claim. |
+| [Native VideoScaling](native-scaling-validation.md) at `179921b` / integrated `e3c11e4` | 14 passed, zero failed/skipped | Real presentation and fresh-frame fixtures; Linux software OpenGL. |
+| Native Debug PlaybackControls at `7edcd64` / integrated `405ed32` | 28 passed, zero failed/skipped; launcher exit 0 | Real mpv and private XCB/Openbox; [follow-up report](player-native-followup.md). No Windows/device/inference claim. |
 | Model streaming at `2539e7b` / integrated `70d2e10` | Native catalogue 17 passed; Downloads 30 passed/one opt-in skip; five real graph proofs passed | [Recorded proof](backend-model-streaming-proof.json): all four HF graphs plus the smallest pinned spatial graph; no Windows or inference claim. |
 | Final combined Linux/Windows CI and CTest | Pending | Record exact revision, process results, failures, skips and reruns in [validation.md](validation.md). |
 | Hardware playback and installer execution | Pending | No GPU-performance, native Windows installer or all-device claim. |

@@ -6742,7 +6742,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7013,7 +7014,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7053,7 +7055,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7128,7 +7131,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7209,7 +7213,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7248,7 +7253,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7288,7 +7294,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7327,7 +7334,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7366,7 +7374,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7405,7 +7414,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7445,7 +7455,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7483,7 +7494,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7554,7 +7566,8 @@
           {
             "report": "player-native-followup.md",
             "workstream_revision": "7edcd64",
-            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution."
+            "result": "Complete native Debug TestPlaybackControls: 28 passed, zero failed/skipped; separate Linux XCB/Openbox execution.",
+            "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
           }
         ]
       }
@@ -7564,7 +7577,7 @@
   "current_audit": {
     "date": "2026-11-30",
     "integration_pull_request": "https://github.com/smyhlin/Mikai-Ja-Nai/pull/357",
-    "documentation_source_revision": "70d2e10",
+    "documentation_source_revision": "f6b1890",
     "original_open_issues": 38,
     "new_audit_findings": 5,
     "backlog_issue_count": 43,
@@ -7596,13 +7609,14 @@
       {
         "workstream_revision": "179921b3d3ced27ce1307a73a1ba90d64225421f",
         "integration_revision": "e3c11e4",
-        "report": "player-native-followup.md",
+        "report": "native-scaling-validation.md",
         "scope": "Native TestVideoScaling: 14 passed, zero failed/skipped; separate Linux native-window execution."
       },
       {
         "workstream_revision": "7edcd647b3878952b85c6ffff14a9cc02d56b6ec",
         "report": "player-native-followup.md",
-        "scope": "Native Debug TestPlaybackControls: 28 passed, zero failed/skipped; tested source hashes match the committed follow-up. Final combined integration remains separate."
+        "scope": "Native Debug TestPlaybackControls: 28 passed, zero failed/skipped; tested source hashes match the committed follow-up. Final combined integration remains separate.",
+        "integration_revision": "405ed32788546eef765c574bfd3ef5d515e00f98"
       },
       {
         "workstream_revision": "2539e7b",
