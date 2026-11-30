@@ -784,7 +784,18 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     updateSidebarPresentation(true);
     updateHomeIndicator();
 
-    QTimer::singleShot(0, this, &SearchPage::loadOngoing);
+    // Loading the default home feed is deferred until construction finishes.
+    // Explicit navigation may already have started by then (for example a team
+    // requested by the containing window); it must not be invalidated by this
+    // older default navigation intent.
+    QTimer::singleShot(0, this,
+        [this, request = requestSeq_, catalogue = catalogueRequestSeq_,
+         team = teamRequestSeq_] {
+            if (request == requestSeq_ && catalogue == catalogueRequestSeq_ &&
+                team == teamRequestSeq_) {
+                loadOngoing();
+            }
+        });
     if (!recentItems_.isEmpty()) {
         showCarousel(kRecentKey, recentItems_);
     }

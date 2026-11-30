@@ -3235,6 +3235,8 @@ void TestPublicApiUi::teamSortAndOrderKeepTheTeamScope() {
   mikai::app::SearchPage page(runner, client);
   page.resize(1120, 800);
   page.show();
+  // Navigate immediately: the constructor's queued default home load must
+  // not cancel an explicit request made before the first event-loop turn.
   page.browseTeam(QStringLiteral("fixture-team"));
   QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Team Probe")), 20000);
   auto* filter = page.findChild<QLineEdit*>(QStringLiteral("teamInlineSearchEdit"));
