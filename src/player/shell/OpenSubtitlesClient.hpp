@@ -11,6 +11,8 @@
 #include <QVector>
 #include <QUrl>
 
+class QHostAddress;
+
 namespace mplayer {
 namespace shell {
 
@@ -30,6 +32,7 @@ struct OpenSubtitlesSearch {
 /// Pure initial/redirect URL policy for the documented subtitle file hosts.
 /// DNS answer validation and connection pinning are separate concerns.
 bool isSafeOpenSubtitlesDownloadUrl(const QUrl& url);
+bool isPublicOpenSubtitlesAddress(const QHostAddress& address);
 
 /// GET /subtitles with a free-text query and a language code ("uk", "en", …).
 OpenSubtitlesSearch searchOpenSubtitles(const QString& apiKey, const QString& query,

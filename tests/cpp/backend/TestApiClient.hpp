@@ -51,6 +51,7 @@ class TestApiClient : public QObject {
   void aFinishedReplyCannotBypassTheFinalReadBudget();
   void aRejectedRedirectIsNeverContacted();
   void aValidatedRedirectStillProtectsCredentials();
+  void anExplicitManualRedirectReturnsTheLocation();
   void publicDownloadUrlsRejectPrivateDestinations();
   void anArtworkTimeoutDoesNotWaitForAnAlreadyFinishedAbort();
 

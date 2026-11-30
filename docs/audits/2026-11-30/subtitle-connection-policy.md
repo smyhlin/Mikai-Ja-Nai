@@ -1,8 +1,14 @@
 # OpenSubtitles DNS and connection-pinning follow-up — #340
 
-Assessment date: 2026-11-30. No repository source was changed for this follow-up.
+Original assessment date: 2026-11-30. The initial sections describe the implementation and later verification.
 
-## Recommendation
+## Implemented file-download path
+
+The follow-up separates the service URL from the endpoint Qt dials. Each hop validates the HTTPS host and port, checks the resolved addresses, and submits a numeric destination with the original host for TLS verification, SNI and HTTP Host. The download uses HTTP/1.1 and resolves each manual redirect against the logical URL. A single deadline covers resolution and redirects. The file route carries no OpenSubtitles API key.
+
+The application evaluates the system proxy policy using the logical URL. It reports a direct-connection requirement when the selected route is proxied. Subtitle search and the API POST continue to use the ordinary transport. Regression tests cover address classification and manual redirect handling with a custom Host header. A controlled Qt 6.12/OpenSSL TLS run on Linux also observed the logical SNI and HTTP Host over a numeric connection, negotiated HTTP/1.1, and refused a certificate name mismatch before sending an HTTP request. A Schannel-specific handshake fixture remains separate.
+
+## Original assessment
 
 Do not treat a DNS preflight or the three-setting “IP URL + Host + peerVerifyName” recipe as a complete fix. The recipe can pin a **direct** TLS connection correctly, but the current Qt HTTP/2, redirect, proxy and application wrapper behavior require a dedicated protected-GET path. A small patch that preserves every existing proxy configuration transparently is not available through the public QNetworkAccessManager API.
 

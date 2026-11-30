@@ -1322,6 +1322,23 @@ void TestApiClient::aValidatedRedirectStillProtectsCredentials() {
   QCOMPARE(target.requestCount(), 0);
 }
 
+void TestApiClient::anExplicitManualRedirectReturnsTheLocation() {
+  LoopbackApi source;
+  QString error;
+  QVERIFY2(source.start(&error), qPrintable(error));
+  source.enqueue(302, {}, {{QStringLiteral("Location"), QStringLiteral("/next?item=one")}});
+  source.enqueue(200, QByteArrayLiteral("next"));
+  QNetworkRequest request{QUrl(source.baseUrl())};
+  request.setRawHeader("Host", "fixture.example");
+  request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+  QNetworkAccessManager manager;
+  const auto result = mikai::backend::runBlockingFetch(
+      &manager, request, mikai::backend::HttpFetchOptions{2000, false, {}, 4096});
+  QCOMPARE(result.status, 302);
+  QCOMPARE(result.redirectLocation, QByteArrayLiteral("/next?item=one"));
+  QCOMPARE(source.requestCount(), 1);
+}
+
 void TestApiClient::publicDownloadUrlsRejectPrivateDestinations() {
   for (const QString& value : {QStringLiteral("https://127.0.0.1/a"),
                                QStringLiteral("https://[::1]/a"),
