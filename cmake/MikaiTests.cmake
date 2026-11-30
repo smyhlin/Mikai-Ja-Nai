@@ -267,6 +267,8 @@ if(MIKAI_BUILD_PROBES)
     tests/cpp/native/TestNativeBundle.cpp
     tests/cpp/native/TestNativeComponents.hpp
     tests/cpp/native/TestNativeComponents.cpp
+    tests/cpp/native/TestNativeInstallRecovery.hpp
+    tests/cpp/native/TestNativeInstallRecovery.cpp
     tests/cpp/native/TestNativeManifest.hpp
     tests/cpp/native/TestNativeManifest.cpp
     tests/cpp/native/TestNativeMenu.hpp
@@ -492,6 +494,7 @@ if(MIKAI_BUILD_PROBES)
     TestNativeBuilder
     TestNativePreparationReferences
     TestNativeComponents
+    TestNativeInstallRecovery
     TestComponentState
     TestNativeStoredModels
     TestNativePreparedPlan

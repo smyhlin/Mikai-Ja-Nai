@@ -50,6 +50,7 @@
 #include "TestNativeBundle.hpp"
 #include "TestNativeBuilder.hpp"
 #include "TestNativeComponents.hpp"
+#include "TestNativeInstallRecovery.hpp"
 #include "TestNativePreparationReferences.hpp"
 #include "TestNativeStoredModels.hpp"
 #include "TestNativePreparedPlan.hpp"
@@ -118,7 +119,7 @@ constexpr const char* kSuites[] = {
     "TestAnimeJanaiRuntime",
     "TestRuntimeSelection", "TestNativeTypes", "TestNativeRecipe", "TestNativeProfiles", "TestNativeRife", "TestUpscalerCatalog",
     "TestNativeBundle", "TestNativePrepPlan", "TestNativeManifest", "TestNativeBuilder",
-    "TestNativePreparationReferences", "TestNativeComponents", "TestNativeStoredModels", "TestNativePreparedPlan", "TestNativePlaybackController", "TestNativeStatus",
+    "TestNativePreparationReferences", "TestNativeComponents", "TestNativeInstallRecovery", "TestNativeStoredModels", "TestNativePreparedPlan", "TestNativePlaybackController", "TestNativeStatus",
     "TestPlaybackDiagnostics", "TestPlaybackControls", "TestSkipSegments", "TestTimelineMarks",
     "TestMediaInformation",
     "TestHdrRenderContracts", "TestPacingContract", "TestVideoScaling", "TestHoverPreview",
@@ -281,6 +282,7 @@ int main(int argc, char** argv) {
   TestNativeBuilder nativeBuilder;
   TestNativePreparationReferences nativePreparationReferences;
   TestNativeComponents nativeComponents;
+  TestNativeInstallRecovery nativeInstallRecovery;
   TestNativeStoredModels nativeStoredModels;
   TestNativePreparedPlan nativePreparedPlan;
   TestNativePlaybackController nativePlaybackController;
@@ -433,6 +435,7 @@ int main(int argc, char** argv) {
   run("TestNativeManifest", &nativeManifest, true);
   run("TestNativePreparationReferences", &nativePreparationReferences, true);
   run("TestNativeComponents", &nativeComponents, true);
+  run("TestNativeInstallRecovery", &nativeInstallRecovery, true);
   run("TestNativeStoredModels", &nativeStoredModels, true);
   run("TestNativeBuilder", &nativeBuilder, true);
   run("TestNativePreparedPlan", &nativePreparedPlan, true);

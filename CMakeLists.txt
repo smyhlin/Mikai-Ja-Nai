@@ -141,6 +141,8 @@ add_library(mikai_native_support STATIC
   src/player/native/components/NativeComponentProvisioning.hpp
   src/player/native/components/NativeComponentStore.cpp
   src/player/native/components/NativeComponentStore.hpp
+  src/player/native/components/NativeInstallRecovery.cpp
+  src/player/native/components/NativeInstallRecovery.hpp
   src/player/native/components/NativeComponentToolchain.cpp
   src/player/native/components/NativeComponentToolchain.hpp
   src/player/native/components/NativeGpuProbe.cpp
