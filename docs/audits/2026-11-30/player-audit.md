@@ -2,6 +2,8 @@
 
 ## Scope and evidence limits
 
+This report preserves its workstream snapshots. Current combined local results and separate hosted status are owned by [validation.md](validation.md).
+
 Repository: smyhlin/Mikai-Ja-Nai. Base: `811f997b39642cc258a7d818a0c131c65d4fd023`. Commits: `1e9ddae` and `a97bc68`.
 
 The complete assigned inventory is in `player-coverage.json`: 333 tracked files, 146,097 lines, SHA-256 per file, owner, coverage tier, targeted region, and syntactic risk indicators. This includes originally assigned app files subsequently delegated to issue_audit/root. Counts describe inventory, not proof of correctness. Fifteen files contain targeted fixes/regression work; thirteen received additional focused semantic reads. The remaining files received an inventory/pattern scan or are assigned to another agent. No claim is made that all 146,097 lines were deeply reviewed. GUI/backend/native sources are audited by other agents and are not completely included in this manifest.
@@ -65,7 +67,7 @@ Read installer registry install/uninstall rules, XDG generated/legacy exact matc
 | `0bbe34f` | Two targeted native FeedRender focus/layout cases passed; four Qt passes including initialization/cleanup, zero failures/skips | Private XCB/Openbox/software OpenGL; not the full native FeedRender suite. |
 | [Workstream `179921b`, integrated as `e3c11e4`](native-scaling-validation.md) | TestVideoScaling: 14 passed, zero failed/skipped, 5.345 seconds | Mapped tool window, real presentation and fresh current-source frames; Linux software OpenGL. |
 | Workstream `7edcd64`, integrated as `405ed32` | TestPlaybackControls: 28 passed, zero failed/skipped, 17.284 seconds; launcher exit 0 | Real staged mpv, Qt 6.12/GCC 16.2.1, private XCB/Openbox, Debug, `MIKAI_LIVE=0`; tested source hashes match the committed follow-up. |
-| Final combined Linux/Windows run | Pending in [validation.md](validation.md) | A focused passing process does not establish final-head or all-platform success. |
+| Subsequent combined/platform runs | Completed local integration and separate hosted status are recorded in [validation.md](validation.md). | A focused passing process does not establish final-head or all-platform success. |
 
 The VideoScaling fixture originally hid its window while requiring fresh rendered frames. VideoSurface intentionally suppresses subsequent presentation for an unexposed window. The corrected fixture proves exposure/presentability, keeps the existing scaling/zoom/fit assertions, and waits for a current-source rendered frame before judging portrait output. The two original failures reproduced with a working window manager, so they were not dismissed as a missing-WM effect.
 
@@ -77,4 +79,4 @@ The settings failure regression still belongs to the combined PublicApiUi result
 
 ## Follow-up boundaries
 
-The modified Quick cases have now passed a complete isolated native Debug run. Remaining acceptance is the final combined revision, broader concurrent-player/EOF/source-gap behavior, actual Windows URI/credential/update execution, and hardware-specific rendering/inference. Preserve the manifest's original per-file tiers; later focused proof does not upgrade every inventory-only file to semantic or runtime coverage. [validation.md](validation.md) owns the final integrated result.
+The modified Quick cases have now passed a complete isolated native Debug run. Combined local execution is recorded in [validation.md](validation.md). Broader concurrent-player/EOF/source-gap behavior, actual Windows URI/credential/update execution, and hardware-specific rendering/inference remain separate acceptance requirements. Preserve the manifest's original per-file tiers; later focused proof does not upgrade every inventory-only file to semantic or runtime coverage. [validation.md](validation.md) owns the final integrated result.
