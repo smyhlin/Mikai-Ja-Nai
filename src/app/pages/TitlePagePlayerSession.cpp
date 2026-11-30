@@ -641,8 +641,10 @@ void TitlePage::recoverStream(PlayerSession* session) {
         session->controller->currentEmbed() != session->entry->embedUrl) {
         return;
     }
-    const EpisodeEntryPtr failedEntry = session->entry;
-    const QString embed = failedEntry->embedUrl;
+    // Queued recovery owns the request identity, while the live session owns
+    // the episode. Pending work must not retain retired episode entries.
+    const std::weak_ptr<EpisodeEntry> failedEntry = session->entry;
+    const QString embed = session->entry->embedUrl;
     // The cached URL is the one that just failed; keeping it would replay the
     // same dead link on the next click instead of extracting again.
     qualityCache_.forget(embed);
@@ -651,32 +653,29 @@ void TitlePage::recoverStream(PlayerSession* session) {
     const QPointer<mplayer::quick::PlayerController> target(session->controller);
     const int seq = session->sourceSequence;
     const quint64 sessionId = session->id;
+    const quint64 attempt = target->streamAttemptId();
+    const auto isCurrent = [self, target, sessionId, failedEntry, embed, seq, attempt] {
+        if (self.isNull() || self->closed_ || target.isNull() ||
+            target->streamAttemptId() != attempt) {
+            return false;
+        }
+        const PlayerSession* session = self->sessionById(sessionId);
+        const EpisodeEntryPtr entry = failedEntry.lock();
+        return session != nullptr && session->controller == target.data() &&
+               session->sourceSequence == seq && entry != nullptr &&
+               session->entry == entry && entry->embedUrl == embed &&
+               target->currentEmbed() == embed;
+    };
     runner_.runStream(
         [embed] { return QVariant::fromValue(backend::qualityStreams(embed)); },
-        [self, target, sessionId, failedEntry, embed, seq](const QVariant& result) {
+        [self, target, embed, isCurrent](const QVariant& result) {
             const QMap<int, QString> qualities = result.value<QMap<int, QString>>();
-            if (self.isNull() || self->closed_ || qualities.isEmpty() || target.isNull()) {
-                return;
-            }
-            PlayerSession* session = self->sessionById(sessionId);
-            if (session == nullptr || session->controller != target.data() ||
-                seq != session->sourceSequence || session->entry != failedEntry ||
-                failedEntry->embedUrl != embed || target->currentEmbed() != embed) {
-                return;
-            }
+            if (!isCurrent() || qualities.isEmpty()) return;
             self->qualityCache_.remember(embed, qualities);
             target->applyRefreshedStreams(toQualities(qualities), target->currentHeight());
         },
-        [self, target, sessionId, failedEntry, embed, seq](const backend::Failure& failure) {
-            if (self.isNull() || self->closed_ || target.isNull()) {
-                return;
-            }
-            PlayerSession* session = self->sessionById(sessionId);
-            if (session == nullptr || session->controller != target.data() ||
-                seq != session->sourceSequence || session->entry != failedEntry ||
-                failedEntry->embedUrl != embed || target->currentEmbed() != embed) {
-                return;
-            }
+        [target, isCurrent](const backend::Failure& failure) {
+            if (!isCurrent()) return;
             const QString line =
                 failure.message.contains(QStringLiteral("no_source"), Qt::CaseInsensitive)
                     ? QCoreApplication::translate("TitlePage",
@@ -684,8 +683,7 @@ void TitlePage::recoverStream(PlayerSession* session) {
                     : QCoreApplication::translate("TitlePage",
                                                   "Could not refresh the stream link.");
             const QString code = backend::failureCodeLabel(failure);
-            session->controller->showError(code.isEmpty() ? line
-                                                      : QStringLiteral("%1 · %2").arg(line, code));
+            target->showError(code.isEmpty() ? line : QStringLiteral("%1 · %2").arg(line, code));
         });
 }
 

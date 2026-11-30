@@ -254,9 +254,11 @@ QStringList tensorRtClosureFailureLines(const native::TensorRtClosureStatus& clo
                                         bool runtimeSelected, bool kernelsSelected,
                                         const QString& kernelsName) {
     QStringList failures;
-    if (!runtimeSelected && !kernelsSelected) return failures;
+    // An admitted shared TensorRT installation supplies both members without
+    // creating pack records in the separate Prepared Native component store.
+    if (closure.dirsAvailable || (!runtimeSelected && !kernelsSelected)) return failures;
     const auto translated = [](const char* message) {
-        return QCoreApplication::translate("mikai::app::ComponentStoreTab", message);
+        return QCoreApplication::translate("ComponentStoreTab", message);
     };
     const QString runtimeMissing = translated(
         QT_TRANSLATE_NOOP("ComponentStoreTab", "TensorRT environment (trt-runtime) is not installed — select it and apply changes."));
@@ -270,8 +272,7 @@ QStringList tensorRtClosureFailureLines(const native::TensorRtClosureStatus& clo
     // reported separately instead of one generic orphan sentence.
     if (runtimeSelected && !closure.runtimeStored && !closure.bundleProvidesDirs)
         appendUnique(runtimeMissing);
-    if (runtimeSelected && !closure.dirsAvailable && closure.runtimeStored &&
-        !closure.kernelsStored) {
+    if (runtimeSelected && closure.runtimeStored && !closure.kernelsStored) {
         appendUnique(kernelsMissing);
     }
     if (kernelsSelected && !closure.kernelsStored && !closure.bundleProvidesDirs)

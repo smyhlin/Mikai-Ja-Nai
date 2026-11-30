@@ -23,6 +23,7 @@ private slots:
     void variantTransitionPreservesPositionPauseRateAndFirstReport();
     void episodeRestartRetainsExplicitPauseIntent();
     void refreshedStreamAndRetryPreservePositionAndPause();
+    void streamRecoveryIsScopedToEachOpenAttempt();
     void keyboardEpisodeAndFullscreenShortcutsReachScene();
     void speedSliderTracksPresetsAndTabOrder();
     void pendingResumeSurvivesPartialDurationAndSuppressesProgress();

@@ -339,7 +339,7 @@ void PlayerController::applyRefreshedStreams(const QList<shell::QualityEntry>& q
         if (entry.url == url_ && session_ != nullptr && session_->hasVideo() && !errorActive_) {
             return;
         }
-        if (!openStream(entry.url, target, /*resume=*/true)) {
+        if (!openStream(entry.url, target, /*resume=*/true, /*automaticRecovery=*/true)) {
             ensureOpenFailureVisible();
             return;
         }
@@ -401,8 +401,15 @@ QString PlayerController::previewSourceUrl(const QString& fallbackUrl) const {
     return (lowest != nullptr && !lowest->url.isEmpty()) ? lowest->url : fallbackUrl;
 }
 
-bool PlayerController::openStream(const QString& url, int height, bool resume) {
+bool PlayerController::openStream(const QString& url, int height, bool resume,
+                                  bool automaticRecovery) {
     if (closed_ || url.isEmpty()) return false;
+    // A deliberate open gets one extraction. Reopening with the extracted URL
+    // consumes that same attempt, so a bad replacement cannot start a loop.
+    if (!automaticRecovery) {
+        ++streamAttemptId_;
+        refreshAttempted_ = false;
+    }
     // Retire sidecars at the logical source boundary, including reopening the
     // same URL. The later deferred core admission may safely rebind new drops.
     pendingDroppedSubtitles_.clear();

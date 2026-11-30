@@ -271,6 +271,7 @@ public:
     void requestNativeReferenceFrame(int frameIndex = 0);
     int currentHeight() const { return currentHeight_; }
     QString currentEmbed() const { return currentEmbed_; }
+    quint64 streamAttemptId() const { return streamAttemptId_; }
 
     Q_INVOKABLE void toggleSeries();
     Q_INVOKABLE void setSeriesExpanded(bool expanded);
@@ -708,7 +709,8 @@ private:
     void closeResumeSheet();
     void onEnginePosition(double seconds);
     void onEnginePlaying(bool playing);
-    bool openStream(const QString& url, int height, bool resume = true);
+    bool openStream(const QString& url, int height, bool resume = true,
+                    bool automaticRecovery = false);
     void seekToInternal(double seconds, bool exact);
     void restoreResumePoint();
     void applyPendingPause();
@@ -827,6 +829,7 @@ private:
     QString processingMessage_;
     native::menu::StatusLines nativeStatusLines_;
     bool componentSetupRequestedOnce_ = false;
+    quint64 streamAttemptId_ = 0;
     bool refreshAttempted_ = false;
 
     bool openingLoading_ = false;

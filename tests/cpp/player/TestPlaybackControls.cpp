@@ -136,8 +136,9 @@ public:
     void requestTrackProbe(const QString&) override {}
     void requestCopyStreamUrl() override {}
     void playerClosed() override {}
-    void playbackFailed() override {}
+    void playbackFailed() override { ++playbackFailures; }
 
+    int playbackFailures = 0;
     QList<int> requestedEpisodes;
 };
 
@@ -644,6 +645,50 @@ void TestPlaybackControls::refreshedStreamAndRetryPreservePositionAndPause() {
         return session->sourceEpoch() != refreshedEpoch && session->hasVideo() &&
                std::abs(session->position() - 3.0) < 0.25 && coreIsPaused(session);
     }, 30000), "Retry lost the saved playhead or pause intent");
+}
+
+void TestPlaybackControls::streamRecoveryIsScopedToEachOpenAttempt() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window and GL context");
+    if (!requireRuntime()) return;
+    const QString first = fixtureClip();
+    const QString refreshed = fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
+    QVERIFY2(QFileInfo::exists(first), qPrintable(first));
+    QVERIFY2(QFileInfo::exists(refreshed), qPrintable(refreshed));
+
+    const QList<mplayer::shell::QualityEntry> qualities{{720, first}, {480, refreshed}};
+    RecordingHost host;
+    PlayerController controller(QStringLiteral("Episode 1"), first, qualities, 720, &host);
+    QVERIFY(openPlayer(&controller));
+    const auto fail = [&] { controller.showError(QStringLiteral("Synthetic stream failure")); };
+
+    fail();
+    fail();
+    QCOMPARE(host.playbackFailures, 1);
+    const quint64 firstAttempt = controller.streamAttemptId();
+    controller.applyRefreshedStreams({{720, refreshed}}, 720);
+    QCOMPARE(controller.streamAttemptId(), firstAttempt);
+    fail();
+    QCOMPARE(host.playbackFailures, 1);
+    QVERIFY(controller.retryVisible());
+
+    controller.applyEpisode(QStringLiteral("Episode 2"), QStringLiteral("episode-2"), 1,
+                            qualities, {});
+    QVERIFY(controller.streamAttemptId() != firstAttempt);
+    fail();
+    QCOMPARE(host.playbackFailures, 2);
+
+    controller.applyVariant(qualities, QStringLiteral("Other provider"), QStringLiteral("variant"));
+    fail();
+    QCOMPARE(host.playbackFailures, 3);
+    controller.selectQuality(480);
+    fail();
+    QCOMPARE(host.playbackFailures, 4);
+    const quint64 selectedAttempt = controller.streamAttemptId();
+    controller.retryPlayback();
+    QVERIFY(controller.streamAttemptId() != selectedAttempt);
+    fail();
+    fail();
+    QCOMPARE(host.playbackFailures, 5);
 }
 
 void TestPlaybackControls::skipForwardUsesEightyFiveSecondsWhenReachable() {
