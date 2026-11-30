@@ -1,15 +1,9 @@
-name: Build and publish nightly prerelease
+name: Build and verify nightly packages
 
 on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
-    inputs:
-      force:
-        description: Publish even if the default branch has not moved since the last nightly
-        required: false
-        default: true
-        type: boolean
 
 permissions:
   contents: read
@@ -20,10 +14,9 @@ concurrency:
 
 jobs:
   check:
-    name: Validate default-branch source and check for new commits
+    name: Validate default-branch source
     runs-on: ubuntu-24.04
     outputs:
-      should_build: ${{ steps.diff.outputs.should_build }}
       commit: ${{ steps.ref.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,22 +32,9 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python packaging/ci/release.py validate-nightly
-      - name: Compare validated source with existing nightly tag
-        id: diff
-        env:
-          FORCE_BUILD: ${{ inputs.force || 'false' }}
-          COMMIT_SHA: ${{ steps.ref.outputs.commit }}
-        run: |
-          LAST_NIGHTLY="$(git rev-list -n 1 nightly 2>/dev/null || true)"
-          if [ "$FORCE_BUILD" = "true" ] || [ -z "$LAST_NIGHTLY" ] || [ "$COMMIT_SHA" != "$LAST_NIGHTLY" ]; then
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-          fi
 
   build:
     needs: check
-    if: needs.check.outputs.should_build == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
@@ -64,7 +44,6 @@ jobs:
   prepare:
     name: Assemble verified nightly packages, source and provenance
     needs: [check, build]
-    if: needs.check.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,43 +64,17 @@ jobs:
         run: >-
           python packaging/ci/release.py assemble --tag nightly
           --commit "$COMMIT_SHA" --artifacts collected --output nightly-artifacts
-      - name: Preserve preparation even when publication is blocked
+      - name: Retain the prepared bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mikai-nightly-source-provenance
           path: nightly-artifacts/
           if-no-files-found: error
           retention-days: 14
-
-  publish:
-    name: Publish verified rolling nightly after redistribution gates
-    needs: [check, prepare]
-    if: needs.check.outputs.should_build == 'true'
-    runs-on: ubuntu-24.04
-    # The existing release environment must allow the default branch as well as
-    # version tags; its configured reviewer policy applies to both channels.
-    environment: release
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.check.outputs.commit }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: mikai-nightly-source-provenance
-          path: nightly-artifacts
-      - name: Gate, upload and verify assets before retiring stale names and moving the tag
+      - name: Verify release eligibility without publishing
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           COMMIT_SHA: ${{ needs.check.outputs.commit }}
         run: >-
-          python packaging/ci/release.py publish-nightly
+          python packaging/ci/release.py verify-nightly
           --directory nightly-artifacts --commit "$COMMIT_SHA"

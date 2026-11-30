@@ -1,5 +1,9 @@
 # Nightly publication audit and correction (#355)
 
+## Follow-up disposition
+
+The workflow now prepares and verifies nightly packages with read-only repository permissions. It retains the prepared bundle as an Actions artifact and runs the same source, integrity, provenance and redistribution checks. The public nightly release and its tag are preserved until a separately verified release generation can be promoted without altering the previous one. The historical notes below describe the superseded publisher.
+
 The previous nightly workflow recursively collected every `.exe`, `.zip`, `.tar.gz` and `.AppImage` found beneath downloaded CI artifacts. That bypassed `verification.json` package selection, source-commit binding, source/provenance assembly and the repository's existing redistribution gate. Updating a release's `target_commitish` does not move its existing Git tag, and uploading with `--clobber` only replaces equal filenames; old-version asset names survive. Root's remote audit observed a mixed-version nightly release. This source change does not repair, publish or delete any live release.
 
 ## Corrected contract

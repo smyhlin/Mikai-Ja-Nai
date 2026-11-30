@@ -341,6 +341,7 @@ python packaging/source/package.py \
 The CI workflow handles pushes to `main`, pull requests and manual runs. Its `mikai-windows-x64` and `mikai-linux-x86_64` artifacts contain packages and evidence (including test logs/results and renderer evidence); they are workflow outputs, not permanent download URLs.
 
 - The two profile lanes always run. The sanitizer matrix (TSan, UBSan, ASan+UBSan) and the packaged-runtime renderer smoke run only on manual dispatch, because they cost several times a normal build.
+- `.github/workflows/nightly-build.yml` assembles and checks the scheduled nightly bundle as an Actions artifact. Public rolling-nightly publication is paused while a non-destructive promotion path is designed.
 - `.github/workflows/nightly.yml` is a separate scheduled soak canary (software GL, null audio sink) that uploads `mikai-nightly-soak-evidence`; it is not a release gate, so its absence does not block packaging.
 - The Windows CI lane configures with `-DMIKAI_DISABLE_IPO=ON` and passes its MinGW `libwinpthread-1.dll` for the dist contract; the Linux lane configures the bundled runtime plus Qt deployment and records the digest of the archive it built (`evidence/linux-mpv-runtime.json`).
 

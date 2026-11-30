@@ -1,6 +1,5 @@
 """Validate trusted release refs, assemble source/provenance, and fail closed on rights."""
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -8,7 +7,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -197,29 +195,6 @@ def gate(directory):
     return listed
 
 
-def gh(*arguments, input=None, stdout=subprocess.PIPE):
-    """One injectable process boundary; all arguments are passed without a shell."""
-    return subprocess.run(['gh', *map(str, arguments)], cwd=ROOT, input=input,
-                          stdout=stdout, stderr=subprocess.PIPE, text=True,
-                          check=True, timeout=1200)
-
-
-def gh_json(endpoint, *, method='GET', data=None, paginate=False, missing_ok=False):
-    arguments = ['api', endpoint, '--method', method,
-                 '--header', 'Accept: application/vnd.github+json']
-    if paginate:
-        arguments += ['--paginate', '--slurp']
-    if data is not None:
-        arguments += ['--input', '-']
-    try:
-        response = gh(*arguments, input=json.dumps(data) if data is not None else None)
-    except subprocess.CalledProcessError as error:
-        if missing_ok and re.search(r'\bHTTP 404\b', error.stderr or ''):
-            return None
-        raise
-    return json.loads(response.stdout) if response.stdout.strip() else None
-
-
 def nightly_manifest(directory, commit):
     checksums = gate(directory)
     provenance = json.loads((directory / 'provenance.json').read_text(encoding='utf-8'))
@@ -247,98 +222,10 @@ def nightly_manifest(directory, commit):
     return checksums
 
 
-def release_assets(endpoint, release_id):
-    pages = gh_json(f'{endpoint}/releases/{release_id}/assets?per_page=100', paginate=True)
-    if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
-        raise RuntimeError('Invalid paginated release asset response')
-    assets = {}
-    for asset in (item for page in pages for item in page):
-        if (not isinstance(asset, dict) or not isinstance(asset.get('name'), str)
-                or type(asset.get('id')) is not int or asset['id'] <= 0
-                or asset['name'] in assets):
-            raise RuntimeError('Invalid or duplicate remote release asset')
-        assets[asset['name']] = asset
-    return assets
-
-
-def verify_uploaded_assets(endpoint, assets, directory, checksums):
-    for name, checksum in checksums.items():
-        asset = assets.get(name, {})
-        if (asset.get('state') != 'uploaded'
-                or asset.get('size') != (directory / name).stat().st_size):
-            raise RuntimeError(f'Nightly upload is missing, incomplete or has the wrong size: {name}')
-        remote_digest = asset.get('digest')
-        if remote_digest is None:
-            # Older assets may have no server digest. Stream a fresh API download
-            # to disk rather than trusting a same-name/same-size replacement.
-            with tempfile.TemporaryFile() as stream:
-                gh('api', f"{endpoint}/releases/assets/{asset['id']}",
-                   '--header', 'Accept: application/octet-stream', stdout=stream)
-                stream.seek(0)
-                remote_digest = 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest()
-        if remote_digest != 'sha256:' + checksum:
-            raise RuntimeError(f'Nightly uploaded SHA-256 mismatch: {name}')
-
-
-def publish_nightly(directory, commit):
+def verify_nightly(directory, commit):
     validate_nightly(commit)
-    checksums = nightly_manifest(directory, commit)
-    repository = os.environ['GITHUB_REPOSITORY']
-    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
-        raise RuntimeError('Invalid GitHub repository identity')
-    endpoint = f'repos/{repository}'
-    title = f"Nightly {datetime.now(timezone.utc):%Y%m%d}-{commit[:7]}"
-    notes = (directory / 'RELEASE-NOTES.txt').read_text(encoding='utf-8')
-    current = gh_json(f'{endpoint}/releases/tags/nightly', missing_ok=True)
-    if current is None:
-        # The tag endpoint excludes unpublished drafts. Resume an interrupted
-        # first publication instead of creating another draft for the same tag.
-        pages = gh_json(f'{endpoint}/releases?per_page=100', paginate=True)
-        if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
-            raise RuntimeError('Invalid paginated release response')
-        drafts = [item for page in pages for item in page if item.get('tag_name') == 'nightly']
-        if len(drafts) > 1:
-            raise RuntimeError('Multiple nightly releases require explicit maintainer review')
-        current = drafts[0] if drafts else None
-    if current is None:
-        current = gh_json(f'{endpoint}/releases', method='POST', data={
-            'tag_name': 'nightly', 'target_commitish': commit, 'draft': True,
-            'prerelease': True, 'name': title, 'body': notes, 'make_latest': 'false'})
-    if (current.get('tag_name') != 'nightly' or current.get('prerelease') is not True
-            or type(current.get('id')) is not int or current['id'] <= 0):
-        raise RuntimeError('Refusing to replace a release that is not the nightly prerelease')
-    release_id = current['id']
-
-    # GitHub has no atomic multi-asset replacement. --clobber deletes a same-name
-    # old asset before uploading its replacement; a failed upload can leave a
-    # partial rolling release. Do not advance metadata/tag or delete *other*
-    # old names until every expected new asset has uploaded and been verified.
-    for name in sorted(checksums, key=lambda name: (name == 'SHA256SUMS', name)):
-        gh('release', 'upload', 'nightly', directory / name, '--clobber', '--repo', repository)
-    assets = release_assets(endpoint, release_id)
-    verify_uploaded_assets(endpoint, assets, directory, checksums)
-    for name in sorted(set(assets) - set(checksums)):
-        gh_json(f"{endpoint}/releases/assets/{assets[name]['id']}", method='DELETE')
-    final_assets = release_assets(endpoint, release_id)
-    if set(final_assets) != set(checksums):
-        raise RuntimeError('Nightly release still contains missing or unexpected assets')
-    verify_uploaded_assets(endpoint, final_assets, directory, checksums)
-    gh_json(f'{endpoint}/releases/{release_id}', method='PATCH', data={
-        'name': title, 'body': notes, 'prerelease': True, 'draft': False,
-        'target_commitish': commit, 'make_latest': 'false'})
-    # Editing target_commitish does not move an existing tag. Advance the Git
-    # reference explicitly, last, so an incomplete upload is retried next run.
-    reference = gh_json(f'{endpoint}/git/ref/tags/nightly', missing_ok=True)
-    if reference is None:
-        gh_json(f'{endpoint}/git/refs', method='POST',
-                data={'ref': 'refs/tags/nightly', 'sha': commit})
-    else:
-        gh_json(f'{endpoint}/git/refs/tags/nightly', method='PATCH',
-                data={'sha': commit, 'force': True})
-    reference = gh_json(f'{endpoint}/git/ref/tags/nightly')
-    if reference.get('object', {}).get('type') != 'commit' or reference['object'].get('sha') != commit:
-        raise RuntimeError('Nightly tag did not advance to the verified source commit')
-    print(f'Published verified nightly asset set and tag at {commit}')
+    nightly_manifest(directory, commit)
+    print(f'Verified nightly package set at {commit}. Public nightly publication is paused.')
 
 
 def main():
@@ -355,9 +242,9 @@ def main():
     publish.add_argument('--directory', type=Path, required=True)
     nightly_check = sub.add_parser('validate-nightly')
     nightly_check.add_argument('--commit')
-    nightly_publish = sub.add_parser('publish-nightly')
-    nightly_publish.add_argument('--directory', type=Path, required=True)
-    nightly_publish.add_argument('--commit', required=True)
+    nightly_verify = sub.add_parser('verify-nightly')
+    nightly_verify.add_argument('--directory', type=Path, required=True)
+    nightly_verify.add_argument('--commit', required=True)
     args = parser.parse_args()
     if args.command == 'validate':
         validate(args.tag)
@@ -365,8 +252,8 @@ def main():
         assemble(args.artifacts.resolve(), args.output.resolve(), args.tag, args.commit)
     elif args.command == 'validate-nightly':
         validate_nightly(args.commit)
-    elif args.command == 'publish-nightly':
-        publish_nightly(args.directory.resolve(), args.commit)
+    elif args.command == 'verify-nightly':
+        verify_nightly(args.directory.resolve(), args.commit)
     else:
         gate(args.directory.resolve())
 

@@ -18,87 +18,6 @@ release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 
 
-class FakeNightlyGitHub:
-    """Stateful gh boundary: tests never use credentials or a real release."""
-
-    def __init__(self, initial='published', fail=None):
-        self.current = None if initial == 'absent' else {
-            'id': 7, 'tag_name': 'nightly', 'prerelease': True, 'draft': initial == 'draft'}
-        self.tag = 'f' * 40 if initial == 'published' else None
-        self.assets = {} if initial == 'absent' else {
-            'old-installer.exe': {'id': 1, 'name': 'old-installer.exe', 'state': 'uploaded',
-                                  'size': 3, 'digest': 'sha256:' + hashlib.sha256(b'old').hexdigest()}}
-        self.payloads = {1: b'old'}
-        self.next_id = 10
-        self.fail = fail
-        self.calls = []
-
-    def __call__(self, *arguments, input=None, stdout=subprocess.PIPE):
-        args = list(map(str, arguments))
-        if args[:3] == ['release', 'upload', 'nightly']:
-            path = Path(args[3])
-            self.calls.append({'kind': 'upload', 'name': path.name})
-            self.assets.pop(path.name, None)  # --clobber is deliberately not atomic.
-            if self.fail == 'upload':
-                raise subprocess.CalledProcessError(1, ['gh', *args], stderr='fixture upload failure')
-            data = path.read_bytes()
-            self.next_id += 1
-            self.payloads[self.next_id] = data
-            self.assets[path.name] = {
-                'id': self.next_id, 'name': path.name, 'state': 'uploaded', 'size': len(data),
-                'digest': None if self.fail == 'no-digest' else 'sha256:' + hashlib.sha256(data).hexdigest()}
-            if self.fail == 'digest':
-                self.assets[path.name]['digest'] = 'sha256:' + '0' * 64
-            if self.fail == 'size':
-                self.assets[path.name]['size'] += 1
-            return subprocess.CompletedProcess(args, 0, stdout='', stderr='')
-        if args[0] != 'api':
-            raise AssertionError(f'Unexpected gh call: {args}')
-        path = args[1].removeprefix('repos/fixture/repository/')
-        method = args[args.index('--method') + 1] if '--method' in args else 'GET'
-        data = json.loads(input) if input else None
-        self.calls.append({'kind': 'api', 'path': path, 'method': method, 'data': data})
-        result = None
-        if path == 'releases/tags/nightly':
-            if self.current is None or self.current['draft']:
-                raise subprocess.CalledProcessError(1, ['gh', *args], stderr='gh: Not Found (HTTP 404)')
-            result = self.current
-        elif path == 'releases?per_page=100':
-            result = [[self.current] if self.current else []]
-        elif path == 'releases' and method == 'POST':
-            self.current = {'id': 7, **data}
-            result = self.current
-        elif path == 'releases/7/assets?per_page=100':
-            # Multiple pages exercise collection instead of an embedded/truncated list.
-            values = list(self.assets.values())
-            result = [values[:2], values[2:]]
-        elif path.startswith('releases/assets/'):
-            asset_id = int(path.rsplit('/', 1)[1])
-            if method == 'DELETE':
-                self.assets = {name: value for name, value in self.assets.items()
-                               if value['id'] != asset_id}
-            else:
-                if 'Accept: application/octet-stream' not in args:
-                    raise AssertionError('Asset fallback must download bytes')
-                stdout.write(self.payloads[asset_id])
-                return subprocess.CompletedProcess(args, 0, stdout='', stderr='')
-        elif path == 'releases/7' and method == 'PATCH':
-            self.current.update(data)
-            result = self.current
-        elif path == 'git/ref/tags/nightly':
-            if self.tag is None:
-                raise subprocess.CalledProcessError(1, ['gh', *args], stderr='gh: Not Found (HTTP 404)')
-            result = {'ref': 'refs/tags/nightly', 'object': {'type': 'commit', 'sha': self.tag}}
-        elif ((path == 'git/refs/tags/nightly' and method == 'PATCH')
-              or (path == 'git/refs' and method == 'POST')):
-            self.tag = data['sha']
-            result = {'object': {'type': 'commit', 'sha': self.tag}}
-        else:
-            raise AssertionError(f'Unexpected API request: {method} {path}')
-        return subprocess.CompletedProcess(args, 0,
-                                           stdout=json.dumps(result) if result is not None else '', stderr='')
-
-
 class ReleaseContractTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -291,81 +210,40 @@ class ReleaseContractTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'exact validated source commit'):
             release.assemble(self.root, self.root / 'bad-nightly-output', 'nightly', '0' * 40)
 
-    def test_nightly_default_branch_and_rights_gate_precede_all_github_calls(self):
+    def test_nightly_verifies_local_bundle_with_only_git_subprocesses(self):
+        directory = self.make_nightly_bundle()
+        original = subprocess.run
+        before = {p.name: self.checksum(p) for p in directory.iterdir()}
+
+        def only_git(arguments, *args, **kwargs):
+            self.assertEqual(arguments[0], 'git')
+            return original(arguments, *args, **kwargs)
+
+        with self.nightly_environment(), mock.patch.object(release.subprocess, 'run', side_effect=only_git):
+            release.verify_nightly(directory, self.commit)
+        self.assertEqual({p.name: self.checksum(p) for p in directory.iterdir()}, before)
+
+    def test_nightly_still_requires_rights_and_the_exact_source(self):
         directory = self.make_nightly_bundle(ready=False)
-        with self.nightly_environment(), mock.patch.object(release, 'gh') as github:
+        with self.nightly_environment():
             with self.assertRaisesRegex(RuntimeError, 'PUBLICATION BLOCKED'):
-                release.publish_nightly(directory, self.commit)
-            github.assert_not_called()
+                release.verify_nightly(directory, self.commit)
+            with self.assertRaisesRegex(RuntimeError, 'exactly match'):
+                release.verify_nightly(directory, '0' * 40)
         for event, ref in [('workflow_dispatch', 'refs/heads/feature'),
                            ('pull_request', 'refs/heads/main'), ('schedule', 'refs/tags/nightly')]:
             with self.nightly_environment(), mock.patch.dict(os.environ, {
-                    'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref}), mock.patch.object(release, 'gh') as github:
+                    'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref}):
                 with self.assertRaisesRegex(RuntimeError, 'default branch'):
-                    release.publish_nightly(directory, self.commit)
-                github.assert_not_called()
-        with self.nightly_environment(), mock.patch.object(release, 'gh') as github:
-            with self.assertRaisesRegex(RuntimeError, 'exactly match'):
-                release.publish_nightly(directory, '0' * 40)
-            github.assert_not_called()
+                    release.verify_nightly(directory, self.commit)
 
-    def test_nightly_publication_verifies_complete_upload_before_cleanup_and_tag_move(self):
-        directory = self.make_nightly_bundle()
-        github = FakeNightlyGitHub()
-        with self.nightly_environment(), mock.patch.object(release, 'gh', side_effect=github):
-            release.publish_nightly(directory, self.commit)
-        self.assertEqual(set(github.assets), release.release_names('0.1.0'))
-        self.assertEqual(github.tag, self.commit)
-        self.assertFalse(github.current['draft'])
-        self.assertTrue(github.current['prerelease'])
-        uploads = [i for i, call in enumerate(github.calls) if call['kind'] == 'upload']
-        deletions = [i for i, call in enumerate(github.calls) if call.get('method') == 'DELETE']
-        tag_moves = [i for i, call in enumerate(github.calls)
-                     if call.get('path') == 'git/refs/tags/nightly' and call.get('method') == 'PATCH']
-        self.assertEqual(len(uploads), len(release.release_names('0.1.0')))
-        self.assertEqual(github.calls[uploads[-1]]['name'], 'SHA256SUMS')
-        self.assertGreater(min(deletions), max(uploads))
-        self.assertGreater(tag_moves[0], max(deletions))
-        self.assertEqual(github.calls[tag_moves[0]]['data'], {'sha': self.commit, 'force': True})
-
-    def test_nightly_upload_failure_or_bad_remote_content_retains_old_names_and_tag(self):
-        directory = self.make_nightly_bundle()
-        for mode in ('upload', 'digest', 'size'):
-            with self.subTest(mode=mode):
-                github = FakeNightlyGitHub(fail=mode)
-                with self.nightly_environment(), mock.patch.object(release, 'gh', side_effect=github):
-                    with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
-                        release.publish_nightly(directory, self.commit)
-                self.assertIn('old-installer.exe', github.assets)
-                self.assertEqual(github.tag, 'f' * 40)
-                self.assertFalse(any(call.get('method') in ('DELETE', 'PATCH') for call in github.calls))
-
-    def test_nightly_first_publication_and_interrupted_draft_are_completed(self):
-        directory = self.make_nightly_bundle()
-        for initial in ('absent', 'draft'):
-            with self.subTest(initial=initial):
-                github = FakeNightlyGitHub(initial=initial)
-                with self.nightly_environment(), mock.patch.object(release, 'gh', side_effect=github):
-                    release.publish_nightly(directory, self.commit)
-                created = [call for call in github.calls
-                           if call.get('path') == 'releases' and call.get('method') == 'POST']
-                self.assertEqual(len(created), 1 if initial == 'absent' else 0)
-                if created:
-                    self.assertTrue(created[0]['data']['draft'])
-                self.assertFalse(github.current['draft'])
-                self.assertEqual(github.tag, self.commit)
-                self.assertTrue(any(call.get('path') == 'git/refs' and call.get('method') == 'POST'
-                                    for call in github.calls))
-
-    def test_nightly_assets_without_server_digests_are_downloaded_and_hashed(self):
-        directory = self.make_nightly_bundle()
-        github = FakeNightlyGitHub(fail='no-digest')
-        with self.nightly_environment(), mock.patch.object(release, 'gh', side_effect=github):
-            release.publish_nightly(directory, self.commit)
-        downloaded = [call for call in github.calls if call.get('method') == 'GET'
-                      and call.get('path', '').startswith('releases/assets/')]
-        self.assertEqual(len(downloaded), 2 * len(release.release_names('0.1.0')))
-        self.assertEqual(github.tag, self.commit)
+    def test_nightly_workflow_prepares_artifacts_without_release_writes(self):
+        workflow = (SCRIPT.parents[2] / '.github/workflows/nightly-build.yml').read_text(encoding='utf-8')
+        self.assertIn('release.py assemble --tag nightly', workflow)
+        self.assertIn('release.py verify-nightly', workflow)
+        self.assertIn('name: mikai-nightly-source-provenance', workflow)
+        self.assertNotIn('contents: write', workflow)
+        self.assertNotIn('publish-nightly', workflow)
 
     def test_nightly_rejects_extra_even_checksummed_files_and_duplicate_sums(self):
         directory = self.make_nightly_bundle()
@@ -373,22 +251,15 @@ class ReleaseContractTests(unittest.TestCase):
         extra.write_bytes(b'unrelated')
         with (directory / 'SHA256SUMS').open('a', encoding='utf-8') as stream:
             stream.write(f'{self.checksum(extra)}  {extra.name}\n')
-        with self.nightly_environment(), mock.patch.object(release, 'gh') as github:
+        with self.nightly_environment():
             with self.assertRaisesRegex(RuntimeError, 'exactly match'):
-                release.publish_nightly(directory, self.commit)
-            github.assert_not_called()
+                release.verify_nightly(directory, self.commit)
         sums = directory / 'SHA256SUMS'
         first_line = sums.read_text(encoding='utf-8').splitlines()[0]
         with sums.open('a', encoding='utf-8') as stream:
             stream.write(first_line + '\n')
         with self.assertRaisesRegex(RuntimeError, 'Duplicate'):
             release.gate(directory)
-
-    def test_github_missing_lookup_never_treats_authorization_failure_as_absent(self):
-        forbidden = subprocess.CalledProcessError(1, ['gh'], stderr='gh: Forbidden (HTTP 403)')
-        with mock.patch.object(release, 'gh', side_effect=forbidden):
-            with self.assertRaises(subprocess.CalledProcessError):
-                release.gh_json('repos/fixture/repository/releases/tags/nightly', missing_ok=True)
 
     def test_tag_validation_rejects_bad_unreachable_and_wrong_event_tags(self):
         base_environment = {'DEFAULT_BRANCH': 'main', 'GITHUB_EVENT_NAME': 'push',
