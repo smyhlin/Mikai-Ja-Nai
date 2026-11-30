@@ -543,7 +543,14 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     QTimer deadlineTimer;
     deadlineTimer.setSingleShot(true);
     deadlineTimer.setTimerType(Qt::PreciseTimer);
-    QObject::connect(&deadlineTimer, &QTimer::timeout, &loop, [&] { reply->abort(); });
+    bool deadlineTimedOut = false;
+    QObject::connect(&deadlineTimer, &QTimer::timeout, &loop, [&] {
+        // abort() reports OperationCanceledError and can emit finished inline.
+        // Preserve the cause before aborting instead of depending on a later,
+        // independent clock check agreeing with this timer's delivery.
+        deadlineTimedOut = true;
+        reply->abort();
+    });
     if (!deadline.isForever()) {
         deadlineTimer.start(static_cast<int>(qMax<qint64>(1, deadline.remainingTime())));
     }
@@ -592,7 +599,7 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     if (wasCancelled) {
         return fail(QStringLiteral("cancelled while downloading %1").arg(namedUrl));
     }
-    if (deadline.hasExpired()) return fail(timeoutMessage());
+    if (deadlineTimedOut || deadline.hasExpired()) return fail(timeoutMessage());
     if (redirectRejected) {
         return fail(QStringLiteral("refusing an unsafe download redirect"));
     }

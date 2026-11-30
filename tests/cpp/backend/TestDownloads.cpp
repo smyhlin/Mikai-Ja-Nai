@@ -932,6 +932,38 @@ void TestDownloads::anOverallDeadlineStopsATricklingDownload() {
     QVERIFY(QDir(output.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
 }
 
+void TestDownloads::cancellationTakesPrecedenceAfterTheOverallDeadline() {
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+    // No response bytes: only the overall deadline can stop this request before
+    // the terminal progress callback asks for cancellation.
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+        while (QTcpSocket* socket = server.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, socket, [socket] { socket->readAll(); });
+        }
+    });
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    std::atomic_bool cancelled{false};
+    const mikai::backend::WorkCancellationScope scope(&cancelled);
+    int progressCalls = 0;
+    QString reason;
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QVERIFY(!downloadToFile(
+        QUrl(QStringLiteral("http://127.0.0.1:%1/quiet").arg(server.serverPort())),
+        output.filePath(QStringLiteral("graph.onnx")), 4, sha256Of(QByteArrayLiteral("test")),
+        [&](qint64, qint64) {
+            ++progressCalls;
+            cancelled.store(true);
+        }, {}, &reason, {}, 80));
+    QCOMPARE(progressCalls, 1);
+    QVERIFY2(reason.contains(QStringLiteral("cancelled")), qPrintable(reason));
+    QVERIFY2(!reason.contains(QStringLiteral("timed out")), qPrintable(reason));
+    QVERIFY(elapsed.elapsed() < 2000);
+    QVERIFY(QDir(output.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
 void TestDownloads::aLocalCopyHonorsTheOverallDeadline() {
     QTemporaryDir files;
     QVERIFY(files.isValid());

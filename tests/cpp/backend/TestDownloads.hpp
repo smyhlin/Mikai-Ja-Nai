@@ -64,6 +64,7 @@ class TestDownloads : public QObject {
 #endif
     void aPinnedPayloadFollowsAMirrorRedirect();
     void anOverallDeadlineStopsATricklingDownload();
+    void cancellationTakesPrecedenceAfterTheOverallDeadline();
     void aLocalCopyHonorsTheOverallDeadline();
     void aRejectedRedirectNeverContactsTheOtherServer();
     void aRedirectLoopStopsAtThePolicyHopLimit();
