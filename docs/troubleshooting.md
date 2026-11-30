@@ -38,6 +38,8 @@ Open **Open video → Video file…** and try a familiar local file in **Origina
 2. Open **Settings → Playback → Components** and inspect that backend's status. Run its verification where offered. Downloaded ONNX graphs are listed separately in **Upscalers**.
 3. On the first run, look for **Preparing enhancement — playback paused**. Check the engine build log for backend or model failures. For a failed session, use the remedy shown in its status strip or go back to **Original**.
 
+Standard TensorRT can use runtime libraries and GPU builder files from the shared AnimeJaNai store. **Install selected** verifies the active backend and its managed runtime. That layout works without copies in the private Prepared Native store. If verification fails, use the reported reference, mapping, or file error to identify what needs repair.
+
 [Component verification and troubleshooting](processing-guide.md#troubleshooting-checklist) · [Linux loader and engine failure modes](animejanai.md#3-symptoms-in-the-order-they-appear)
 
 ## Updates

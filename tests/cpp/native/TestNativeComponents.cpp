@@ -1371,6 +1371,33 @@ void TestNativeComponents::closureStatusNamesTheMissingPack() {
                 .isEmpty());
 }
 
+void TestNativeComponents::acquisitionAcceptsVerifiedSharedTensorRtClosure() {
+    const QString kernelsName = QStringLiteral("trt-sm120");
+    // A verified managed backend supplies the whole closure through its shared
+    // mapping. Its packs do not have records in the private Native component store.
+    TensorRtClosureStatus closure;
+    QVERIFY(!closure.runtimeStored);
+    QVERIFY(!closure.kernelsStored);
+    QVERIFY(!closure.bundleProvidesDirs);
+    closure.dirsAvailable = true;
+    const auto failureLines = [&](bool runtimeSelected, bool kernelsSelected) {
+        return mikai::app::component_store_detail::tensorRtClosureFailureLines(
+            closure, runtimeSelected, kernelsSelected, kernelsName);
+    };
+
+    QVERIFY(failureLines(true, false).isEmpty());
+    QVERIFY(failureLines(false, true).isEmpty());
+    QVERIFY(failureLines(true, true).isEmpty());
+
+    // Unavailable closure still reports both missing packs if selected.
+    closure.dirsAvailable = false;
+    const QStringList missing = failureLines(true, true);
+    QCOMPARE(missing.size(), 2);
+    QVERIFY(missing.contains(QStringLiteral(
+        "GPU kernels for this device (trt-sm120) are not installed.")));
+    QVERIFY(missing.join(QLatin1Char(' ')).contains(QStringLiteral("trt-runtime")));
+}
+
 void TestNativeComponents::closureStatusAcceptsTheBundleDeclaredResource() {
     GpuComputeCapability gpu;
     gpu.nvidia = true;

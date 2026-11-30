@@ -79,5 +79,6 @@ class TestNativeComponents : public QObject {
   // One closure predicate: either both store packs (or the bundle's declared
   // builder resource) make the closure usable, or the missing pack is named.
   void closureStatusNamesTheMissingPack();
+  void acquisitionAcceptsVerifiedSharedTensorRtClosure();
   void closureStatusAcceptsTheBundleDeclaredResource();
 };
