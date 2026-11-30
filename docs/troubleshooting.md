@@ -18,7 +18,7 @@ Open **Open video → Video file…** and try a familiar local file in **Origina
 | --- | --- |
 | Search or Home fails but a local file plays | Check the **RPM** indicator and quota reset. Under **Settings → Application → Access**, use **Test** if you configured a Mikai key. Retry missing filter dictionaries in **Filters**. |
 | A catalogue episode does not play | Check the title's licensing message, then try another provider or release that supplies the same episode. If the episode says there is no video for this player, click it again to retry. API-marked unavailable entries stay disabled. |
-| A URL plays once, then cannot reopen | Try a fresh URL from the provider. Some addresses expire or require their original session. When reporting this, describe the provider and error without sending the actual stream URL. |
+| A URL plays once, then cannot reopen | Try a fresh URL from the provider. Some addresses expire or require their original session. For catalogue playback, the player requests a fresh link once per open attempt. **Retry** starts another attempt. When reporting this, describe the provider and error without sending the actual stream URL. |
 | A playback link opens a browser or another handler | Paste it into **Open video → Video URL…**. Check the [shared link instructions](user-guide.md#open-a-shared-playback-link) for OS registration. |
 
 ## Picture, audio and controls
