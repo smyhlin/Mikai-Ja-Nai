@@ -355,7 +355,17 @@ void TestSystemIntegration::xdgPlaybackLinksLaunchAsOneLiteralArgument() {
     const QList<QByteArray> actual = arguments.readAll().trimmed().split('\n');
     QCOMPARE(actual.size(), 2);
     QCOMPARE(actual.at(0), QByteArray("--open-video"));
-    QCOMPARE(QUrl(QString::fromUtf8(actual.at(1))), QUrl(input));
+    const QString argument = QString::fromUtf8(actual.at(1));
+    const QUrl expected(input);
+    if (expected.isLocalFile()) {
+      // Desktop Entry %u permits a local file URL to become its native path.
+      // Both representations must still be one exact, Unicode-safe argument.
+      const QUrl delivered(argument);
+      const QString path = delivered.isLocalFile() ? delivered.toLocalFile() : argument;
+      QCOMPARE(path, expected.toLocalFile());
+    } else {
+      QCOMPARE(QUrl(argument), expected);
+    }
   }
 #endif
 }
