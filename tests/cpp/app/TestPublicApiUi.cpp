@@ -662,7 +662,23 @@ class ApiFixture final : public QObject {
 
 struct IsolatedSettings {
   QTemporaryDir dir;
+  QString previousApplicationName = QCoreApplication::applicationName();
+  QString applicationDataPath;
   IsolatedSettings() {
+    if (!dir.isValid()) qFatal("Cannot create isolated public API settings directory");
+    // QSettings isolation does not isolate file-backed history or credentials.
+    // Qt test mode also ignores XDG_DATA_HOME on Unix. A unique application
+    // identity gives every fixture its own AppDataLocation on every platform,
+    // so watched marks cannot leak from an earlier case or test invocation.
+    mikai::app::WatchHistory::flushHistoryWrites();
+    QCoreApplication::setApplicationName(
+        QStringLiteral("mikai_public_api_%1").arg(QFileInfo(dir.path()).fileName()));
+    applicationDataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (applicationDataPath.isEmpty() || QFileInfo::exists(applicationDataPath) ||
+        !QDir().mkpath(applicationDataPath)) {
+      qFatal("Cannot create isolated public API application data directory");
+    }
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, dir.path());
@@ -679,6 +695,10 @@ struct IsolatedSettings {
   ~IsolatedSettings() {
     mikai::app::WatchHistory::flushHistoryWrites();
     mikai::backend::setEnvFilePathOverride(QString());
+    QCoreApplication::setApplicationName(previousApplicationName);
+    if (!QDir(applicationDataPath).removeRecursively()) {
+      qWarning("Could not remove isolated public API application data directory");
+    }
   }
 };
 
