@@ -6124,9 +6124,9 @@
       "state_at_intake": "open",
       "title": "Avoid eagerly expanding sparse episode catalogues into thousands of placeholder objects on the GUI thread",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/317",
-      "disposition": "confirmed_open_requires_followup",
+      "disposition": "implemented_in_sparse_ownership_series_validation_pending",
       "triage": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
-      "implementation_note": "Confirmed unresolved: fillEpisodes allocates one entry per declared missing integer per provider before rendering. Requires sparse indexed episode storage and an upper bound on untrusted totals; do not call a widget-only paging change sufficient.",
+      "implementation_note": "Second-series f7d4eb7 replaces declared-total expansion with actual source rows plus a sparse numeric index/total; only visible missing slots are materialized. Pager/jump/count arithmetic handles INT_MAX. Added maximum-range fixture and repeated sparse-navigation live-entry bound. Integrated build/runtime verification is owned by the main report.",
       "source_paths": [
         "src/app/pages/TitlePage.hpp",
         "src/app/pages/TitlePageEpisodes.cpp",
@@ -6309,9 +6309,9 @@
       "state_at_intake": "open",
       "title": "Bound EpisodeEntry lifetime across repeated release and player source switches",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/324",
-      "disposition": "confirmed_open_requires_followup",
+      "disposition": "implemented_in_sparse_ownership_series_validation_pending",
       "triage": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
-      "implementation_note": "Confirmed unresolved: raw EpisodeEntry objects from every release rebuild and session transition accumulate in ownedEntries_ until shutdown. A safe ownership change must retain live sessions, extraction completions and deferred Qt widget callbacks.",
+      "implementation_note": "Second-series f7d4eb7 replaces page-lifetime raw ownership with shared handles retained by live tabs, players, pending callbacks and deferred widgets; record widget refs are QPointer and diagnostics/translation use only weak handles. Tests cover48 release switches, delayed extraction across release replacement and24 completed player transitions with retained-entry bounds. Integrated runtime/sanitizer results must be reported separately.",
       "source_paths": [
         "src/app/pages/TitlePage.cpp",
         "src/app/pages/TitlePageEpisodes.cpp",
@@ -6359,7 +6359,7 @@
       "state_at_intake": "open",
       "title": "Recover interrupted AJI/RIFE installs before deleting the last verified runtime backup",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/326",
-      "disposition": "assigned_parallel_audit_validation_report",
+      "disposition": "partial_backend_change_recovery_followup",
       "triage": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
       "source_paths": [
         "src/app/main.cpp",
@@ -6388,7 +6388,8 @@
       ],
       "discussion_urls": [
         "https://github.com/smyhlin/Mikai-Ja-Nai/issues/326#issuecomment-7207842653"
-      ]
+      ],
+      "implementation_note": "Backend owner reports conservative previous-backup retention and checked rollback. Automatic interrupted-install recovery itself remains unresolved; do not close the full recovery issue from this containment change."
     },
     {
       "number": 327,
@@ -6690,7 +6691,7 @@
       "state_at_intake": "open",
       "title": "OpenSubtitles downloads follow redirects without re-checking the safe-URL policy",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/340",
-      "disposition": "assigned_parallel_audit_validation_report",
+      "disposition": "partial_backend_change_dns_followup",
       "triage": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
       "source_paths": [
         "src/backend/HttpTransport.cpp",
@@ -6701,7 +6702,8 @@
           "heading": "How to fix",
           "text": "1. Allowlist the file host (the OpenSubtitles download hosts the API actually returns, checked case-insensitively, no userinfo, https only, default port).\n2. Do not use automatic redirects for this GET. Follow manually, re-run `isSafeOpenSubtitlesDownloadUrl` on every `Location`, and refuse a hop that fails. Cap the hop count.\n3. Resolve the final host and refuse loopback, private, link-local, and unique-local answers before connecting (or after a manual redirect, before the next request). A hostname check alone does not stop a public name that resolves inside the LAN.\n4. Test with a local https fixture: a 302 from an allowlisted host to `127.0.0.1` must fail closed and must not perform the … [abridged; full requirement in linked GitHub record]"
         }
-      ]
+      ],
+      "implementation_note": "Backend/root owners report per-hop URL enforcement, exact www/dl OpenSubtitles host allowlist, default443 and maximum5 redirects. DNS resolution/connection pinning is still unresolved; do not claim a complete SSRF fix."
     },
     {
       "number": 341,
@@ -6731,7 +6733,7 @@
       "state_at_intake": "open",
       "title": "Upscaler and spatial-model downloads buffer the whole file and ignore the catalogue size",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/342",
-      "disposition": "assigned_parallel_audit_validation_report",
+      "disposition": "bounded_download_change_not_streaming",
       "triage": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
       "source_paths": [
         "src/app/dialogs/ComponentStoreTabAcquisition.cpp",
@@ -6743,7 +6745,8 @@
           "heading": "How to fix",
           "text": "1. Add an optional `maxResponseBytes` to `fetchBytes` and pass it through to `HttpFetchOptions`. When `responseTooLarge` is set, throw before install. For spatial assets pass `asset.bytes` plus a small fixed slack (or a hard multiple, e.g. 2x, if the published size can be slightly short). Do the same for upscaler models from the catalogue size.\n2. Prefer the existing `downloadToFile` path (partial file, size check, then install from disk) so the worker does not hold the graph twice. `publishSpatialAssetBytes` can keep a file-based sibling instead of requiring the full `QByteArray`.\n3. In `runBlockingRequest`, leave `result.body` empty when `responseTooLarge`, `cancelled`, or `timedOut` is … [abridged; full requirement in linked GitHub record]"
         }
-      ]
+      ],
+      "implementation_note": "Backend owner reports exact catalogue byte ceilings. Payload buffering is bounded but still uses an in-memory buffer; this is not a streaming-to-disk implementation."
     },
     {
       "number": 343,
