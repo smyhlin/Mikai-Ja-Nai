@@ -12,6 +12,11 @@ class TestPublicApiUi : public QObject {
   void anUnlicensedTitleShowsNoLegalInformation();
   void catalogueFiltersRetainCanonicalSelectionsAndReset();
   void catalogueFilterSearchNarrowsChoices();
+  void catalogueCheckboxIndicatorRowAndSpaceToggleOnce();
+  void dictionaryRetryRefreshesTheOpenDialogAndPreservesDraft();
+  void teamSortAndOrderKeepTheTeamScope();
+  void licenseHolderChipUsesStructuredCatalogueFilters();
+  void cancellingSearchLeavesAnActionableStateAndIgnoresItsLateReply();
   void teamBrowsingAndFilteringKeepSelectionsConsistent();
   void teamLinksShowServiceNamesAndOpenOnlyOnActivation();
   void homeAndEscapeReturnFromTeamAndSearch();
@@ -22,9 +27,13 @@ class TestPublicApiUi : public QObject {
   void headerLogoTracksLightAndDarkAppearance();
   void invalidSelectedPosterFallsBackToHint();
   void decodedPosterScalesAfterExifRotation();
+  void oversizedPosterDimensionsAreRefusedBeforeDecode();
   void titleSectionHeadersLetTheGradientThrough();
   void gradientPreviewKeepsItsLatestColorAndCancelRestoresIt();
   void aComponentsTabOutlivesTheProvisionerItsWindowOwns();
+  void nativeMaintenanceDefersAutomaticSetupUntilFreshInventory();
+  void filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance();
+  void directWindowDestructionKeepsTitleDependenciesAlive();
   void providerPreferenceLeadsMoonAndFallsBackDeterministically();
   void moonLeadsTheProviderTabsAndReleaseChips();
   void aTitleWithoutMoonKeepsItsFirstProvider();
@@ -39,6 +48,7 @@ class TestPublicApiUi : public QObject {
   // P0-03: the OpenSubtitles key lives in the credential store, never in
   // plaintext QSettings.
   void openSubtitlesApiKeyMigratesOutOfQSettings();
+  void openSubtitlesSaveFailureKeepsDialogEditable();
   void managerActionRowsShareOneWidth();
   void quickResumeIsOfferedOncePerEpisodeToken();
   void staleQuickResumeAnswerCannotAffectTheNextEpisode();

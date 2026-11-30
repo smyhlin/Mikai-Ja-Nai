@@ -53,6 +53,7 @@
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 #include <algorithm>
+#include <limits>
 #include <cstdio>
 
 #include <QtGui/QGuiApplication>
@@ -336,6 +337,9 @@ class CannedApi : public QObject {
   /// the render tests count; a test that needs a second episode page raises it.
   void setReleaseEpisodeCount(int count) { releaseEpisodeCount_ = qMax(1, count); }
 
+  /// Advertised numeric range independent of the small set of actual sources.
+  void setDeclaredEpisodeCount(int count) { declaredEpisodeCount_ = count; }
+
   /// Uses canonical provider URLs for test episodes; the scoped HTTP proxy
   /// routes them back to this fixture. Off by default.
   void setEmbedMarkers(bool enabled) { embedMarkers_ = enabled; }
@@ -602,6 +606,11 @@ class CannedApi : public QObject {
       const QString ref = rest.mid(QStringLiteral("/anime/").size());
       QJsonObject entry = detail(ref.toInt(), QStringLiteral("Canned 1"), imageUrl(),
                                  longTitleFixture_, discoveryFixture_);
+      if (declaredEpisodeCount_ > 0) {
+        QJsonObject episodes = entry.value(QStringLiteral("episodes")).toObject();
+        episodes.insert(QStringLiteral("total"), declaredEpisodeCount_);
+        entry.insert(QStringLiteral("episodes"), episodes);
+      }
       if (!descriptionOverride_.isEmpty()) {
         entry.insert(QStringLiteral("description"), descriptionOverride_);
       }
@@ -648,6 +657,7 @@ class CannedApi : public QObject {
   QHash<QTcpSocket*, QByteArray> buffers_;
   Mode mode_ = Mode::Answers;
   int releaseEpisodeCount_ = kEpisodes;
+  int declaredEpisodeCount_ = 0;
   bool embedMarkers_ = false;
   bool specialEpisodes_ = false;
   bool successfulEmbedResponses_ = false;
@@ -3264,6 +3274,17 @@ void TestFeedRender::switchingReleasePreservesAnOpenPlayerQualityRequest() {
   QCOMPARE(controller->session(), session);
   QCOMPARE(player->controller(), controller);
   QCOMPARE(page.findChildren<mplayer::quick::PlayerController*>().size(), 1);
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  QTRY_VERIFY_WITH_TIMEOUT(page.liveEpisodeEntryCount() <= kEpisodes + 1, 10000);
+  for (int attempt = 0; attempt < 12; ++attempt) {
+    controller->goToPreviousEpisode();
+    QTRY_COMPARE_WITH_TIMEOUT(controller->currentEpisodeIndex(), 0, 10000);
+    controller->goToNextEpisode();
+    QTRY_COMPARE_WITH_TIMEOUT(controller->currentEpisodeIndex(), 1, 10000);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY2(page.liveEpisodeEntryCount() <= kEpisodes + 1,
+             "completed player transitions retained historical episode records");
+  }
 }
 
 void TestFeedRender::episodeMarksPersistAcrossReopenAndViewChanges() {
@@ -3975,4 +3996,112 @@ int runTestFeedRender(int argc, char** argv) {
   }
   std::fflush(stderr);
   return rc;
+}
+
+void TestFeedRender::openingTitleSkipsTheWatchedRunAfterItsCurrentEpisode() {
+  clearEpisodeHistory();
+  const auto clearHistory = qScopeGuard([] { clearEpisodeHistory(); });
+  const QString ref = QString::number(kRef);
+  mikai::app::WatchHistory history;
+  history.setCurrent(ref, QStringLiteral("2"));
+  history.setEpisodesWatched(ref, {QStringLiteral("2"), QStringLiteral("3")}, true);
+  CannedApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  MikaiClient client(QString(), api.baseUrl());
+  Runner runner;
+  const auto drainBeforeClientDestruction =
+      drainWorkersBeforeClientDies(runner, "Title page workers did not stop");
+  QualityCache cache;
+  TitlePage page(runner, client, cache, ref);
+  page.resize(1100, 900);
+  page.show();
+  auto* caption = page.findChild<QLabel*>(QStringLiteral("titleWatchEpisode"));
+  QVERIFY(caption != nullptr);
+  QTRY_VERIFY_WITH_TIMEOUT(caption->text().contains(QStringLiteral("4")), 30000);
+  QCOMPARE(history.current(ref), QStringLiteral("2"));
+}
+
+void TestFeedRender::aSparseMaximumEpisodeRangeBuildsOnlyVisibleSlots() {
+  clearEpisodeHistory();
+  const auto clearHistory = qScopeGuard([] { clearEpisodeHistory(); });
+  CannedApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  api.setReleaseEpisodeCount(2);
+  const int declared = std::numeric_limits<int>::max();
+  api.setDeclaredEpisodeCount(declared);
+  MikaiClient client(QString(), api.baseUrl());
+  Runner runner;
+  const auto drainBeforeClientDestruction =
+      drainWorkersBeforeClientDies(runner, "Sparse title workers did not stop");
+  QualityCache cache;
+  TitlePage page(runner, client, cache, QString::number(kRef));
+  page.resize(1100, 900);
+  page.show();
+  auto* tabs = page.findChild<QTabWidget*>(QStringLiteral("episodeTabs"));
+  QVERIFY(tabs != nullptr);
+  QTRY_VERIFY_WITH_TIMEOUT(tabs->currentWidget() != nullptr, 30000);
+  QWidget* tab = tabs->currentWidget();
+  QTRY_VERIFY_WITH_TIMEOUT(episodePill(*tab, QStringLiteral("1")) != nullptr, 10000);
+  auto* pager = tab->findChild<RangePager*>();
+  auto* jump = tab->findChild<QLineEdit*>(QStringLiteral("episodeJump"));
+  QVERIFY(pager && jump);
+  QCOMPARE(pager->pages(), 1 + (declared - 1) / mikai::app::theme::kEpisodesPerPage);
+  QVERIFY2(page.liveEpisodeEntryCount() <= 54,
+           "a sparse declared range materialized more than the sources plus visible slots");
+  for (int index = 0; index < 12; ++index) {
+    jump->setText(QString::number(declared - index * 10000));
+    QTest::keyClick(jump, Qt::Key_Return);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QCoreApplication::processEvents();
+    QVERIFY2(page.liveEpisodeEntryCount() <= 54,
+             "unavailable placeholders accumulated across sparse range navigation");
+    int visible = 0;
+    for (auto* pill : tab->findChildren<QPushButton*>(QStringLiteral("episodeButton")))
+      if (pill->isVisible()) ++visible;
+    QVERIFY(visible <= 52);
+  }
+  jump->setText(QString::number(declared));
+  QTest::keyClick(jump, Qt::Key_Return);
+  QTRY_VERIFY_WITH_TIMEOUT(episodePill(*tab, QString::number(declared)) != nullptr, 10000);
+  QVERIFY(!episodePill(*tab, QString::number(declared))->isEnabled());
+  const int lastPage = pager->page();
+  jump->setText(QStringLiteral("2147483648"));
+  QTest::keyClick(jump, Qt::Key_Return);
+  QCOMPARE(pager->page(), lastPage);
+  QVERIFY(page.liveEpisodeEntryCount() <= 54);
+  jump->setText(QStringLiteral("1"));
+  QTest::keyClick(jump, Qt::Key_Return);
+  QTRY_VERIFY_WITH_TIMEOUT(episodePill(*tab, QStringLiteral("1")) != nullptr, 10000);
+  QVERIFY(episodePill(*tab, QStringLiteral("1"))->isEnabled());
+  QCOMPARE(pager->page(), 1);
+}
+
+void TestFeedRender::releaseSwitchesRetireTheirEpisodeRecords() {
+  clearEpisodeHistory();
+  const auto clearHistory = qScopeGuard([] { clearEpisodeHistory(); });
+  CannedApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  MikaiClient client(QString(), api.baseUrl());
+  Runner runner;
+  const auto drainBeforeClientDestruction =
+      drainWorkersBeforeClientDies(runner, "Release retirement workers did not stop");
+  QualityCache cache;
+  TitlePage page(runner, client, cache, QString::number(kRef));
+  page.resize(1100, 900);
+  page.show();
+  auto* tabs = page.findChild<QTabWidget*>(QStringLiteral("episodeTabs"));
+  QVERIFY(tabs != nullptr);
+  QTRY_VERIFY_WITH_TIMEOUT(tabs->currentWidget() != nullptr, 30000);
+  QTRY_COMPARE_WITH_TIMEOUT(page.liveEpisodeEntryCount(), qsizetype(kEpisodes), 10000);
+  const auto chips = page.findChildren<QPushButton*>(QStringLiteral("releaseChip"));
+  QCOMPARE(chips.size(), 2);
+  for (int index = 0; index < 48; ++index) {
+    chips.at((index + 1) % 2)->click();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QCoreApplication::processEvents();
+    QCOMPARE(page.liveEpisodeEntryCount(), qsizetype(kEpisodes));
+  }
 }

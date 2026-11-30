@@ -13,6 +13,10 @@ class TestAnimeJanaiRuntime : public QObject {
   void directRunRefusesExistingNativeTreeWithoutMutation();
   void directRunRefusesNativeRootOverrideWithoutMutation();
   void archiveListingValidatesTarMembersAndLinks();
+  void interruptedRuntimeRecoversWithoutLoadingItsLibraries();
+  void interruptedRuntimeRefusesUnverifiedClosure_data();
+  void interruptedRuntimeRefusesUnverifiedClosure();
+  void interruptedRuntimePreservesAmbiguousVerifiedBackups();
   void linuxRejectsDirectMlBeforeAcquisition();
   void linuxRejectsWindowsRuntimeAndPeDisguisedAsElf();
   void linuxImportsAbiExportingElfClosure();

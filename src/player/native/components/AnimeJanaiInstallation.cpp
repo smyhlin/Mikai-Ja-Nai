@@ -1,6 +1,7 @@
 #include <utility>
 #include "AnimeJanaiRuntime.hpp"
 #include "AnimeJanaiRuntimeStore.hpp"
+#include "NativeInstallRecovery.hpp"
 
 #include "backend/Cancellation.hpp"
 #include "backend/Downloads.hpp"
@@ -188,6 +189,18 @@ QMutex g_installMutex;
 bool g_installRunning = false;
 
 QString backendName(Backend backend);
+AnimeJanaiInstallation describeInstallationAt(Backend backend, const QString& root, bool rehash,
+                                               bool inspectAbi = true, bool strictInventory = false);
+
+detail::NativeInstallValidator recoveryValidator(Backend backend) {
+    return [backend](const QString& root, QString* error) {
+        // Recovery proves the already-recorded identity without executing a
+        // local plugin merely to inspect its ABI export.
+        const auto installed = describeInstallationAt(backend, root, true, false, true);
+        if (error) *error = installed.reason;
+        return installed.installed;
+    };
+}
 
 QString installationRoot(Backend backend) {
     const QString components = nativeSubdirectory(QStringLiteral("components"));
@@ -490,31 +503,13 @@ bool writeInstallRecord(const QString& directory, Backend backend, const QJsonAr
     return true;
 }
 
-bool publishStage(const QString& stage, Backend backend, QString* error) {
-    const QString target = installationRoot(backend);
-    const QString parent = QFileInfo(target).absolutePath();
-    if (!pathWithinRoot(nativeRoot(), parent) || !QDir().mkpath(parent) ||
-        !pathHasNoReparsePoints(nativeRoot(), parent)) {
-        *error = QStringLiteral("the app-owned runtime directory could not be created safely"); return false;
+bool publishStage(const QString& stage, Backend backend,
+                  detail::NativeInstallTransaction& transaction, QString* error) {
+    if (transaction.target() != installationRoot(backend)) {
+        if (error) *error = QStringLiteral("the native transaction belongs to another backend");
+        return false;
     }
-    if (QFileInfo::exists(target) && (!QFileInfo(target).isDir() ||
-        !pathHasNoReparsePoints(nativeRoot(), target))) {
-        *error = QStringLiteral("the previous runtime directory is not a safe app-owned directory"); return false;
-    }
-    const QString backup = target + QStringLiteral(".previous");
-    if (QFileInfo::exists(backup) && (!QFileInfo(backup).isDir() ||
-        !pathHasNoReparsePoints(nativeRoot(), backup))) {
-        *error = QStringLiteral("the previous runtime backup is not a safe app-owned directory"); return false;
-    }
-    QDir(backup).removeRecursively();
-    const bool hadTarget = QFileInfo::exists(target);
-    if (hadTarget && !QDir().rename(target, backup)) { *error = QStringLiteral("the previous runtime could not be preserved"); return false; }
-    if (!QDir().rename(stage, target)) {
-        if (hadTarget) QDir().rename(backup, target);
-        *error = QStringLiteral("the verified runtime could not be atomically published"); return false;
-    }
-    if (hadTarget) QDir(backup).removeRecursively();
-    return true;
+    return transaction.publish(stage, recoveryValidator(backend), error);
 }
 
 ComponentProvisionResult failed(const QString& key, const QString& reason, bool cancelled = false) {
@@ -532,18 +527,23 @@ bool validateSafeArchive(const QString& sevenZip, const QString& archive, QStrin
                          bool allowInternalSymlinks = false,
                          const std::function<bool()>& cancelled = {},
                          const QSet<QString>& expectedFiles = {}) {
+    const mikai::backend::WorkCancellationScope operationCancel(cancelled);
     const auto finish = [&](QProcess& process) {
-        if (!process.waitForStarted()) return false;
-        while (!process.waitForFinished(100)) {
-            if (cancelled && cancelled()) {
-                process.kill();
-                process.waitForFinished();
-                *error = QStringLiteral("AnimeJaNai installation was cancelled.");
-                return false;
-            }
-            if (process.state() == QProcess::NotRunning) break;
+        using mikai::backend::ProcessWaitResult;
+        ProcessWaitResult outcome = mikai::backend::waitForProcessStarted(process, 5000);
+        if (outcome == ProcessWaitResult::Finished) {
+            outcome = mikai::backend::waitForProcessFinished(process, 300000);
         }
-        return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+        if (outcome == ProcessWaitResult::Cancelled) {
+            *error = QStringLiteral("AnimeJaNai installation was cancelled.");
+            return false;
+        }
+        if (outcome == ProcessWaitResult::TimedOut) {
+            *error = QStringLiteral("AnimeJaNai archive validation timed out after 300 seconds.");
+            return false;
+        }
+        return outcome == ProcessWaitResult::Finished &&
+               process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
     };
     // A .tar.zst listing describes the compressed stream, not the tar members.
     // Decompress only to a private temporary tar and inspect that before either
@@ -599,42 +599,19 @@ bool validateArchiveListing(const QString& sevenZip, const QString& archive, con
     }
     process.setProcessEnvironment(env);
     process.start(sevenZip, {QStringLiteral("l"), QStringLiteral("-slt"), archive});
-    if (!process.waitForStarted()) {
-        *error = QStringLiteral("The verified runtime archive listing could not be read (%1).")
-                     .arg(processFailureDetails(process));
+    using mikai::backend::ProcessWaitResult;
+    ProcessWaitResult outcome = mikai::backend::waitForProcessStarted(process, 5000);
+    if (outcome == ProcessWaitResult::Finished) {
+        outcome = mikai::backend::waitForProcessFinished(process, 60000);
+    }
+    if (outcome == ProcessWaitResult::Cancelled || outcome == ProcessWaitResult::TimedOut) {
+        *error = outcome == ProcessWaitResult::Cancelled
+                     ? QStringLiteral("The verified runtime archive listing was cancelled.")
+                     : QStringLiteral("The verified runtime archive listing timed out after 60 seconds.");
         return false;
     }
-    // X-H6: was waitForFinished(-1) — unbounded, and a hung archive tool
-    // blocked a transferPool_ thread forever. 100 ms slices, 60 s cap,
-    // honouring the surrounding cancellation scope; the child is killed
-    // on cancel or timeout.
-    {
-        QElapsedTimer deadline;
-        deadline.start();
-        bool cancelled = false;
-        bool timedOut = false;
-        while (!process.waitForFinished(100)) {
-            if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
-                cancelled = true;
-                break;
-            }
-            if (deadline.elapsed() >= 60000) {
-                timedOut = true;
-                break;
-            }
-            if (process.state() == QProcess::NotRunning) break;
-        }
-        if (cancelled || timedOut) {
-            process.kill();
-            process.waitForFinished();
-            *error = cancelled
-                         ? QStringLiteral("The verified runtime archive listing was cancelled.")
-                         : QStringLiteral(
-                               "The verified runtime archive listing timed out after 60 seconds.");
-            return false;
-        }
-    }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+    if (outcome != ProcessWaitResult::Finished ||
+        process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         *error = QStringLiteral("The verified runtime archive listing could not be read (%1).")
                      .arg(processFailureDetails(process));
         return false;
@@ -834,9 +811,10 @@ bool recordAndVerify(const QString& stage, Backend backend, const QStringList& f
 }
 
 ComponentProvisionResult provisionSharedRuntime(
-    const QString& scratchDir, const QString& sevenZip, const QString& ajiRoot, Backend backend,
+    [[maybe_unused]] const QString& scratchDir, [[maybe_unused]] const QString& sevenZip,
+    const QString& ajiRoot, Backend backend,
     [[maybe_unused]] bool reuseExistingShims, const std::function<void(const ComponentProvisionProgress&)>& progress,
-    const std::function<bool()>& cancelled) {
+    const std::function<bool()>& cancelled, detail::NativeInstallTransaction& transaction) {
     const auto isCancelled = [&] {
         return (cancelled && cancelled()) ||
                mikai::backend::WorkCancellationScope::cancellationRequested();
@@ -855,7 +833,7 @@ ComponentProvisionResult provisionSharedRuntime(
             return failed(QStringLiteral("animejanai.installation.download"), error, isCancelled());
         const QSet<QString> members{QStringLiteral("aji_trtrtx.dll")};
         if (!validateArchiveListing(sevenZip, archive, QString(), members, 1, &error))
-            return failed(QStringLiteral("animejanai.installation.archive"), error);
+            return failed(QStringLiteral("animejanai.installation.archive"), error, isCancelled());
         backendRoot = QDir(scratchDir).filePath(QStringLiteral("rtx-backend-extract"));
         if (!QDir().mkpath(backendRoot) ||
             !mikai::backend::extractArchive(sevenZip, archive, backendRoot, &error))
@@ -895,7 +873,7 @@ ComponentProvisionResult provisionSharedRuntime(
     if (isCancelled())
         return failed(QStringLiteral("animejanai.installation.cancelled"),
                       translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "AnimeJaNai installation was cancelled.")), true);
-    if (!publishStage(stage.path(), backend, &error))
+    if (!publishStage(stage.path(), backend, transaction, &error))
         return failed(QStringLiteral("animejanai.installation.publish"), error);
     result.installedPacks.prepend(ajiDispatcherLabel());
     if (backend == Backend::TensorRTRTX)
@@ -906,9 +884,12 @@ ComponentProvisionResult provisionSharedRuntime(
 
 } // namespace
 
-AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool rehash) {
+namespace {
+AnimeJanaiInstallation describeInstallationAt(Backend backend, const QString& root, bool rehash,
+                                               bool inspectAbi, bool strictInventory) {
     AnimeJanaiInstallation result;
-    result.root = installationRoot(backend);
+    result.root = root;
+    const auto stopped = [] { return mikai::backend::WorkCancellationScope::cancellationRequested(); };
     auto refuse = [&](const QString& key, const QString& text) { result.reasonKey = key; result.reason = text; return result; };
 #ifndef Q_OS_WIN
     if (backend == Backend::DirectML)
@@ -927,9 +908,10 @@ AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool reha
     const QString recordPath = QDir(result.root).filePath(QStringLiteral("install.json"));
     if (rootInfo.exists() && !noReparse(result.root, recordPath))
         return refuse(QStringLiteral("animejanai.installation.pathInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The AnimeJaNai installation record is a reparse point or unsafe path.")));
-    QFile f(recordPath);
-    if (!f.open(QIODevice::ReadOnly)) return refuse(QStringLiteral("animejanai.installation.recordMissing"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The app-owned AnimeJaNai installation record is missing.")));
-    QJsonParseError parse{}; const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &parse);
+    QByteArray recordBytes;
+    if (readSharedMetadataFile(recordPath, 4 * 1024 * 1024, &recordBytes) != SharedMetadataReadStatus::Ok)
+        return refuse(QStringLiteral("animejanai.installation.recordMissing"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The app-owned AnimeJaNai installation record is missing, unreadable, or too large.")));
+    QJsonParseError parse{}; const QJsonDocument doc = QJsonDocument::fromJson(recordBytes, &parse);
     if (parse.error != QJsonParseError::NoError || !doc.isObject()) return refuse(QStringLiteral("animejanai.installation.recordInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The AnimeJaNai installation record is corrupt.")));
     const QJsonObject rec = doc.object();
     const QStringList recordKeys{QStringLiteral("schema"), QStringLiteral("version"), QStringLiteral("backend"),
@@ -1054,9 +1036,11 @@ AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool reha
     QStringList verifyNames = required;
     for (const QString& name : optional) if (records.contains(name)) verifyNames.append(name);
     for (const QString& name : verifyNames) {
+        if (stopped()) return refuse(QStringLiteral("animejanai.installation.cancelled"),
+            translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "AnimeJaNai installation was cancelled.")));
         const QString path = QDir(result.root).filePath(name); const QFileInfo info(path); const QJsonObject entry = records.value(name);
         if (!noReparse(result.root, path) || info.size() != entry.value(QStringLiteral("bytes")).toVariant().toLongLong()) return refuse(QStringLiteral("animejanai.installation.fileInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An AnimeJaNai runtime file is missing, unsafe, or has changed size: %1")).arg(name));
-        if (rehash && hashFile(path) != entry.value(QStringLiteral("sha256")).toString()) return refuse(QStringLiteral("animejanai.installation.fileInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An AnimeJaNai runtime file failed its recorded SHA-256 check: %1")).arg(name));
+        if (rehash && hashFile(path, nullptr, stopped) != entry.value(QStringLiteral("sha256")).toString()) return refuse(QStringLiteral("animejanai.installation.fileInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An AnimeJaNai runtime file failed its recorded SHA-256 check: %1")).arg(name));
         const QString officialDigest = pinnedOfficialAjiDigest(name);
         if (provenance == QLatin1String("official-download") &&
             !officialDigest.isEmpty() && entry.value(QStringLiteral("sha256")).toString() != officialDigest)
@@ -1073,7 +1057,22 @@ AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool reha
     result.heavyRifeSupported = rec.value(QStringLiteral("heavyRifeSupported")).toBool();
     if (provenance == QLatin1String("official-download") && result.heavyRifeSupported)
         return refuse(QStringLiteral("animejanai.installation.capabilityInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "Official Aji v0.32.0 does not map the heavy RIFE model.")));
-    if (rehash && provenance == QLatin1String("local")) {
+    if (strictInventory) {
+        QSet<QString> expected{QStringLiteral("install.json")};
+        if (shared) expected.insert(QStringLiteral("aji-runtime.json"));
+        for (const QString& name : verifyNames) expected.insert(name);
+        for (const QFileInfo& entry : QDir(result.root).entryInfoList(
+                 QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
+            if (stopped()) return refuse(QStringLiteral("animejanai.installation.cancelled"),
+                translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "AnimeJaNai installation was cancelled.")));
+            if (!entry.isFile() || !expected.remove(entry.fileName()) || !noReparse(result.root, entry.absoluteFilePath()))
+                return refuse(QStringLiteral("animejanai.installation.recordInvalid"),
+                    translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The runtime recovery directory contains an unexpected or unsafe entry.")));
+        }
+        if (!expected.isEmpty()) return refuse(QStringLiteral("animejanai.installation.incomplete"),
+            translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The runtime recovery directory is incomplete.")));
+    }
+    if (rehash && inspectAbi && provenance == QLatin1String("local")) {
         int abi = 0; bool heavy = false;
         const QString dispPath = linuxRecordClosure
                                      ? QDir(result.root).filePath(QStringLiteral("libaji.so"))
@@ -1090,7 +1089,7 @@ AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool reha
     }
     result.localFilesPresent = true;
     if (shared) {
-        const AnimeJanaiSharedRuntime runtime = describeAnimeJanaiSharedRuntime(backend, result.root, rehash);
+        const AnimeJanaiSharedRuntime runtime = describeAnimeJanaiSharedRuntime(backend, result.root, rehash, stopped);
         if (!runtime.installed)
             return refuse(QStringLiteral("animejanai.installation.sharedRuntime"), runtime.reason);
         result.sharedRuntime = true;
@@ -1109,6 +1108,36 @@ AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool reha
     }
     result.installed = true;
     return result;
+}
+
+}  // namespace
+
+AnimeJanaiInstallation describeAnimeJanaiInstallation(Backend backend, bool rehash) {
+    return describeInstallationAt(backend, installationRoot(backend), rehash);
+}
+
+void detail::recoverAnimeJanaiInstallations(NativeInstallRecoveryReport* report) {
+    for (const Backend backend : {Backend::TensorRT, Backend::TensorRTRTX, Backend::DirectML}) {
+        if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
+            report->cancelled = true;
+            return;
+        }
+#ifndef Q_OS_WIN
+        if (backend != Backend::TensorRT) continue;
+#endif
+        const QString target = installationRoot(backend);
+        const QStringList backups = NativeInstallTransaction::backupCandidates(target);
+        if (backups.isEmpty()) continue;
+        NativeInstallTransaction transaction(target,
+            QDir(QFileInfo(target).absolutePath()).filePath(QStringLiteral(".install.lock")));
+        QString error;
+        if (!transaction.tryLock(&error)) {
+            report->preserved.append(backups);
+            report->errors.append(target + QStringLiteral(": ") + error);
+            continue;
+        }
+        appendRecoveryResult(report, target, transaction.recover(recoveryValidator(backend)));
+    }
 }
 
 QVector<AnimeJanaiMissingDownload> animeJanaiMissingDownloads(Backend backend) {
@@ -1139,6 +1168,7 @@ qint64 animeJanaiMissingDownloadBytes(Backend backend) {
 ComponentProvisionResult importAnimeJanaiRuntime(const QString& sourceDir, Backend backend,
     const std::function<void(const ComponentProvisionProgress&)>& progress,
     const std::function<bool()>& cancelled) {
+    const mikai::backend::WorkCancellationScope operationCancel(cancelled);
     { QMutexLocker lock(&g_installMutex); if (g_installRunning) return failed(QStringLiteral("animejanai.installation.busy"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An AnimeJaNai runtime installation is already running."))); g_installRunning = true; }
     const auto release = qScopeGuard([] { QMutexLocker lock(&g_installMutex); g_installRunning = false; });
     const auto isCancelled = [&] { return cancelled && cancelled(); };
@@ -1181,6 +1211,12 @@ ComponentProvisionResult importAnimeJanaiRuntime(const QString& sourceDir, Backe
     QString directoryError;
     if (!ensureOwnedNativeDirectory(stageParent, &directoryError))
         return failed(QStringLiteral("animejanai.installation.stage"), directoryError);
+    detail::NativeInstallTransaction transaction(installationRoot(backend),
+        QDir(stageParent).filePath(QStringLiteral(".install.lock")));
+    if (!transaction.tryLock(&directoryError))
+        return failed(QStringLiteral("animejanai.installation.busy"), directoryError, isCancelled());
+    const auto recovery = transaction.recover(recoveryValidator(backend));
+    if (!recovery.ok) return failed(QStringLiteral("animejanai.installation.recovery"), recovery.error, recovery.cancelled);
     QTemporaryDir temp(QDir(stageParent).filePath(QStringLiteral("aji-import-XXXXXX")));
     if (!temp.isValid()) return failed(QStringLiteral("animejanai.installation.stage"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An AnimeJaNai staging directory could not be created.")));
     QStringList imported = recordedClosureFiles(source, backend, resource);
@@ -1207,7 +1243,7 @@ ComponentProvisionResult importAnimeJanaiRuntime(const QString& sourceDir, Backe
     if (progress) progress({localRuntimeId, copiedBytes, totalBytes, ComponentProvisionStage::Verifying});
     if (!recordAndVerify(temp.path(), backend, imported, QStringLiteral("local"), true, {}, &error, &heavy)) return failed(QStringLiteral("animejanai.installation.invalid"), error);
     if (cancelled && cancelled()) return failed(QStringLiteral("animejanai.installation.cancelled"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "AnimeJaNai installation was cancelled.")), true);
-    if (!publishStage(temp.path(), backend, &error)) return failed(QStringLiteral("animejanai.installation.publish"), error);
+    if (!publishStage(temp.path(), backend, transaction, &error)) return failed(QStringLiteral("animejanai.installation.publish"), error);
     if (progress) progress({localRuntimeId, copiedBytes, totalBytes, ComponentProvisionStage::Installed});
     ComponentProvisionResult result; result.ok = true; result.installedPacks << ajiDispatcherLabel();
     result.installedPacks << (backend == Backend::TensorRTRTX ? QString::fromLatin1(kRtxBackendLabel)
@@ -1218,6 +1254,7 @@ ComponentProvisionResult importAnimeJanaiRuntime(const QString& sourceDir, Backe
 ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
     const std::function<void(const ComponentProvisionProgress&)>& progress,
     const std::function<bool()>& cancelled) {
+    const mikai::backend::WorkCancellationScope operationCancel(cancelled);
     {
         QMutexLocker lock(&g_installMutex);
         if (g_installRunning)
@@ -1244,6 +1281,14 @@ ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
     if (isCancelled())
         return failed(QStringLiteral("animejanai.installation.cancelled"),
                       translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "AnimeJaNai installation was cancelled.")), true);
+    const QString transactionParent = QFileInfo(installationRoot(backend)).absolutePath();
+    detail::NativeInstallTransaction transaction(installationRoot(backend),
+        QDir(transactionParent).filePath(QStringLiteral(".install.lock")));
+    QString transactionError;
+    if (!transaction.tryLock(&transactionError))
+        return failed(QStringLiteral("animejanai.installation.busy"), transactionError, isCancelled());
+    const auto recovery = transaction.recover(recoveryValidator(backend));
+    if (!recovery.ok) return failed(QStringLiteral("animejanai.installation.recovery"), recovery.error, recovery.cancelled);
     const AnimeJanaiInstallation current = describeAnimeJanaiInstallation(backend, true);
     if (current.installed) {
         ComponentProvisionResult result;
@@ -1302,7 +1347,7 @@ ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
             QStringLiteral("aji_encode.exe"), QStringLiteral("aji_harness_dml.exe"),
             QStringLiteral("aji_harness.exe"), QStringLiteral("aji_kernel_test.exe")};
         if (!validateArchiveListing(sevenZip, archive, QString(), members, 8, &error))
-            return failed(QStringLiteral("animejanai.installation.archive"), error);
+            return failed(QStringLiteral("animejanai.installation.archive"), error, isCancelled());
 #else
         const QSet<QString> members{QStringLiteral("libaji.so"), QStringLiteral("libaji_trt.so"),
             QStringLiteral("libaji_vk.so"), QStringLiteral("aji_harness"),
@@ -1324,7 +1369,7 @@ ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
         return failed(QStringLiteral("animejanai.installation.stage"), error);
     if (isTensorRtFamily(backend))
         return provisionSharedRuntime(scratch.path(), sevenZip, ajiRoot, backend,
-                                      reuseExistingShims, progress, isCancelled);
+                                      reuseExistingShims, progress, isCancelled, transaction);
 
     constexpr auto kOrtSha = "57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681";
     constexpr auto kDirectMlSha = "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9";
@@ -1387,7 +1432,7 @@ ComponentProvisionResult provisionAnimeJanaiRuntime(Backend backend,
     if (isCancelled())
         return failed(QStringLiteral("animejanai.installation.cancelled"),
                       translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "AnimeJaNai installation was cancelled.")), true);
-    if (!publishStage(stage.path(), backend, &error))
+    if (!publishStage(stage.path(), backend, transaction, &error))
         return failed(QStringLiteral("animejanai.installation.publish"), error);
     ComponentProvisionResult result;
     result.ok = true;

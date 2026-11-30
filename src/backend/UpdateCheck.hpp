@@ -82,7 +82,10 @@ InstallKind detectInstallKind(const QString& applicationFilePath = {},
 bool isSelfUpdatable(InstallKind kind);
 
 // Deterministic release asset & SHA256SUMS helpers.
-std::optional<UpdateAsset> selectUpdateAsset(const QVector<UpdateAsset>& assets, InstallKind kind);
+// Stable packages match the release version. Legacy nightly releases must
+// contain exactly one checksummed package for the requested installation type.
+std::optional<UpdateAsset> selectUpdateAsset(const UpdateCheckResult& release, InstallKind kind,
+                                           const QByteArray& checksumContents);
 std::optional<UpdateAsset> findChecksumsAsset(const QVector<UpdateAsset>& assets);
 QString parseSha256Sums(const QByteArray& content, const QString& assetName);
 

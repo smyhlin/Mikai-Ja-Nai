@@ -23,6 +23,7 @@
 #include <state/WatchHistory.hpp>
 #include <support/I18n.hpp>
 #include <support/Labels.hpp>
+#include <support/PlaybackLink.hpp>
 #include <theme/Metrics.hpp>
 #include <theme/Theme.hpp>
 #include <workers/Runner.hpp>
@@ -51,6 +52,7 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QContextMenuEvent>
+#include <QtWidgets/QStyleOptionViewItem>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QTextBlock>
@@ -356,6 +358,10 @@ class ApiFixture final : public QObject {
           head += QByteArrayLiteral("\r\nContent-Length: ");
           head += QByteArray::number(body.size());
           head += QByteArrayLiteral("\r\nConnection: close\r\n\r\n");
+          if (holdSearchResponses && target.contains(QStringLiteral("search=Held"))) {
+            heldSearchResponses_.append({socket, head + body});
+            return;
+          }
           if (holdTeamResponses && target.startsWith(QStringLiteral("/public/v1/teams/")) &&
               !target.section(QLatin1Char('?'), 0, 0).endsWith(QStringLiteral("/anime"))) {
             heldTeamResponses_.append({socket, head + body});
@@ -413,6 +419,17 @@ class ApiFixture final : public QObject {
   QStringList requests;
   QByteArray posterBody = pngBytes();
   QByteArray selectedPosterBody = pngBytes();
+  int metaFailures = 0;
+  bool holdSearchResponses = false;
+  bool searchResponsePending() const { return !heldSearchResponses_.isEmpty(); }
+  void releaseSearchResponses() {
+    while (!heldSearchResponses_.isEmpty()) {
+      const auto pending = heldSearchResponses_.takeLast();
+      if (!pending.first) continue;
+      pending.first->write(pending.second);
+      pending.first->disconnectFromHost();
+    }
+  }
   bool holdTeamResponses = false;
   bool teamResponsePending() const { return !heldTeamResponses_.isEmpty(); }
   void releaseTeamResponses() {
@@ -578,7 +595,15 @@ class ApiFixture final : public QObject {
           .toJson(QJsonDocument::Compact);
     } else if (path.startsWith(QStringLiteral("/teams/"))) {
       result = teamProfile();
+    } else if (path == QStringLiteral("/licenses/holders")) {
+      return QJsonDocument(QJsonObject{{QStringLiteral("ok"), true},
+                                      {QStringLiteral("result"), QJsonArray{QStringLiteral("Fixture Licensor")}}})
+          .toJson(QJsonDocument::Compact);
     } else if (path == QStringLiteral("/meta")) {
+      if (metaFailures > 0) {
+        --metaFailures;
+        return QByteArrayLiteral(R"({"ok":false,"error":{"code":"unavailable","message":"Fixture dictionaries unavailable"}})");
+      }
       result = QJsonObject{{QStringLiteral("version"), QStringLiteral("fixture")},
                            {QStringLiteral("formats"), QJsonArray{QStringLiteral("tv"), QStringLiteral("movie")}},
                            {QStringLiteral("statuses"), QJsonArray{QStringLiteral("ongoing")}},
@@ -632,11 +657,28 @@ class ApiFixture final : public QObject {
   QTcpServer server_;
   QHash<QTcpSocket*, Connection> connections_;
   QList<QPair<QPointer<QTcpSocket>, QByteArray>> heldTeamResponses_;
+  QList<QPair<QPointer<QTcpSocket>, QByteArray>> heldSearchResponses_;
 };
 
 struct IsolatedSettings {
   QTemporaryDir dir;
+  QString previousApplicationName = QCoreApplication::applicationName();
+  QString applicationDataPath;
   IsolatedSettings() {
+    if (!dir.isValid()) qFatal("Cannot create isolated public API settings directory");
+    // QSettings isolation does not isolate file-backed history or credentials.
+    // Qt test mode also ignores XDG_DATA_HOME on Unix. A unique application
+    // identity gives every fixture its own AppDataLocation on every platform,
+    // so watched marks cannot leak from an earlier case or test invocation.
+    mikai::app::WatchHistory::flushHistoryWrites();
+    QCoreApplication::setApplicationName(
+        QStringLiteral("mikai_public_api_%1").arg(QFileInfo(dir.path()).fileName()));
+    applicationDataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (applicationDataPath.isEmpty() || QFileInfo::exists(applicationDataPath) ||
+        !QDir().mkpath(applicationDataPath)) {
+      qFatal("Cannot create isolated public API application data directory");
+    }
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, dir.path());
@@ -653,6 +695,10 @@ struct IsolatedSettings {
   ~IsolatedSettings() {
     mikai::app::WatchHistory::flushHistoryWrites();
     mikai::backend::setEnvFilePathOverride(QString());
+    QCoreApplication::setApplicationName(previousApplicationName);
+    if (!QDir(applicationDataPath).removeRecursively()) {
+      qWarning("Could not remove isolated public API application data directory");
+    }
   }
 };
 
@@ -818,9 +864,12 @@ void TestPublicApiUi::titleMetadataPreservesUnknownCountsBadgesAndFutureAiring()
   QObject::connect(&trigger, &QTimer::timeout, &page, [&] {
     auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
     if (menu == nullptr) return;
-    if (!menu->actions().isEmpty()) {
-      menuText = menu->actions().first()->text();
-      menu->actions().first()->trigger();
+    for (QAction* action : menu->actions()) {
+      if (action->objectName() != QStringLiteral("browseReleaseTeamAction") ||
+          action->data().toString() != QStringLiteral("fixture-team")) continue;
+      menuText = action->text();
+      action->trigger();
+      break;
     }
     menu->close();
   });
@@ -1182,6 +1231,15 @@ void TestPublicApiUi::decodedPosterScalesAfterExifRotation() {
   const QColor bottom = decoded.image.pixelColor(20, 70);
   QVERIFY(top.red() > top.blue() + 100);
   QVERIFY(bottom.blue() > bottom.red() + 100);
+}
+
+void TestPublicApiUi::oversizedPosterDimensionsAreRefusedBeforeDecode() {
+  // PPM exposes dimensions before pixel allocation; this tiny header must not
+  // trigger a 100,000 x 100,000 image allocation even for a small thumbnail.
+  const QByteArray payload("P6\n100000 100000\n255\n");
+  const auto decoded = mikai::gui::decodeImage(payload, QSize(80, 120));
+  QVERIFY(decoded.image.isNull());
+  QVERIFY2(decoded.error.contains(QStringLiteral("artwork limit")), qPrintable(decoded.error));
 }
 
 void TestPublicApiUi::titleSectionHeadersLetTheGradientThrough() {
@@ -2939,8 +2997,105 @@ void TestPublicApiUi::openSubtitlesApiKeyMigratesOutOfQSettings() {
   QVERIFY(mikai::gui::saveOpenSubtitlesApiKey(QString()));
   QVERIFY(!QFileInfo::exists(path));
   QCOMPARE(mikai::gui::loadOpenSubtitlesApiKey(), QString());
+
+  // A directory at the credential path deterministically rejects QFile::remove
+  // even when the test runs as an administrator. Clearing must report failure
+  // and preserve the legacy value until the file store can be cleared.
+  QVERIFY(QDir().mkpath(path));
+  QFile sentinel(QDir(path).filePath(QStringLiteral("sentinel")));
+  QVERIFY(sentinel.open(QIODevice::WriteOnly));
+  QVERIFY(sentinel.write("owned fixture") > 0);
+  sentinel.close();
+  settings.setValue(QStringLiteral("access/openSubtitlesApiKey"),
+                    QStringLiteral("mk_clear_failure_synthetic"));
+  settings.sync();
+  QString clearReason;
+  QVERIFY(!mikai::gui::saveOpenSubtitlesApiKey(QString(), &clearReason));
+  QVERIFY(!clearReason.isEmpty());
+  QVERIFY(QFileInfo::exists(sentinel.fileName()));
+  QVERIFY(settings.contains(QStringLiteral("access/openSubtitlesApiKey")));
+  QVERIFY(QDir(path).removeRecursively());
+  QVERIFY(mikai::gui::saveOpenSubtitlesApiKey(QString(), &clearReason));
+  QVERIFY(clearReason.isEmpty());
+  QVERIFY(!settings.contains(QStringLiteral("access/openSubtitlesApiKey")));
 #else
   QSKIP("the 0600-file fallback is the non-Windows store; Windows uses DPAPI");
+#endif
+}
+
+void TestPublicApiUi::openSubtitlesSaveFailureKeepsDialogEditable() {
+#ifndef Q_OS_WIN
+  IsolatedSettings settings;
+  QTemporaryDir dataHome;
+  QVERIFY(dataHome.isValid());
+  const bool hadData = qEnvironmentVariableIsSet("XDG_DATA_HOME");
+  const QByteArray previousData = qgetenv("XDG_DATA_HOME");
+  const bool hadConfig = qEnvironmentVariableIsSet("XDG_CONFIG_HOME");
+  const QByteArray previousConfig = qgetenv("XDG_CONFIG_HOME");
+  const bool testMode = QStandardPaths::isTestModeEnabled();
+  const auto restorePaths = qScopeGuard([&] {
+    if (hadData) qputenv("XDG_DATA_HOME", previousData);
+    else qunsetenv("XDG_DATA_HOME");
+    if (hadConfig) qputenv("XDG_CONFIG_HOME", previousConfig);
+    else qunsetenv("XDG_CONFIG_HOME");
+    QStandardPaths::setTestModeEnabled(testMode);
+  });
+  QStandardPaths::setTestModeEnabled(false);
+  QVERIFY(qputenv("XDG_DATA_HOME", dataHome.path().toUtf8()));
+  QVERIFY(qputenv("XDG_CONFIG_HOME", dataHome.filePath(QStringLiteral("config")).toUtf8()));
+  const QString path = mikai::gui::openSubtitlesApiKeyFilePath();
+  QVERIFY2(path.startsWith(dataHome.path() + QLatin1Char('/')),
+           "the credential path must be isolated before constructing Settings");
+
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&runner] {
+    runner.cancel();
+    if (!runner.waitForDone(10000)) qFatal("Settings workers did not stop");
+  });
+  mikai::app::SettingsDialog dialog(client, runner);
+  dialog.show();
+  auto* key = dialog.findChild<QLineEdit*>(QStringLiteral("openSubtitlesApiKeyEdit"));
+  auto* save = dialog.findChild<QPushButton*>(QStringLiteral("settingsSaveButton"));
+  auto* apiToken = dialog.findChild<QLineEdit*>(QStringLiteral("apiTokenEdit"));
+  QVERIFY(key != nullptr && save != nullptr && apiToken != nullptr);
+  // Presets, processing and AJI have their own status banners. The general
+  // page's scroll wrapper must not make this select another hidden banner.
+  auto* status = apiToken->parentWidget()->findChild<QLabel*>(
+      QStringLiteral("status"), Qt::FindDirectChildrenOnly);
+  QVERIFY(status != nullptr);
+  QSignalSpy saved(&dialog, &mikai::app::SettingsDialog::settingsSaved);
+
+  // A directory at the exact credential filename reliably refuses an atomic
+  // file replacement, including when the test runs with elevated privileges.
+  QVERIFY(QDir().mkpath(path));
+  const QString draft = QStringLiteral("synthetic_subtitle_key_for_failed_save");
+  key->setText(draft);
+  save->click();
+  QCoreApplication::processEvents();
+  QCOMPARE(saved.size(), 0);
+  QVERIFY(dialog.isVisible());
+  QVERIFY(save->isEnabled());
+  QCOMPARE(save->text(), mikai::app::SettingsDialog::tr("Save"));
+  QCOMPARE(key->text(), draft);
+  QVERIFY(!status->isHidden());
+  QVERIFY(status->text().contains(QStringLiteral("OpenSubtitles")));
+  QVERIFY(!status->text().contains(draft));
+  QVERIFY(QFileInfo(path).isDir());
+
+  // The same dialog can retry after storage is repaired, and the prior error
+  // disappears only when the normal Save flow has actually succeeded.
+  QVERIFY(QDir().rmdir(path));
+  save->click();
+  QCoreApplication::processEvents();
+  QCOMPARE(saved.size(), 1);
+  QCOMPARE(mikai::gui::loadOpenSubtitlesApiKey(), draft);
+  QVERIFY(status->isHidden());
+  QVERIFY(dialog.isVisible());
+#else
+  QSKIP("the XDG fixture does not redirect Windows credential storage");
 #endif
 }
 
@@ -2970,3 +3125,438 @@ int runTestPublicApiUi(int argc, char** argv) {
 }
 
 #include "TestPublicApiUi.moc"
+
+void TestPublicApiUi::catalogueCheckboxIndicatorRowAndSpaceToggleOnce() {
+  qApp->setStyle(QStringLiteral("Fusion"));
+  qApp->setStyleSheet(mikai::app::theme::buildStylesheet());
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueFiltersButton")->isEnabled(), 20000);
+  bool checkedByIndicator = false, uncheckedByRow = false, checkedBySpace = false;
+  int changes = 0;
+  QTimer::singleShot(0, &page, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr) return;
+    const auto close = qScopeGuard([&] { modal->reject(); });
+    auto* nav = modal->findChild<QListWidget*>(QStringLiteral("catalogueFilterNavRail"));
+    auto* list = modal->findChild<QListWidget*>(QStringLiteral("formatFilterList"));
+    if (nav == nullptr || list == nullptr || list->count() == 0) return;
+    nav->setCurrentRow(2);
+    settleLayout(modal);
+    auto* item = list->item(0);
+    item->setCheckState(Qt::Unchecked);
+    QSignalSpy changed(list, &QListWidget::itemChanged);
+    QStyleOptionViewItem option;
+    option.initFrom(list);
+    option.rect = list->visualItemRect(item);
+    option.features |= QStyleOptionViewItem::HasCheckIndicator;
+    option.checkState = Qt::Unchecked;
+    const QRect indicator = list->style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator,
+                                                         &option, list);
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, indicator.center());
+    checkedByIndicator = item->checkState() == Qt::Checked;
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      QPoint(option.rect.right() - 10, option.rect.center().y()));
+    uncheckedByRow = item->checkState() == Qt::Unchecked;
+    list->setCurrentRow(0);
+    list->setFocus();
+    QTest::keyClick(list, Qt::Key_Space);
+    checkedBySpace = item->checkState() == Qt::Checked;
+    changes = changed.count();
+  });
+  QTest::mouseClick(button(page, "catalogueFiltersButton"), Qt::LeftButton);
+  QVERIFY(checkedByIndicator);
+  QVERIFY(uncheckedByRow);
+  QVERIFY(checkedBySpace);
+  QCOMPARE(changes, 3);
+}
+
+void TestPublicApiUi::dictionaryRetryRefreshesTheOpenDialogAndPreservesDraft() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  api.metaFailures = 2;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueFiltersButton")->isEnabled(), 20000);
+  QCOMPARE(api.metaFailures, 1);
+  mikai::backend::AnimeQuery criteria;
+  criteria.genres = {QStringLiteral("Action")};
+  page.searchCatalogue(criteria);
+  QSignalSpy reloaded(&page, &mikai::app::SearchPage::catalogueDictionariesLoaded);
+  int stage = 0;
+  bool retainedAfterFailure = false, refreshedAfterSuccess = false;
+  QTimer driver;
+  driver.setInterval(20);
+  connect(&driver, &QTimer::timeout, &page, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr) return;
+    auto* retry = modal->findChild<QPushButton*>(QStringLiteral("catalogueDictionaryRetryButton"));
+    auto* list = modal->findChild<QListWidget*>(QStringLiteral("genreIncludeList"));
+    auto* year = modal->findChild<QSpinBox*>(QStringLiteral("yearFromSpin"));
+    auto* search = modal->findChild<QLineEdit*>(QStringLiteral("genreFilterSearch"));
+    auto* nav = modal->findChild<QListWidget*>(QStringLiteral("catalogueFilterNavRail"));
+    if (retry == nullptr || list == nullptr || year == nullptr || search == nullptr || nav == nullptr) return;
+    if (stage == 0 && retry->isEnabled()) {
+      year->setValue(2021);
+      search->setText(QStringLiteral("act"));
+      nav->setCurrentRow(2);
+      stage = 1;
+      retry->click();
+    } else if (stage == 1 && reloaded.count() == 1 && retry->isEnabled()) {
+      retainedAfterFailure = !reloaded.at(0).at(0).toBool() && list->count() == 1 &&
+                             list->item(0)->checkState() == Qt::Checked && year->value() == 2021;
+      stage = 2;
+      retry->click();
+    } else if (stage == 2 && reloaded.count() == 2) {
+      refreshedAfterSuccess = reloaded.at(1).at(0).toBool() && list->count() == 2 &&
+                              list->item(0)->data(Qt::UserRole).toString() == QStringLiteral("Action") &&
+                              list->item(0)->checkState() == Qt::Checked && year->value() == 2021 &&
+                              search->text() == QStringLiteral("act") && nav->currentRow() == 2 &&
+                              !retry->parentWidget()->isVisible();
+      stage = 3;
+      driver.stop();
+      modal->reject();
+    }
+  });
+  QTimer timeout;
+  timeout.setSingleShot(true);
+  connect(&timeout, &QTimer::timeout, &page, [] {
+    if (auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget())) modal->reject();
+  });
+  timeout.start(20000);
+  driver.start();
+  QTest::mouseClick(button(page, "catalogueFiltersButton"), Qt::LeftButton);
+  driver.stop();
+  timeout.stop();
+  QCOMPARE(stage, 3);
+  QVERIFY(retainedAfterFailure);
+  QVERIFY(refreshedAfterSuccess);
+}
+
+void TestPublicApiUi::teamSortAndOrderKeepTheTeamScope() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  // Navigate immediately: the constructor's queued default home load must
+  // not cancel an explicit request made before the first event-loop turn.
+  page.browseTeam(QStringLiteral("fixture-team"));
+  QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Team Probe")), 20000);
+  auto* filter = page.findChild<QLineEdit*>(QStringLiteral("teamInlineSearchEdit"));
+  auto* sort = page.findChild<QComboBox*>(QStringLiteral("resultsSortBox"));
+  auto* order = page.findChild<QToolButton*>(QStringLiteral("resultsOrderButton"));
+  auto* detail = page.findChild<QLabel*>(QStringLiteral("teamDetailLabel"));
+  QVERIFY(filter && sort && order && detail);
+  filter->setText(QStringLiteral("Team"));
+  sort->setCurrentIndex(sort->findData(QStringLiteral("mal_rating")));
+  const auto hasRequest = [&](const QString& direction) {
+    for (const auto& target : api.requests) {
+      const QUrlQuery query{QUrl(target)};
+      if (query.queryItemValue(QStringLiteral("teams")) == QStringLiteral("17") &&
+          query.queryItemValue(QStringLiteral("sort")) == QStringLiteral("mal_rating") &&
+          query.queryItemValue(QStringLiteral("search")) == QStringLiteral("Team") &&
+          query.queryItemValue(QStringLiteral("order")) == direction) return true;
+    }
+    return false;
+  };
+  QTRY_VERIFY_WITH_TIMEOUT(hasRequest(QStringLiteral("desc")), 20000);
+  QTRY_VERIFY_WITH_TIMEOUT(catalogueShows(page, QStringLiteral("Team Probe")), 20000);
+  QVERIFY(!catalogueShows(page, QStringLiteral("Second Probe")));
+  QVERIFY(detail->isVisible());
+  QCOMPARE(filter->text(), QStringLiteral("Team"));
+  order->click();
+  QTRY_VERIFY_WITH_TIMEOUT(hasRequest(QStringLiteral("asc")), 20000);
+  QVERIFY(detail->isVisible());
+}
+
+void TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(button(page, "catalogueFiltersButton")->isEnabled(), 20000);
+  bool chosen = false;
+  QTimer driver;
+  driver.setInterval(20);
+  connect(&driver, &QTimer::timeout, &page, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr) return;
+    for (auto* chip : modal->findChildren<QPushButton*>()) {
+      if (chip->text() != QStringLiteral("Fixture Licensor")) continue;
+      chosen = true;
+      driver.stop();
+      chip->click();
+      return;
+    }
+  });
+  QTimer timeout;
+  timeout.setSingleShot(true);
+  connect(&timeout, &QTimer::timeout, &page, [] {
+    if (auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget())) modal->reject();
+  });
+  timeout.start(20000);
+  driver.start();
+  QTest::mouseClick(button(page, "catalogueFiltersButton"), Qt::LeftButton);
+  driver.stop();
+  timeout.stop();
+  QVERIFY(chosen);
+  const auto hasLicenseRequest = [&] {
+    for (const auto& target : api.requests) {
+      const QUrlQuery query{QUrl(target)};
+      if (query.queryItemValue(QStringLiteral("licenseHolders")) == QStringLiteral("Fixture Licensor") &&
+          query.queryItemValue(QStringLiteral("licensed")) == QStringLiteral("true") &&
+          query.queryItemValue(QStringLiteral("search")).isEmpty()) return true;
+    }
+    return false;
+  };
+  QTRY_VERIFY_WITH_TIMEOUT(hasLicenseRequest(), 20000);
+  auto* query = page.findChild<QLineEdit*>(QStringLiteral("searchQuery"));
+  QVERIFY(query && query->text().isEmpty());
+  QPushButton* active = nullptr;
+  for (auto* chip : page.findChildren<QPushButton*>(QStringLiteral("activeFilterChip")))
+    if (chip->text().contains(QStringLiteral("Fixture Licensor"))) active = chip;
+  QVERIFY(active != nullptr);
+  const int before = api.requests.size();
+  active->click();
+  QTRY_VERIFY_WITH_TIMEOUT(api.requests.size() > before, 20000);
+  bool removed = false;
+  for (int i = before; i < api.requests.size(); ++i) {
+    const QUrl url(api.requests.at(i));
+    if (!url.path().endsWith(QStringLiteral("/anime"))) continue;
+    const QUrlQuery params(url);
+    removed = !params.hasQueryItem(QStringLiteral("licenseHolders")) &&
+              !params.hasQueryItem(QStringLiteral("licensed"));
+  }
+  QVERIFY(removed);
+}
+
+void TestPublicApiUi::cancellingSearchLeavesAnActionableStateAndIgnoresItsLateReply() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] { runner.cancel(); runner.waitForDone(10000); });
+  mikai::app::SearchPage page(runner, client);
+  page.resize(1120, 800);
+  page.show();
+  QTRY_VERIFY_WITH_TIMEOUT(runner.waitForDone(0), 20000);
+  api.holdSearchResponses = true;
+  auto* query = page.findChild<QLineEdit*>(QStringLiteral("searchQuery"));
+  auto* action = button(page, "searchActionButton");
+  auto* skeleton = page.findChild<QWidget*>(QStringLiteral("searchResultsSkeleton"));
+  auto* state = page.findChild<QWidget*>(QStringLiteral("searchResultsState"));
+  auto* retry = button(page, "searchResultsRetry");
+  auto* results = page.findChild<QListWidget*>(QStringLiteral("searchResults"));
+  QVERIFY(query && action && skeleton && state && retry && results);
+  query->setText(QStringLiteral("Held"));
+  QTest::keyClick(query, Qt::Key_Return);
+  QTRY_VERIFY_WITH_TIMEOUT(api.searchResponsePending(), 20000);
+  QVERIFY(skeleton->isVisible());
+  action->click();
+  QVERIFY(!skeleton->isVisible());
+  QVERIFY(state->isVisible());
+  QVERIFY(retry->isVisible() && retry->isEnabled());
+  api.holdSearchResponses = false;
+  api.releaseSearchResponses();
+  QTRY_VERIFY_WITH_TIMEOUT(runner.waitForDone(0), 20000);
+  QCoreApplication::processEvents();
+  QVERIFY(state->isVisible());
+  QCOMPARE(results->count(), 0);
+  retry->click();
+  QTRY_VERIFY_WITH_TIMEOUT(results->count() > 0, 20000);
+  QVERIFY(!state->isVisible());
+}
+
+
+void TestPublicApiUi::nativeMaintenanceDefersAutomaticSetupUntilFreshInventory() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::MainWindow window(client);
+  window.setNativeMaintenancePending(true);
+  auto* tab = window.findChild<mikai::app::ComponentStoreTab*>();
+  auto* runner = window.findChild<mikai::app::Runner*>();
+  QVERIFY(tab && runner);
+  const auto drain = qScopeGuard([runner] {
+    runner->cancel();
+    if (!runner->waitForDone(10000)) qFatal("Maintenance-gate workers did not stop");
+  });
+  QSignalSpy inventory(tab, &mikai::app::ComponentStoreTab::inventoryUpdated);
+  int prompts = 0;
+  int inventoryAtPrompt = -1;
+  QTimer dismiss;
+  dismiss.setInterval(10);
+  connect(&dismiss, &QTimer::timeout, &window, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr || modal->objectName() != QLatin1String("animeJanaiSetupPrompt")) return;
+    ++prompts;
+    inventoryAtPrompt = inventory.count();
+    modal->reject();
+  });
+  dismiss.start();
+  window.resize(1120, 800);
+  window.show();
+  QTRY_VERIFY_WITH_TIMEOUT(tab->inventoryReady() && !tab->acquisitionRunning(), 20000);
+  QVERIFY(!tab->setupPrompt().isEmpty());
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 0);
+
+  const int initialSnapshots = inventory.count();
+  window.setNativeMaintenancePending(false);
+  QTRY_VERIFY_WITH_TIMEOUT(inventory.count() > initialSnapshots, 20000);
+  QTRY_COMPARE_WITH_TIMEOUT(prompts, 1, 10000);
+  QVERIFY2(inventoryAtPrompt > initialSnapshots,
+           "setup was offered from the snapshot taken before recovery settled");
+  window.setNativeMaintenancePending(false);
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 1);
+}
+
+void TestPublicApiUi::filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::MainWindow window(client, mikai::app::MainWindow::StartupMode::FilePlayer);
+  window.setNativeMaintenancePending(true);
+  auto* tab = window.findChild<mikai::app::ComponentStoreTab*>();
+  auto* runner = window.findChild<mikai::app::Runner*>();
+  QVERIFY(tab && runner);
+  const auto drain = qScopeGuard([runner] {
+    runner->cancel();
+    if (!runner->waitForDone(10000)) qFatal("File-player maintenance workers did not stop");
+  });
+  QSignalSpy inventory(tab, &mikai::app::ComponentStoreTab::inventoryUpdated);
+  int prompts = 0;
+  int inventoryAtPrompt = -1;
+  QTimer dismiss;
+  dismiss.setInterval(10);
+  connect(&dismiss, &QTimer::timeout, &window, [&] {
+    auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (modal == nullptr || modal->objectName() != QLatin1String("animeJanaiSetupPrompt")) return;
+    ++prompts;
+    inventoryAtPrompt = inventory.count();
+    modal->reject();
+  });
+  dismiss.start();
+  window.resize(1120, 800);
+  window.show();
+  QTRY_VERIFY_WITH_TIMEOUT(tab->inventoryReady() && !tab->acquisitionRunning(), 20000);
+  QVERIFY(!tab->setupPrompt().isEmpty());
+  const int initialSnapshots = inventory.count();
+  window.setNativeMaintenancePending(false);
+  QTRY_VERIFY_WITH_TIMEOUT(inventory.count() > initialSnapshots && !tab->acquisitionRunning(), 20000);
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 0);
+
+  // Exercise the application's real explicit-request route without creating a
+  // player or downloading any native payload: the title emits the same signal
+  // its player's setup action emits, and MainWindow owns the deferred prompt.
+  window.setNativeMaintenancePending(true);
+  mikai::app::PlaybackLink link;
+  link.ref = QStringLiteral("7428");
+  QVERIFY(window.openMedia(mikai::app::formatPlaybackLink(link)));
+  QTRY_VERIFY_WITH_TIMEOUT(visibleTitle(window) != nullptr, 10000);
+  auto* title = visibleTitle(window);
+  Q_EMIT title->playerComponentSetupRequested();
+  QCoreApplication::processEvents();
+  QCOMPARE(prompts, 0);
+  const int beforeExplicitCompletion = inventory.count();
+  window.setNativeMaintenancePending(false);
+  QTRY_COMPARE_WITH_TIMEOUT(prompts, 1, 20000);
+  QVERIFY(inventoryAtPrompt > beforeExplicitCompletion);
+}
+
+void TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive() {
+  IsolatedSettings settings;
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  auto window = std::make_unique<mikai::app::MainWindow>(
+      client, mikai::app::MainWindow::StartupMode::FilePlayer);
+  window->setNativeMaintenancePending(true);
+  QPointer<mikai::app::Runner> runner = window->findChild<mikai::app::Runner*>();
+  QVERIFY(runner);
+  const auto drainBeforeClientDestruction = qScopeGuard([runner] {
+    if (runner.isNull()) return;
+    runner->cancel();
+    if (!runner->waitForDone(10000)) qFatal("Direct-destruction fixture workers did not stop");
+  });
+  window->resize(1120, 800);
+  window->show();
+  mikai::app::PlaybackLink link;
+  link.ref = QStringLiteral("7428");
+  QVERIFY(window->openMedia(mikai::app::formatPlaybackLink(link)));
+  QTRY_VERIFY_WITH_TIMEOUT(visibleTitle(*window) != nullptr, 10000);
+  QPointer<mikai::app::TitlePage> title = visibleTitle(*window);
+  QPointer<mikai::app::QualityCache> cache = window->findChild<mikai::app::QualityCache*>();
+  QVERIFY(cache && runner);
+  bool dependenciesAliveAtTitleDestruction = false;
+  bool reentrantOpenRefused = false;
+  bool reentrantSettingsOpened = false;
+  auto* const closingWindow = window.get();
+  auto* const settingsButton = window->findChild<QPushButton*>(
+      QStringLiteral("componentAcquisitionDetails"));
+  QVERIFY(settingsButton);
+  QVERIFY(settingsButton->isEnabled());
+  const auto destructionObserver = connect(title.data(), &QObject::destroyed, this, [&] {
+    dependenciesAliveAtTitleDestruction = !cache.isNull() && !runner.isNull();
+    // A native player's forced stop can drain queued playback-link calls while
+    // its owner is already destroying the page stack. Exercise that admission
+    // deterministically without requiring a live native stop transition.
+    reentrantOpenRefused = !closingWindow->openMedia(mikai::app::formatPlaybackLink(link));
+    // Use the existing Components action, without exposing private entry points.
+    // If the guard regresses, close the unexpected nested dialog and record the
+    // failure instead of leaving this teardown test blocked inside exec().
+    QTimer::singleShot(0, closingWindow, [&] {
+      if (auto* dialog = closingWindow->findChild<mikai::app::SettingsDialog*>()) {
+        reentrantSettingsOpened = true;
+        dialog->reject();
+      }
+    });
+    settingsButton->click();
+  });
+  // An assertion below may return before window.reset(); disconnect before any
+  // referenced local is destroyed, while the worker drain guard is still alive.
+  const auto disconnectDestructionObserver = qScopeGuard([destructionObserver] {
+    QObject::disconnect(destructionObserver);
+  });
+  // main() drains borrowed-client work before its scope ends. Keep that
+  // independent lifetime precondition here; Runner destruction is nonblocking.
+  runner->cancel();
+  QVERIFY(runner->waitForDone(10000));
+  // Exercise direct destruction without a close event or an intervening turn
+  // that could dispose the title before its owner. The page must finish its
+  // shutdown while both borrowed dependencies remain valid.
+  window.reset();
+  QVERIFY(title.isNull());
+  QVERIFY(dependenciesAliveAtTitleDestruction);
+  QVERIFY(reentrantOpenRefused);
+  QVERIFY(!reentrantSettingsOpened);
+  QVERIFY(cache.isNull());
+  QVERIFY(runner.isNull());
+}

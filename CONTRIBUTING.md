@@ -38,7 +38,7 @@ Mikai is a C++20 / Qt Widgets and Qt Quick desktop client. Before making a chang
 
 ## Build and checks
 
-Use [Building Mikai Ja Nai](docs/building.md) for prerequisites and platform-specific configure/build/test commands.
+Start with the [documentation index](docs/README.md) to find the affected user and technical guides. Use [Building Mikai Ja Nai](docs/building.md) for prerequisites and platform-specific configure/build/test commands.
 The Qt SDK must include `Qml`, `Quick`, and `QuickControls2` (including the
 `QtQuick.Controls.Basic` QML import), alongside the existing Widgets/OpenGL
 modules. Linux Arch builds require `qt6-base`, `qt6-declarative`, `qt6-tools`,

@@ -324,23 +324,32 @@ int run(int argc, char** argv) {
     }
     evidence.insert("transitions", transitions);
 
-    // A true stream-refresh reload also starts at zero and must advance the
-    // source epoch; no seek or model substitution is used to manufacture landing.
+    // A true refresh advances the source epoch and keeps the viewer's place.
+    // Retain the first-output measurement separately from eventual seek settling.
     mplayer::probes::DelayedHttpSource expiry;
     expiry.setDelayMs(delayMs);
     check(expiry.serve(target), "stream expiry origin serves the fixture");
     const QString refreshed = expiry.url("clip-refresh.mp4");
+    const double beforeRefresh = session->position();
     const Transition reload = measure(&controller, window, band, clock, [&controller, refreshed] {
         controller.applyRefreshedStreams({{720, refreshed}}, 720);
     }, refreshed, 30000);
     check(reload.firstOutputMs >= 0, "stream expiry: refreshed source lands with real output");
     check(reload.epochAfter != reload.epochBefore, "stream expiry: source epoch advances");
-    check(reload.landedAtZero, "stream expiry: the replacement source lands at zero-time");
+    const bool restoredRefreshPosition = waitFor([session, beforeRefresh] {
+        return session->position() >= std::max(0.0, beforeRefresh - 0.5) &&
+               session->position() <= beforeRefresh + 2.0;
+    }, 10000);
+    check(restoredRefreshPosition, "stream expiry: the replacement source restores the playhead");
     check(reload.sourceIdentity, "stream expiry: source identity is available at landing");
     check(reload.pictureAfter, "stream expiry: framebuffer carries the bright source picture");
     check(reload.samples > 0 && reload.blackSamples == 0,
           "stream expiry: no black samples during live reload");
-    evidence.insert("streamExpiry", record(reload));
+    QJsonObject expiryEvidence = record(reload);
+    expiryEvidence.insert("positionBeforeRefresh", beforeRefresh);
+    expiryEvidence.insert("settledPosition", session->position());
+    expiryEvidence.insert("restoredPosition", restoredRefreshPosition);
+    evidence.insert("streamExpiry", expiryEvidence);
 
     session->setPaused(true);
     waitFor([session] { return session->pauseObserved(); }, 4000);

@@ -11,6 +11,7 @@ class TestPlaybackControls : public QObject {
 
 private slots:
     void initTestCase();
+    void subtitleDownloadsUseOnlyDocumentedHttpsHosts();
 
     void transportActionsUpdateTypedControllerAndSessionState();
     void nestedEnhancementMenuActivatesTheSelectedPreset();
@@ -21,7 +22,19 @@ private slots:
     void quickTimelinePointerSeeksAndTimeLabelsFormat();
     void variantTransitionPreservesPositionPauseRateAndFirstReport();
     void episodeRestartRetainsExplicitPauseIntent();
-    void refreshedStreamStartsAtBeginningWithoutResuming();
+    void refreshedStreamAndRetryPreservePositionAndPause();
+    void streamRecoveryIsScopedToEachOpenAttempt();
+    void keyboardEpisodeAndFullscreenShortcutsReachScene();
+    void speedSliderTracksPresetsAndTabOrder();
+    void pendingResumeSurvivesPartialDurationAndSuppressesProgress();
+    void unknownDurationKeepsClockAndDoesNotRewindOnKeyboardSeek();
+    void skipAndResumeIgnoreStalePositionReports();
+    void explicitStartBypassesHistoryAtZeroAndShortOffsets();
+    void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp_data();
+    void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp();
+    void queuedDroppedTracksAreRetiredBeforeDeferredReplacement_data();
+    void queuedDroppedTracksAreRetiredBeforeDeferredReplacement();
+    void downloadedSubtitlesRemainAvailableUntilStoreDestruction();
     void skipForwardUsesEightyFiveSecondsWhenReachable();
     void skipAtEndDoesNotRestartTheSource();
     void eofEmitsFinishedOnceWithoutSteppingTheHost();

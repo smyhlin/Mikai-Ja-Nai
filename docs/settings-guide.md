@@ -8,23 +8,16 @@ Open **Settings** from the main window. The settings window has these pages:
 |---|---|---|
 | **Customization** | **General** | Site theme, content/name language, cover display, 18+ display, and system integrations |
 | **Customization** | **Appearance** | Accent, corner radius and background gradient |
-| **Application** | **Access** | Mikai and OpenSubtitles API keys, home-page feed sections, interface language, HDR playback and video scaling |
+| **Application** | **Access** | Mikai and OpenSubtitles API keys, home-page feed sections, interface language, HDR playback, playback behavior, updates and video scaling |
 | **Application** | **Keyboard shortcuts** | Anime4K preset key bindings |
 | **Playback** | **Processing** | Runtime module selection and the Standard and Native processing workflows |
 | **Playback** | **Components** | Downloadable backend components, models and their install state |
+| **Playback** | **Upscalers** | Optional downloadable ONNX upscaler graphs |
 | **Playback** | **Benchmark** | Video-clip processing comparison |
 
 The sidebar groups the pages as listed, and the window normally opens on **Customization → General**; an invalid stored preset binding opens **Application → Keyboard shortcuts** instead so the conflict is visible. Page contents scroll independently; the **Save** and **Cancel** buttons stay in the Settings footer. **Save** commits preferences immediately and remains open (displaying an inline **Saved** confirmation for a moment), allowing continuous adjustments across multiple pages without closing the window; **Cancel**, Escape, or closing the window closes it. For detailed processing, component installation and benchmark instructions, see the [processing guide](processing-guide.md).
 
-**Check for updates automatically** controls the startup release check. It is enabled by default; save Settings to change it. The check sends one unauthenticated request to GitHub for the latest stable release. The main window also offers **Check for updates** on demand. A notice links to the release page and can suppress reminders for that version. No update is downloaded or installed automatically without explicit user confirmation.
-
-### Update channel (Stable / Nightly)
-
-The update channel selector switches between the **Stable** and **Nightly** release tracks (#16). Stable follows the published stable releases; Nightly opts into pre-release builds. The choice persists in settings and is applied on the next update check. Switching channels does not download or install anything by itself; the next check uses the selected track.
-
-### SHA-256 verified auto-update
-
-The in-app auto-updater (v0.2.3.1, #15) verifies downloaded updates against their published SHA-256 before applying them. A mismatched or unverifiable payload is rejected and the running build is left untouched; no update is applied unless its checksum matches the published manifest.
+Open [Playback and updates](#playback-and-updates) for update behavior. Use [Installing](installing.md) for manual package verification and upgrades.
 
 ## Change appearance and display preferences
 
@@ -107,12 +100,24 @@ The **HDR playback** controls are on **Application → Access**:
 
 These settings are separate: HDR tone mapping describes how HDR video is mapped to a display, while Native enhancement is a processing choice. Saved HDR changes reach a running player shortly after saving.
 
+## Playback and updates
+
+Under **Application → Access**, the **Playback** card contains **Debanding** and **Automatically play the next episode**. The **Updates** card controls the release channel and background behavior.
+
+| Control | When it takes effect |
+| --- | --- |
+| **Check for updates automatically** | After Save, future startups check GitHub. You can also check from the main window on demand. |
+| **Download verified updates automatically** | The app can fetch and verify supported update assets after a background check. Applying an update still requires the install prompt. |
+| **Stable** / **Nightly** | Selects the published stable or pre-release feed. Saving a changed channel initiates a check. |
+
+Keep **Stable** unless you intend to use a pre-release build. In-app installation depends on platform and package. Use the [manual upgrade steps](installing.md#first-launch-and-updates) for a portable copy or system-managed package when appropriate. A failed asset or checksum check stops the in-app install.
+
 ## Video scaling
 
-**Video scaling** is the card immediately after **HDR playback**, on the same page. It controls how the picture is mapped into the window and which mpv scalers resample it. It does not change AnimeJaNai's own resolution.
+**Video scaling** is on the same page as **HDR playback**, **Playback** and **Updates**. It controls how the picture is mapped into the window and which mpv scalers resample it. It does not change AnimeJaNai's own resolution.
 
-- **Native (fit to window)** is the default and preserves the video's display aspect ratio, including in fullscreen. Existing scaling-mode preferences are reset once to Native; a later explicit choice is saved. **Fill (crop edges)** crops to fill the picture area. **Stretch** distorts to fill it and ignores the stored zoom while it is selected. **16:9** and **4:3** force that aspect. **Original size (1:1)** shows physical pixels, centered and cropped when they do not fit.
-- **Zoom** runs from −50% to +100%. It is a viewing preference and is not reset when the source changes. Stretch and original size keep the stored percentage but do not apply it.
+- **Native (fit to window)** is the default and preserves the video's display aspect ratio, including in fullscreen. Existing scaling-mode preferences are reset once to Native; a later explicit choice is saved. **Fill (crop edges)** crops to fill the picture area. **Stretch** distorts to fill it and ignores the stored zoom while it is selected. **16:9** and **4:3** force that aspect. **Original size (1:1)** shows physical pixels, centered and cropped when they do not fit. **Non-linear stretch (NLS)** fills the available area with a varying amount of stretch across the affected axis.
+- **Zoom** runs from −50% to +100%. It is a viewing preference and is not reset when the source changes. Stretch, Non-linear stretch and original size keep the stored percentage without applying it.
 - **Upscaler** and **Downscaler** choose the display resample. Downscaler **Auto (recommended)** restores the running core's own default after the player has initialized; it does not send the literal `auto`, which this runtime rejects. If that default cannot be read, the player says so and the previous downscaler stays until you choose one or reopen the player.
 - The player’s **Q** Settings menu has the same mode list, without the zoom and scaler rows. Compare always uses Fit while a comparison owns the picture, so the panes stay comparable. Picture-in-picture follows the saved setting.
 
@@ -174,7 +179,7 @@ Treat **Save** as applying several settings stores, not as one all-or-nothing tr
 
 If the requested interface-language catalog cannot be applied, Save stops before the system integrations and the remaining commits; the earlier writes stay saved.
 
-If a later save step fails, earlier independent writes that already succeeded remain saved. For example, if an integration fails after the token was written, cancelling afterward does not undo the token write. The dialog explains that other settings may already be saved; Cancel restores unsaved language and appearance previews, not previously completed writes. A failed write also brings its own page forward - **Access** for the token or language, **Processing** for the AnimeJaNai, Native or runtime stores, **General** for system integrations - and keeps Settings open. System-integration changes have their own rollback attempt, but an OS error can prevent complete rollback.
+If a later save step fails, earlier independent writes that already succeeded remain saved. For example, if an integration fails after the token was written, cancelling afterward does not undo the token write. The dialog explains that other settings may already be saved; Cancel restores unsaved language and appearance previews, not previously completed writes. A failed write also brings its own page forward - **Access** for tokens or language, **Processing** for the AnimeJaNai, Native or runtime stores, **General** for system integrations - and keeps Settings open. System-integration changes have their own rollback attempt, but an OS error can prevent complete rollback.
 
 Some page actions are operations, not pending preferences:
 
@@ -186,6 +191,10 @@ Some page actions are operations, not pending preferences:
 
 The application keeps the existing Qt settings identity: organization **Mikai**, application **Mikai Wrapper**. Updates preserve preferences stored under that identity; do not delete or rename the settings store to troubleshoot an unrelated issue.
 
-The API token is stored in `.env` as described above. The app session log is `mikai.log`: it is written beside the executable when that directory is writable, otherwise under Qt's application-local-data directory (including read-only AppImage cases). At startup, an existing log at or above 2 MiB is rotated to `mikai.log.1` before the new session is appended. Crash reports are written beside the log. There is no in-app log-location setting.
+The Mikai key is stored in `.env` as described above. The OpenSubtitles key uses a separate `opensubtitles-api-key.bin` credential file under Qt's application-data directory. It is protected by Windows DPAPI or owner-only file permissions on Linux. Clearing the OpenSubtitles key and saving removes the stored credential. An error keeps the dialog open.
+
+Catalogue history, recent videos, watch state and preferences are machine-local. A catalogue request goes to Mikai, video retrieval can contact a provider, and OpenSubtitles receives the terms and language of an explicit subtitle search.
+
+The app session log is `mikai.log`: it is written beside the executable when that directory is writable, otherwise under Qt's application-local-data directory (including read-only AppImage cases). At startup, an existing log at or above 2 MiB is rotated to `mikai.log.1` before the new session is appended. Crash reports are written beside the log. There is no in-app log-location setting.
 
 Logs and benchmark reports can contain diagnostic details and environment or file-path information. Review them before sharing. Do not share `.env` or expose its token. For where benchmark reports and supplied clips live, see the [processing guide](processing-guide.md#benchmarking).

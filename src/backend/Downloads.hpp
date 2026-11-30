@@ -69,7 +69,17 @@ QByteArray fetchUrlBytes(const QUrl& url, const QMap<QString, QString>& headers,
 bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
                     const QString& expectedSha256,
                     const std::function<void(qint64 received, qint64 total)>& progress,
-                    const std::function<bool()>& cancelled, QString* reason);
+                    const std::function<bool()>& cancelled, QString* reason,
+                    const std::function<bool(const QUrl&)>& acceptUrl = {});
+
+// Same streaming contract with an optional overall deadline (<= 0 means only
+// the existing idle limit). A URL predicate is checked on every hop and limits
+// the chain to five redirects. Timeout/cancellation never publish a partial.
+bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
+                    const QString& expectedSha256,
+                    const std::function<void(qint64 received, qint64 total)>& progress,
+                    const std::function<bool()>& cancelled, QString* reason,
+                    const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs);
 
 QString ensureSevenZip(const QString& toolsDirectory);
 

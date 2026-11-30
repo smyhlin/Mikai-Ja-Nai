@@ -36,6 +36,10 @@ class TestDownloads : public QObject {
   // half-written file is removed with it.
   void anUnexpectedDigestRefusesTheFileAndRemovesIt();
   void anUnexpectedSizeRefusesTheFileAndRemovesIt();
+  void anOversizedStreamStopsBeforeTheWholeBodyArrives();
+  void cancellationPredicatesReachSharedProcessWaits();
+  void aHungProcessIsKilledAtItsDeadline();
+  void nestedCancellationPredicatesPreserveOuterScopes();
 
   // A destination that cannot be written at all is a named failure, not a
   // success with a silent empty file. A pre-existing destination is never
@@ -59,6 +63,12 @@ class TestDownloads : public QObject {
   void hostToolEnvironmentStripsAppImageLoaderPaths();
 #endif
     void aPinnedPayloadFollowsAMirrorRedirect();
+    void anOverallDeadlineStopsATricklingDownload();
+    void cancellationTakesPrecedenceAfterTheOverallDeadline();
+    void aLocalCopyHonorsTheOverallDeadline();
+    void aRejectedRedirectNeverContactsTheOtherServer();
+    void aRedirectLoopStopsAtThePolicyHopLimit();
+    void anAllowedRedirectKeepsStreamingAndPinVerification();
 };
 
 /// Standalone entry point for the mikai_tests runner; the class above carries

@@ -246,7 +246,7 @@ against what was packaged, with the user store present and the preset selectable
 2. Confirm the engine appeared and no build log carries a shell error:
 
 ```bash
-S="$HOME/.local/share/Mikai Wrapper/native/animejanai/models/spatial"
+S="$HOME/.local/share/Mikai/Mikai Wrapper/native/animejanai/models/spatial"
 ls -l "$S"/*.engine
 grep -l "No such file or directory" "$S"/*.build.log      # must print nothing
 ```
@@ -338,9 +338,19 @@ python packaging/source/package.py \
 
 ## CI and publication
 
+| Evidence or package | Where it comes from |
+| --- | --- |
+| Published user downloads | The [GitHub release assets](https://github.com/smyhlin/Mikai-Ja-Nai/releases) and their `SHA256SUMS`. See [Install and update](installing.md). |
+| Pull-request packages | Per-platform Actions artifacts and verification evidence for that run. |
+| Scheduled nightly candidate | A validated staging bundle uploaded to Actions. The build has read-only repository contents permission. |
+| Versioned release candidate | The tag/manual workflow's assembled provenance artifact. Public publication is a separate gated job. |
+
+A green build establishes the checks selected by that run. Compare the source revision, package digests and job log before applying its result to a different package.
+
 The CI workflow handles pushes to `main`, pull requests and manual runs. Its `mikai-windows-x64` and `mikai-linux-x86_64` artifacts contain packages and evidence (including test logs/results and renderer evidence); they are workflow outputs, not permanent download URLs.
 
 - The two profile lanes always run. The sanitizer matrix (TSan, UBSan, ASan+UBSan) and the packaged-runtime renderer smoke run only on manual dispatch, because they cost several times a normal build.
+- `.github/workflows/nightly-build.yml` assembles and checks the scheduled nightly bundle as an Actions artifact. Public rolling-nightly publication is paused while a non-destructive promotion path is designed.
 - `.github/workflows/nightly.yml` is a separate scheduled soak canary (software GL, null audio sink) that uploads `mikai-nightly-soak-evidence`; it is not a release gate, so its absence does not block packaging.
 - The Windows CI lane configures with `-DMIKAI_DISABLE_IPO=ON` and passes its MinGW `libwinpthread-1.dll` for the dist contract; the Linux lane configures the bundled runtime plus Qt deployment and records the digest of the archive it built (`evidence/linux-mpv-runtime.json`).
 
@@ -348,7 +358,7 @@ The release workflow accepts `v*` tag pushes or a manual run for an existing def
 
 Inspect the workflow files and run record for the exact contents and outcome of a particular run. Do not describe a workflow as passing unless its run c…
 
-- The assembly step refuses unless each profile's `evidence/verification.json` reports `status: passed` for the checked-out commit with `optionalNativeIncluded: false`, and every listed package still matches its recorded SHA-256. Only the portable ZIP, setup EXE and Linux tarball are copied into the release bundle; the rest of each profile's output goes into its verification archive.
+- The assembly step refuses unless each profile's `evidence/verification.json` reports `status: passed` for the checked-out commit with `optionalNativeIncluded: false`, and every listed package still matches its recorded SHA-256. The assembled bundle selects the portable ZIP, setup EXE and Linux tarball from those profiles; the rest of each profile's output goes into its verification archive.
 - Manual publication defaults to disabled.
 - Tagging or enabling publication enters the protected `release` environment and must also pass `profiles.publicReleaseReady` in `packaging/third-party.json`; `python packaging/ci/release.py gate --directory <release-dir>` enforces it over the assembled bundle.
 - That gate is currently `false` for both `windows-x64` and `linux-x86_64`, so public release is blocked; the optional-native manifest blocks are separate and stay excluded either way.

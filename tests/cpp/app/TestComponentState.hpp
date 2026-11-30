@@ -21,6 +21,7 @@ class TestComponentState : public QObject {
   void deletedFilesClearTheStaleBarOnRefresh();
   void staleModelItemIsClearedWhenUnrelatedModelsRemain();
   void initialInventorySurvivesClientInjection();
+  void refreshRequestedDuringScanIsNotLost();
   void verificationTurnsAConfirmedBarIndeterminate();
   void verificationIsNotADownload();
   void generationBumpMidCheckReleasesEveryLatch();

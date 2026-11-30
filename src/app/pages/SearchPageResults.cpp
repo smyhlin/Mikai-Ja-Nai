@@ -81,6 +81,9 @@ void SearchPage::setSearchInFlight(bool active) {
     if (!homeCurrent_ && resultsViewStack_ != nullptr && resultsSkeleton_ != nullptr) {
         if (active) {
             resultsViewStack_->setCurrentWidget(resultsSkeleton_);
+        } else if (resultsViewStack_->currentWidget() == resultsSkeleton_) {
+            resultsViewStack_->setCurrentWidget(gridViewMode_ ? static_cast<QWidget*>(resultsGridScroll_)
+                                                              : static_cast<QWidget*>(results_));
         }
     }
 }
@@ -429,10 +432,14 @@ void SearchPage::populateResultCards() {
     if (resultsGridLayout_ == nullptr || resultsGridHost_ == nullptr) return;
     for (TitleCard* card : resultCards_) {
         const QString key = card->imageKey();
-        if (!key.isEmpty()) {
-            cardsByImageKey_[key].removeAll(card);
+        if (auto it = cardsByImageKey_.find(key); it != cardsByImageKey_.end()) {
+            it->removeAll(card);
+            if (it->isEmpty()) cardsByImageKey_.erase(it);
         }
-        cardsByRef_[card->ref()].removeAll(card);
+        if (auto it = cardsByRef_.find(card->ref()); it != cardsByRef_.end()) {
+            it->removeAll(card);
+            if (it->isEmpty()) cardsByRef_.erase(it);
+        }
         resultsGridLayout_->removeWidget(card);
         card->deleteLater();
     }
@@ -466,10 +473,7 @@ void SearchPage::populateResultCards() {
             }
         }
         cardsByRef_[card->ref()].append(card);
-        const auto detailIt = cardDetails_.constFind(card->ref());
-        if (detailIt != cardDetails_.constEnd()) {
-            card->applyDetail(detailIt.value());
-        }
+        if (const auto* detail = cachedDetail(card->ref())) card->applyDetail(*detail);
     }
     resultsGridHost_->updateGeometry();
 }
@@ -524,7 +528,21 @@ void SearchPage::updatePager() {
 
 void SearchPage::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    if (!homeCurrent_ && results_ != nullptr && results_->isVisible()) {
+    if (!homeCurrent_ && !searchInFlight_ && gridViewMode_ &&
+        resultsGridScroll_ != nullptr && resultsGridScroll_->isVisible()) {
+        const int targetScroll = savedResultsScroll_;
+        const int seq = requestSeq_;
+        const int teamSeq = catalogueRequestSeq_;
+        QTimer::singleShot(0, this, [this, targetScroll, seq, teamSeq] {
+            if (!homeCurrent_ && !searchInFlight_ && gridViewMode_ &&
+                seq == requestSeq_ && teamSeq == catalogueRequestSeq_ &&
+                resultsGridScroll_ != nullptr && resultsGridScroll_->verticalScrollBar() != nullptr) {
+                resultsGridScroll_->verticalScrollBar()->setValue(targetScroll);
+            }
+        });
+    }
+    if (!homeCurrent_ && !searchInFlight_ && !gridViewMode_ &&
+        results_ != nullptr && results_->isVisible()) {
         if (!savedSelectedRef_.isEmpty()) {
             for (int i = 0; i < results_->count(); ++i) {
                 QListWidgetItem* item = results_->item(i);
@@ -612,9 +630,12 @@ void SearchPage::animeCardMenu(const QString& ref, const QPoint& globalPos) {
     QAction* browser = menu.addAction(tr("Open in browser"));
     browser->setToolTip(tr("Open the page on mikai.me"));
     connect(browser, &QAction::triggered, this, [this, ref] {
-        if (!QDesktopServices::openUrl(QUrl(pageUrlFor(ref)))) {
-            reportFailure(Notice::Browser);
-        }
+        requestCardDetail(ref, [this, ref](const backend::AnimeDetail* detail) {
+            const QString slug = detail != nullptr ? detail->ids.value(QStringLiteral("slug")).toString().trimmed()
+                                                   : QString();
+            if (slug.isEmpty() || !QDesktopServices::openUrl(QUrl(backend::animePageUrl(ref, slug))))
+                reportFailure(Notice::Browser);
+        });
     });
 
     menu.addSeparator();
@@ -629,7 +650,12 @@ void SearchPage::animeCardMenu(const QString& ref, const QPoint& globalPos) {
     QAction* copyLink = menu.addAction(tr("Copy link"));
     copyLink->setToolTip(tr("Copy the page address on mikai.me"));
     connect(copyLink, &QAction::triggered, this, [this, ref] {
-        if (!mikai::gui::copyText(pageUrlFor(ref))) reportFailure(Notice::CopyLink);
+        requestCardDetail(ref, [this, ref](const backend::AnimeDetail* detail) {
+            const QString slug = detail != nullptr ? detail->ids.value(QStringLiteral("slug")).toString().trimmed()
+                                                   : QString();
+            if (slug.isEmpty() || !mikai::gui::copyText(backend::animePageUrl(ref, slug)))
+                reportFailure(Notice::CopyLink);
+        });
     });
     QAction* copyRef = menu.addAction(tr("Copy ID"));
     copyRef->setToolTip(tr("Copy the title identifier"));
@@ -637,17 +663,6 @@ void SearchPage::animeCardMenu(const QString& ref, const QPoint& globalPos) {
         if (!mikai::gui::copyText(ref)) reportFailure(Notice::CopyId);
     });
     menu.exec(globalPos);
-}
-
-QString SearchPage::pageUrlFor(const QString& ref) const {
-    // The card menus only carry a ref, but the detail response that filled the
-    // card also carries the slug the public page is served at. A link without
-    // it is a 404, so the cached detail is what turns the id into a page.
-    const auto it = cardDetails_.constFind(ref);
-    if (it == cardDetails_.constEnd()) {
-        return backend::animePageUrl(ref);
-    }
-    return backend::animePageUrl(ref, it.value().ids.value(QStringLiteral("slug")).toString());
 }
 
 void SearchPage::openByRef(const QString& ref) {

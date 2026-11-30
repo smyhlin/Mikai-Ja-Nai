@@ -191,10 +191,12 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
     componentsTab_->setComponentProvisioner(componentProvisioner_);
     componentsTab_->setRunner(runner_);
     connect(componentsTab_, &ComponentStoreTab::inventoryUpdated, this, [this] {
-        if (!automaticSetupAllowed_ || setupDeclined_ || setupPromptOffered_ ||
+        if (nativeMaintenancePending_ ||
+            (!automaticSetupAllowed_ && !deferredSetupRequested_) ||
+            setupDeclined_ || setupPromptOffered_ ||
             componentsTab_ == nullptr || !componentsTab_->inventoryReady() ||
             componentsTab_->acquisitionRunning() ||
-            componentsTab_->setupPrompt().isEmpty()) return;
+            (!deferredSetupRequested_ && componentsTab_->setupPrompt().isEmpty())) return;
         offerAnimeJanaiSetup();
     });
     connect(componentsTab_, &ComponentStoreTab::acquisitionProgress, this,
@@ -285,6 +287,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
 }
 
 MainWindow::~MainWindow() {
+    destroying_ = true;
     updateCheckAlive_->store(false);
     delete videoDrop_;
     videoDrop_ = nullptr;
@@ -298,6 +301,15 @@ MainWindow::~MainWindow() {
     runtimeSeq_ += 1;
     runtimePending_ = false;
     releaseRuntimeResolution();
+    // QObject deletes children in insertion order. The runner and quality
+    // cache were created before the page stack, while TitlePage's destructor
+    // still needs both during forced shutdown. Destroy every page (including
+    // one awaiting deleteLater) while those dependencies are alive.
+    QStackedWidget* pages = stack_;
+    stack_ = nullptr;
+    title_ = nullptr;
+    search_ = nullptr;
+    delete pages;
     // The close event covers the ordinary path, but a session that ends any
     // other way (a quit() that never delivers one) would otherwise leave the
     // entries unwritten. flushNow() is a no-op once the cache is clean, so
@@ -585,6 +597,7 @@ void MainWindow::chooseMediaUrl() {
 }
 
 bool MainWindow::openMedia(const QString& source) {
+    if (destroying_) return false;
     const auto refuse = [this](const QString& detail) {
         qWarning().noquote() << "mikai: media open refused:" << detail;
         if (automaticSetupAllowed_) {
@@ -687,6 +700,8 @@ bool MainWindow::openMedia(const QString& source) {
             this, &MainWindow::offerAnimeJanaiSetup);
     connect(mediaPlayer_, &mplayer::quick::PlayerController::upscalersRequested,
             this, &MainWindow::openUpscalerSettings);
+    connect(mediaPlayer_, &mplayer::quick::PlayerController::playbackLinkRequested, this,
+            [this](const QString& url) { openMedia(url); }, Qt::QueuedConnection);
     bindNativePlaybackAssembly(*runner_, *mediaPlayer_);
     mediaPlayer_->showWindow();
     mediaPlayer_->startPlayer();
@@ -875,6 +890,7 @@ void MainWindow::answerMediaRuntimeResolved() {
 }
 
 void MainWindow::ensureNativeComponents() {
+    if (nativeMaintenancePending_) return;
     // Observed before the runtime check, so the device and the pack it resolves
     // to are named in the log even when the selection is Standard and the
     // component check returns immediately.
@@ -1282,9 +1298,24 @@ void MainWindow::openSettingsForIntent(
     openSettingsImpl(intent, core);
 }
 
+void MainWindow::refreshComponentInventory() {
+    if (componentsTab_ != nullptr) componentsTab_->refresh();
+}
+
+void MainWindow::setNativeMaintenancePending(bool pending) {
+    if (nativeMaintenancePending_ == pending) return;
+    nativeMaintenancePending_ = pending;
+    if (!pending) refreshComponentInventory();
+}
+
 void MainWindow::offerAnimeJanaiSetup() {
-    if (setupDeclined_ || setupPromptOffered_ || setupPromptScheduled_ ||
-        componentsTab_ == nullptr) return;
+    if (destroying_) return;
+    if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr) return;
+    if (nativeMaintenancePending_) {
+        deferredSetupRequested_ = true;
+        return;
+    }
+    if (setupPromptScheduled_) return;
     setupPromptScheduled_ = true;
     // The ask runs its own nested loop, so the queued turn keeps it out of the
     // caller's frame: that caller - a player's button handler or the inventory
@@ -1297,8 +1328,16 @@ void MainWindow::offerAnimeJanaiSetup() {
 }
 
 void MainWindow::showAnimeJanaiSetupPrompt(SettingsDialog* settings) {
-    if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr ||
-        componentsTab_->acquisitionRunning()) return;
+    if (destroying_) return;
+    if (setupDeclined_ || setupPromptOffered_ || componentsTab_ == nullptr) return;
+    if (nativeMaintenancePending_) {
+        deferredSetupRequested_ = true;
+        return;
+    }
+    if (componentsTab_->acquisitionRunning()) return;
+    // Consume the request only when its fresh inventory can be evaluated. An
+    // older scan may have queued this turn just before the follow-up started.
+    deferredSetupRequested_ = false;
     // Both ends of the nested loop are guarded: this window may be deleted
     // while the ask owns the loop, and the caller's dialog may be gone before
     // the answer is read.
@@ -1493,6 +1532,7 @@ void MainWindow::openSettingsImpl(std::optional<mplayer::shell::ProcessingSettin
                                   bool showComponentsFirst,
                                   bool installAnimeJanaiRecommended,
                                   const QString& initialPage) {
+    if (destroying_) return;
     if (!settingsDialog_.isNull()) {
         settingsDialog_->raise();
         settingsDialog_->activateWindow();
@@ -1878,7 +1918,7 @@ void MainWindow::openSettingsImpl(std::optional<mplayer::shell::ProcessingSettin
 
 bool MainWindow::openTitle(const QString& ref, const QString& poster, bool preserveHistory,
                            std::optional<PlaybackLink> pendingLink) {
-    if (ref.isEmpty()) {
+    if (destroying_ || ref.isEmpty()) {
         return false;
     }
     // The page being replaced has to acknowledge the close of every player it
@@ -1900,6 +1940,9 @@ bool MainWindow::openTitle(const QString& ref, const QString& poster, bool prese
     title_ = new TitlePage(*runner_, client_, *qualityCache_, ref, poster,
                            hint != nullptr ? *hint : backend::AnimeDetail(), stack_,
                            pendingLink);
+    // Queued routing avoids deleting the originating player inside its drop handler.
+    connect(title_, &TitlePage::playbackLinkRequested, this,
+            [this](const QString& url) { openMedia(url); }, Qt::QueuedConnection);
     connect(title_, &TitlePage::backRequested, this, &MainWindow::goSearch);
     connect(title_, &TitlePage::homeRequested, this, &MainWindow::goHome);
     connect(title_, &TitlePage::settingsRequested, this, &MainWindow::openSettings);

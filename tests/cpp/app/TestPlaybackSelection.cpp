@@ -167,3 +167,58 @@ void TestPlaybackSelection::moonAnimeAliasMatchesMoonSources() {
   QCOMPARE(res.episodeNumber, QStringLiteral("12.5"));
   QCOMPARE(res.startTimeSec, std::optional<int>(754));
 }
+
+void TestPlaybackSelection::watchedRunsAndLabelOnlySpecialsResolveExactly() {
+  SelectionInput in;
+  in.releases = {makeRelease(QStringLiteral("r1"), {}, {}, QStringLiteral("moon"),
+                            {QStringLiteral("1"), QStringLiteral("2"),
+                             QStringLiteral("3"), QStringLiteral("4")})};
+  in.currentEpisode = QStringLiteral("2");
+  in.watchedEpisodes = {QStringLiteral("2"), QStringLiteral("3")};
+  QCOMPARE(resolve(in).episodeNumber, QStringLiteral("4"));
+  in.watchedEpisodes.insert(QStringLiteral("4"));
+  QCOMPARE(resolve(in).episodeNumber, QStringLiteral("2"));
+  in.watchedEpisodes.remove(QStringLiteral("2"));
+  QCOMPARE(resolve(in).episodeNumber, QStringLiteral("2"));
+  Episode special;
+  special.label = QStringLiteral("Special 1 & OVA");
+  special.sources.push_back(Source{QStringLiteral("moon"), QStringLiteral("https://example.test/special")});
+  in.releases[0].episodes.append(special);
+  in.sharedProvider = QStringLiteral("moon");
+  in.sharedEpisode = special.label;
+  in.sharedTimeSec = 60;
+  const auto selected = resolve(in);
+  QCOMPARE(selected.reason, SelectionReason::SharedLink);
+  QCOMPARE(selected.episodeNumber, special.label);
+  QCOMPARE(selected.startTimeSec, std::optional<int>(60));
+}
+
+void TestPlaybackSelection::aVariantPlaylistKeepsItsReleaseProviderAndMissingEpisodes() {
+  auto original = makeRelease(QStringLiteral("original"), QStringLiteral("a"), {},
+                              QStringLiteral("moon"), {QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3")});
+  auto chosen = makeRelease(QStringLiteral("chosen"), QStringLiteral("b"), {},
+                            QStringLiteral("ashdi"), {QStringLiteral("3"), QStringLiteral("1")});
+  for (auto& episode : chosen.episodes) {
+    const QString number = episode.number.toString();
+    episode.sources[0].embed_url = QStringLiteral("https://chosen.example/") + number;
+    episode.sources.append(Source{QStringLiteral("moon"), QStringLiteral("https://other.example/") + number});
+  }
+  const auto resolved = sourcePlaylist({original, chosen}, QStringLiteral("https://chosen.example/1"),
+                                      QStringLiteral("1"));
+  QCOMPARE(resolved.releaseIndex, 1);
+  QCOMPARE(resolved.provider, QStringLiteral("ashdi"));
+  QCOMPARE(resolved.currentIndex, 0);
+  QCOMPARE(resolved.items.size(), 2);
+  QCOMPARE(resolved.items.at(0).episodeNumber, QStringLiteral("1"));
+  QCOMPARE(resolved.items.at(1).episodeNumber, QStringLiteral("3"));
+  QCOMPARE(resolved.items.at(1).embedUrl, QStringLiteral("https://chosen.example/3"));
+  const auto withGap = sourcePlaylist({original, chosen}, QStringLiteral("https://chosen.example/1"),
+                                     QStringLiteral("1"), {QStringLiteral("1"), QStringLiteral("2"),
+                                                            QStringLiteral("3")});
+  QCOMPARE(withGap.items.size(), 3);
+  QCOMPARE(withGap.items.at(1).episodeNumber, QStringLiteral("2"));
+  QVERIFY(withGap.items.at(1).embedUrl.isEmpty());
+  QCOMPARE(withGap.items.at(2).embedUrl, QStringLiteral("https://chosen.example/3"));
+  QVERIFY(sourcePlaylist({original, chosen}, QStringLiteral("https://missing.example/1"),
+                         QStringLiteral("1")).items.isEmpty());
+}

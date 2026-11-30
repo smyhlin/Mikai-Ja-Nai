@@ -67,6 +67,10 @@ QString season(const QString& startDate);
 /// "1.2M" / "13.5K" / "940" for a score count.
 QString compactNumber(qint64 value);
 
+/// Stable episode identifier shared by pills, history, selection and deep links.
+/// A numbered episode uses its number; a label-only special uses its label.
+QString episodeIdentifier(const backend::Episode& episode);
+
 /// A QVariant holding an int, double or string, rendered for display.
 /// Null renders empty.
 QString variant(const QVariant& value);

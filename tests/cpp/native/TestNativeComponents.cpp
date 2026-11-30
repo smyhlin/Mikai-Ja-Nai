@@ -8,6 +8,7 @@
 #include "native/components/NativeComponentCatalog.hpp"
 #include "native/components/AnimeJanaiRuntimeStore.hpp"
 #include "native/components/NativeComponentStore.hpp"
+#include "native/components/NativeInstallRecovery.hpp"
 #include "native/components/NativeComponentProvisioning.hpp"
 #include "native/components/NativeComponentToolchain.hpp"
 #include "native/models/NativeSpatialAssets.hpp"
@@ -1239,6 +1240,26 @@ void TestNativeComponents::installedPackNamesFollowTheRecord() {
     QVERIFY(storedPack(store, *runtime).installed);
 }
 
+void TestNativeComponents::rifeRecoveryRehashesRecordedGraphBytes() {
+    const QString target = rifeArchiveStore().root;
+    QVERIFY2(!QFileInfo::exists(target), "RIFE recovery fixture target is already occupied");
+    QVERIFY(detail::NativeInstallTransaction::backupCandidates(target).isEmpty());
+    const QString backup = target + QStringLiteral(".previous-01234567-89ab-cdef-0123-456789abcdef");
+    const auto cleanupBackup = qScopeGuard([&] { QDir(backup).removeRecursively(); });
+    // Sparse zero-filled files have the correct compiled sizes and record
+    // identity, but deliberately do not have the release's graph digests.
+    QVERIFY(writeRifeFixture(backup, true));
+    const auto stored = storedRifeGraph(RifeArchiveStore{backup}, rifeModelPins().first());
+    QVERIFY2(stored.installed, qPrintable(stored.reason));
+    NativeInstallRecoveryReport result;
+    detail::recoverRifeInstallation(&result);
+    QVERIFY(result.recovered.isEmpty());
+    QVERIFY(!result.errors.isEmpty());
+    QVERIFY(result.preserved.contains(backup));
+    QVERIFY(QFileInfo::exists(backup));
+    QVERIFY(!QFileInfo::exists(target));
+}
+
 void TestNativeComponents::rifeGraphWithoutInstallRecordIsMissing() {
     QDir().mkpath(nativeRoot());
     QTemporaryDir root(QDir(nativeRoot()).filePath(QStringLiteral("rife-store-test-XXXXXX")));
@@ -1348,6 +1369,33 @@ void TestNativeComponents::closureStatusNamesTheMissingPack() {
     QVERIFY(mikai::app::component_store_detail::tensorRtClosureFailureLines(
                 stored, true, true, kernels->name)
                 .isEmpty());
+}
+
+void TestNativeComponents::acquisitionAcceptsVerifiedSharedTensorRtClosure() {
+    const QString kernelsName = QStringLiteral("trt-sm120");
+    // A verified managed backend supplies the whole closure through its shared
+    // mapping. Its packs do not have records in the private Native component store.
+    TensorRtClosureStatus closure;
+    QVERIFY(!closure.runtimeStored);
+    QVERIFY(!closure.kernelsStored);
+    QVERIFY(!closure.bundleProvidesDirs);
+    closure.dirsAvailable = true;
+    const auto failureLines = [&](bool runtimeSelected, bool kernelsSelected) {
+        return mikai::app::component_store_detail::tensorRtClosureFailureLines(
+            closure, runtimeSelected, kernelsSelected, kernelsName);
+    };
+
+    QVERIFY(failureLines(true, false).isEmpty());
+    QVERIFY(failureLines(false, true).isEmpty());
+    QVERIFY(failureLines(true, true).isEmpty());
+
+    // Unavailable closure still reports both missing packs if selected.
+    closure.dirsAvailable = false;
+    const QStringList missing = failureLines(true, true);
+    QCOMPARE(missing.size(), 2);
+    QVERIFY(missing.contains(QStringLiteral(
+        "GPU kernels for this device (trt-sm120) are not installed.")));
+    QVERIFY(missing.join(QLatin1Char(' ')).contains(QStringLiteral("trt-runtime")));
 }
 
 void TestNativeComponents::closureStatusAcceptsTheBundleDeclaredResource() {

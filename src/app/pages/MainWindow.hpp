@@ -74,6 +74,14 @@ public:
     /// refusal is logged when nothing is needed.
     void ensureNativeComponents();
 
+    /// Re-check the component inventory after background installation recovery.
+    /// The component tab owns the worker; open settings keep their draft values.
+    void refreshComponentInventory();
+
+    /// Suppress optional setup prompts until startup recovery has settled.
+    /// Clearing the gate requests a new inventory before setup is reconsidered.
+    void setNativeMaintenancePending(bool pending);
+
 protected:
     void closeEvent(QCloseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -193,6 +201,8 @@ private:
     void answerMediaRuntimeResolved();
 
     backend::MikaiClient& client_;
+    /// Native teardown may process queued calls before QObject disconnects us.
+    bool destroying_ = false;
     gui::VideoDropTarget* videoDrop_ = nullptr;
     Runner* runner_ = nullptr;
     NativeComponentProvisioner* componentProvisioner_ = nullptr;
@@ -213,6 +223,10 @@ private:
     /// True between scheduling a setup offer and the turn that presents it, so
     /// two inventory results cannot queue two asks.
     bool setupPromptScheduled_ = false;
+    bool nativeMaintenancePending_ = false;
+    /// An explicit setup request during recovery waits for fresh inventory.
+    /// It does not turn ordinary file-player launches into automatic prompts.
+    bool deferredSetupRequested_ = false;
     std::shared_ptr<std::atomic<bool>> updateCheckAlive_ = std::make_shared<std::atomic<bool>>(true);
     bool updateCheckInFlight_ = false;
     bool updateCheckManualRequested_ = false;

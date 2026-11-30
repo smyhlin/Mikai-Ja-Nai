@@ -14,6 +14,7 @@
 #include <QtWidgets/QWidget>
 
 #include <algorithm>
+#include <limits>
 
 using mikai::app::RangePager;
 using mikai::app::layoutEpisodeGrid;
@@ -353,4 +354,19 @@ void TestPagers::episodeGridSurvivesANullPointerAndAZeroWidth() {
   QVector<QWidget*> withHole = {fixture.buttons.at(0), nullptr, fixture.buttons.at(2)};
   layoutEpisodeGrid(fixture.grid, withHole, 2);
   QCOMPARE(fixture.grid->count(), 2);
+}
+
+void TestPagers::maximumEpisodeRangeDoesNotOverflowItsLastPage() {
+  const int total = std::numeric_limits<int>::max();
+  const int size = mikai::app::theme::kEpisodesPerPage;
+  const int pages = 1 + (total - 1) / size;
+  const qint64 start = (static_cast<qint64>(pages) - 1) * size + 1;
+  QCOMPARE(pageRangeLabel(pages, size, total),
+           QStringLiteral("%1 – %2").arg(start).arg(total));
+  RangePager pager(size);
+  pager.setEpisodeMode();
+  pager.setState(pages, pages, total);
+  QCOMPARE(pager.pages(), pages);
+  QVERIFY(chipCount(pager) <= 9);
+  QVERIFY(chipLabels(pager).contains(QStringLiteral("%1 – %2").arg(start).arg(total)));
 }

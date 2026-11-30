@@ -1,12 +1,20 @@
 #include "NativeUpscalers.hpp"
+#include "NativeModelFiles.hpp"
+
+#include <backend/Cancellation.hpp>
 
 #include "native/components/AnimeJanaiConfig.hpp"
+#include "native/bundle/NativePaths.hpp"
 
+#include <QtCore/QBuffer>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QSaveFile>
+#include <QtCore/QLockFile>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryFile>
 
 namespace mplayer {
 namespace native {
@@ -102,57 +110,135 @@ QString installedUpscalerPath(const UpscalerModel& model) {
     return QFileInfo(path).isFile() ? path : QString();
 }
 
-QString installUpscalerBytes(const UpscalerModel& model, const QByteArray& bytes,
-                             QString* reasonOut) {
+namespace {
+
+QString installUpscalerInput(const UpscalerModel& model, QIODevice& input, QString* reasonOut) {
     const auto fail = [reasonOut](const QString& reason) {
-        if (reasonOut != nullptr) *reasonOut = reason;
+        if (reasonOut) *reasonOut = reason;
         return QString();
     };
-    QString verifyReason;
-    if (!verifyUpscalerBytes(model, bytes, &verifyReason)) return fail(verifyReason);
-
-    const QString directory = customAnimeJanaiModelsDir();
-    if (directory.isEmpty()) return fail(QStringLiteral("the model store is unavailable"));
-    if (!QDir().mkpath(directory)) return fail(QStringLiteral("cannot create %1").arg(directory));
-    const QString target = QDir(directory).filePath(model.fileName);
-
-    // A graph already registered under this name is never rewritten: a second
-    // download of the same pin is a no-op, and different bytes under the same
-    // name would silently invalidate the integrity record beside it.
-    if (QFileInfo(target).isFile()) {
-        QFile existing(target);
-        if (existing.open(QIODevice::ReadOnly) && existing.readAll() == bytes) {
-            CustomAnimeJanaiModel registered;
-            QString reason;
-            if (registerOwnedCustomAnimeJanaiModel(target, &registered, &reason)) {
-                if (reasonOut != nullptr) reasonOut->clear();
-                return registered.id;
-            }
-            // Already registered with a sidecar: report its identity.
-            if (!reason.isEmpty() && reason.contains(QStringLiteral("already"), Qt::CaseInsensitive)) {
-                if (reasonOut != nullptr) reasonOut->clear();
-                return QStringLiteral("sha256:") + model.sha256;
-            }
-            return fail(reason);
-        }
-        return fail(QStringLiteral("%1 already exists with different bytes").arg(model.fileName));
-    }
-
-    QSaveFile file(target);
-    if (!file.open(QIODevice::WriteOnly)) return fail(file.errorString());
-    if (file.write(bytes) != bytes.size()) return fail(file.errorString());
-    if (!file.commit()) return fail(file.errorString());
-
-    CustomAnimeJanaiModel registered;
     QString reason;
-    if (!registerOwnedCustomAnimeJanaiModel(target, &registered, &reason)) {
-        // The graph is ours and unregistered; dropping it keeps the store honest
-        // instead of leaving an executable-looking file nothing vouches for.
-        QFile::remove(target);
+    if (!detail::copyPinnedModel(input, nullptr, model.bytes, model.sha256, &reason)) {
         return fail(reason);
     }
-    if (reasonOut != nullptr) reasonOut->clear();
+    static const QRegularExpression safeName(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*\\.onnx$"));
+    if (!safeName.match(model.fileName).hasMatch()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The model filename is invalid."));
+    }
+    const QString directory = customAnimeJanaiModelsDir();
+    const auto owned = [&] {
+        return !directory.isEmpty() && nativePathTrust(directory, true).trusted &&
+               pathWithinRoot(nativeRoot(), directory) &&
+               pathHasNoReparsePoints(nativeRoot(), directory);
+    };
+    if (!owned() || !QDir().mkpath(directory) || !owned()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected."));
+    }
+    const QString target = QDir(directory).filePath(model.fileName);
+    const QString sidecar = target + QStringLiteral(".source.json");
+    const QString lockPath = target + QStringLiteral(".install.lock");
+    if (QFileInfo(lockPath).isSymLink()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The model installation lock is redirected."));
+    }
+    QLockFile lock(lockPath);
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock(0)) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "This model is already being installed."));
+    }
+
+    // Verify existing bytes without loading a second graph into memory. A
+    // matching graph is a no-op only when its owned integrity record also
+    // matches; an orphan/corrupt record must never be treated as registration.
+    const QFileInfo existingInfo(target);
+    if (existingInfo.exists() || existingInfo.isSymLink()) {
+        if (!existingInfo.isFile() || existingInfo.isSymLink() ||
+            !pathHasNoReparsePoints(nativeRoot(), target)) {
+            return fail(QCoreApplication::translate("NativeUpscalers", "The existing model is not an app-owned regular file."));
+        }
+        QFile existing(target);
+        if (!existing.open(QIODevice::ReadOnly) ||
+            !detail::copyPinnedModel(existing, nullptr, model.bytes, model.sha256, &reason)) {
+            return fail(reason.isEmpty() ? existing.errorString() : reason);
+        }
+        const auto registered = findCustomAnimeJanaiModel(model.fileName);
+        if (registered && registered->bytes == model.bytes &&
+            registered->sha256.compare(model.sha256, Qt::CaseInsensitive) == 0 &&
+            QFileInfo(registered->filePath).canonicalFilePath() == existingInfo.canonicalFilePath()) {
+            if (reasonOut) reasonOut->clear();
+            return registered->id;
+        }
+        if (QFileInfo::exists(sidecar) || QFileInfo(sidecar).isSymLink()) {
+            return fail(QCoreApplication::translate("NativeUpscalers", "The existing model integrity record does not match its pin."));
+        }
+        CustomAnimeJanaiModel registeredExisting;
+        if (!registerOwnedCustomAnimeJanaiModel(target, &registeredExisting, &reason)) {
+            return fail(reason);
+        }
+        if (registeredExisting.bytes != model.bytes ||
+            registeredExisting.sha256.compare(model.sha256, Qt::CaseInsensitive) != 0) {
+            QFile::remove(sidecar);
+            return fail(QCoreApplication::translate("NativeUpscalers", "The model changed while its integrity record was being prepared."));
+        }
+        if (reasonOut) reasonOut->clear();
+        return registeredExisting.id;
+    }
+    if (QFileInfo::exists(sidecar) || QFileInfo(sidecar).isSymLink()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "A model integrity record already exists at the destination."));
+    }
+
+    // A private sibling is hash-checked while copying. rename() refuses an
+    // existing target, unlike committing QSaveFile over a racing installation.
+    QTemporaryFile staged(QDir(directory).filePath(
+        QStringLiteral(".%1.part-XXXXXX").arg(model.fileName)));
+    if (!staged.open()) return fail(staged.errorString());
+    if (!detail::copyPinnedModel(input, &staged, model.bytes, model.sha256, &reason)) {
+        return fail(reason);
+    }
+    const bool flushed = staged.flush();
+    staged.close();
+    if (!flushed || staged.error() != QFileDevice::NoError) return fail(staged.errorString());
+    if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled."));
+    }
+    if (!owned() || QFileInfo::exists(sidecar) || QFileInfo(sidecar).isSymLink() ||
+        !staged.rename(target)) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The verified model could not be published without replacing an existing file."));
+    }
+
+    // The temporary file retains ownership through registration: a failure
+    // removes only this call's new graph, never a pre-existing graph or record.
+    CustomAnimeJanaiModel registered;
+    if (!registerOwnedCustomAnimeJanaiModel(target, &registered, &reason)) return fail(reason);
+    if (registered.bytes != model.bytes ||
+        registered.sha256.compare(model.sha256, Qt::CaseInsensitive) != 0) {
+        QFile::remove(sidecar);
+        return fail(QCoreApplication::translate("NativeUpscalers", "The model changed while its integrity record was being prepared."));
+    }
+    staged.setAutoRemove(false);
+    if (reasonOut) reasonOut->clear();
     return registered.id;
+}
+
+}  // namespace
+
+QString installUpscalerBytes(const UpscalerModel& model, const QByteArray& bytes,
+                             QString* reasonOut) {
+    QBuffer input;
+    input.setData(bytes);
+    input.open(QIODevice::ReadOnly);
+    return installUpscalerInput(model, input, reasonOut);
+}
+
+QString installUpscalerFile(const UpscalerModel& model, const QString& sourcePath,
+                            QString* reasonOut) {
+    const QFileInfo info(sourcePath);
+    QFile input(sourcePath);
+    if (!info.isFile() || info.isSymLink() || !input.open(QIODevice::ReadOnly)) {
+        if (reasonOut) *reasonOut = QCoreApplication::translate(
+            "NativeUpscalers", "The model input is not a readable regular file.");
+        return {};
+    }
+    return installUpscalerInput(model, input, reasonOut);
 }
 
 bool removeInstalledUpscaler(const UpscalerModel& model, QString* reasonOut) {

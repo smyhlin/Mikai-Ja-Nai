@@ -72,3 +72,23 @@ void TestPlaybackLink::roundTripReservedDelimitersAndCompactKeys() {
   QCOMPARE(compact->episode, QStringLiteral("5"));
   QCOMPARE(compact->timeSec, std::optional<int>(312));
 }
+
+void TestPlaybackLink::labelOnlyEpisodeRoundTripAndInvalidTargetRefusal() {
+  PlaybackLink link{QStringLiteral("7428"), QStringLiteral("moon"), {},
+                    QStringLiteral("Special 1 & OVA #2"), 0};
+  const QString encoded = formatPlaybackLink(link);
+  QVERIFY(!encoded.isEmpty());
+  const auto parsed = parsePlaybackLink(encoded);
+  QVERIFY(parsed.has_value());
+  QCOMPARE(parsed->episode, link.episode);
+  QCOMPARE(parsed->timeSec, std::optional<int>(0));
+  link.episode = QStringLiteral("bad\nlabel");
+  QVERIFY(formatPlaybackLink(link).isEmpty());
+  QVERIFY(!parsePlaybackLink(QStringLiteral("mikai-janai://play?ref=7428&provider=moon&episode=bad%0Alabel")));
+  link.episode = QStringLiteral("OVA");
+  link.timeSec = -1;
+  QVERIFY(formatPlaybackLink(link).isEmpty());
+  link.timeSec.reset();
+  link.provider.clear();
+  QVERIFY(formatPlaybackLink(link).isEmpty());
+}

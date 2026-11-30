@@ -5,6 +5,9 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <QGuiApplication>
 #include <QImage>
 #include <QScopeGuard>
@@ -23,6 +26,9 @@
 
 #include "MpvApi.hpp"
 #include "PlayerController.hpp"
+#include "shell/OpenSubtitlesClient.hpp"
+#include "DownloadedSubtitleStore.hpp"
+#include "PresetShortcuts.hpp"
 #include "PlayerMenuModel.hpp"
 #include "PlayerWindow.hpp"
 #include "VideoSession.hpp"
@@ -130,8 +136,9 @@ public:
     void requestTrackProbe(const QString&) override {}
     void requestCopyStreamUrl() override {}
     void playerClosed() override {}
-    void playbackFailed() override {}
+    void playbackFailed() override { ++playbackFailures; }
 
+    int playbackFailures = 0;
     QList<int> requestedEpisodes;
 };
 
@@ -147,13 +154,17 @@ QVector<QVariantMap> threeEpisodePlaylist() {
     return playlist;
 }
 
-QQuickItem* timelineItem(QQuickItem* item) {
+QQuickItem* namedItem(QQuickItem* item, const QString& name) {
     if (item == nullptr) return nullptr;
-    if (item->objectName() == QStringLiteral("player.timeline.scrub")) return item;
+    if (item->objectName() == name) return item;
     for (QQuickItem* child : item->childItems()) {
-        if (QQuickItem* match = timelineItem(child)) return match;
+        if (QQuickItem* match = namedItem(child, name)) return match;
     }
     return nullptr;
+}
+
+QQuickItem* timelineItem(QQuickItem* item) {
+    return namedItem(item, QStringLiteral("player.timeline.scrub"));
 }
 
 QPoint windowPoint(QQuickItem* item, qreal fraction) {
@@ -305,6 +316,21 @@ void TestPlaybackControls::transportActionsUpdateTypedControllerAndSessionState(
     QCOMPARE(controller.volume(), 0.37);
     QCOMPARE(controller.rate(), 1.25);
     QVERIFY(controller.muted());
+
+    // Reasserting the same positive volume is an unmute gesture too; a drag
+    // does not have to change the numeric setting to produce audible playback.
+    controller.setVolume(0.37);
+    QVERIFY(!controller.muted());
+    QVERIFY(settleUntil([&] {
+        const auto muted = session->probeMpvProperty(QStringLiteral("mute"),
+                                                    mplayer::ProbePropertyKind::Flag);
+        return muted && !muted->flag;
+    }, 10000));
+    controller.toggleMute();
+    controller.setVolume(0.0);
+    QVERIFY(controller.muted());
+    controller.adjustVolume(0.4);
+    QVERIFY(!controller.muted());
 
     controller.seekTo(1.0);
     QVERIFY(settleUntil([&] {
@@ -485,14 +511,19 @@ void TestPlaybackControls::variantTransitionPreservesPositionPauseRateAndFirstRe
                  const auto speed = coreNumber(session, "speed");
                  return speed && std::abs(*speed - 1.25) < 0.01;
              }, 10000), "variant swap lost the playback rate");
-    QVERIFY(!reportedPositions.isEmpty());
+    QVERIFY2(std::abs(controller.position() - 2.0) < 0.35,
+             "the controller lost the carried playhead during the paused swap");
+
+    QVERIFY(startPlaying(&controller));
+    QVERIFY(settleUntil([&] { return session->position() > 2.2; }, 5000));
+    // An exactly preserved paused position does not owe a redundant changed
+    // signal. Resuming must produce one, and the first report across the whole
+    // transition must still never expose the replacement's initial zero.
+    QTRY_VERIFY_WITH_TIMEOUT(!reportedPositions.isEmpty(), 5000);
     QVERIFY2(reportedPositions.first() >= 1.5,
              qPrintable(QStringLiteral("controller reported the new timeline before restoring "
                                        "the carried playhead: %1")
                             .arg(reportedPositions.first())));
-
-    QVERIFY(startPlaying(&controller));
-    QVERIFY(settleUntil([&] { return session->position() > 2.2; }, 5000));
     const double playingPosition = session->position();
     const uint64_t pausedSwapEpoch = session->sourceEpoch();
     controller.applyVariant({mplayer::shell::QualityEntry{720, first}},
@@ -538,7 +569,7 @@ void TestPlaybackControls::episodeRestartRetainsExplicitPauseIntent() {
              "a new episode must start from the beginning, not the prior playhead");
 }
 
-void TestPlaybackControls::refreshedStreamStartsAtBeginningWithoutResuming() {
+void TestPlaybackControls::refreshedStreamAndRetryPreservePositionAndPause() {
     if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window and GL context");
     if (!requireRuntime()) return;
     const QString first = fixtureClip();
@@ -597,17 +628,67 @@ void TestPlaybackControls::refreshedStreamStartsAtBeginningWithoutResuming() {
                session->duration() > 10.0;
     }, 30000);
     if (!refreshedLoaded) QFAIL(qPrintable(describeState("refreshed stream did not load")));
-    const bool refreshedAtBeginning = settleUntil([&] {
+    const bool refreshedAtSavedPosition = settleUntil([&] {
         if (session->isOpening() || !session->hasVideo() ||
             session->videoWidth() != 320 || session->videoHeight() != 180 ||
-            session->position() >= 0.5 || !coreIsPaused(session))
+            std::abs(session->position() - 3.0) >= 0.25 || !coreIsPaused(session))
             return false;
         const auto position = coreNumber(session, "time-pos");
-        return position && *position >= 0.0 && *position < 0.5;
+        return position && std::abs(*position - 3.0) < 0.25;
     }, 10000);
-    if (!refreshedAtBeginning)
-        QFAIL(qPrintable(describeState("refreshed stream did not settle at the beginning")));
+    if (!refreshedAtSavedPosition)
+        QFAIL(qPrintable(describeState("refreshed stream lost the saved playhead")));
     QVERIFY(coreIsPaused(session));
+    const uint64_t refreshedEpoch = session->sourceEpoch();
+    controller.retryPlayback();
+    QVERIFY2(settleUntil([&] {
+        return session->sourceEpoch() != refreshedEpoch && session->hasVideo() &&
+               std::abs(session->position() - 3.0) < 0.25 && coreIsPaused(session);
+    }, 30000), "Retry lost the saved playhead or pause intent");
+}
+
+void TestPlaybackControls::streamRecoveryIsScopedToEachOpenAttempt() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window and GL context");
+    if (!requireRuntime()) return;
+    const QString first = fixtureClip();
+    const QString refreshed = fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
+    QVERIFY2(QFileInfo::exists(first), qPrintable(first));
+    QVERIFY2(QFileInfo::exists(refreshed), qPrintable(refreshed));
+
+    const QList<mplayer::shell::QualityEntry> qualities{{720, first}, {480, refreshed}};
+    RecordingHost host;
+    PlayerController controller(QStringLiteral("Episode 1"), first, qualities, 720, &host);
+    QVERIFY(openPlayer(&controller));
+    const auto fail = [&] { controller.showError(QStringLiteral("Synthetic stream failure")); };
+
+    fail();
+    fail();
+    QCOMPARE(host.playbackFailures, 1);
+    const quint64 firstAttempt = controller.streamAttemptId();
+    controller.applyRefreshedStreams({{720, refreshed}}, 720);
+    QCOMPARE(controller.streamAttemptId(), firstAttempt);
+    fail();
+    QCOMPARE(host.playbackFailures, 1);
+    QVERIFY(controller.retryVisible());
+
+    controller.applyEpisode(QStringLiteral("Episode 2"), QStringLiteral("episode-2"), 1,
+                            qualities, {});
+    QVERIFY(controller.streamAttemptId() != firstAttempt);
+    fail();
+    QCOMPARE(host.playbackFailures, 2);
+
+    controller.applyVariant(qualities, QStringLiteral("Other provider"), QStringLiteral("variant"));
+    fail();
+    QCOMPARE(host.playbackFailures, 3);
+    controller.selectQuality(480);
+    fail();
+    QCOMPARE(host.playbackFailures, 4);
+    const quint64 selectedAttempt = controller.streamAttemptId();
+    controller.retryPlayback();
+    QVERIFY(controller.streamAttemptId() != selectedAttempt);
+    fail();
+    fail();
+    QCOMPARE(host.playbackFailures, 5);
 }
 
 void TestPlaybackControls::skipForwardUsesEightyFiveSecondsWhenReachable() {
@@ -727,4 +808,432 @@ void TestPlaybackControls::asynchronousUnfilteredCaptureUsesTheSessionCallback()
     QCOMPARE(coreText(session, "vf"), filtersBefore);
     QCOMPARE(coreText(session, "glsl-shaders"), shadersBefore);
     QVERIFY(coreIsPaused(session));
+}
+
+void TestPlaybackControls::keyboardEpisodeAndFullscreenShortcutsReachScene() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick scene needs a native window");
+    RecordingHost host;
+    PlayerController controller(QStringLiteral("keyboard"), QString(), {}, 0, &host);
+    controller.setPlaylist(threeEpisodePlaylist(), 1);
+    controller.showWindow();
+    auto* window = controller.window();
+    QVERIFY(QTest::qWaitForWindowExposed(window, 15000));
+
+    QTest::keyClick(window, Qt::Key_N);
+    QTest::keyClick(window, Qt::Key_N, Qt::ShiftModifier);
+    QTest::keyClick(window, Qt::Key_PageDown);
+    QTest::keyClick(window, Qt::Key_PageUp);
+    QCOMPARE(host.requestedEpisodes, QList<int>({2, 0, 2, 0}));
+    controller.setPlaylist(threeEpisodePlaylist(), 0);
+    QTest::keyClick(window, Qt::Key_PageUp);
+    controller.setPlaylist(threeEpisodePlaylist(), 2);
+    QTest::keyClick(window, Qt::Key_N);
+    QCOMPARE(host.requestedEpisodes.size(), 4);
+    for (const auto key : {Qt::Key_N, Qt::Key_PageUp, Qt::Key_PageDown, Qt::Key_K, Qt::Key_P}) {
+        QVERIFY(mplayer::shell::isReservedPresetShortcut(QKeySequence(key)));
+    }
+
+    // Players initially open fullscreen. Establish the windowed starting point
+    // before testing both directions of the advertised F11 shortcut.
+    if (controller.fullscreen()) controller.toggleFullscreen();
+    QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY_WITH_TIMEOUT(controller.fullscreen(), 5000);
+    QTest::keyClick(window, Qt::Key_P);
+    QTRY_VERIFY_WITH_TIMEOUT(controller.isPipActive(), 5000);
+    QVERIFY(controller.fullscreen());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY_WITH_TIMEOUT(!controller.isPipActive(), 5000);
+    QVERIFY(controller.fullscreen());
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
+    QTest::keyClick(window, Qt::Key_P);
+    QTRY_VERIFY_WITH_TIMEOUT(controller.isPipActive(), 5000);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY_WITH_TIMEOUT(!controller.isPipActive(), 5000);
+    QVERIFY(!controller.fullscreen());
+}
+
+void TestPlaybackControls::speedSliderTracksPresetsAndTabOrder() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick scene needs a native window");
+    PlayerController controller(QStringLiteral("speed"), QString());
+    controller.showWindow();
+    auto* window = controller.window();
+    QVERIFY(QTest::qWaitForWindowExposed(window, 15000));
+    QTest::keyClick(window, Qt::Key_Q);
+    auto* slider = namedItem(window->contentItem(), QStringLiteral("player.speed.slider"));
+    QVERIFY(slider != nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(slider->isVisible() && slider->width() > 0, 5000);
+    QCOMPARE(slider->property("to").toDouble(), 2.0);
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, windowPoint(slider, 0.5));
+    QTest::mouseMove(window, windowPoint(slider, 0.98));
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, windowPoint(slider, 0.98));
+    QVERIFY(controller.rate() > 1.7 && controller.rate() <= 2.0);
+    QTRY_VERIFY(std::abs(slider->property("value").toDouble() - controller.rate()) < 0.001);
+
+    auto* first = namedItem(window->contentItem(), QStringLiteral("player.speed.0.5"));
+    QVERIFY(first != nullptr);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, windowPoint(first, 0.5));
+    QTRY_COMPARE(controller.rate(), 0.5);
+    QTRY_COMPARE(slider->property("value").toDouble(), 0.5);
+    controller.setRate(1.25);
+    QTRY_COMPARE(slider->property("value").toDouble(), 1.25);
+
+    slider->forceActiveFocus();
+    const QStringList names{QStringLiteral("player.speed.0.5"), QStringLiteral("player.speed.0.75"),
+        QStringLiteral("player.speed.1"), QStringLiteral("player.speed.1.25"),
+        QStringLiteral("player.speed.1.5"), QStringLiteral("player.speed.2")};
+    for (const QString& name : names) {
+        QTest::keyClick(window, Qt::Key_Tab);
+        auto* preset = namedItem(window->contentItem(), name);
+        QVERIFY(preset != nullptr);
+        QTRY_VERIFY(preset->hasActiveFocus());
+    }
+    QTest::keyClick(window, Qt::Key_Tab);
+    auto* list = namedItem(window->contentItem(), QStringLiteral("player.settings.list"));
+    QVERIFY(list != nullptr);
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Backtab);
+    QTRY_VERIFY(namedItem(window->contentItem(), names.last())->hasActiveFocus());
+}
+
+void TestPlaybackControls::pendingResumeSurvivesPartialDurationAndSuppressesProgress() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    QSettings settings;
+    const QString key = QStringLiteral("playback/alwaysResume");
+    const QVariant old = settings.value(key);
+    const bool had = settings.contains(key);
+    const auto restore = qScopeGuard([&] { if (had) settings.setValue(key, old); else settings.remove(key); });
+    settings.setValue(key, false);
+    RecordingHost host;
+    PlayerController controller(QStringLiteral("resume"), fixtureClip(), {}, 0, &host);
+    controller.setPlaylist(threeEpisodePlaylist());
+    controller.setEpisodeResumePoint(120.0);
+    QSignalSpy progress(&controller, &PlayerController::episodeProgress);
+    QVERIFY(openPlayer(&controller));
+    auto* session = controller.session();
+    session->setPaused(true);
+    session->setPumpSuspended(true);
+    QVERIFY(!controller.resumeSheetVisible());
+    session->durationChanged(3.0);
+    session->positionChanged(1.0);
+    QCoreApplication::processEvents();
+    QVERIFY(!controller.resumeSheetVisible());
+    QCOMPARE(progress.count(), 0);
+    session->durationChanged(std::numeric_limits<double>::quiet_NaN());
+    QCOMPARE(controller.duration(), 3.0);
+    session->durationChanged(1400.0);
+    QTRY_VERIFY(controller.resumeSheetVisible());
+    QCOMPARE(controller.resumeSheetSeconds(), 120.0);
+    session->positionChanged(2.0);
+    QCOMPARE(progress.count(), 0);
+    const auto generation = controller.resumeSheetGeneration();
+    session->durationChanged(1401.0);
+    QCoreApplication::processEvents();
+    QCOMPARE(controller.resumeSheetGeneration(), generation);
+    QVERIFY(controller.requestClose());
+    QCOMPARE(progress.count(), 0);
+}
+
+void TestPlaybackControls::unknownDurationKeepsClockAndDoesNotRewindOnKeyboardSeek() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    // A raw elementary stream has no container duration or packet timestamps.
+    // Endless lavfi sources can still publish an increasing duration estimate.
+    PlayerController controller(QStringLiteral("unknown duration"),
+        fixtureClip("unknown_duration_32x32_24fps.h264"));
+    controller.showWindow();
+    auto* window = controller.window();
+    QVERIFY(QTest::qWaitForWindowExposed(window, 15000));
+    controller.startPlayer();
+    auto* session = controller.session();
+    QTRY_VERIFY_WITH_TIMEOUT(session->hasVideo() && session->position() > 0.5, 20000);
+    QCOMPARE(session->duration(), 0.0);
+    QTRY_VERIFY_WITH_TIMEOUT(controller.position() > 0.5, 5000);
+    session->setPaused(true);
+    QVERIFY(settleUntil([&] { return coreIsPaused(session); }, 5000));
+    const double before = controller.position();
+    QSignalSpy seek(session, &VideoSession::seekRequested);
+    QVERIFY(controller.handleKey(Qt::Key_Right, 0));
+    QTRY_COMPARE_WITH_TIMEOUT(seek.count(), 1, 3000);
+    // The raw elementary stream need not support seeking. It must still never
+    // publish an invented absolute 0:00 target just because duration is unknown.
+    QVERIFY(controller.position() >= before - 0.1);
+    const double valid = controller.position();
+    session->positionChanged(std::numeric_limits<double>::infinity());
+    QCOMPARE(controller.position(), valid);
+}
+
+void TestPlaybackControls::skipAndResumeIgnoreStalePositionReports() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    QSettings settings;
+    const QString key = QStringLiteral("playback/alwaysResume");
+    const QVariant old = settings.value(key);
+    const bool had = settings.contains(key);
+    const auto restore = qScopeGuard([&] { if (had) settings.setValue(key, old); else settings.remove(key); });
+    settings.setValue(key, false);
+    RecordingHost host;
+    PlayerController controller(QStringLiteral("seek gate"), fixtureClip(), {}, 0, &host);
+    controller.setPlaylist(threeEpisodePlaylist());
+    controller.setEpisodeResumePoint(6.0);
+    QVERIFY(openPlayer(&controller));
+    auto* session = controller.session();
+    QTRY_VERIFY_WITH_TIMEOUT(controller.resumeSheetVisible(), 5000);
+    controller.answerResume(controller.resumeSheetGeneration(), PlayerController::ResumeChoice::Continue);
+    QCOMPARE(controller.position(), 6.0);
+    session->positionChanged(0.0);
+    QCOMPARE(controller.position(), 6.0);
+    session->setPaused(true);
+    QVERIFY(settleUntil([&] { return std::abs(session->position() - 6.0) < 0.25; }, 10000));
+    session->setPumpSuspended(true);
+    session->positionChanged(6.0);
+    controller.setSkipSegments({QVariantMap{{QStringLiteral("start"), 4.0},
+        {QStringLiteral("end"), 10.0}, {QStringLiteral("type"), QStringLiteral("opening")}}});
+    QVERIFY(controller.skipOffers()->rowCount() > 0);
+    controller.activateSkipOffer(0);
+    QCOMPARE(controller.position(), 10.0);
+    session->positionChanged(6.0);
+    QCOMPARE(controller.position(), 10.0);
+    session->positionChanged(10.0);
+    QCOMPARE(controller.position(), 10.0);
+    session->setPumpSuspended(false);
+}
+
+void TestPlaybackControls::explicitStartBypassesHistoryAtZeroAndShortOffsets() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    for (const double target : {0.0, 1.5}) {
+        RecordingHost host;
+        PlayerController controller(QStringLiteral("explicit start"), fixtureClip(), {}, 0, &host);
+        controller.setPlaylist(threeEpisodePlaylist());
+        controller.setEpisodeResumePoint(8.0);
+        controller.setEpisodeStartPoint(target);
+        QSignalSpy sheet(&controller, &PlayerController::resumeSheetAttentionRequested);
+        QVERIFY(openPlayer(&controller));
+        controller.session()->setPaused(true);
+        QVERIFY(settleUntil([&] {
+            return coreIsPaused(controller.session()) &&
+                   std::abs(controller.session()->position() - target) < 0.5;
+        }, 10000));
+        QVERIFY(!controller.resumeSheetVisible());
+        QCOMPARE(sheet.count(), 0);
+    }
+}
+
+void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp_data() {
+    QTest::addColumn<bool>("deferredContext");
+    QTest::newRow("before-native-context") << true;
+    QTest::newRow("with-native-context") << false;
+}
+
+void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    QFETCH(bool, deferredContext);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString audio = files.filePath(QStringLiteral("external.m4a"));
+    QVERIFY(QFile::copy(fixtureClip("two_audio_tones_320x180.mp4"), audio));
+    const QString subtitle = files.filePath(QStringLiteral("external.smi"));
+    QFile sub(subtitle);
+    QVERIFY(sub.open(QIODevice::WriteOnly));
+    const QByteArray sami("<SAMI><HEAD><STYLE TYPE=\"text/css\">.ENCC {Name:English; lang:en-US; SAMIType:CC;}</STYLE></HEAD><BODY><SYNC Start=0><P Class=ENCC>First<SYNC Start=5000><P Class=ENCC>Second</BODY></SAMI>");
+    QCOMPARE(sub.write(sami), qint64(sami.size()));
+    sub.close();
+    PlayerController controller(QStringLiteral("sidecars"), fixtureClip());
+    auto* session = controller.session();
+    if (!deferredContext) QVERIFY(openPlayer(&controller));
+    QCOMPARE(session->isContextReady(), !deferredContext);
+    QSignalSpy loads(session, &VideoSession::mediaLoaded);
+    QSignalSpy epochs(session, &VideoSession::sourceEpochChanged);
+    uint64_t observedLoadedEpoch = 0;
+    const auto loadedConnection = QObject::connect(session, &VideoSession::mediaLoaded,
+        session, [session, &observedLoadedEpoch](quint64) {
+            observedLoadedEpoch = session->sourceEpoch();
+        });
+    const auto disconnectLoaded = qScopeGuard([&] { QObject::disconnect(loadedConnection); });
+    // Hold delivery before FILE_LOADED/geometry to make the loading race
+    // deterministic. Both separate drops must remain on the opening video.
+    session->setPumpSuspended(true);
+    controller.startPlayer();
+    session->setPaused(true);
+    const uint64_t epoch = session->sourceEpoch();
+    const QString source = session->sourceUrl();
+    QVERIFY(!source.isEmpty());
+    QVERIFY(!session->hasVideo());
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
+    controller.handleDroppedUrls({QUrl::fromLocalFile(subtitle)});
+    QCOMPARE(session->sourceEpoch(), epoch);
+    QCOMPARE(session->sourceUrl(), source);
+    if (deferredContext) {
+        controller.showWindow();
+        QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
+    }
+    session->setPumpSuspended(false);
+    const auto hasTrack = [session](const QString& path, mplayer::MediaTrackType type) {
+        for (const auto& track : session->mediaTracks().tracks) {
+            if (track.external && track.type == type &&
+                QFileInfo(track.externalFilename).absoluteFilePath() == QFileInfo(path).absoluteFilePath()) return true;
+        }
+        return false;
+    };
+    const bool attached = settleUntil([&] {
+        return hasTrack(audio, mplayer::MediaTrackType::Audio) &&
+               hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
+    }, 10000);
+    if (!attached) {
+        qWarning() << "sidecar state: captured epoch" << epoch
+                   << "current epoch" << session->sourceEpoch()
+                   << "load signals" << loads << "epoch signals" << epochs
+                   << "track snapshot ready" << session->mediaTracks().ready
+                   << "status" << controller.statusText();
+        for (const auto& track : session->mediaTracks().tracks) {
+            qWarning() << "track" << track.id << int(track.type) << track.external
+                       << track.externalFilename;
+        }
+    }
+    QVERIFY(attached);
+    QCOMPARE(loads.count(), 1);
+    // Context initialization may itself advance the core epoch. Bind this
+    // assertion to the single actual FILE_LOADED event, then also ask mpv for
+    // the primary path so controller bookkeeping alone cannot satisfy it.
+    const uint64_t loadedEpoch = observedLoadedEpoch;
+    QVERIFY(loadedEpoch != 0);
+    QCOMPARE(session->sourceEpoch(), loadedEpoch);
+    if (!deferredContext) QCOMPARE(loadedEpoch, epoch);
+    QCOMPARE(session->sourceUrl(), source);
+    QCOMPARE(coreText(session, "path").value_or(QString()), source);
+    QSignalSpy links(&controller, &PlayerController::playbackLinkRequested);
+    const QUrl link(QStringLiteral("mikai-janai://play?ref=123&provider=moon&episode=Special%201&t=0"));
+    controller.handleDroppedUrls({link});
+    QCOMPARE(links.count(), 1);
+    QCOMPARE(links.first().first().toString(), link.toString(QUrl::FullyEncoded));
+    QCOMPARE(session->sourceEpoch(), loadedEpoch);
+    controller.handleDroppedUrls({QUrl(QStringLiteral("https://example.invalid/video.mp4"))});
+    QCOMPARE(session->sourceEpoch(), loadedEpoch);
+    QVERIFY(!controller.statusText().isEmpty());
+
+    // Order-independent multi-file drop: the audio file appears before the new
+    // video, but remains a track on that video after asynchronous loadfile.
+    const QString replacement = fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
+    // Local drops cross QUrl::toLocalFile(), which uses Qt's '/' separators
+    // even when fixtureClip() supplied a native Windows path.
+    const QString expectedSource = QDir::fromNativeSeparators(replacement);
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio), QUrl::fromLocalFile(replacement),
+                                  QUrl::fromLocalFile(subtitle)});
+    QVERIFY(settleUntil([&] {
+        return session->sourceEpoch() != loadedEpoch && session->sourceUrl() == expectedSource &&
+               hasTrack(audio, mplayer::MediaTrackType::Audio) &&
+               hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
+    }, 15000));
+}
+
+void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacement_data() {
+    QTest::addColumn<QString>("replacement");
+    QTest::newRow("same-source-reopened") << fixtureClip();
+    QTest::newRow("different-source") << fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
+}
+
+void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacement() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    QFETCH(QString, replacement);
+    const QString expectedSource = QDir::fromNativeSeparators(replacement);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString audio = files.filePath(QStringLiteral("retired.m4a"));
+    QVERIFY(QFile::copy(fixtureClip("two_audio_tones_320x180.mp4"), audio));
+    // Match the local-drop representation so the same-source row really
+    // reopens an identical source string on Windows as well as POSIX.
+    const QString initialSource = QDir::fromNativeSeparators(fixtureClip());
+    PlayerController controller(QStringLiteral("retired sidecar"), initialSource);
+    auto* session = controller.session();
+    QVERIFY(!session->isContextReady());
+    session->setPumpSuspended(true);
+    controller.startPlayer();
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
+    QSignalSpy loads(session, &VideoSession::mediaLoaded);
+    controller.handleDroppedUrls({QUrl::fromLocalFile(replacement)});
+    QCOMPARE(session->sourceUrl(), expectedSource);
+    QVERIFY(!session->isContextReady());
+    controller.showWindow();
+    QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
+    session->setPumpSuspended(false);
+    QTRY_VERIFY_WITH_TIMEOUT(loads.count() == 1 && session->hasVideo() &&
+                            session->mediaTracks().ready, 15000);
+    const auto hasRetiredAudio = [&] {
+        for (const auto& track : session->mediaTracks().tracks) {
+            if (track.external && track.type == mplayer::MediaTrackType::Audio &&
+                QFileInfo(track.externalFilename).absoluteFilePath() == QFileInfo(audio).absoluteFilePath()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    QVERIFY(!hasRetiredAudio());
+    // The same file can still be attached deliberately after the replacement
+    // is loaded; only the abandoned pending drop must have been retired.
+    controller.handleDroppedUrls({QUrl::fromLocalFile(audio)});
+    QVERIFY(settleUntil(hasRetiredAudio, 10000));
+    QCOMPARE(session->sourceUrl(), expectedSource);
+    QCOMPARE(loads.count(), 1);
+}
+
+void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestruction() {
+    QString first;
+    QString second;
+    {
+        mplayer::quick::DownloadedSubtitleStore store;
+        QVERIFY(store.isValid());
+        const QByteArray srt("1\n00:00:00,000 --> 00:00:04,000\nFirst subtitle\n");
+        const QByteArray vtt("WEBVTT\n\n00:00.000 --> 00:04.000\nSecond subtitle\n");
+        first = store.save(srt);
+        second = store.save(vtt);
+        QVERIFY(!first.isEmpty() && !second.isEmpty() && first != second);
+        QVERIFY(second.endsWith(QStringLiteral(".vtt")));
+        QFile firstFile(first);
+        QVERIFY(firstFile.open(QIODevice::ReadOnly));
+        QCOMPARE(firstFile.readAll(), srt);
+        firstFile.close();
+        QFile secondFile(second);
+        QVERIFY(secondFile.open(QIODevice::ReadOnly));
+        QCOMPARE(secondFile.readAll(), vtt);
+        secondFile.close();
+        // Format sniffing is bounded even for short payloads, and never
+        // truncates the bytes retained for mpv at either side of that bound.
+        for (const qsizetype size : {qsizetype(1), qsizetype(1023), qsizetype(1024), qsizetype(1025)}) {
+            const QByteArray bytes(size, 'x');
+            const QString path = store.save(bytes);
+            QVERIFY(!path.isEmpty());
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll(), bytes);
+        }
+        QVERIFY(store.save({}).isEmpty());
+        QVERIFY(QFileInfo::exists(first) && QFileInfo::exists(second));
+    }
+    QVERIFY(!QFileInfo::exists(first));
+    QVERIFY(!QFileInfo::exists(second));
+}
+
+void TestPlaybackControls::subtitleDownloadsUseOnlyDocumentedHttpsHosts() {
+    using mplayer::shell::isSafeOpenSubtitlesDownloadUrl;
+    QVERIFY(isSafeOpenSubtitlesDownloadUrl(QUrl(QStringLiteral("https://www.opensubtitles.com/download/file"))));
+    QVERIFY(isSafeOpenSubtitlesDownloadUrl(QUrl(QStringLiteral("https://DL.OPENSUBTITLES.COM:443/download/file"))));
+    const QStringList refused{
+        QStringLiteral("http://www.opensubtitles.com/download/file"),
+        QStringLiteral("https://www.opensubtitles.com:8443/download/file"),
+        QStringLiteral("https://user:secret@www.opensubtitles.com/download/file"),
+        QStringLiteral("https://example.com/file"),
+        QStringLiteral("https://www.opensubtitles.com.evil.example/file"),
+        QStringLiteral("https://arbitrary.opensubtitles.com/file"),
+        QStringLiteral("https://127.0.0.1/file"),
+        QStringLiteral("https://[::1]/file"),
+        QStringLiteral("https://169.254.169.254/file"),
+        QStringLiteral("//www.opensubtitles.com/download/file")};
+    for (const QString& value : refused) {
+        QVERIFY2(!isSafeOpenSubtitlesDownloadUrl(QUrl(value, QUrl::StrictMode)), qPrintable(value));
+    }
 }

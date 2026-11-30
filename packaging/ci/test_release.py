@@ -3,10 +3,12 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 
@@ -170,6 +172,95 @@ class ReleaseContractTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     release.assemble(artifacts, self.root / f'out-{self.fixture_number}', 'v0.1.0')
 
+    def make_nightly_bundle(self, ready=True):
+        manifest = {'schema': 'mikai.packaging.third-party/1',
+                    'profiles': {name: {'publicReleaseReady': ready, 'blockers': ['not cleared']}
+                                 for name in ('windows-x64', 'linux-x86_64')}}
+        (self.root / 'packaging/third-party.json').write_text(json.dumps(manifest), encoding='utf-8')
+        self.git('add', 'packaging/third-party.json')
+        self.git('commit', '--allow-empty', '-m', 'fixture redistribution evidence')
+        self.commit = self.git('rev-parse', 'HEAD')
+        self.git('update-ref', 'refs/remotes/origin/main', self.commit)
+        self.fixture_number += 1
+        artifacts = self.root / f'nightly-input-{self.fixture_number}'
+        artifacts.mkdir()
+        for profile in ('windows-x64', 'linux-x86_64'):
+            fixture, packages, _ = self.make_artifact_input(profile)
+            # Generic find previously promoted installer/tool executables too.
+            (packages / 'unrelated-installer.exe').write_bytes(b'never publish this')
+            (fixture / f'mikai-{profile}').rename(artifacts / f'mikai-{profile}')
+        output = self.root / f'nightly-output-{self.fixture_number}'
+        release.assemble(artifacts, output, 'nightly', self.commit)
+        return output
+
+    def nightly_environment(self):
+        return mock.patch.dict(os.environ, {
+            'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/main',
+            'DEFAULT_BRANCH': 'main', 'GITHUB_REPOSITORY': 'fixture/repository',
+            'GITHUB_OUTPUT': str(self.root / 'nightly-fixture-output')}, clear=False)
+
+    def test_nightly_assembly_reuses_verified_exact_bundle_without_unrelated_installers(self):
+        directory = self.make_nightly_bundle()
+        self.assertEqual({p.name for p in directory.iterdir()}, release.release_names('0.1.0'))
+        manifest = release.nightly_manifest(directory, self.commit)
+        self.assertEqual(set(manifest), release.release_names('0.1.0'))
+        for profile in ('windows-x64', 'linux-x86_64'):
+            with zipfile.ZipFile(directory / f'mikai-0.1.0-{profile}-verification.zip') as archive:
+                self.assertEqual(archive.namelist(), ['verification.json'])
+        with self.assertRaisesRegex(RuntimeError, 'exact validated source commit'):
+            release.assemble(self.root, self.root / 'bad-nightly-output', 'nightly', '0' * 40)
+
+    def test_nightly_verifies_local_bundle_with_only_git_subprocesses(self):
+        directory = self.make_nightly_bundle()
+        original = subprocess.run
+        before = {p.name: self.checksum(p) for p in directory.iterdir()}
+
+        def only_git(arguments, *args, **kwargs):
+            self.assertEqual(arguments[0], 'git')
+            return original(arguments, *args, **kwargs)
+
+        with self.nightly_environment(), mock.patch.object(release.subprocess, 'run', side_effect=only_git):
+            release.verify_nightly(directory, self.commit)
+        self.assertEqual({p.name: self.checksum(p) for p in directory.iterdir()}, before)
+
+    def test_nightly_still_requires_rights_and_the_exact_source(self):
+        directory = self.make_nightly_bundle(ready=False)
+        with self.nightly_environment():
+            with self.assertRaisesRegex(RuntimeError, 'PUBLICATION BLOCKED'):
+                release.verify_nightly(directory, self.commit)
+            with self.assertRaisesRegex(RuntimeError, 'exactly match'):
+                release.verify_nightly(directory, '0' * 40)
+        for event, ref in [('workflow_dispatch', 'refs/heads/feature'),
+                           ('pull_request', 'refs/heads/main'), ('schedule', 'refs/tags/nightly')]:
+            with self.nightly_environment(), mock.patch.dict(os.environ, {
+                    'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref}):
+                with self.assertRaisesRegex(RuntimeError, 'default branch'):
+                    release.verify_nightly(directory, self.commit)
+
+    def test_nightly_workflow_prepares_artifacts_without_release_writes(self):
+        workflow = (SCRIPT.parents[2] / '.github/workflows/nightly-build.yml').read_text(encoding='utf-8')
+        self.assertIn('release.py assemble --tag nightly', workflow)
+        self.assertIn('release.py verify-nightly', workflow)
+        self.assertIn('name: mikai-nightly-source-provenance', workflow)
+        self.assertNotIn('contents: write', workflow)
+        self.assertNotIn('publish-nightly', workflow)
+
+    def test_nightly_rejects_extra_even_checksummed_files_and_duplicate_sums(self):
+        directory = self.make_nightly_bundle()
+        extra = directory / 'unrelated-installer.exe'
+        extra.write_bytes(b'unrelated')
+        with (directory / 'SHA256SUMS').open('a', encoding='utf-8') as stream:
+            stream.write(f'{self.checksum(extra)}  {extra.name}\n')
+        with self.nightly_environment():
+            with self.assertRaisesRegex(RuntimeError, 'exactly match'):
+                release.verify_nightly(directory, self.commit)
+        sums = directory / 'SHA256SUMS'
+        first_line = sums.read_text(encoding='utf-8').splitlines()[0]
+        with sums.open('a', encoding='utf-8') as stream:
+            stream.write(first_line + '\n')
+        with self.assertRaisesRegex(RuntimeError, 'Duplicate'):
+            release.gate(directory)
+
     def test_tag_validation_rejects_bad_unreachable_and_wrong_event_tags(self):
         base_environment = {'DEFAULT_BRANCH': 'main', 'GITHUB_EVENT_NAME': 'push',
                             'GITHUB_REF': 'refs/tags/v0.1.0'}
@@ -194,6 +285,31 @@ class ReleaseContractTests(unittest.TestCase):
         with mock.patch.dict(os.environ, manual_environment, clear=False):
             release.validate('v0.1.0')
 
+
+
+class InstallerOwnershipContractTests(unittest.TestCase):
+    """Static guard for the destructive boundary; native registry tests cover registration."""
+
+    def test_uninstall_recursive_cleanup_is_limited_to_application_settings(self):
+        script = (SCRIPT.parents[2] / 'packaging/windows/mikai.iss').read_text(encoding='utf-8')
+        self.assertNotRegex(script, r'Flags:[^\n]*\buninsdeletekey\b')
+        targets = re.findall(r"RegDeleteKeyIncludingSubkeys\(HKCU,\s*'([^']+)'\)", script)
+        self.assertEqual(targets, [r'Software\Mikai\Mikai Wrapper'])
+
+    def test_installed_protocol_registration_requires_ownership_and_literal_uri(self):
+        script = (SCRIPT.parents[2] / 'packaging/windows/mikai.iss').read_text(encoding='utf-8')
+        section = script.split('[Registry]', 1)[1].split('[Code]', 1)[0]
+        entries = [line for line in section.splitlines() if line.startswith('Root:')]
+        self.assertEqual(len(entries), 10)
+        for entry in entries:
+            self.assertIn('Check: CanRegisterPlaybackLinks', entry)
+            self.assertNotIn('uninsdelete', entry)
+        commands = [line for line in entries if r'\shell\open\command' in line]
+        self.assertEqual(len(commands), 2)
+        for command in commands:
+            self.assertIn('""{app}\\mikai.exe"" -- ""%1""', command)
+        self.assertIn("RemovePlaybackLinkRegistration(PlaybackProgIdKey, LinkCommand, Icon)", script)
+        self.assertIn("RemovePlaybackLinkRegistration(PlaybackProtocolKey, LinkCommand, Icon)", script)
 
 if __name__ == '__main__':
     unittest.main()

@@ -64,6 +64,7 @@ class TestNativeComponents : public QObject {
   void rifeGraphWithoutInstallRecordIsMissing();
   void rifeGraphRecordTrustsVerifiedIdentityUntilManualVerify();
   void rifeGraphRecordRequiresTheExactInventory();
+  void rifeRecoveryRehashesRecordedGraphBytes();
 
   // Where the builder resource comes from: the bundle's own declared inventory
   // wins, the store serves a GPU the bundle cannot describe, neither source is a
@@ -78,5 +79,6 @@ class TestNativeComponents : public QObject {
   // One closure predicate: either both store packs (or the bundle's declared
   // builder resource) make the closure usable, or the missing pack is named.
   void closureStatusNamesTheMissingPack();
+  void acquisitionAcceptsVerifiedSharedTensorRtClosure();
   void closureStatusAcceptsTheBundleDeclaredResource();
 };

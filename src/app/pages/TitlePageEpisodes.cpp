@@ -3,7 +3,59 @@
 namespace mikai::app {
 using namespace title_page_detail;
 
-void TitlePage::selectWatchEntry(EpisodeEntry* entry) {
+TitlePage::EpisodeEntryPtr TitlePage::makeEpisodeEntry() {
+    if (entryRegistry_.size() >= nextEntryRegistryPrune_) {
+        std::erase_if(entryRegistry_, [](const auto& weak) { return weak.expired(); });
+        nextEntryRegistryPrune_ = std::max<std::size_t>(64, entryRegistry_.size() * 2);
+    }
+    auto entry = std::make_shared<EpisodeEntry>();
+    entryRegistry_.push_back(entry);
+    return entry;
+}
+
+qsizetype TitlePage::liveEpisodeEntryCount() const {
+    return static_cast<qsizetype>(std::count_if(entryRegistry_.cbegin(), entryRegistry_.cend(),
+                                               [](const auto& weak) { return !weak.expired(); }));
+}
+
+int TitlePage::episodeCount(const TabState& state) const {
+    return state.numberedTotal > 0 ? state.numberedTotal : static_cast<int>(state.entries.size());
+}
+
+int TitlePage::episodeIndex(const TabState& state, const QString& number) const {
+    if (state.numberedTotal > 0) {
+        bool ok = false;
+        const int value = number.toInt(&ok);
+        return ok && value > 0 && value <= state.numberedTotal ? value - 1 : -1;
+    }
+    for (int i = 0; i < state.entries.size(); ++i)
+        if (state.entries.at(i)->number == number) return i;
+    return -1;
+}
+
+QString TitlePage::episodeNumberAt(const TabState& state, int index) const {
+    if (index < 0 || index >= episodeCount(state)) return {};
+    if (state.numberedTotal > 0) {
+        const auto found = state.numberedEntries.constFind(index + 1);
+        return found != state.numberedEntries.cend() ? found.value()->number : QString::number(index + 1);
+    }
+    return state.entries.at(index)->number;
+}
+
+TitlePage::EpisodeEntryPtr TitlePage::episodeAt(TabState& state, int stateIndex, int index) {
+    if (index < 0 || index >= episodeCount(state)) return {};
+    if (state.numberedTotal == 0) return state.entries.at(index);
+    const auto found = state.numberedEntries.constFind(index + 1);
+    if (found != state.numberedEntries.cend()) return found.value();
+    auto placeholder = makeEpisodeEntry();
+    placeholder->number = QString::number(index + 1);
+    placeholder->label = episodeCaption(placeholder->number);
+    placeholder->stateIndex = stateIndex;
+    placeholder->unavailable = true;
+    return placeholder;
+}
+
+void TitlePage::selectWatchEntry(EpisodeEntryPtr entry) {
     watchEntry_ = entry;
     // Only the pill grid on screen holds buttons that are still live: a page
     // that left the grid keeps pointers to buttons already queued for deletion,
@@ -11,14 +63,14 @@ void TitlePage::selectWatchEntry(EpisodeEntry* entry) {
     const int stateIndex = tabs_ != nullptr ? tabs_->currentIndex() : -1;
     if (stateIndex >= 0 && stateIndex < tabStates_.size() && tabStates_.at(stateIndex).rendered) {
         TabState& state = tabStates_[stateIndex];
-        const int entryIndex = state.entries.indexOf(entry);
+        const int entryIndex = entry != nullptr ? episodeIndex(state, entry->number) : -1;
         if (entryIndex >= 0 && !state.displayed.contains(entry)) {
             state.page = entryIndex / state.pageSize;
             state.subpage = (entryIndex % state.pageSize) / 52;
             state.showFullRange = false;
             renderTabPage(stateIndex);
         }
-        for (EpisodeEntry* candidate : state.displayed) {
+        for (EpisodeEntryPtr candidate : state.displayed) {
             if (candidate != nullptr && candidate->button != nullptr) {
                 const QSignalBlocker blocker(candidate->button);
                 candidate->button->setChecked(candidate == entry);
@@ -28,11 +80,16 @@ void TitlePage::selectWatchEntry(EpisodeEntry* entry) {
     updateWatchPanel();
 }
 
-TitlePage::EpisodeEntry* TitlePage::entryForNumber(int stateIndex, const QString& number) const {
+TitlePage::EpisodeEntryPtr TitlePage::entryForNumber(int stateIndex, const QString& number) const {
     if (number.isEmpty() || stateIndex < 0 || stateIndex >= tabStates_.size()) {
         return nullptr;
     }
-    for (EpisodeEntry* entry : tabStates_.at(stateIndex).entries) {
+    const TabState& state = tabStates_.at(stateIndex);
+    if (state.numberedTotal > 0) {
+        const int index = episodeIndex(state, number);
+        return index >= 0 ? state.numberedEntries.value(index + 1) : EpisodeEntryPtr{};
+    }
+    for (EpisodeEntryPtr entry : state.entries) {
         if (entry != nullptr && entry->number == number) {
             return entry;
         }
@@ -40,20 +97,20 @@ TitlePage::EpisodeEntry* TitlePage::entryForNumber(int stateIndex, const QString
     return nullptr;
 }
 
-bool TitlePage::entryIsPlayable(const EpisodeEntry* entry) const {
+bool TitlePage::entryIsPlayable(const EpisodeEntryPtr entry) const {
     if (entry == nullptr || entry->unavailable || entry->embedUrl.isEmpty()) {
         return false;
     }
     return !qualityCache_.isNoSource(entry->embedUrl);
 }
 
-TitlePage::EpisodeEntry* TitlePage::firstUsableEntry(int stateIndex) const {
+TitlePage::EpisodeEntryPtr TitlePage::firstUsableEntry(int stateIndex) const {
     if (stateIndex < 0 || stateIndex >= tabStates_.size()) {
         return nullptr;
     }
-    const QVector<EpisodeEntry*>& entries = tabStates_.at(stateIndex).entries;
-    EpisodeEntry* firstReal = nullptr;
-    for (EpisodeEntry* entry : entries) {
+    const QVector<EpisodeEntryPtr>& entries = tabStates_.at(stateIndex).entries;
+    EpisodeEntryPtr firstReal = nullptr;
+    for (EpisodeEntryPtr entry : entries) {
         if (entry == nullptr) {
             continue;
         }
@@ -70,26 +127,26 @@ TitlePage::EpisodeEntry* TitlePage::firstUsableEntry(int stateIndex) const {
     return entries.isEmpty() ? nullptr : entries.first();
 }
 
-TitlePage::EpisodeEntry* TitlePage::preferredEntry(int stateIndex) const {
+TitlePage::EpisodeEntryPtr TitlePage::preferredEntry(int stateIndex) const {
     if (!resolvedOpeningEpisode_.isEmpty()) {
-        if (EpisodeEntry* entry = entryForNumber(stateIndex, resolvedOpeningEpisode_);
+        if (EpisodeEntryPtr entry = entryForNumber(stateIndex, resolvedOpeningEpisode_);
             entryIsPlayable(entry)) {
             return entry;
         }
     }
-    if (EpisodeEntry* entry = entryForNumber(
+    if (EpisodeEntryPtr entry = entryForNumber(
             stateIndex, watchEntry_ != nullptr ? watchEntry_->number : QString());
         entryIsPlayable(entry)) {
         return entry;
     }
-    if (EpisodeEntry* entry = entryForNumber(stateIndex, watchHistory_.current(ref_));
+    if (EpisodeEntryPtr entry = entryForNumber(stateIndex, watchHistory_.current(ref_));
         entryIsPlayable(entry)) {
         return entry;
     }
     return firstUsableEntry(stateIndex);
 }
 
-void TitlePage::applyEpisodeState(EpisodeEntry* entry) {
+void TitlePage::applyEpisodeState(EpisodeEntryPtr entry) {
     if (entry == nullptr || entry->button == nullptr) {
         return;
     }
@@ -131,7 +188,7 @@ void TitlePage::applyEpisodeState(EpisodeEntry* entry) {
         return;
     }
     if (!playable) {
-        const QString description = tr("%1 — no video for this player").arg(entry->label) +
+        const QString description = tr("%1 — no video for this player; click to retry").arg(entry->label) +
                                     (classification.isEmpty()
                                          ? QString()
                                          : QStringLiteral(" · ") + classification);
@@ -158,7 +215,7 @@ void TitlePage::refreshEpisodeStates() {
         if (!state.rendered) {
             continue;
         }
-        for (EpisodeEntry* entry : state.displayed) {
+        for (EpisodeEntryPtr entry : state.displayed) {
             applyEpisodeState(entry);
         }
     }
@@ -171,7 +228,7 @@ void TitlePage::noteEpisodeStarted(const QString& number) {
     }
     watchHistory_.setCurrent(ref_, number);
     const int stateIndex = tabs_ != nullptr ? tabs_->currentIndex() : -1;
-    EpisodeEntry* entry = entryForNumber(stateIndex, number);
+    EpisodeEntryPtr entry = entryForNumber(stateIndex, number);
     if (entryIsPlayable(entry) && entry != watchEntry_) {
         selectWatchEntry(entry);
     }
@@ -310,7 +367,7 @@ void TitlePage::updateWatchPanel() {
     refreshActionWidths();
 }
 
-QString TitlePage::episodeType(const EpisodeEntry* entry) const {
+QString TitlePage::episodeType(const EpisodeEntryPtr entry) const {
     if (entry == nullptr) {
         return {};
     }
@@ -752,6 +809,8 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
         }
         const QString teamName = teamDisplayName(team);
         QAction* action = menu.addAction(tr("Browse %1 releases").arg(teamName));
+        action->setObjectName(QStringLiteral("browseReleaseTeamAction"));
+        action->setData(teamRef);
         action->setToolTip(tr("Browse titles from %1").arg(teamName));
         connect(action, &QAction::triggered, this, [this, teamRef] {
             Q_EMIT teamRequested(teamRef);
@@ -764,13 +823,13 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
 }
 
 void TitlePage::fillEpisodes(int index) {
-    if (index < 0 || index >= releases_.size() || index == activeRelease_) {
+    if (closed_ || index < 0 || index >= releases_.size() || index == activeRelease_) {
         return;
     }
     activeRelease_ = index;
     // Keep empty in-flight entries so new waiters join the existing request.
     for (const TabState& state : tabStates_) {
-        for (EpisodeEntry* entry : state.entries) {
+        for (EpisodeEntryPtr entry : state.entries) {
             if (entry == nullptr) {
                 continue;
             }
@@ -804,19 +863,18 @@ void TitlePage::fillEpisodes(int index) {
     // Episodes are grouped by the site that serves them, so each tab is one
     // provider's catalogue. Tabs are strictly isolated: each holds only its own
     // episode buttons.
-    QMap<QString, QVector<EpisodeEntry*>> grouped;
+    QMap<QString, QVector<EpisodeEntryPtr>> grouped;
     for (const backend::Episode& episode : releases_.at(index).episodes) {
         const QString number = episodeNumber(episode);
         for (const backend::Source& source : episode.sources) {
             if (source.embed_url.isEmpty()) {
                 continue;
             }
-            auto* entry = new EpisodeEntry;
+            auto entry = makeEpisodeEntry();
             entry->number = number;
             entry->label = episodeCaption(number);
             entry->kind = episode.kind;
             entry->embedUrl = source.embed_url;
-            ownedEntries_.append(entry);
             grouped[labels::providerFor(source)].append(entry);
         }
     }
@@ -829,7 +887,7 @@ void TitlePage::fillEpisodes(int index) {
     int highestNumber = 0;
     bool numbered = knownTotal > 0 && !grouped.isEmpty();
     for (auto it = grouped.constBegin(); numbered && it != grouped.constEnd(); ++it) {
-        for (const EpisodeEntry* entry : it.value()) {
+        for (const EpisodeEntryPtr& entry : it.value()) {
             bool ok = false;
             const int value = entry->number.toInt(&ok);
             if (!ok || value <= 0) {
@@ -855,8 +913,8 @@ void TitlePage::fillEpisodes(int index) {
         state.entries = grouped.value(tabProvider);
         state.pageSize = theme::kEpisodesPerPage;
         if (numbered) {
-            QMap<int, EpisodeEntry*> byNumber;
-            for (EpisodeEntry* entry : state.entries) {
+            QMap<int, EpisodeEntryPtr> byNumber;
+            for (EpisodeEntryPtr entry : state.entries) {
                 // A non-numeric number ("1x") used to collapse to 0 and
                 // overwrite episode 0's slot; skip it with a warning instead.
                 bool ok = false;
@@ -868,23 +926,12 @@ void TitlePage::fillEpisodes(int index) {
                 }
                 byNumber.insert(n, entry);
             }
-            const int total = qMax(knownTotal, highestNumber);
-            QVector<EpisodeEntry*> ordered;
-            ordered.reserve(total);
-            for (int number = 1; number <= total; ++number) {
-                EpisodeEntry* existing = byNumber.value(number);
-                if (existing != nullptr) {
-                    ordered.append(existing);
-                    continue;
-                }
-                auto* slot = new EpisodeEntry;
-                slot->number = QString::number(number);
-                slot->label = episodeCaption(slot->number);
-                slot->unavailable = true;
-                ownedEntries_.append(slot);
-                ordered.append(slot);
-            }
-            state.entries = ordered;
+            // A declared range can be very large and mostly unavailable.
+            // Retain only real source rows; missing numbered slots are created
+            // for the displayed subpage, never expanded into a full catalogue.
+            state.numberedTotal = qMax(knownTotal, highestNumber);
+            state.numberedEntries = byNumber;
+            state.entries = byNumber.values();
         }
 
         auto* tabPage = new QWidget(tabs_);
@@ -915,20 +962,24 @@ void TitlePage::fillEpisodes(int index) {
             if (stateIndex < 0 || stateIndex >= tabStates_.size()) return;
             TabState& current = tabStates_[stateIndex];
             const QString number = jump->text().trimmed();
-            for (int i = 0; i < current.entries.size(); ++i) {
-                if (current.entries.at(i)->number != number) continue;
-                current.page = i / current.pageSize;
-                current.subpage = (i % current.pageSize) / 52;
-                current.showFullRange = false;
-                current.typeFilter.clear();
-                if (current.filterGroup != nullptr && !current.filterGroup->buttons().isEmpty())
-                    current.filterGroup->buttons().first()->setChecked(true);
-                renderTabPage(stateIndex);
-                if (current.entries.at(i)->button != nullptr)
-                    current.entries.at(i)->button->setFocus(Qt::OtherFocusReason);
+            const int index = episodeIndex(current, number);
+            if (index < 0) {
+                flashStatus(tr("Episode not found"), true);
                 return;
             }
-            flashStatus(tr("Episode not found"), true);
+            current.page = index / current.pageSize;
+            current.subpage = (index % current.pageSize) / 52;
+            current.showFullRange = false;
+            current.typeFilter.clear();
+            if (current.filterGroup != nullptr && !current.filterGroup->buttons().isEmpty())
+                current.filterGroup->buttons().first()->setChecked(true);
+            renderTabPage(stateIndex);
+            for (const auto& entry : current.displayed) {
+                if (episodeIndex(current, entry->number) == index && entry->button != nullptr) {
+                    entry->button->setFocus(Qt::OtherFocusReason);
+                    break;
+                }
+            }
         });
         navigation->addWidget(jump);
         tabLayout->addLayout(navigation);
@@ -963,7 +1014,7 @@ void TitlePage::fillEpisodes(int index) {
             {QStringLiteral("animeCanon"), tr("Anime canon")},
             {QStringLiteral("filler"), tr("Filler")}};
         QSet<QString> availableTypes;
-        for (const EpisodeEntry* entry : state.entries) {
+        for (const EpisodeEntryPtr& entry : state.entries) {
             if (entry == nullptr || entry->unavailable) continue;
             for (const auto& type : types) {
                 if (!type.first.isEmpty() && entry->kind == type.first)
@@ -999,7 +1050,7 @@ void TitlePage::fillEpisodes(int index) {
         // stateIndex, and the player's episode list is built from the same tab.
         // Left at -1, the pill grid read out of bounds and the playlist came
         // back empty, so the player offered no episode list at all.
-        for (EpisodeEntry* entry : state.entries) {
+        for (EpisodeEntryPtr entry : state.entries) {
             entry->stateIndex = stateIndex;
         }
         tabStates_.append(state);
@@ -1053,7 +1104,7 @@ void TitlePage::fillEpisodes(int index) {
     fitEpisodeSection();
 }
 
-QPushButton* TitlePage::buildEpisodeButton(EpisodeEntry* entry, QWidget* grid) {
+QPushButton* TitlePage::buildEpisodeButton(EpisodeEntryPtr entry, QWidget* grid) {
     // The grid comes from the tab being rendered, not from the entry: the entry
     // only ever needs its index for the player's playlist, and reading a vector
     // through an unvalidated index is how the pill grid ended up out of bounds.
@@ -1105,6 +1156,10 @@ QPushButton* TitlePage::buildEpisodeButton(EpisodeEntry* entry, QWidget* grid) {
         markNoSource(entry);
     }
     connect(button, &QPushButton::clicked, this, [this, entry] {
+        if (qualityCache_.isNoSource(entry->embedUrl)) {
+            qualityCache_.forget(entry->embedUrl);
+            refreshEpisodeStates();
+        }
         selectWatchEntry(entry);
         playEpisode(entry);
     });
@@ -1122,7 +1177,10 @@ void TitlePage::renderTabPage(int stateIndex) {
     }
     TabState& state = tabStates_[stateIndex];
     state.rendered = true;
-    for (EpisodeEntry* entry : state.displayed) {
+    const int total = episodeCount(state);
+    const int totalPages = total > 0 ? 1 + (total - 1) / state.pageSize : 1;
+    state.page = qBound(0, state.page, totalPages - 1);
+    for (EpisodeEntryPtr entry : state.displayed) {
         entry->button = nullptr;
         entry->watchedMark = nullptr;
         entry->typeBadge = nullptr;
@@ -1144,7 +1202,7 @@ void TitlePage::renderTabPage(int stateIndex) {
         delete item;
     }
     const int rangeStart = state.page * state.pageSize;
-    const int rangeEnd = qMin(rangeStart + state.pageSize, state.entries.size());
+    const int rangeEnd = rangeStart + qMin(state.pageSize, total - rangeStart);
     const int subpages = (rangeEnd - rangeStart + 51) / 52;
     if (subpages == 0) {
         state.subpageHost->hide();
@@ -1155,10 +1213,10 @@ void TitlePage::renderTabPage(int stateIndex) {
     state.subpage = qBound(0, state.subpage, subpages - 1);
     for (int sub = 0; sub < subpages; ++sub) {
         const int first = rangeStart + sub * 52;
-        const int last = qMin(first + 52, rangeEnd) - 1;
+        const int last = first + qMin(52, rangeEnd - first) - 1;
         auto* button = new QPushButton(
-            QStringLiteral("%1 – %2").arg(state.entries.at(first)->number,
-                                         state.entries.at(last)->number), state.subpageHost);
+            QStringLiteral("%1 – %2").arg(episodeNumberAt(state, first),
+                                         episodeNumberAt(state, last)), state.subpageHost);
         button->setCheckable(true);
         button->setChecked(!state.showFullRange && sub == state.subpage);
         connect(button, &QPushButton::clicked, this, [this, stateIndex, sub] {
@@ -1181,22 +1239,23 @@ void TitlePage::renderTabPage(int stateIndex) {
     state.subpageLayout->addStretch();
     state.subpageHost->setVisible(subpages > 1);
     const int start = state.showFullRange ? rangeStart : rangeStart + state.subpage * 52;
-    const int end = state.showFullRange ? rangeEnd : qMin(start + 52, rangeEnd);
+    const int end = state.showFullRange ? rangeEnd : start + qMin(52, rangeEnd - start);
     for (int index = start; index < end; ++index) {
-        EpisodeEntry* entry = state.entries.at(index);
+        EpisodeEntryPtr entry = episodeAt(state, stateIndex, index);
         if (!state.typeFilter.isEmpty() && episodeType(entry) != state.typeFilter) continue;
         state.displayed.append(entry);
         buildEpisodeButton(entry, state.grid);
     }
 
-    const int totalPages = qMax(1, (state.entries.size() + state.pageSize - 1) / state.pageSize);
     state.pager->setVisible(totalPages > 1);
-    QStringList numbers;
-    numbers.reserve(state.entries.size());
-    for (const EpisodeEntry* entry : state.entries) {
-        numbers << entry->number;
+    if (state.numberedTotal > 0) {
+        state.pager->setState(state.page + 1, totalPages, total);
+    } else {
+        QStringList numbers;
+        numbers.reserve(state.entries.size());
+        for (const auto& entry : state.entries) numbers << entry->number;
+        state.pager->setState(state.page + 1, totalPages, total, numbers);
     }
-    state.pager->setState(state.page + 1, totalPages, state.entries.size(), numbers);
     const int spacing = theme::kSpacingSmall;
     const int available =
         qMin(state.grid->width() > 0 ? state.grid->width() : tabs_->width(),
@@ -1205,12 +1264,12 @@ void TitlePage::renderTabPage(int stateIndex) {
         1, (available + spacing) / (theme::kTitleEpisodeButtonWidth + spacing));
     QVector<QWidget*> buttons;
     buttons.reserve(state.displayed.size());
-    for (EpisodeEntry* entry : state.displayed) {
+    for (EpisodeEntryPtr entry : state.displayed) {
         buttons.append(entry->button);
     }
     layoutEpisodeGrid(state.gridLayout, buttons, columns);
     state.columns = columns;
-    for (EpisodeEntry* entry : state.displayed) {
+    for (EpisodeEntryPtr entry : state.displayed) {
         if (entry != nullptr && entry->button != nullptr) {
             const QSignalBlocker blocker(entry->button);
             entry->button->setChecked(entry == watchEntry_);
@@ -1236,7 +1295,8 @@ void TitlePage::goToEpisodePage(int stateIndex, int page) {
     }
     TabState& state = tabStates_[stateIndex];
     // Episodes are 0-based in the state and 1-based in the pager.
-    const int totalPages = qMax(1, (state.entries.size() + state.pageSize - 1) / state.pageSize);
+    const int total = episodeCount(state);
+    const int totalPages = total > 0 ? 1 + (total - 1) / state.pageSize : 1;
     const int index = page - 1;
     if (index >= 0 && index < totalPages && index != state.page) {
         state.page = index;
@@ -1274,7 +1334,7 @@ void TitlePage::reflowGrid(int stateIndex) {
     }
     QVector<QWidget*> buttons;
     buttons.reserve(state.displayed.size());
-    for (EpisodeEntry* entry : state.displayed) {
+    for (EpisodeEntryPtr entry : state.displayed) {
         buttons.append(entry->button);
     }
     layoutEpisodeGrid(state.gridLayout, buttons, columns);
@@ -1615,7 +1675,7 @@ bool TitlePage::confirmExplicitPlayback() {
     return answer == QMessageBox::Yes;
 }
 
-void TitlePage::playEpisode(EpisodeEntry* entry) {
+void TitlePage::playEpisode(EpisodeEntryPtr entry) {
     // The warning is per title, not per episode: accepting it once is the point
     // of the preference, and the preference itself skips it entirely.
     if (!adultConfirmed_ && !currentAppearance().showAdult &&
@@ -1624,21 +1684,24 @@ void TitlePage::playEpisode(EpisodeEntry* entry) {
         adultConfirmed_ = true;
     }
     // The quality fan-out is gone: one episode fetches when it is opened.
-    ensureQualities(entry, [this](EpisodeEntry* loaded, const QMap<int, QString>& qualities) {
+    ensureQualities(entry, [this](EpisodeEntryPtr loaded, const QMap<int, QString>& qualities) {
         openPlayer(loaded, qualities);
     });
 }
 
 void TitlePage::ensureQualities(
-    EpisodeEntry* entry,
-    const std::function<void(EpisodeEntry*, const QMap<int, QString>&)>& callback) {
+    EpisodeEntryPtr entry,
+    const std::function<void(EpisodeEntryPtr, const QMap<int, QString>&)>& callback,
+    const std::function<void(const backend::Failure&)>& failure) {
     // Fetch qualities for one embed once; concurrent callers share the flight.
     if (closed_ || entry == nullptr) {
         return;
     }
     const QString embed = entry->embedUrl;
     if (embed.isEmpty() || qualityCache_.isNoSource(embed)) {
-        flashStatus(tr("This player has no video for this episode"), true);
+        const QString message = tr("This player has no video for this episode");
+        flashStatus(message, true);
+        if (failure) failure({QStringLiteral("no_source"), message, 0});
         return;
     }
     const QMap<int, QString> cached = qualityCache_.qualities(embed);
@@ -1647,11 +1710,11 @@ void TitlePage::ensureQualities(
         return;
     }
     const bool startFetch = !fetchWaiters_.contains(embed);
-    QVector<EpisodeEntry*>& waiters = fetchWaiters_[embed];
+    QVector<EpisodeEntryPtr>& waiters = fetchWaiters_[embed];
     if (std::find(waiters.cbegin(), waiters.cend(), entry) == waiters.cend()) {
         waiters.append(entry);
     }
-    entryCallbacks_[entry].append(callback);
+    entryCallbacks_[entry].append(QualityCompletion{callback, failure});
     if (startFetch) {
         flashStatus(tr("Loading quality options…"));
         // The stream pool, not the bulk one: this probe's result is what the
@@ -1662,74 +1725,69 @@ void TitlePage::ensureQualities(
             [embed] { return QVariant::fromValue(backend::qualityStreams(embed)); },
             [self, embed](const QVariant& result) {
                 if (!self.isNull()) {
-                    self->finishFetch(embed, result.value<QMap<int, QString>>(), QString());
+                    self->finishFetch(embed, result.value<QMap<int, QString>>(), {});
                 }
             },
             [self, embed](const backend::Failure& failure) {
                 if (!self.isNull()) {
-                    self->finishFetch(embed, QMap<int, QString>(), backend::failureLine(failure));
+                    self->finishFetch(embed, QMap<int, QString>(), failure);
                 }
             });
     }
 }
 
 void TitlePage::finishFetch(const QString& embed, const QMap<int, QString>& qualities,
-                            const QString& message) {
-    const QVector<EpisodeEntry*> waiters = fetchWaiters_.take(embed);
+                            const backend::Failure& failure) {
+    const QVector<EpisodeEntryPtr> waiters = fetchWaiters_.take(embed);
     if (closed_ || waiters.isEmpty()) {
         return;
     }
-    if (!message.isEmpty()) {
-        for (EpisodeEntry* entry : waiters) {
-            entryCallbacks_.remove(entry);
-        }
-        if (message.contains(QStringLiteral("no_source"), Qt::CaseInsensitive)) {
+    const bool failed = !failure.code.isEmpty() || !failure.message.isEmpty() || failure.status > 0;
+    if (failed || qualities.isEmpty()) {
+        const bool noSource = failure.code.compare(QLatin1String("no_source"), Qt::CaseInsensitive) == 0;
+        const QString detail = noSource ? tr("This player has no video for this episode")
+                               : !failed ? tr("Could not find a stream for this episode")
+                                         : tr("Failed to load episode qualities");
+        backend::Failure reported = failure;
+        reported.message = detail;
+        if (reported.code.isEmpty()) reported.code = QStringLiteral("no_stream");
+        if (noSource) {
             qualityCache_.markNoSource(embed);
-            // Disable every pill for that embed, on whichever tab it lives: the
-            // provider has no video, so the button is a lie wherever it is.
+            QTimer::singleShot(kNoSourceCacheTtlMs + 1, this, [this] { refreshEpisodeStates(); });
             for (TabState& state : tabStates_) {
-                for (EpisodeEntry* entry : state.entries) {
-                    if (entry->embedUrl == embed) {
-                        markNoSource(entry);
-                    }
+                for (EpisodeEntryPtr entry : state.entries) {
+                    if (entry->embedUrl == embed) markNoSource(entry);
                 }
             }
-            flashStatus(tr("This player has no video for this episode"), true);
-        } else {
-            flashStatus(tr("Failed to load episode qualities"), true);
         }
-        return;
-    }
-    if (qualities.isEmpty()) {
-        for (EpisodeEntry* entry : waiters) {
-            entryCallbacks_.remove(entry);
+        flashStatus(detail, true);
+        for (EpisodeEntryPtr entry : waiters) {
+            const auto callbacks = entryCallbacks_.take(entry);
+            for (const auto& callback : callbacks) if (callback.failure) callback.failure(reported);
         }
-        flashStatus(tr("Could not find a stream for this episode"), true);
         return;
     }
     qualityCache_.remember(embed, qualities);
-    for (EpisodeEntry* entry : waiters) {
+    for (EpisodeEntryPtr entry : waiters) {
         const auto callbacks = entryCallbacks_.take(entry);
-        for (const auto& callback : callbacks) {
-            if (callback) {
-                callback(entry, qualities);
-            }
-        }
+        for (const auto& callback : callbacks) if (callback.success) callback.success(entry, qualities);
     }
 }
 
-void TitlePage::markNoSource(EpisodeEntry* entry) {
+void TitlePage::markNoSource(EpisodeEntryPtr entry) {
     if (entry == nullptr || entry->button == nullptr) {
         return;
     }
-    entry->button->setEnabled(false);
+    // Keep the episode reachable: a click explicitly retries a negative result,
+    // and its context menu still offers copy/history actions.
+    entry->button->setEnabled(!entry->unavailable);
     applyEpisodeState(entry);
     if (entry == watchEntry_) {
         updateWatchPanel();
     }
 }
 
-void TitlePage::episodeContextMenu(EpisodeEntry* entry, const QPoint& globalPos) {
+void TitlePage::episodeContextMenu(EpisodeEntryPtr entry, const QPoint& globalPos) {
     if (entry == nullptr) {
         return;
     }
@@ -1822,7 +1880,7 @@ void TitlePage::episodeContextMenu(EpisodeEntry* entry, const QPoint& globalPos)
                 if (loading.isNull()) {
                     return;
                 }
-                ensureQualities(entry, [fillRows](EpisodeEntry*,
+                ensureQualities(entry, [fillRows](EpisodeEntryPtr,
                                                   const QMap<int, QString>& qualities) {
                     fillRows(qualities);
                 });
@@ -1844,17 +1902,19 @@ void TitlePage::episodeContextMenu(EpisodeEntry* entry, const QPoint& globalPos)
     connect(unwatch, &QAction::triggered, this,
             [this, number] { setEpisodeWatched(number, false); });
 
+    // Bulk marks cover the known source episodes in this provider. Synthetic
+    // unavailable slots are display metadata, not evidence of watched content.
     QStringList previousEpisodes;
     const int stateIndex = entry->stateIndex;
     if (stateIndex >= 0 && stateIndex < tabStates_.size()) {
-        const QVector<EpisodeEntry*>& entries = tabStates_.at(stateIndex).entries;
+        const QVector<EpisodeEntryPtr>& entries = tabStates_.at(stateIndex).entries;
         const auto clicked = std::find(entries.cbegin(), entries.cend(), entry);
         if (clicked != entries.cend()) {
             previousEpisodes.reserve(clicked - entries.cbegin());
             QSet<QString> seen;
             seen.reserve(clicked - entries.cbegin());
             for (auto it = entries.cbegin(); it != clicked; ++it) {
-                const EpisodeEntry* candidate = *it;
+                const EpisodeEntryPtr candidate = *it;
                 if (candidate == nullptr) {
                     continue;
                 }
@@ -1912,7 +1972,7 @@ void TitlePage::copyStreamUrl(const QString& url, int height) {
     }
     flashStatus(tr("Direct link copied (%1p)").arg(height));
 }
-void TitlePage::copyEpisode(EpisodeEntry* entry) {
+void TitlePage::copyEpisode(EpisodeEntryPtr entry) {
     if (!mikai::gui::copyText(entry->embedUrl)) {
         flashStatus(tr("Failed to copy episode URL"), true);
         return;
@@ -1922,7 +1982,7 @@ void TitlePage::copyEpisode(EpisodeEntry* entry) {
                     : tr("URL copied"));
 }
 
-void TitlePage::openEmbedInBrowser(EpisodeEntry* entry) {
+void TitlePage::openEmbedInBrowser(EpisodeEntryPtr entry) {
     // P0-02: embedUrl comes from the API, so it is gated on the shared
     // http/https allowlist before any OS dispatch — a file://, ms-msdt: or
     // other handler URL from a provider payload is never opened.
@@ -1938,13 +1998,13 @@ void TitlePage::openEmbedInBrowser(EpisodeEntry* entry) {
     }
 }
 
-void TitlePage::openExternalPlayer(EpisodeEntry* entry) {
-    ensureQualities(entry, [this](EpisodeEntry* loaded, const QMap<int, QString>& qualities) {
+void TitlePage::openExternalPlayer(EpisodeEntryPtr entry) {
+    ensureQualities(entry, [this](EpisodeEntryPtr loaded, const QMap<int, QString>& qualities) {
         openExternalStream(loaded, qualities);
     });
 }
 
-void TitlePage::openExternalStream(EpisodeEntry* entry, const QMap<int, QString>& qualities) {
+void TitlePage::openExternalStream(EpisodeEntryPtr entry, const QMap<int, QString>& qualities) {
     const int height = maxQuality(qualities);
     if (height <= 0) {
         flashStatus(tr("No available video quality found"), true);
@@ -2140,8 +2200,8 @@ QVector<QVariantMap> TitlePage::tabPlaylist(int stateIndex, const QString& numbe
         }
         return playlist;
     }
-    const QVector<EpisodeEntry*>& entries = tabStates_.at(stateIndex).entries;
-    for (EpisodeEntry* entry : entries) {
+    const QVector<EpisodeEntryPtr>& entries = tabStates_.at(stateIndex).entries;
+    for (EpisodeEntryPtr entry : entries) {
         if (entry == nullptr || entry->unavailable || entry->embedUrl.isEmpty()) {
             continue;
         }

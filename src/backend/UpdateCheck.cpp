@@ -3,11 +3,13 @@
 
 #include "Downloads.hpp"
 #include "HttpTransport.hpp"
+#include "UpdateInstallerScripts.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +17,8 @@
 #include <QNetworkRequest>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QTemporaryDir>
 #include <QStandardPaths>
 #include <QUrl>
 #include <limits>
@@ -25,11 +29,6 @@ namespace {
 constexpr auto kLatestReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/latest";
 constexpr auto kNightlyReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/tags/nightly";
 constexpr int kTimeoutMs = 10000;
-
-bool isSafeAssetName(const QString& name) {
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]*$"));
-    return pattern.match(name).hasMatch();
-}
 
 bool parseVersion(QString value, int (&parts)[4], QString* canonical = nullptr, bool requireV = false) {
     if (value.startsWith(QLatin1Char('v'))) {
@@ -276,7 +275,7 @@ InstallKind detectInstallKind(const QString& applicationFilePath, const QString&
     if (QFileInfo::exists(installDir.filePath(QStringLiteral("unins000.exe")))) {
         return InstallKind::WindowsInstaller;
     }
-    if (QFileInfo(installDir.absolutePath()).isWritable()) {
+    if (!portableUpdateRoot(exePath, InstallKind::WindowsPortable).isEmpty()) {
         return InstallKind::WindowsPortable;
     }
     return InstallKind::SystemPackage;
@@ -284,7 +283,7 @@ InstallKind detectInstallKind(const QString& applicationFilePath, const QString&
     const QString appImage = appImageEnv.isEmpty() ? qEnvironmentVariable("APPIMAGE") : appImageEnv;
     if (!appImage.isEmpty()) {
         const QFileInfo info(appImage);
-        if (info.exists() && QFileInfo(info.absolutePath()).isWritable()) {
+        if (info.isFile() && !info.isSymLink() && QFileInfo(info.absolutePath()).isWritable()) {
             return InstallKind::LinuxAppImage;
         }
         return InstallKind::SystemPackage;
@@ -297,8 +296,7 @@ InstallKind detectInstallKind(const QString& applicationFilePath, const QString&
         canonical.startsWith(QLatin1String("/nix/"))) {
         return InstallKind::SystemPackage;
     }
-    const QDir installDir = QFileInfo(canonical).dir();
-    if (QFileInfo(installDir.absolutePath()).isWritable()) {
+    if (!portableUpdateRoot(canonical, InstallKind::LinuxTarball).isEmpty()) {
         return InstallKind::LinuxTarball;
     }
     return InstallKind::SystemPackage;
@@ -314,65 +312,82 @@ bool isSelfUpdatable(InstallKind kind) {
            kind == InstallKind::LinuxAppImage || kind == InstallKind::LinuxTarball;
 }
 
-std::optional<UpdateAsset> selectUpdateAsset(const QVector<UpdateAsset>& assets, InstallKind kind) {
-    for (const UpdateAsset& asset : assets) {
-        if (!isSafeAssetName(asset.name)) continue;
-        const QString lower = asset.name.toLower();
-        switch (kind) {
-            case InstallKind::LinuxAppImage:
-                if (lower.endsWith(QLatin1String(".appimage"))) return asset;
-                break;
-            case InstallKind::LinuxTarball:
-                if (lower.contains(QLatin1String("linux")) &&
-                    (lower.endsWith(QLatin1String(".tar.gz")) || lower.endsWith(QLatin1String(".tgz")))) {
-                    return asset;
-                }
-                break;
-            case InstallKind::WindowsInstaller:
-                if (lower.endsWith(QLatin1String(".exe")) &&
-                    (lower.contains(QLatin1String("setup")) || lower.contains(QLatin1String("installer")))) {
-                    return asset;
-                }
-                break;
-            case InstallKind::WindowsPortable:
-                if (lower.endsWith(QLatin1String(".zip")) &&
-                    (lower.contains(QLatin1String("win")) || lower.contains(QLatin1String("portable")))) {
-                    return asset;
-                }
-                break;
-            case InstallKind::SystemPackage:
-            case InstallKind::Unknown:
-                return std::nullopt;
-        }
+namespace {
+
+QHash<QString, QString> readChecksums(const QByteArray& content) {
+    static const QRegularExpression linePattern(
+        QStringLiteral("\\A([0-9a-fA-F]{64})\\s+\\*?([A-Za-z0-9][A-Za-z0-9._+-]*)\\z"));
+    QHash<QString, QString> checksums;
+    const QString text = QString::fromUtf8(content);
+    for (const QString& line : text.split(QLatin1Char('\n'))) {
+        const auto match = linePattern.match(line.trimmed());
+        if (!match.hasMatch()) continue;
+        const QString name = match.captured(2);
+        const QString digest = checksums.contains(name) ? QString() : match.captured(1).toLower();
+        checksums.insert(name, digest);
     }
-    return std::nullopt;
+    return checksums;
+}
+
+QStringView packageSuffix(InstallKind kind) {
+    switch (kind) {
+        case InstallKind::WindowsInstaller: return u"-windows-x64-setup.exe";
+        case InstallKind::WindowsPortable: return u"-windows-x64-portable.zip";
+        case InstallKind::LinuxAppImage: return u"-x86_64.AppImage";
+        case InstallKind::LinuxTarball: return u"-linux-x86_64.tar.gz";
+        case InstallKind::SystemPackage:
+        case InstallKind::Unknown: return {};
+    }
+    return {};
+}
+
+}  // namespace
+
+std::optional<UpdateAsset> selectUpdateAsset(const UpdateCheckResult& release, InstallKind kind,
+                                           const QByteArray& checksumContents) {
+    constexpr QStringView prefix = u"mikai-";
+    const QStringView suffix = packageSuffix(kind);
+    if (suffix.isEmpty()) return std::nullopt;
+
+    const auto checksums = readChecksums(checksumContents);
+    std::optional<UpdateAsset> selected;
+    for (const UpdateAsset& asset : release.assets) {
+        const QStringView name(asset.name);
+        if (!name.startsWith(prefix, Qt::CaseInsensitive) ||
+            !name.endsWith(suffix, Qt::CaseInsensitive) ||
+            name.size() <= prefix.size() + suffix.size() ||
+            checksums.value(asset.name).isEmpty()) {
+            continue;
+        }
+        const QString version = name.mid(prefix.size(), name.size() - prefix.size() - suffix.size()).toString();
+        int parts[4]{};
+        QString canonicalVersion;
+        const bool legacyNightlyImage = release.isPrerelease && kind == InstallKind::LinuxAppImage &&
+                                        version == QLatin1String("nightly");
+        if ((!legacyNightlyImage &&
+             (!parseVersion(version, parts, &canonicalVersion) || version != canonicalVersion)) ||
+            (!release.isPrerelease && version != release.version)) {
+            continue;
+        }
+        if (selected) return std::nullopt;
+        selected = asset;
+    }
+    return selected;
 }
 
 std::optional<UpdateAsset> findChecksumsAsset(const QVector<UpdateAsset>& assets) {
+    std::optional<UpdateAsset> selected;
     for (const UpdateAsset& asset : assets) {
         const QString upper = asset.name.toUpper();
-        if (upper == QLatin1String("SHA256SUMS") || upper == QLatin1String("SHA256SUMS.TXT")) {
-            return asset;
-        }
+        if (upper != QLatin1String("SHA256SUMS") && upper != QLatin1String("SHA256SUMS.TXT")) continue;
+        if (selected) return std::nullopt;
+        selected = asset;
     }
-    return std::nullopt;
+    return selected;
 }
 
 QString parseSha256Sums(const QByteArray& content, const QString& assetName) {
-    static const QRegularExpression linePattern(
-        QStringLiteral("^([0-9a-fA-F]{64})\\s+\\*?(.+)$"));
-    const QString text = QString::fromUtf8(content);
-    for (const QString& rawLine : text.split(QLatin1Char('\n'))) {
-        const QString line = rawLine.trimmed();
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
-        const auto match = linePattern.match(line);
-        if (!match.hasMatch()) continue;
-        const QString candidate = QFileInfo(match.captured(2).trimmed()).fileName();
-        if (candidate == assetName) {
-            return match.captured(1).toLower();
-        }
-    }
-    return {};
+    return readChecksums(content).value(assetName);
 }
 
 bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
@@ -389,11 +404,6 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
     if (!isSelfUpdatable(kind)) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "This installation is managed externally and cannot self-update."));
-    }
-    const auto asset = selectUpdateAsset(release.assets, kind);
-    if (!asset) {
-        return fail(QCoreApplication::translate(
-            "UpdateCheck", "No matching release package was found for this platform."));
     }
     const auto checksums = findChecksumsAsset(release.assets);
     if (!checksums) {
@@ -417,25 +427,28 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not download release SHA256SUMS."));
     }
-    const QString expectedSha = parseSha256Sums(sumFetch.body, asset->name);
-    if (expectedSha.isEmpty()) {
+    const auto asset = selectUpdateAsset(release, kind, sumFetch.body);
+    if (!asset) {
         return fail(QCoreApplication::translate(
-                        "UpdateCheck", "SHA256SUMS does not contain a checksum for %1.")
-                        .arg(asset->name));
+            "UpdateCheck", "No matching release package was found for this platform."));
     }
+    const QString expectedSha = parseSha256Sums(sumFetch.body, asset->name);
 
     const QString baseData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     static const QRegularExpression kSafeVersionRe(QStringLiteral("[^A-Za-z0-9._+-]"));
     const QString safeVersion = QString(release.version).replace(kSafeVersionRe, QStringLiteral("_"));
-    const QString stagingDir = QDir(baseData).filePath(QStringLiteral("updates/%1").arg(safeVersion));
-    if (!QDir().mkpath(stagingDir)) {
+    const QString updatesRoot = QDir(baseData).filePath(QStringLiteral("updates"));
+    if (baseData.isEmpty() || !QDir().mkpath(updatesRoot)) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not create update staging directory."));
     }
-    const QString destPath = QDir(stagingDir).filePath(asset->name);
-    if (QFileInfo::exists(destPath)) {
-        QFile::remove(destPath);
+    QTemporaryDir stage(QDir(updatesRoot).filePath(safeVersion + QStringLiteral("-XXXXXX")));
+    if (!stage.isValid()) {
+        return fail(QCoreApplication::translate(
+            "UpdateCheck", "Could not create update staging directory."));
     }
+    const QString stagingDir = stage.path();
+    const QString destPath = QDir(stagingDir).filePath(asset->name);
 
     QString dlReason;
     if (!downloadToFile(asset->downloadUrl, destPath, asset->size, expectedSha, progress, cancelled, &dlReason)) {
@@ -448,6 +461,7 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
                         : dlReason);
     }
 
+    stage.setAutoRemove(false);
     if (out != nullptr) {
         out->stagedPath = destPath;
         out->stagingDir = stagingDir;
@@ -463,9 +477,13 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
         if (error != nullptr) *error = msg;
         return false;
     };
-    if (!QFileInfo::exists(staged.stagedPath)) {
+    const QFileInfo package(staged.stagedPath);
+    if (!package.isFile() || package.isSymLink()) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Staged update file no longer exists."));
+    }
+    if (currentPid <= 0) {
+        return fail(QCoreApplication::translate("UpdateCheck", "Invalid application process identifier."));
     }
 
 #ifdef Q_OS_WIN
@@ -474,147 +492,71 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
         proc.setProgram(staged.stagedPath);
         proc.setArguments({QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS"),
                            QStringLiteral("/RESTARTAPPLICATIONS")});
+        proc.setWorkingDirectory(staged.stagingDir);
         if (!proc.startDetached()) {
             return fail(QCoreApplication::translate(
                 "UpdateCheck", "Could not start the Windows update installer."));
         }
         return true;
     }
-    if (staged.installKind == InstallKind::WindowsPortable) {
-        const QString exePath = QCoreApplication::applicationFilePath();
-        const QString installDir = QFileInfo(exePath).absolutePath();
-        const QString scriptPath = QDir(staged.stagingDir).filePath(QStringLiteral("apply-update.ps1"));
-        QFile script(scriptPath);
-        if (!script.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write portable updater script."));
-        }
-        const QString ps = QStringLiteral(
-            "param([int]$PidToWait, [string]$ZipPath, [string]$TargetDir, [string]$ExePath)\n"
-            "try { Wait-Process -Id $PidToWait -Timeout 30 -ErrorAction SilentlyContinue } catch {}\n"
-            "$backup = \"$TargetDir.bak\"\n"
-            "if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }\n"
-            "try {\n"
-            "  Expand-Archive -LiteralPath $ZipPath -DestinationPath $TargetDir -Force\n"
-            "  Start-Process -FilePath $ExePath\n"
-            "} catch {\n"
-            "  exit 1\n"
-            "}\n");
-        const QByteArray psBytes = ps.toUtf8();
-        if (script.write(psBytes) != psBytes.size() || !script.flush()) {
-            script.close();
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write portable updater script."));
-        }
-        script.close();
-        if (script.error() != QFile::NoError) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write portable updater script."));
-        }
-        QProcess proc;
-        proc.setProgram(QStringLiteral("powershell.exe"));
-        proc.setArguments({QStringLiteral("-NoProfile"), QStringLiteral("-ExecutionPolicy"),
-                           QStringLiteral("Bypass"), QStringLiteral("-File"), scriptPath,
-                           QString::number(currentPid), staged.stagedPath, installDir, exePath});
-        if (!proc.startDetached()) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not launch portable updater helper."));
-        }
-        return true;
+    if (staged.installKind != InstallKind::WindowsPortable) {
+        return fail(QCoreApplication::translate(
+            "UpdateCheck", "Unsupported Windows installation type for automatic updates."));
     }
-    return fail(QCoreApplication::translate(
-        "UpdateCheck", "Unsupported Windows installation type for automatic updates."));
+    const QString target = portableUpdateRoot(QCoreApplication::applicationFilePath(), staged.installKind);
+    const QString relativeExecutable = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+    const QString scriptName = QStringLiteral("apply-update.ps1");
+    const QString program = QStringLiteral("powershell.exe");
+    QStringList arguments{QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                          QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+                          QStringLiteral("-File")};
 #elif defined(Q_OS_LINUX)
-    if (staged.installKind == InstallKind::LinuxAppImage) {
-        const QString targetAppImage = qEnvironmentVariable("APPIMAGE");
-        if (targetAppImage.isEmpty()) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "APPIMAGE path is unavailable."));
-        }
-        const QString scriptPath = QDir(staged.stagingDir).filePath(QStringLiteral("apply-update.sh"));
-        QFile script(scriptPath);
-        if (!script.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write AppImage updater script."));
-        }
-        const QByteArray sh =
-            "#!/bin/sh\n"
-            "set -eu\n"
-            "PID_WAIT=\"$1\"; STAGED=\"$2\"; TARGET=\"$3\"\n"
-            "i=0; while kill -0 \"$PID_WAIT\" 2>/dev/null && [ \"$i\" -lt 150 ]; do sleep 0.2; i=$((i+1)); done\n"
-            "BACKUP=\"${TARGET}.bak\"\n"
-            "cp -f \"$TARGET\" \"$BACKUP\"\n"
-            "chmod +x \"$STAGED\"\n"
-            "if mv -f \"$STAGED\" \"$TARGET\"; then\n"
-            "  rm -f \"$BACKUP\"\n"
-            "  exec \"$TARGET\" &\n"
-            "else\n"
-            "  mv -f \"$BACKUP\" \"$TARGET\" || true\n"
-            "  exit 1\n"
-            "fi\n";
-        if (script.write(sh) != sh.size() || !script.flush()) {
-            script.close();
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write AppImage updater script."));
-        }
-        script.close();
-        if (script.error() != QFile::NoError) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write AppImage updater script."));
-        }
-        QFile::setPermissions(scriptPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-        if (!startDetachedHostTool(QStringLiteral("/bin/sh"),
-                                   {scriptPath, QString::number(currentPid), staged.stagedPath, targetAppImage})) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not launch AppImage updater helper."));
-        }
-        return true;
+    if (staged.installKind != InstallKind::LinuxTarball && staged.installKind != InstallKind::LinuxAppImage) {
+        return fail(QCoreApplication::translate(
+            "UpdateCheck",
+            "This Linux installation cannot be self-updated; please update via your package manager or GitHub Releases."));
     }
-    if (staged.installKind == InstallKind::LinuxTarball) {
-        const QString exePath = QCoreApplication::applicationFilePath();
-        const QString installDir = QFileInfo(exePath).absolutePath();
-        const QString scriptPath = QDir(staged.stagingDir).filePath(QStringLiteral("apply-update.sh"));
-        QFile script(scriptPath);
-        if (!script.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write tarball updater script."));
-        }
-        const QByteArray sh =
-            "#!/bin/sh\n"
-            "set -eu\n"
-            "PID_WAIT=\"$1\"; ARCHIVE=\"$2\"; TARGET_DIR=\"$3\"; EXE_PATH=\"$4\"\n"
-            "i=0; while kill -0 \"$PID_WAIT\" 2>/dev/null && [ \"$i\" -lt 150 ]; do sleep 0.2; i=$((i+1)); done\n"
-            "TMP_EXTRACT=\"${ARCHIVE}.extract\"\n"
-            "rm -rf \"$TMP_EXTRACT\" && mkdir -p \"$TMP_EXTRACT\"\n"
-            "tar -xzf \"$ARCHIVE\" -C \"$TMP_EXTRACT\"\n"
-            "cp -a \"$TMP_EXTRACT\"/. \"$TARGET_DIR\"/\n"
-            "rm -rf \"$TMP_EXTRACT\"\n"
-            "exec \"$EXE_PATH\" &\n";
-        if (script.write(sh) != sh.size() || !script.flush()) {
-            script.close();
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write tarball updater script."));
-        }
-        script.close();
-        if (script.error() != QFile::NoError) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not write tarball updater script."));
-        }
-        QFile::setPermissions(scriptPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-        if (!startDetachedHostTool(QStringLiteral("/bin/sh"),
-                                   {scriptPath, QString::number(currentPid), staged.stagedPath, installDir, exePath})) {
-            return fail(QCoreApplication::translate(
-                "UpdateCheck", "Could not launch tarball updater helper."));
-        }
-        return true;
-    }
-    return fail(QCoreApplication::translate(
-        "UpdateCheck",
-        "This Linux installation cannot be self-updated; please update via your package manager or GitHub Releases."));
+    const QString target = staged.installKind == InstallKind::LinuxAppImage
+        ? qEnvironmentVariable("APPIMAGE")
+        : portableUpdateRoot(QCoreApplication::applicationFilePath(), staged.installKind);
+    const QString relativeExecutable = QStringLiteral("bin/mikai");
+    const QString scriptName = QStringLiteral("apply-update.sh");
+    const QString program = QCoreApplication::applicationFilePath();
+    QStringList arguments{QString::fromLatin1(kLinuxUpdateHelperFlag),
+        staged.installKind == InstallKind::LinuxTarball ? QStringLiteral("tarball") : QStringLiteral("image")};
 #else
     Q_UNUSED(currentPid);
     return fail(QCoreApplication::translate(
         "UpdateCheck", "Automatic updates are not supported on this platform."));
+#endif
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+    if (target.isEmpty() || QFileInfo(target).isSymLink() || !QFileInfo(target).isAbsolute()) {
+        return fail(QCoreApplication::translate(
+            "UpdateCheck", "The installation is not a writable portable package."));
+    }
+    const QString scriptPath = QDir(staged.stagingDir).filePath(scriptName);
+    QSaveFile script(scriptPath);
+    const QByteArray bytes = updateInstallerScript(staged.installKind);
+    if (bytes.isEmpty() || !script.open(QIODevice::WriteOnly) ||
+        script.write(bytes) != bytes.size() || !script.commit()) {
+        return fail(QCoreApplication::translate("UpdateCheck", "Could not write updater helper."));
+    }
+    arguments << scriptPath << QString::number(currentPid) << staged.stagedPath << target;
+    if (staged.installKind != InstallKind::LinuxAppImage) arguments << relativeExecutable;
+    QProcess process;
+    process.setProgram(program);
+    process.setArguments(arguments);
+    process.setWorkingDirectory(staged.stagingDir);
+#ifdef Q_OS_WIN
+    process.setProcessEnvironment(hostToolEnvironment());
+#endif
+    const QString logPath = QDir(staged.stagingDir).filePath(QStringLiteral("apply-update.log"));
+    process.setStandardOutputFile(logPath, QIODevice::Append);
+    process.setStandardErrorFile(logPath, QIODevice::Append);
+    if (!process.startDetached()) {
+        return fail(QCoreApplication::translate("UpdateCheck", "Could not launch updater helper."));
+    }
+    return true;
 #endif
 }
 

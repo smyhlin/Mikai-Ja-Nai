@@ -514,6 +514,9 @@ void WatchHistory::setOffset(const QString& ref, const QString& episode, double 
     // where the episode would start anyway.
     constexpr double kResumeFloorSeconds = 30.0;
     if (position < kResumeFloorSeconds) {
+        // Callers suppress progress while a resume decision is pending. An
+        // actual position near the beginning invalidates a previous offset.
+        clearOffset(ref, episode);
         return;
     }
     // Finishing a stream without an end-of-file event (a live HLS edge, a

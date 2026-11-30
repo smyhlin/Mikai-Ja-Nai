@@ -1,4 +1,5 @@
 #include "backend/UpdateCheck.hpp"
+#include "backend/UpdateInstallerScripts.hpp"
 #include "CrashLog.hpp"
 #include "I18n.hpp"
 #include "WindowRaisePolicy.hpp"
@@ -14,10 +15,13 @@
 #include <VideoSession.hpp>
 #include <MpvHandle.hpp>
 
+#include <backend/Cancellation.hpp>
 #include <backend/MikaiClient.hpp>
+#include <native/bundle/NativeDiagnostics.hpp>
 #include <native/bundle/NativePaths.hpp>
 #include <native/bundle/NativeRuntimeSelection.hpp>
 #include <native/components/AnimeJanaiRuntimeStore.hpp>
+#include <native/components/NativeInstallRecovery.hpp>
 
 #include <QApplication>
 #include <QDebug>
@@ -37,6 +41,7 @@
 #include <QTimer>
 #include <QThread>
 #include <QUrl>
+#include <QVariantMap>
 
 #include <cstdio>
 
@@ -255,9 +260,79 @@ void startRuntimeResolution(mikai::app::Runner& runner, mikai::app::MainWindow* 
         });
 }
 
+// Recovery can verify large native payloads. It shares the cancellable transfer
+// pool, while basic mpv resolution runs independently on the ordinary pool.
+// No widget, QPointer or UI state is created or consulted by the worker.
+void startNativeMaintenance(mikai::app::Runner& runner, mikai::app::MainWindow* window) {
+    if (window == nullptr) return;
+    const QPointer<mikai::app::MainWindow> target(window);
+    runner.runTransfer(
+        [] {
+            const auto report = mplayer::native::recoverNativeInstallations();
+            QVariantMap result{
+                {QStringLiteral("recovered"), report.recovered},
+                {QStringLiteral("preserved"), report.preserved},
+                {QStringLiteral("errors"), report.errors}};
+            if (!report.cancelled &&
+                !mikai::backend::WorkCancellationScope::cancellationRequested()) {
+                result.insert(QStringLiteral("nativePruned"),
+                              mplayer::native::pruneNativeStore().size());
+                if (!mikai::backend::WorkCancellationScope::cancellationRequested()) {
+                    result.insert(QStringLiteral("updatesPruned"),
+                                  mikai::backend::pruneStagedUpdates().size());
+                }
+            }
+            return result;
+        },
+        [target](const QVariant& value) {
+            const QVariantMap result = value.toMap();
+            const QStringList recovered = result.value(QStringLiteral("recovered")).toStringList();
+            const QStringList preserved = result.value(QStringLiteral("preserved")).toStringList();
+            const QStringList errors = result.value(QStringLiteral("errors")).toStringList();
+            if (!recovered.isEmpty()) {
+                qInfo("mikai: recovered %lld interrupted native installation(s)",
+                      static_cast<long long>(recovered.size()));
+            }
+            if (!preserved.isEmpty()) {
+                qWarning("mikai: retained %lld native recovery candidate(s) for inspection",
+                         static_cast<long long>(preserved.size()));
+            }
+            for (const QString& error : errors) {
+                qWarning().noquote() << "mikai: native recovery:"
+                    << mplayer::native::redactNativeDiagnosticText(error);
+            }
+            const qlonglong nativePruned = result.value(QStringLiteral("nativePruned")).toLongLong();
+            const qlonglong updatesPruned = result.value(QStringLiteral("updatesPruned")).toLongLong();
+            if (nativePruned > 0)
+                qInfo("mikai: removed %lld abandoned native entries", nativePruned);
+            if (updatesPruned > 0)
+                qInfo("mikai: pruned %lld stale staged update(s)", updatesPruned);
+            if (!target.isNull()) target->setNativeMaintenancePending(false);
+        },
+        [target](const mikai::backend::Failure& failure) {
+            qWarning().noquote() << "mikai: native maintenance:"
+                << mplayer::native::redactNativeDiagnosticText(mikai::backend::failureLine(failure));
+            if (!target.isNull()) target->setNativeMaintenancePending(false);
+        });
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef Q_OS_LINUX
+    if (argc >= 3 && QByteArrayView(argv[1]) == mikai::backend::kLinuxUpdateHelperFlag) {
+        const QStringList arguments = launchArguments(argc, argv);
+        int helperArgc = 1;
+        char* helperArgv[] = {argv[0], nullptr};
+        QCoreApplication helper(helperArgc, helperArgv);
+        const auto kind = arguments.at(2) == QLatin1String("tarball")
+            ? mikai::backend::InstallKind::LinuxTarball
+            : arguments.at(2) == QLatin1String("image") ? mikai::backend::InstallKind::LinuxAppImage
+                                                       : mikai::backend::InstallKind::Unknown;
+        return mikai::backend::runLinuxUpdateHelper(kind, arguments.mid(3),
+                                                   QProcessEnvironment::systemEnvironment());
+    }
+#endif
     // A build that cannot name itself cannot be told apart from the one it
     // replaced. Printed before a QApplication exists, so it works over ssh and
     // answers "did my update apply" without a session.
@@ -268,6 +343,10 @@ int main(int argc, char** argv) {
         if (flag == "--version" || flag == "-V") {
             std::printf("mikai %s (%s, built %s)\n", MIKAI_PROJECT_VERSION,
                         MIKAI_BUILD_REVISION, MIKAI_BUILD_STAMP);
+#ifdef Q_OS_LINUX
+            if (argc == 3 && index == 1 && QByteArrayView(argv[2]) == mikai::backend::kLinuxUpdateProtocolFlag)
+                std::puts(mikai::backend::kLinuxUpdateReadyProtocol);
+#endif
             return 0;
         }
     }
@@ -307,27 +386,16 @@ int main(int argc, char** argv) {
         qCritical("mikai: cannot set LC_NUMERIC to C; libmpv playback is unavailable");
         return 1;
     }
+    // Identity must precede every QSettings/QStandardPaths lookup and native-root cache.
+    app.setOrganizationName(QStringLiteral("Mikai"));
     app.setApplicationName(QStringLiteral("Mikai Wrapper"));
     app.setApplicationDisplayName(QStringLiteral("Mikai Ja Nai"));
     app.setApplicationVersion(QStringLiteral("%1 (%2)").arg(QStringLiteral(MIKAI_PROJECT_VERSION),
                                                             QStringLiteral(MIKAI_BUILD_REVISION)));
     qInfo("mikai: build %s (%s, %s)", MIKAI_PROJECT_VERSION, MIKAI_BUILD_REVISION,
           MIKAI_BUILD_STAMP);
-    // Work a killed install or download left behind is the state a manual
-    // "delete the native folder" used to clear. Clearing it here instead means an
-    // update never asks for that. It touches only app-owned scratch and staging,
-    // never an installed component, a model or a setting.
-    if (const QStringList pruned = mplayer::native::pruneNativeStore(); !pruned.isEmpty()) {
-        qInfo("mikai: removed %lld abandoned native entries", static_cast<long long>(pruned.size()));
-    }
-    app.setOrganizationName(QStringLiteral("Mikai"));
     app.setWindowIcon(QIcon(QStringLiteral(":/app/mikai.png")));
     app.setDesktopFileName(QStringLiteral("mikai"));
-    if (const QStringList prunedUpdates = mikai::backend::pruneStagedUpdates();
-        !prunedUpdates.isEmpty()) {
-        qInfo("mikai: pruned %lld stale staged update(s)",
-              static_cast<long long>(prunedUpdates.size()));
-    }
 
     // After the identity, which the preference and catalog paths resolve through,
     // and before the runtime selection whose log lines go through these
@@ -452,11 +520,18 @@ int main(int argc, char** argv) {
             ? mikai::app::MainWindow::StartupMode::Application
             : mikai::app::MainWindow::StartupMode::FilePlayer;
         mikai::app::MainWindow window(client, startupMode);
+        // The initial component scan can finish before recovery. Do not offer
+        // missing-component downloads from that transient inventory.
+        window.setNativeMaintenancePending(true);
         window.show();
+#ifdef Q_OS_LINUX
+        QTimer::singleShot(0, &window, &mikai::backend::confirmLinuxUpdateStartup);
+#endif
         // After the first paint: the runtime is resolved on a worker rather than
         // blocking show(), and the app is fully usable without a runtime - home,
         // search and settings never touch mpv.
         startRuntimeResolution(startupRunner, &window);
+        startNativeMaintenance(startupRunner, &window);
         if (!launch.video.isEmpty()) {
             // Establish the app's resolution lease first, then use the exact
             // picker/drop route. The player's existing wait joins that lease;

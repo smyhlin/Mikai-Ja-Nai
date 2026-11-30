@@ -8,6 +8,7 @@
 #include "theme/Metrics.hpp"
 
 #include <backend/MikaiClient.hpp>
+#include <backend/Downloads.hpp>
 
 #include <native/bundle/NativeBundle.hpp>
 #include <native/bundle/NativeRuntimeSelection.hpp>
@@ -18,6 +19,7 @@
 #include <native/components/NativeGpuProbe.hpp>
 #include <native/models/NativeRife.hpp>
 #include <native/models/NativeUpscalers.hpp>
+#include <native/models/NativeModelFiles.hpp>
 #include <native/models/NativeSpatialAssets.hpp>
 
 #include <QtCore/QCoreApplication>
@@ -29,6 +31,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QSettings>
 #include <QtCore/QStringList>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QVariantMap>
 #include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
@@ -387,6 +390,7 @@ void ComponentStoreTab::downloadAnimeJanaiRuntime() {
     ProgressPublisher publish{runner_->post(), this, alive_, generation};
     runner_->runTransfer(
         [backend, cancelFlag, publish]() -> QVariant {
+            const backend::WorkCancellationScope tabCancel(cancelFlag.get());
             const native::ComponentProvisionResult result = native::provisionAnimeJanaiRuntime(
                 backend,
                 [publish](const native::ComponentProvisionProgress& progress) {
@@ -615,39 +619,46 @@ void ComponentStoreTab::downloadNextModel() {
                                         .count = modelDownloadsTotal_,
                                         .busy = StatusReason::Busy::Models});
     updateControls();
-    backend::MikaiClient* client = client_;
     const QVector<int> batch = std::exchange(pendingModels_, {});
     modelDownloadsInFlight_ += batch.size();
     const ProgressPublisher publish{runner_->post(), this, alive_, generation};
     for (int index : batch) {
         const native::SpatialAsset asset = catalog.at(index);
         runner_->runTransfer(
-            [client, asset, cancelFlag, publish]() -> QVariant {
+            [asset, cancelFlag, publish]() -> QVariant {
                 if (cancelFlag->load()) return QVariant{};
-                // The fetch's blocking wait observes a nested scope over the
-                // tab's own gate, so Cancel pierces the transfer on the same
-                // clock the runtime/RIFE downloads use instead of waiting for
-                // the whole file or the artwork timeout.
                 const backend::WorkCancellationScope tabCancel(cancelFlag.get());
-                const QByteArray bytes = client->fetchBytes(
-                    asset.url, kModelDownloadTimeoutMs,
+                QTemporaryDir scratch;
+                if (!scratch.isValid()) {
+                    throw std::runtime_error(QCoreApplication::translate(
+                        "ComponentStoreTab", "Cannot create temporary model storage.").toStdString());
+                }
+                const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
+                const QUrl source(asset.url);
+                QString downloadReason;
+                if (!backend::downloadToFile(
+                    source, downloaded, asset.bytes, asset.sha256,
                     [publish, asset](qint64 received, qint64 total) {
                         const native::ComponentProvisionProgress progress{
                             asset.id, received, total, native::ComponentProvisionStage::Downloading};
                         publish([progress](ComponentStoreTab& tab) {
                             tab.applyDownloadProgress(progress);
                         });
-                    },
-                    backend::MikaiClient::Redirects::FollowSafe);
+                    }, {}, &downloadReason,
+                    [source](const QUrl& target) {
+                        return native::modelDownloadUrlAllowed(source, target);
+                    }, kModelDownloadTimeoutMs)) {
+                    throw std::runtime_error(downloadReason.toStdString());
+                }
                 if (cancelFlag->load()) return QVariant{};
                 const native::ComponentProvisionProgress installing{
-                    asset.id, static_cast<qint64>(bytes.size()), asset.bytes,
+                    asset.id, asset.bytes, asset.bytes,
                     native::ComponentProvisionStage::Installing};
                 publish([installing](ComponentStoreTab& tab) {
                     tab.applyDownloadProgress(installing);
                 });
                 const native::SpatialAssetPublication published =
-                    native::publishSpatialAssetBytes(asset, bytes, QString());
+                    native::publishSpatialAssetFile(asset, downloaded);
                 if (!published.ok) {
                     throw std::runtime_error(
                         QStringLiteral("%1: %2").arg(published.reasonKey, published.reason)
@@ -1098,7 +1109,6 @@ void ComponentStoreTab::downloadNextUpscaler() {
         return;
     }
     upscalersDownloading_ = true;
-    backend::MikaiClient* client = client_;
     const mplayer::native::UpscalerModel model = pendingUpscalers_.takeFirst();
     const quint64 generation = acquisitionGeneration_ == 0 ? runGeneration_
                                                            : acquisitionGeneration_;
@@ -1109,28 +1119,40 @@ void ComponentStoreTab::downloadNextUpscaler() {
     updateControls();
     const ProgressPublisher publish{runner_->post(), this, alive_, generation};
     runner_->runTransfer(
-        [client, model, cancelFlag, publish]() -> QVariant {
+        [model, cancelFlag, publish]() -> QVariant {
             if (cancelFlag != nullptr && cancelFlag->load()) return QVariant{};
             const backend::WorkCancellationScope scope(cancelFlag.get());
-            const QByteArray bytes = client->fetchBytes(
-                model.url, kModelDownloadTimeoutMs,
+            QTemporaryDir scratch;
+            if (!scratch.isValid()) {
+                throw std::runtime_error(QCoreApplication::translate(
+                    "ComponentStoreTab", "Cannot create temporary model storage.").toStdString());
+            }
+            const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
+            const QUrl source(model.url);
+            QString downloadReason;
+            if (!backend::downloadToFile(
+                source, downloaded, model.bytes, model.sha256,
                 [publish, model](qint64 received, qint64 total) {
                     const native::ComponentProvisionProgress progress{
                         model.sha256, received, total, native::ComponentProvisionStage::Downloading};
                     publish([progress](ComponentStoreTab& tab) {
                         tab.applyDownloadProgress(progress);
                     });
-                },
-                backend::MikaiClient::Redirects::FollowSafe);
+                }, {}, &downloadReason,
+                [source](const QUrl& target) {
+                    return native::modelDownloadUrlAllowed(source, target);
+                }, kModelDownloadTimeoutMs)) {
+                throw std::runtime_error(downloadReason.toStdString());
+            }
             if (cancelFlag != nullptr && cancelFlag->load()) return QVariant{};
             const native::ComponentProvisionProgress installing{
-                model.sha256, static_cast<qint64>(bytes.size()), model.bytes,
+                model.sha256, model.bytes, model.bytes,
                 native::ComponentProvisionStage::Installing};
             publish([installing](ComponentStoreTab& tab) {
                 tab.applyDownloadProgress(installing);
             });
             QString reason;
-            const QString registered = mplayer::native::installUpscalerBytes(model, bytes, &reason);
+            const QString registered = mplayer::native::installUpscalerFile(model, downloaded, &reason);
             if (registered.isEmpty()) {
                 throw std::runtime_error(reason.isEmpty() ? "not installed" : reason.toStdString());
             }

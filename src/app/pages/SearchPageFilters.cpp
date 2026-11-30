@@ -1,6 +1,31 @@
 #include "pages/SearchPageInternal.hpp"
 
+#include <QStyledItemDelegate>
+
 namespace mikai::app {
+namespace {
+
+// Keep one owner for check-state changes: Qt handles keyboard activation,
+// while mouse release anywhere in the row toggles exactly once.
+class WholeRowCheckDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    bool editorEvent(QEvent* event, QAbstractItemModel* model,
+                     const QStyleOptionViewItem& option, const QModelIndex& index) override {
+        if (event->type() == QEvent::MouseButtonRelease) {
+            const auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() == Qt::LeftButton && option.rect.contains(mouse->position().toPoint()) &&
+                (index.flags() & Qt::ItemIsEnabled) && (index.flags() & Qt::ItemIsUserCheckable)) {
+                const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
+                return model->setData(index, checked ? Qt::Unchecked : Qt::Checked, Qt::CheckStateRole);
+            }
+        }
+        return QStyledItemDelegate::editorEvent(event, model, option, index);
+    }
+};
+
+}  // namespace
+
 using namespace search_page_detail;
 
 void SearchPage::loadDictionaries() {
@@ -26,6 +51,8 @@ void SearchPage::loadDictionaries() {
             self->studios_ = data.value(QStringLiteral("studios")).toStringList();
             self->filtersButton_->setToolTip(tr("Catalogue dictionaries loaded"));
             self->filtersButton_->setEnabled(true);
+            self->rebuildActiveFilterChips();
+            Q_EMIT self->catalogueDictionariesLoaded(true);
         },
         [self, seq](const backend::Failure& failure) {
             if (self.isNull() || seq != self->dictionarySeq_) return;
@@ -35,6 +62,7 @@ void SearchPage::loadDictionaries() {
             self->statusLine_ = Status::Failure;
             self->statusFailure_ = failure;
             self->renderStatus();
+            Q_EMIT self->catalogueDictionariesLoaded(false);
         });
     filtersButton_->setEnabled(false);
 }
@@ -49,19 +77,23 @@ void SearchPage::showCatalogueFilters() {
     layout->setContentsMargins(theme::kSpacingLarge, theme::kSpacingMedium,
                                theme::kSpacingLarge, theme::kSpacingMedium);
     layout->setSpacing(theme::kSpacingMedium);
-    auto* filterScroll = new QScrollArea(&dialog);
-    if (!dictionaryError_.isEmpty()) {
+    QFrame* dictionaryBanner = nullptr;
+    QLabel* dictionaryFailure = nullptr;
+    QPushButton* dictionaryRetry = nullptr;
+    {
         auto* banner = new QFrame(&dialog);
+        dictionaryBanner = banner;
         banner->setObjectName(QStringLiteral("settingsCard"));
         auto* bLayout = new QHBoxLayout(banner);
         bLayout->setContentsMargins(theme::kSpacingMedium, theme::kSpacingSmall,
                                     theme::kSpacingMedium, theme::kSpacingSmall);
         bLayout->setSpacing(theme::kSpacingSmall);
-        auto* dictionaryFailure =
+        dictionaryFailure =
             new QLabel(tr("Catalogue dictionaries failed: %1").arg(dictionaryError_), banner);
         dictionaryFailure->setObjectName(QStringLiteral("catalogueDictionaryFailure"));
         dictionaryFailure->setWordWrap(true);
         auto* retry = new QPushButton(tr("Retry dictionaries"), banner);
+        dictionaryRetry = retry;
         retry->setObjectName(QStringLiteral("catalogueDictionaryRetryButton"));
         theme::applyActionRole(retry, theme::ActionRole::Secondary);
         connect(retry, &QPushButton::clicked, &dialog, [this, retry, dictionaryFailure] {
@@ -73,9 +105,8 @@ void SearchPage::showCatalogueFilters() {
         bLayout->addWidget(dictionaryFailure, 1);
         bLayout->addWidget(retry, 0, Qt::AlignVCenter);
         layout->addWidget(banner);
+        banner->setVisible(!dictionaryError_.isEmpty());
     }
-    delete filterScroll;
-    filterScroll = nullptr;
 
     // Two-pane sidebar-navigated card layout unified with SettingsDialog.
     auto* bodyRow = new QHBoxLayout();
@@ -252,16 +283,9 @@ void SearchPage::showCatalogueFilters() {
         return list;
     };
     const auto namesFor = [](const QVector<backend::GenreTag>& values) {
-        QSettings s;
-        const QString uiLang = s.value(QStringLiteral("ui/language"), QString()).toString().toLower();
-        const bool preferEnglish = uiLang.startsWith(QLatin1String("en"));
         QStringList labels, canonical;
         for (const backend::GenreTag& value : values) {
-            if (preferEnglish) {
-                labels << (value.name.isEmpty() ? value.ua : value.name);
-            } else {
-                labels << (value.ua.isEmpty() ? value.name : value.ua);
-            }
+            labels << dictionaryLabel(value);
             canonical << value.name;
         }
         return qMakePair(labels, canonical);
@@ -348,6 +372,7 @@ void SearchPage::showCatalogueFilters() {
                         [refresh](QListWidgetItem*) { refresh(); });
             }
             refresh();
+            return refresh;
         };
 
     const auto buildTriStateChipBoard =
@@ -396,28 +421,40 @@ void SearchPage::showCatalogueFilters() {
                 }
             };
 
-            for (int r = 0; r < incList->count(); ++r) {
-                const QString lbl = incList->item(r)->text();
-                const QString key = incList->item(r)->data(Qt::UserRole).toString();
-                auto* chip = new QPushButton(lbl, board);
-                chip->setCursor(Qt::PointingHandCursor);
-                chip->setToolTip(tr("%1 — click to include, click again to exclude").arg(lbl));
-                bindings->append({chip, lbl, key, r});
-                connect(chip, &QPushButton::clicked, &dialog, [r, incList, excList]() {
-                    QListWidgetItem* incItem = incList->item(r);
-                    QListWidgetItem* excItem = excList->item(r);
-                    if (incItem == nullptr || excItem == nullptr) return;
-                    if (incItem->checkState() != Qt::Checked && excItem->checkState() != Qt::Checked) {
-                        incItem->setCheckState(Qt::Checked);
-                    } else if (incItem->checkState() == Qt::Checked) {
-                        incItem->setCheckState(Qt::Unchecked);
-                        excItem->setCheckState(Qt::Checked);
-                    } else {
-                        excItem->setCheckState(Qt::Unchecked);
-                    }
-                });
-                flow->addWidget(chip);
-            }
+            const auto rebuild = [board, flow, bindings, incList, excList, searchBox, syncAllChips]() {
+                while (QLayoutItem* item = flow->takeAt(0)) {
+                    delete item->widget();
+                    delete item;
+                }
+                bindings->clear();
+                for (int r = 0; r < incList->count(); ++r) {
+                    const QString lbl = incList->item(r)->text();
+                    const QString key = incList->item(r)->data(Qt::UserRole).toString();
+                    auto* chip = new QPushButton(lbl, board);
+                    chip->setCursor(Qt::PointingHandCursor);
+                    chip->setToolTip(tr("%1 — click to include, click again to exclude").arg(lbl));
+                    bindings->append({chip, lbl, key, r});
+                    connect(chip, &QPushButton::clicked, board, [r, incList, excList]() {
+                        QListWidgetItem* incItem = incList->item(r);
+                        QListWidgetItem* excItem = excList->item(r);
+                        if (incItem == nullptr || excItem == nullptr) return;
+                        if (incItem->checkState() != Qt::Checked && excItem->checkState() != Qt::Checked) {
+                            incItem->setCheckState(Qt::Checked);
+                        } else if (incItem->checkState() == Qt::Checked) {
+                            incItem->setCheckState(Qt::Unchecked);
+                            excItem->setCheckState(Qt::Checked);
+                        } else {
+                            excItem->setCheckState(Qt::Unchecked);
+                        }
+                    });
+                    const QString needle = searchBox != nullptr ? searchBox->text().trimmed() : QString();
+                    chip->setVisible(needle.isEmpty() || lbl.contains(needle, Qt::CaseInsensitive) ||
+                                     key.contains(needle, Qt::CaseInsensitive));
+                    flow->addWidget(chip);
+                }
+                syncAllChips();
+                board->updateGeometry();
+            };
 
             connect(incList, &QListWidget::itemChanged, &dialog,
                     [syncAllChips](QListWidgetItem*) { syncAllChips(); });
@@ -436,27 +473,30 @@ void SearchPage::showCatalogueFilters() {
                             }
                         });
             }
-            syncAllChips();
+            rebuild();
             section->addWidget(board);
             // Keep backing QListWidgets hidden (still owned by dialog for programmatic sync).
             incList->hide();
             excList->hide();
+            return rebuild;
         };
 
     auto* genres = addSection(tr("Genres"));
-    attachSectionHeaderTools(0, tr("Genres"), genres, {genreInclude, genreExclude});
+    const auto refreshGenreHeader = attachSectionHeaderTools(0, tr("Genres"), genres,
+                                                             {genreInclude, genreExclude});
     QLineEdit* genreSearch =
         addSectionSearch(genres, QStringLiteral("genreFilterSearch"), tr("Search genres…"),
                          {genreInclude, genreExclude});
-    buildTriStateChipBoard(genres, genreSearch, genreInclude, genreExclude);
+    const auto rebuildGenreChips = buildTriStateChipBoard(genres, genreSearch, genreInclude, genreExclude);
     addField(genres, tr("Genre matching"), genreMatch);
 
     auto* tagsSection = addSection(tr("Tags"));
-    attachSectionHeaderTools(1, tr("Tags"), tagsSection, {tagInclude, tagExclude});
+    const auto refreshTagHeader = attachSectionHeaderTools(1, tr("Tags"), tagsSection,
+                                                           {tagInclude, tagExclude});
     QLineEdit* tagSearch =
         addSectionSearch(tagsSection, QStringLiteral("tagFilterSearch"), tr("Search tags…"),
                          {tagInclude, tagExclude});
-    buildTriStateChipBoard(tagsSection, tagSearch, tagInclude, tagExclude);
+    const auto rebuildTagChips = buildTriStateChipBoard(tagsSection, tagSearch, tagInclude, tagExclude);
     addField(tagsSection, tr("Tag matching"), tagMatch);
 
     const int currentYear = QDate::currentDate().year();
@@ -583,11 +623,11 @@ void SearchPage::showCatalogueFilters() {
     addField(release, tr("Formats"), formatList);
     addField(release, tr("Statuses"), statusList);
     addField(release, tr("Seasons"), seasonList);
-    addSectionSearch(release, QStringLiteral("studioFilterSearch"), tr("Search studios…"),
-                     {studioList});
+    auto* studioSearch = addSectionSearch(release, QStringLiteral("studioFilterSearch"),
+                                          tr("Search studios…"), {studioList});
     addField(release, tr("Studios"), studioList);
-    attachSectionHeaderTools(2, tr("Release"), release,
-                             {formatList, statusList, seasonList, studioList});
+    const auto refreshReleaseHeader = attachSectionHeaderTools(
+        2, tr("Release"), release, {formatList, statusList, seasonList, studioList});
     // Preserve selections when a newer API value is absent from the cached dictionary.
     QStringList sortFields = apiMeta_.anime_sort_fields;
     QStringList sortOrders = apiMeta_.sort_orders;
@@ -631,8 +671,13 @@ void SearchPage::showCatalogueFilters() {
                     connect(btn, &QPushButton::clicked, dlgGuard.data(), [self, dlgGuard, holderName] {
                         if (self.isNull()) return;
                         if (!dlgGuard.isNull()) dlgGuard->reject();
-                        if (self->query_ != nullptr) self->query_->setText(holderName);
-                        self->search();
+                        if (self->query_ != nullptr) {
+                            const QSignalBlocker blocker(self->query_);
+                            self->query_->clear();
+                        }
+                        self->catalogueQuery_.license_holders = {holderName};
+                        self->catalogueQuery_.licensed = true;
+                        self->applyCatalogueFilters();
                     });
                     licensesFlow->addWidget(btn);
                 }
@@ -929,10 +974,7 @@ void SearchPage::showCatalogueFilters() {
     layout->addWidget(buttons);
     // Whole-row click toggling on visible checkable lists + Ctrl+Enter apply shortcut.
     for (QListWidget* list : {formatList, statusList, seasonList, studioList}) {
-        connect(list, &QListWidget::itemClicked, &dialog, [](QListWidgetItem* item) {
-            if (item == nullptr) return;
-            item->setCheckState(item->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
-        });
+        list->setItemDelegate(new WholeRowCheckDelegate(list));
     }
     auto* applyShortcut1 = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return), &dialog);
     auto* applyShortcut2 = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Enter), &dialog);
@@ -953,6 +995,80 @@ void SearchPage::showCatalogueFilters() {
             dialog.accept();
         }
     });
+    // Dictionary retries refresh these same controls. Canonical draft choices,
+    // search text, selected section and year edits survive both success and failure.
+    connect(this, &SearchPage::catalogueDictionariesLoaded, &dialog,
+            [=, this](bool success) {
+                dictionaryRetry->setEnabled(true);
+                dictionaryRetry->setText(tr("Retry dictionaries"));
+                if (!success) {
+                    dictionaryFailure->setText(tr("Catalogue dictionaries failed: %1").arg(dictionaryError_));
+                    dictionaryBanner->show();
+                    return;
+                }
+                const auto selectedValues = [](QListWidget* list) {
+                    QStringList selected;
+                    for (int i = 0; i < list->count(); ++i)
+                        if (list->item(i)->checkState() == Qt::Checked)
+                            selected.append(list->item(i)->data(Qt::UserRole).toString());
+                    return selected;
+                };
+                const auto refreshList = [fitChoiceList, selectedValues](
+                    QListWidget* list, const QStringList& labels, const QStringList& canonical) {
+                    const QStringList selected = selectedValues(list);
+                    const QSignalBlocker blocker(list);
+                    list->clear();
+                    QStringList values = canonical;
+                    for (const auto& value : selected) if (!values.contains(value)) values.append(value);
+                    for (int i = 0; i < values.size(); ++i) {
+                        auto* item = new QListWidgetItem(labels.value(i, values.at(i)), list);
+                        item->setData(Qt::UserRole, values.at(i));
+                        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+                        item->setCheckState(selected.contains(values.at(i)) ? Qt::Checked : Qt::Unchecked);
+                    }
+                    fitChoiceList(list);
+                };
+                const auto refreshPair = [namesFor, selectedValues, refreshList](
+                    QListWidget* included, QListWidget* excluded, const QVector<backend::GenreTag>& values) {
+                    auto names = namesFor(values);
+                    for (const auto& value : selectedValues(included) + selectedValues(excluded)) {
+                        if (!names.second.contains(value)) {
+                            names.second.append(value);
+                            names.first.append(value);
+                        }
+                    }
+                    refreshList(included, names.first, names.second);
+                    refreshList(excluded, names.first, names.second);
+                    included->hide();
+                    excluded->hide();
+                };
+                refreshPair(genreInclude, genreExclude, genres_);
+                refreshPair(tagInclude, tagExclude, tags_);
+                refreshList(formatList, translatedValues(apiMeta_.formats, labels::format), apiMeta_.formats);
+                refreshList(statusList, translatedValues(apiMeta_.statuses, labels::status), apiMeta_.statuses);
+                refreshList(seasonList, translatedValues(apiMeta_.seasons, seasonLabel), apiMeta_.seasons);
+                refreshList(studioList, studios_, studios_);
+                filterChoices(studioList, studioSearch->text());
+                const auto refreshCombo = [optionLabel](QComboBox* box, QStringList options) {
+                    const QVariant current = box->currentData();
+                    if (!options.contains(current.toString())) options.append(current.toString());
+                    const QSignalBlocker blocker(box);
+                    box->clear();
+                    for (const auto& option : options) box->addItem(optionLabel(option), option);
+                    box->setCurrentIndex(box->findData(current));
+                };
+                refreshCombo(genreMatch, apiMeta_.match_modes);
+                refreshCombo(tagMatch, apiMeta_.match_modes);
+                refreshCombo(sort, apiMeta_.anime_sort_fields);
+                refreshCombo(order, apiMeta_.sort_orders);
+                rebuildGenreChips();
+                rebuildTagChips();
+                refreshGenreHeader();
+                refreshTagHeader();
+                refreshReleaseHeader();
+                dictionaryBanner->hide();
+            });
+
     if (dialog.exec() == QDialog::Accepted) {
         if (dialog.property("resetRequested").toBool()) resetCatalogueFilters();
         else if (dialog.property("applyRequested").toBool()) {

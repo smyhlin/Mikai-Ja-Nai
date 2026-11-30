@@ -79,6 +79,7 @@ class LoopbackServer : public QObject {
   void setChunkBytes(int bytes) { chunkBytes_ = qMax(1, bytes); }
   void setStatus(int status) { status_ = status; }
   void setDelayMs(int ms) { delayMs_ = ms; }
+  void setOmitContentLength(bool omit) { omitLength_ = omit; }
 
   int chunksServed() const { return chunks_; }
   int requestsServed() const { return requests_; }
@@ -124,9 +125,9 @@ class LoopbackServer : public QObject {
     const QByteArray header = QByteArrayLiteral("HTTP/1.1 ") + QByteArray::number(status_) + " " +
                               reason + QByteArrayLiteral("\r\n") +
                               QByteArrayLiteral("Content-Type: application/octet-stream\r\n") +
-                              QByteArrayLiteral("Content-Length: ") +
-                              QByteArray::number(body_.size()) +
-                              QByteArrayLiteral("\r\nConnection: close\r\n\r\n");
+                              (omitLength_ ? QByteArray() : QByteArrayLiteral("Content-Length: ") +
+                                  QByteArray::number(body_.size()) + QByteArrayLiteral("\r\n")) +
+                              QByteArrayLiteral("Connection: close\r\n\r\n");
     socket->write(header);
     if (delayMs_ <= 0) {
       socket->write(body_);
@@ -180,6 +181,7 @@ class LoopbackServer : public QObject {
   int status_ = 200;
   int chunkBytes_ = 1024;
   int delayMs_ = 0;
+  bool omitLength_ = false;
   int chunks_ = 0;
   int requests_ = 0;
   QList<QTcpSocket*> sockets_;
@@ -530,6 +532,88 @@ void TestDownloads::aCancelledDownloadReportsThatItWasCancelled() {
   QVERIFY2(!QFileInfo::exists(destination), "cancelling left the partial file behind");
 }
 
+void TestDownloads::anOversizedStreamStopsBeforeTheWholeBodyArrives() {
+  const QByteArray body(64 * 1024, 'x');
+  LoopbackServer server(body);
+  server.setOmitContentLength(true);
+  server.setChunkBytes(512);
+  server.setDelayMs(10);
+  QString error;
+  QVERIFY2(server.start(&error), qPrintable(error));
+  QTemporaryDir directory;
+  QVERIFY(directory.isValid());
+  const QString destination = directory.filePath(QStringLiteral("bounded.onnx"));
+  QString reason;
+  QVERIFY(!downloadToFile(server.url(), destination, 2048, sha256Of(body.left(2048)),
+                          {}, {}, &reason));
+  QVERIFY2(reason.contains(QStringLiteral("size mismatch")), qPrintable(reason));
+  QVERIFY(server.chunksServed() < body.size() / 512);
+  QVERIFY(!QFileInfo::exists(destination));
+  QVERIFY(QDir(directory.path()).entryList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+namespace {
+void startSleepingHelper(QProcess& process) {
+#ifdef Q_OS_WIN
+  process.start(QStringLiteral("powershell.exe"),
+                {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                 QStringLiteral("-Command"), QStringLiteral("Start-Sleep -Seconds 30")});
+#else
+  process.start(QStringLiteral("sleep"), {QStringLiteral("30")});
+#endif
+}
+}
+
+void TestDownloads::cancellationPredicatesReachSharedProcessWaits() {
+  using namespace mikai::backend;
+  QElapsedTimer elapsed;
+  elapsed.start();
+  const std::function<bool()> cancelOperation = [&] { return elapsed.elapsed() >= 150; };
+  const WorkCancellationScope operation(cancelOperation);
+  QProcess process;
+  startSleepingHelper(process);
+  QCOMPARE(waitForProcessStarted(process, 3000), ProcessWaitResult::Finished);
+  QCOMPARE(waitForProcessFinished(process, 5000), ProcessWaitResult::Cancelled);
+  QCOMPARE(process.state(), QProcess::NotRunning);
+  QVERIFY(elapsed.elapsed() < 2500);
+}
+
+void TestDownloads::aHungProcessIsKilledAtItsDeadline() {
+  using namespace mikai::backend;
+  QProcess process;
+  startSleepingHelper(process);
+  QCOMPARE(waitForProcessStarted(process, 3000), ProcessWaitResult::Finished);
+  QElapsedTimer elapsed;
+  elapsed.start();
+  QCOMPARE(waitForProcessFinished(process, 150), ProcessWaitResult::TimedOut);
+  QCOMPARE(process.state(), QProcess::NotRunning);
+  QVERIFY(elapsed.elapsed() < 2500);
+}
+
+void TestDownloads::nestedCancellationPredicatesPreserveOuterScopes() {
+  using mikai::backend::WorkCancellationScope;
+  QVERIFY(!WorkCancellationScope::cancellationRequested());
+  std::atomic_bool outerCancelled{false};
+  {
+    const WorkCancellationScope outer(&outerCancelled);
+    bool operationCancelled = false;
+    const std::function<bool()> predicate = [&] {
+      return operationCancelled || WorkCancellationScope::cancellationRequested();
+    };
+    {
+      const WorkCancellationScope inner(predicate);
+      QVERIFY(!WorkCancellationScope::cancellationRequested());
+      outerCancelled = true;
+      QVERIFY(WorkCancellationScope::cancellationRequested());
+      outerCancelled = false;
+      operationCancelled = true;
+      QVERIFY(WorkCancellationScope::cancellationRequested());
+    }
+    QVERIFY(!WorkCancellationScope::cancellationRequested());
+  }
+  QVERIFY(!WorkCancellationScope::cancellationRequested());
+}
+
 void TestDownloads::cancellingTheFinalLocalChunkRemovesTheCopy() {
   const QByteArray body = payload();
   QTemporaryDir directory;
@@ -824,4 +908,167 @@ void TestDownloads::aPinnedPayloadFollowsAMirrorRedirect() {
         QVERIFY2(mplayer::native::verifyUpscalerBytes(model, bytes, &reason),
                  qPrintable(reason));
     }
+}
+
+
+void TestDownloads::anOverallDeadlineStopsATricklingDownload() {
+    const QByteArray body = payload();
+    LoopbackServer server(body);
+    server.setChunkBytes(1);
+    server.setDelayMs(5);
+    QString reason;
+    QVERIFY(server.start(&reason));
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    const QString destination = output.filePath(QStringLiteral("graph.onnx"));
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QVERIFY(!downloadToFile(server.url(), destination, body.size(), sha256Of(body),
+                            {}, {}, &reason, {}, 80));
+    QVERIFY2(reason.contains(QStringLiteral("timed out")), qPrintable(reason));
+    QVERIFY(elapsed.elapsed() < 2000);
+    QVERIFY(server.chunksServed() < body.size());
+    QVERIFY(!QFileInfo::exists(destination));
+    QVERIFY(QDir(output.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestDownloads::cancellationTakesPrecedenceAfterTheOverallDeadline() {
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+    // No response bytes: only the overall deadline can stop this request before
+    // the terminal progress callback asks for cancellation.
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+        while (QTcpSocket* socket = server.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, socket, [socket] { socket->readAll(); });
+        }
+    });
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    std::atomic_bool cancelled{false};
+    const mikai::backend::WorkCancellationScope scope(&cancelled);
+    int progressCalls = 0;
+    QString reason;
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QVERIFY(!downloadToFile(
+        QUrl(QStringLiteral("http://127.0.0.1:%1/quiet").arg(server.serverPort())),
+        output.filePath(QStringLiteral("graph.onnx")), 4, sha256Of(QByteArrayLiteral("test")),
+        [&](qint64, qint64) {
+            ++progressCalls;
+            cancelled.store(true);
+        }, {}, &reason, {}, 80));
+    QCOMPARE(progressCalls, 1);
+    QVERIFY2(reason.contains(QStringLiteral("cancelled")), qPrintable(reason));
+    QVERIFY2(!reason.contains(QStringLiteral("timed out")), qPrintable(reason));
+    QVERIFY(elapsed.elapsed() < 2000);
+    QVERIFY(QDir(output.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestDownloads::aLocalCopyHonorsTheOverallDeadline() {
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QByteArray body = payload();
+    const QString source = files.filePath(QStringLiteral("source"));
+    const QString destination = files.filePath(QStringLiteral("destination"));
+    QVERIFY(writeFile(source, body));
+    QString reason;
+    QVERIFY(!downloadToFile(QUrl::fromLocalFile(source), destination, body.size(), sha256Of(body),
+                            [](qint64, qint64) { QTest::qWait(20); },
+                            {}, &reason, {}, 5));
+    QVERIFY2(reason.contains(QStringLiteral("timed out")), qPrintable(reason));
+    QCOMPARE(readFile(source), body);
+    QVERIFY(!QFileInfo::exists(destination));
+    QCOMPARE(QDir(files.path()).entryList(QDir::Files | QDir::Hidden), QStringList{QStringLiteral("source")});
+}
+
+void TestDownloads::aRejectedRedirectNeverContactsTheOtherServer() {
+    QTcpServer publisher;
+    QTcpServer other;
+    QVERIFY(publisher.listen(QHostAddress::LocalHost, 0));
+    QVERIFY(other.listen(QHostAddress::LocalHost, 0));
+    int rejectedConnections = 0;
+    connect(&other, &QTcpServer::newConnection, &other, [&] { ++rejectedConnections; });
+    connect(&publisher, &QTcpServer::newConnection, &publisher, [&] {
+        while (QTcpSocket* socket = publisher.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, &publisher, [&, socket] {
+                socket->readAll();
+                socket->write(QByteArrayLiteral("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:") +
+                    QByteArray::number(other.serverPort()) +
+                    QByteArrayLiteral("/private\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                socket->disconnectFromHost();
+            });
+        }
+    });
+    const QUrl source(QStringLiteral("http://127.0.0.1:%1/start").arg(publisher.serverPort()));
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    QString reason;
+    QVERIFY(!downloadToFile(source, output.filePath(QStringLiteral("graph.onnx")), 4,
+                            sha256Of(QByteArrayLiteral("test")), {}, {}, &reason,
+                            [source](const QUrl& target) { return target.port() == source.port(); }, 2000));
+    QVERIFY2(reason.contains(QStringLiteral("unsafe download redirect")), qPrintable(reason));
+    QCOMPARE(rejectedConnections, 0);
+    QVERIFY(!other.hasPendingConnections());
+    QVERIFY(QDir(output.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestDownloads::aRedirectLoopStopsAtThePolicyHopLimit() {
+    QTcpServer publisher;
+    QVERIFY(publisher.listen(QHostAddress::LocalHost, 0));
+    int requests = 0;
+    connect(&publisher, &QTcpServer::newConnection, &publisher, [&] {
+        while (QTcpSocket* socket = publisher.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, &publisher, [&, socket] {
+                socket->readAll();
+                ++requests;
+                socket->write(QByteArrayLiteral(
+                    "HTTP/1.1 302 Found\r\nLocation: /again\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                socket->disconnectFromHost();
+            });
+        }
+    });
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    QString reason;
+    QVERIFY(!downloadToFile(
+        QUrl(QStringLiteral("http://127.0.0.1:%1/start").arg(publisher.serverPort())),
+        output.filePath(QStringLiteral("graph.onnx")), 4, sha256Of(QByteArrayLiteral("test")),
+        {}, {}, &reason, [](const QUrl&) { return true; }, 2000));
+    QVERIFY2(!reason.contains(QStringLiteral("timed out")), qPrintable(reason));
+    QVERIFY(requests > 1);
+    QVERIFY2(requests <= 6, qPrintable(QStringLiteral("%1 requests escaped the hop limit").arg(requests)));
+    QVERIFY(QDir(output.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestDownloads::anAllowedRedirectKeepsStreamingAndPinVerification() {
+    const QByteArray body = payload();
+    LoopbackServer cdn(body);
+    QString reason;
+    QVERIFY(cdn.start(&reason));
+    QTcpServer publisher;
+    QVERIFY(publisher.listen(QHostAddress::LocalHost, 0));
+    connect(&publisher, &QTcpServer::newConnection, &publisher, [&] {
+        while (QTcpSocket* socket = publisher.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, &publisher, [&, socket] {
+                socket->readAll();
+                socket->write(QByteArrayLiteral("HTTP/1.1 302 Found\r\nLocation: ") +
+                    cdn.url().toEncoded() +
+                    QByteArrayLiteral("\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                socket->disconnectFromHost();
+            });
+        }
+    });
+    const QUrl source(QStringLiteral("http://127.0.0.1:%1/start").arg(publisher.serverPort()));
+    QTemporaryDir output;
+    QVERIFY(output.isValid());
+    const QString destination = output.filePath(QStringLiteral("graph.onnx"));
+    qint64 progress = 0;
+    QVERIFY2(downloadToFile(source, destination, body.size(), sha256Of(body),
+        [&](qint64 received, qint64) { progress = received; }, {}, &reason,
+        [source, &cdn](const QUrl& target) {
+            return target.port() == source.port() || target.port() == cdn.url().port();
+        }, 2000), qPrintable(reason));
+    QCOMPARE(readFile(destination), body);
+    QCOMPARE(progress, static_cast<qint64>(body.size()));
+    QCOMPARE(cdn.requestsServed(), 1);
 }

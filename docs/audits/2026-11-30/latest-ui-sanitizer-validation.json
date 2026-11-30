@@ -1,0 +1,209 @@
+{
+  "execution": {
+    "sourceHead": "1b4a42a173ad7c5c55159829940b009d061ad582",
+    "source_hashes": {
+      "src/app/pages/MainWindow.cpp": "d0d5e0dfdace50eb35aed73283e4391be6e27bc64951ffa1922a98c5952c6130",
+      "src/app/pages/MainWindow.hpp": "4770212977e00ee66513e5113d77da82b97307e91e15a4c8a0bd17a554cbce9e",
+      "src/app/pages/TitlePage.cpp": "50cdfe9b7b86434889351bcbc0970b3b29ee44d35f6562f412226c1ac3847bdc",
+      "src/app/pages/TitlePagePlayerSession.cpp": "0d79842f71d0aa6f7694bfcfc033729f2e3900d6a11d55681a962c5af77330b4",
+      "src/app/workers/Runner.cpp": "fed9ed93a6ca49e4e734922f22ca35a5f6dc4f160378cf5ddc967507607d291d",
+      "tests/cpp/app/TestPublicApiUi.cpp": "44137250a274cbc88a6dd8fb1e89af33cfad77a6d098fdc75cc7047fed9d0bf1",
+      "tests/cpp/app/TestPublicApiUi.hpp": "6ba74c67002b0d3bc4d06d2fc0cffdab143ea340b4f5dc8d44e13b5fb922d41d"
+    },
+    "started_unix": 1796003701.382049,
+    "stage": "complete",
+    "critical_cases": [
+      "nativeMaintenanceDefersAutomaticSetupUntilFreshInventory",
+      "filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance",
+      "directWindowDestructionKeepsTitleDependenciesAlive"
+    ],
+    "configuration": {
+      "build_type": "Debug",
+      "cxx_flags": "-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all",
+      "ipo": false,
+      "bundled_mpv": false,
+      "native": false,
+      "model_inspection": false,
+      "probes": true,
+      "native_qpa_policy": true,
+      "build_workers": 2
+    },
+    "build_command": [
+      "cmake",
+      "--build",
+      "<source>/build/audit-asan-teardown",
+      "--target",
+      "mikai_tests",
+      "mikai_launcher_child",
+      "--parallel",
+      "2"
+    ],
+    "build_exit_code": 0,
+    "build_seconds": 640.2187057560077,
+    "build_finished_unix": 1796004341.6008399,
+    "binary_sha256": "b0d7c61300f315c6fede1b3d5f0f1c3738d587c2214bfbf65e1c3f35589bd1dd",
+    "binary_bytes": 763305688,
+    "test_command": [
+      "/usr/bin/python3",
+      "<audit-evidence>/portable-openbox/with-private-openbox.py",
+      "--",
+      "dbus-run-session",
+      "--",
+      "<source>/build/audit-asan-teardown/mikai_test_launcher",
+      "<source>/build/audit-asan-teardown/mikai_tests",
+      "<source>/build/audit-asan-teardown/shaders",
+      "/usr/lib/libmpv.so.2.6.0",
+      "/usr/lib",
+      "/usr/lib/qt6/plugins",
+      "<isolated-scratch>/asan-teardown/r-458f7fek/launcher",
+      "TestPublicApiUi",
+      "-v1",
+      "-o",
+      "<audit-evidence>/asan-teardown-public-api-ui.txt,txt"
+    ],
+    "scratch": "<isolated-scratch>/asan-teardown/r-458f7fek",
+    "test_started_unix": 1796004342.0159123,
+    "environment": {
+      "QT_QPA_PLATFORM": "xcb",
+      "XDG_SESSION_TYPE": "x11",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "MIKAI_LIVE": "0",
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": "print_stacktrace=1",
+      "QTEST_FUNCTION_TIMEOUT": "120000",
+      "XDG_CONFIG_HOME": "<isolated-scratch>/asan-teardown/r-458f7fek/cfg",
+      "XDG_DATA_HOME": "<isolated-scratch>/asan-teardown/r-458f7fek/data",
+      "XDG_CACHE_HOME": "<isolated-scratch>/asan-teardown/r-458f7fek/cache",
+      "XDG_STATE_HOME": "<isolated-scratch>/asan-teardown/r-458f7fek/state",
+      "XDG_RUNTIME_DIR": "<isolated-scratch>/asan-teardown/r-458f7fek/run",
+      "TMPDIR": "<isolated-scratch>/asan-teardown/r-458f7fek/tmp"
+    },
+    "launcher_exit_code": 0,
+    "test_seconds": 40.94647877299576,
+    "finished_unix": 1796004382.9624746,
+    "qt_result_lines": [
+      "PASS   : TestPublicApiUi::initTestCase()",
+      "PASS   : TestPublicApiUi::titleMetadataPreservesUnknownCountsBadgesAndFutureAiring()",
+      "PASS   : TestPublicApiUi::aWatchedFractionalEpisodeKeepsItsClassificationBadge()",
+      "PASS   : TestPublicApiUi::licensedTitleShowsLegalInformation()",
+      "PASS   : TestPublicApiUi::anUnlicensedTitleShowsNoLegalInformation()",
+      "PASS   : TestPublicApiUi::catalogueFiltersRetainCanonicalSelectionsAndReset()",
+      "PASS   : TestPublicApiUi::catalogueFilterSearchNarrowsChoices()",
+      "PASS   : TestPublicApiUi::catalogueCheckboxIndicatorRowAndSpaceToggleOnce()",
+      "PASS   : TestPublicApiUi::dictionaryRetryRefreshesTheOpenDialogAndPreservesDraft()",
+      "PASS   : TestPublicApiUi::teamSortAndOrderKeepTheTeamScope()",
+      "PASS   : TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters()",
+      "PASS   : TestPublicApiUi::cancellingSearchLeavesAnActionableStateAndIgnoresItsLateReply()",
+      "PASS   : TestPublicApiUi::teamBrowsingAndFilteringKeepSelectionsConsistent()",
+      "PASS   : TestPublicApiUi::teamLinksShowServiceNamesAndOpenOnlyOnActivation()",
+      "PASS   : TestPublicApiUi::homeAndEscapeReturnFromTeamAndSearch()",
+      "PASS   : TestPublicApiUi::escapeCancelsPendingTeamNavigationAtHome()",
+      "PASS   : TestPublicApiUi::titleHomeSkipsHistoryAndEscapeUnwindsDetailsAndHistory()",
+      "PASS   : TestPublicApiUi::explicitTitleAsksBeforePlaybackUnlessAllowed()",
+      "PASS   : TestPublicApiUi::liveCoverShadingChangesWithoutResizing()",
+      "PASS   : TestPublicApiUi::headerLogoTracksLightAndDarkAppearance()",
+      "PASS   : TestPublicApiUi::invalidSelectedPosterFallsBackToHint()",
+      "PASS   : TestPublicApiUi::decodedPosterScalesAfterExifRotation()",
+      "PASS   : TestPublicApiUi::oversizedPosterDimensionsAreRefusedBeforeDecode()",
+      "PASS   : TestPublicApiUi::titleSectionHeadersLetTheGradientThrough()",
+      "PASS   : TestPublicApiUi::gradientPreviewKeepsItsLatestColorAndCancelRestoresIt()",
+      "PASS   : TestPublicApiUi::aComponentsTabOutlivesTheProvisionerItsWindowOwns()",
+      "PASS   : TestPublicApiUi::nativeMaintenanceDefersAutomaticSetupUntilFreshInventory()",
+      "PASS   : TestPublicApiUi::filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance()",
+      "PASS   : TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive()",
+      "PASS   : TestPublicApiUi::providerPreferenceLeadsMoonAndFallsBackDeterministically()",
+      "PASS   : TestPublicApiUi::moonLeadsTheProviderTabsAndReleaseChips()",
+      "PASS   : TestPublicApiUi::aTitleWithoutMoonKeepsItsFirstProvider()",
+      "PASS   : TestPublicApiUi::anExplicitProviderChoiceOutlivesTheReleaseRebuild()",
+      "PASS   : TestPublicApiUi::theReleaseEmbedResolvesToTheMoonSource()",
+      "PASS   : TestPublicApiUi::aViewerChoiceLeadsTheProgrammaticWatchEmbed()",
+      "PASS   : TestPublicApiUi::actionRowsShareOneControlHeightAndEqualWidths()",
+      "PASS   : TestPublicApiUi::wrappedScoreLinesFillTheirTextColumn()",
+      "PASS   : TestPublicApiUi::componentCardsKeepASingleLineBadgeAndASeparateCountLine()",
+      "PASS   : TestPublicApiUi::theUpscalersPageListsEveryPinnedModel()",
+      "PASS   : TestPublicApiUi::settingsPagesFitTheDialogMinimum()",
+      "PASS   : TestPublicApiUi::openSubtitlesApiKeyMigratesOutOfQSettings()",
+      "PASS   : TestPublicApiUi::openSubtitlesSaveFailureKeepsDialogEditable()",
+      "PASS   : TestPublicApiUi::managerActionRowsShareOneWidth()",
+      "PASS   : TestPublicApiUi::quickResumeIsOfferedOncePerEpisodeToken()",
+      "PASS   : TestPublicApiUi::staleQuickResumeAnswerCannotAffectTheNextEpisode()",
+      "PASS   : TestPublicApiUi::cleanupTestCase()",
+      "Totals: 46 passed, 0 failed, 0 skipped, 0 blacklisted, 34515ms"
+    ],
+    "critical_case_results": {
+      "nativeMaintenanceDefersAutomaticSetupUntilFreshInventory": [
+        "PASS   : TestPublicApiUi::nativeMaintenanceDefersAutomaticSetupUntilFreshInventory()"
+      ],
+      "filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance": [
+        "PASS   : TestPublicApiUi::filePlayerDefersOnlyAnExplicitSetupRequestDuringMaintenance()"
+      ],
+      "directWindowDestructionKeepsTitleDependenciesAlive": [
+        "PASS   : TestPublicApiUi::directWindowDestructionKeepsTitleDependenciesAlive()"
+      ]
+    },
+    "qt_totals": {
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0,
+      "blacklisted": 0,
+      "milliseconds": 34515
+    },
+    "sanitizer_diagnostics": [],
+    "source_unchanged": true,
+    "exit_code": 0,
+    "critical_cases_executed_without_skip": true
+  },
+  "manifest": {
+    "sourceHead": "1b4a42a173ad7c5c55159829940b009d061ad582",
+    "productionCodeHead": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+    "source_sha256": {
+      "src/app/pages/MainWindow.cpp": "d0d5e0dfdace50eb35aed73283e4391be6e27bc64951ffa1922a98c5952c6130",
+      "src/app/pages/MainWindow.hpp": "4770212977e00ee66513e5113d77da82b97307e91e15a4c8a0bd17a554cbce9e",
+      "src/app/pages/TitlePage.cpp": "50cdfe9b7b86434889351bcbc0970b3b29ee44d35f6562f412226c1ac3847bdc",
+      "src/app/pages/TitlePagePlayerSession.cpp": "0d79842f71d0aa6f7694bfcfc033729f2e3900d6a11d55681a962c5af77330b4",
+      "src/app/workers/Runner.cpp": "fed9ed93a6ca49e4e734922f22ca35a5f6dc4f160378cf5ddc967507607d291d",
+      "tests/cpp/app/TestPublicApiUi.cpp": "44137250a274cbc88a6dd8fb1e89af33cfad77a6d098fdc75cc7047fed9d0bf1",
+      "tests/cpp/app/TestPublicApiUi.hpp": "6ba74c67002b0d3bc4d06d2fc0cffdab143ea340b4f5dc8d44e13b5fb922d41d"
+    },
+    "binary": {
+      "path": "build/audit-asan-teardown/mikai_tests",
+      "bytes": 763305688,
+      "sha256": "b0d7c61300f315c6fede1b3d5f0f1c3738d587c2214bfbf65e1c3f35589bd1dd"
+    },
+    "artifacts": {
+      "asan-teardown-configure.log": {
+        "bytes": 1664,
+        "sha256": "21bd4706302beba47c861820596f44cf22cff2cb5d5d4ad326f59d5c54d186c7"
+      },
+      "asan-teardown-build.log": {
+        "bytes": 42360,
+        "sha256": "f1d31420d6a93b0f9c717798508a8bb39e57927f88a03eef6b5b686d9fafa358"
+      },
+      "asan-teardown-launcher.log": {
+        "bytes": 6590,
+        "sha256": "952710c51a4cde73c2cb0cb92b8f654494a1ed88ffc06e601073b985a1d9052d"
+      },
+      "asan-teardown-public-api-ui.txt": {
+        "bytes": 43689,
+        "sha256": "51560c1f5f20ded7644cc5d8951cafbadd71bbb23f690d3f4d19baa4f83aef20"
+      },
+      "asan-teardown-metadata.json": {
+        "bytes": 8337,
+        "sha256": "6a50e41eddda2828ad2695e40d9ed81344abaaa73b51aef2fcb561806a43bb83"
+      },
+      "run-asan-teardown-validation.py": {
+        "bytes": 7262,
+        "sha256": "dfe7fcb9d3e32f2f5635656a240fad8a7a8c5005ad64be570c24e583b1ce9f74"
+      },
+      "asan-teardown-verification.json": {
+        "bytes": 2129,
+        "sha256": "5e0e4d90a35d2c81cae9439257bc5c90581429cc3d8c6979e0faed49debe7ca6"
+      },
+      "asan-teardown-proof.md": {
+        "bytes": 6092,
+        "sha256": "97b29e010aef414ac21476310ff5dc2c05709306712a5c8f4a8d5a5a850f9347"
+      }
+    }
+  },
+  "source_note": "Snapshot1b4a42a precedes the separate Downloads timeout classification and player test-oracle follow-ups. The seven UI/lifecycle source hashes still match the later integrated source."
+}

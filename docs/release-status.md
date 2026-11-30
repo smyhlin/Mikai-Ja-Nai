@@ -2,6 +2,15 @@
 
 Published packages, release-specific changes and checksums are available on the [GitHub releases page](https://github.com/smyhlin/Mikai-Ja-Nai/releases). The original [v0.1.0](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.1.0) was followed by the [player and usability update](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.1.0-update-20261101). Local rebuilds produce their own `SHA256SUMS`; a rebuild alone does not require a documentation update.
 
+## Current source verification
+
+| Scope | Recorded result |
+| --- | --- |
+| Published stable | [v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2), with the assets and checksums below. |
+| Source audit | [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) at `98d25cb`. Its [CI run](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46400284003) passed 82 Linux and 83 Windows CTest entries, plus the Windows installer lifecycle check. |
+| Additional workflow lanes | The sanitizer matrix and exact packaged-runtime renderer lane are manual-dispatch jobs and were skipped in this PR run. |
+| Publication | The source changes have separate verification from the stable assets. Scheduled nightly preparation yields an Actions staging artifact. |
+
 ### v0.2.4.2 hotfix — Windows runtime DLL fix & playback/settings hardening (`#261`–`#306`) — 2026-11-25
 
 [Release v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2) fixes the Windows `v0.2.4.1` startup crash (`Entry Point Not Found: pthread_cond_timedwait64`) and ships all post-`v0.2.4.1` playback continuity, scaling, debanding, and settings improvements (`#261`–`#306`):

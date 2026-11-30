@@ -334,7 +334,7 @@ void TitlePage::buildHero() {
     heroWatchButton_->setEnabled(false);
     heroWatchButton_->setToolTip(tr("Select an available episode to watch"));
     connect(heroWatchButton_, &QPushButton::clicked, this, [this] {
-        EpisodeEntry* target = watchEntry_;
+        EpisodeEntryPtr target = watchEntry_;
         if (target == nullptr && tabs_ != nullptr) {
             target = preferredEntry(tabs_->currentIndex());
         }
@@ -597,7 +597,7 @@ void TitlePage::buildEpisodeWorkspace() {
     watchButton_->setFixedHeight(theme::kWatchCtaHeight);
     watchButton_->setCursor(Qt::PointingHandCursor);
     connect(watchButton_, &QPushButton::clicked, this, [this] {
-        EpisodeEntry* target = watchEntry_;
+        EpisodeEntryPtr target = watchEntry_;
         if (target == nullptr && tabs_ != nullptr) {
             target = preferredEntry(tabs_->currentIndex());
         }
@@ -1128,7 +1128,13 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
     // shared deep link > per-title favourite team > preferred provider > first available.
     selection::SelectionInput selIn;
     selIn.releases = releases_;
-    selIn.currentEpisode = watchHistory_.current(ref_);
+    const TitleWatchProgress progress = watchHistory_.progress(ref_);
+    selIn.currentEpisode = progress.current;
+    // Manual marks alone do not choose where playback starts. Once an episode
+    // actually played, use the same snapshot for both the anchor and its marks.
+    if (!progress.current.isEmpty()) {
+        selIn.watchedEpisodes = QSet<QString>(progress.watched.cbegin(), progress.watched.cend());
+    }
     selIn.defaultProvider = labels::preferredProvider();
     if (const auto fav = favouriteTeams_.favourite(ref_)) {
         selIn.favouriteProvider = fav->provider;
@@ -1987,8 +1993,8 @@ void TitlePage::refreshEpisodeTexts() {
     }
     // Labels are plain data: every entry carries one for the player's episode
     // list, whether or not its pill is built right now.
-    for (EpisodeEntry* entry : ownedEntries_) {
-        if (entry != nullptr) {
+    for (const auto& weak : entryRegistry_) {
+        if (const auto entry = weak.lock()) {
             entry->label = episodeCaption(entry->number);
             if (entry->typeBadge != nullptr) {
                 const QString type = episodeType(entry);
@@ -2004,7 +2010,7 @@ void TitlePage::refreshEpisodeTexts() {
         if (!state.rendered) {
             continue;
         }
-        for (EpisodeEntry* entry : state.displayed) {
+        for (EpisodeEntryPtr entry : state.displayed) {
             if (entry == nullptr || entry->button == nullptr) {
                 continue;
             }

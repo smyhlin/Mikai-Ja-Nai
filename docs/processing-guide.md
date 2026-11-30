@@ -24,6 +24,8 @@ The application resolves its native data root in this order:
 2. `<applicationDir>/native`, when the application can create and remove a temporary write-probe directory beside the executable;
 3. Qt's `AppLocalDataLocation/native` (typically `~/.local/share/Mikai/Mikai Wrapper/native` on Linux).
 
+Application identity is established before resolving this path. If the canonical user-data store is absent, an existing non-linked legacy `~/.local/share/Mikai Wrapper/native` store is reused in place. An existing canonical store always takes precedence, including when it is rejected by the normal ownership checks; the resolver does not bypass an unsafe canonical path by silently selecting a different store. No automatic copy or merge is performed.
+
 The root must be writable for acquiring and using components/models. A read-only AppImage mount or protected installation directory should use the user-data fallback; do not change permissions on a system directory to force storage beside the executable. Application startup removes only stale work files and staging trees, not installed components, models or configuration. See [the native component store documentation](../native/README.md#component-store-ownership-pack-membership-and-cleanup).
 
 ## Components: acquire and verify
@@ -86,7 +88,7 @@ In a chain, **Enable ONNX upscale steps** toggles ONNX upscale steps only; it do
 
 **Enhanced scene detection (experimental)** is an independent per-chain RIFE option. It is off by default and catches some cuts missed by the standard threshold, at additional CPU cost. It is saved with the chain; it does not select another model or promise better interpolation on every scene.
 
-The RIFE list includes **RIFE 4.26 Heavy**, but the official v0.27.0 runtime still maps model code `4262` to `rife_v4.26`, not to the heavy graph, and does not report heavy support. A chain selecting Heavy fails preparation explicitly instead of substituting another graph.
+The RIFE list includes **RIFE 4.26 Heavy**, but the currently pinned v0.32.0 runtime maps model code `4262` to `rife_v4.26`, not to the heavy graph, and does not report heavy support. A chain selecting Heavy fails preparation explicitly instead of substituting another graph.
 
 ### Shared TensorRT storage
 
@@ -117,6 +119,8 @@ Before starting, confirm that the desired backend/recipe and required Native ass
 The Native helper tools have separate roles: `native_inspect` can inspect ONNX and run CPU reference inference; `mikai_native_prep` builds a raw TensorRT plan out of process; `mikai_native_verify` checks plan bindings and numerics; bundle tooling verifies the versioned bundle manifest. `mikai_native_prep` success only means it wrote a non-empty raw plan. Read [Native documentation](../native/README.md) and the [MSVC + CUDA/TensorRT helper notes](../native/build-msvc.md) for the precise contracts and prerequisites. Those tools and checks do not establish unobserved GPU playback or performance.
 
 ## Select processing during playback
+
+Start with a short repeatable section in **Original**. For shader-only processing, choose an Anime4K preset. For an AnimeJaNai profile, choose its effect and an installed, verified execution backend. An ONNX graph listed as installed can still need an engine build at the source's resolution.
 
 Processing is optional; playback starts with the **Original** pipeline unless a processing choice is explicitly selected. In the player, open the processing controls and choose an available **Restore**, **Upscale** or **Interpolation** effect/model. Anime4K and Standard AnimeJaNai spatial choices provide restoration/upscaling options; RIFE models are interpolation choices. For Standard, built-in profiles and registered spatial models are distinct choices; a profile can choose chains according to source resolution/FPS. AJI identifies the execution path; choose the available backend separately. For Native, the selected runtime, backend and recipe must be available for the running app; changing runtime may require restarting the app as indicated by Settings.
 

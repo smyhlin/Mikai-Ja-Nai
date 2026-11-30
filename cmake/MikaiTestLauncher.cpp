@@ -897,6 +897,7 @@ int stageAndRun(const QStringList& arguments, const QString& directory,
 
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.remove(QStringLiteral("MIKAI_NATIVE_ROOT"));
+    environment.remove(QStringLiteral("MIKAI_NATIVE_CACHE"));
     environment.insert(QStringLiteral("AJI_RUNTIME_STORE"),
                        QDir(directory).filePath(QStringLiteral("shared-aji-runtime")));
     environment.remove(QStringLiteral("AJI_RUNTIME_JSON"));

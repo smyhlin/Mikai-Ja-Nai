@@ -4,6 +4,7 @@
 
 #include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <optional>
@@ -60,6 +61,25 @@ struct SelectionResult {
 /// Numeric-aware comparator for string episode identifiers ("2" < "10",
 /// "12" < "12.5" < "13", numeric before non-numeric like "OVA").
 int compareEpisodeNumbers(const QString& a, const QString& b);
+
+struct SourcePlaylistItem {
+    QString episodeNumber;
+    QString embedUrl;
+};
+
+struct SourcePlaylist {
+    int releaseIndex = -1;
+    QString provider;
+    int currentIndex = -1;
+    QVector<SourcePlaylistItem> items;
+};
+
+/// Resolve an exact source choice to its release/provider's available episodes.
+/// Previously known episodes remain as rows with an empty embed when this
+/// source lacks them, so advancing cannot silently skip an episode or change dub.
+SourcePlaylist sourcePlaylist(const QVector<backend::Release>& releases,
+                              const QString& embed, const QString& episodeNumber,
+                              const QStringList& knownEpisodes = {});
 
 /// Pure deterministic playback selection:
 /// Explicit > SharedLink > FavouriteTeam > PreferredProvider > FirstAvailable.

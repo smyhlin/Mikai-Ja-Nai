@@ -11,9 +11,20 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QStandardPaths>
+#include <QScopeGuard>
+#include <QUrl>
 
 #include <QUuid>
 #include <QString>
+
+#ifdef Q_OS_LINUX
+#include <cerrno>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+#endif
 
 #ifdef Q_OS_WIN
 #include <QtCore/qt_windows.h>
@@ -274,7 +285,8 @@ void TestSystemIntegration::xdgExecEscapingAndDefaultChoice() {
   QVERIFY(text.contains(QStringLiteral("\\\\`")));
   QVERIFY(text.contains(QStringLiteral("\\\\\"")));
   QVERIFY(text.contains(QStringLiteral("\\\\\\\\mikai")));
-  QVERIFY(text.contains(QStringLiteral(" --open-video %f\n")));
+  QVERIFY(text.contains(QStringLiteral(" --open-video %u\n")));
+  QVERIFY(text.contains(QStringLiteral("x-scheme-handler/mikai-janai;")));
   QVERIFY(!text.contains(QStringLiteral("Exec=/tmp")));
   QVERIFY(desktopContents(Entry::Startup, QStringLiteral("relative/path")).isEmpty());
   QVERIFY(desktopContents(Entry::Startup, QStringLiteral("/tmp/invalid=name")).isEmpty());
@@ -306,6 +318,95 @@ void TestSystemIntegration::xdgExecEscapingAndDefaultChoice() {
 #endif
 }
 
+void TestSystemIntegration::xdgPlaybackLinksLaunchAsOneLiteralArgument() {
+#ifndef Q_OS_LINUX
+  QSKIP("XDG integration is available on Linux.");
+#else
+  const QString gio = QStandardPaths::findExecutable(QStringLiteral("gio"));
+  if (gio.isEmpty()) QSKIP("gio is needed to exercise actual Desktop Entry URL expansion.");
+  // gio exits after launching its application. Adopt that one fixture child
+  // here and reap its exact PID before the enclosing launcher checks for leaks.
+  // This does not relax the launcher's strict descendant-lifetime contract.
+  int previousSubreaper = 0;
+  QCOMPARE(::prctl(PR_GET_CHILD_SUBREAPER, &previousSubreaper), 0);
+  QCOMPARE(::prctl(PR_SET_CHILD_SUBREAPER, 1), 0);
+  const auto restoreSubreaper = qScopeGuard([previousSubreaper] {
+    ::prctl(PR_SET_CHILD_SUBREAPER, previousSubreaper);
+  });
+  XdgSandbox sandbox;
+  QVERIFY(sandbox.dir.isValid());
+  const QString executable = sandbox.dir.filePath(QString::fromUtf8("player space/Мікай"));
+  const QString output = sandbox.dir.filePath(QStringLiteral("arguments.txt"));
+  const QString childPidPath = sandbox.dir.filePath(QStringLiteral("recorder.pid"));
+  QVERIFY(QDir().mkpath(QFileInfo(executable).absolutePath()));
+  QFile recorder(executable);
+  QVERIFY(recorder.open(QIODevice::WriteOnly));
+  const QByteArray script("#!/bin/sh\n"
+      "printf '%s\\n' \"$$\" > \"$MIKAI_PROTOCOL_TEST_PID\"\n"
+      "printf '%s\\n' \"$@\" > \"$MIKAI_PROTOCOL_TEST_OUTPUT\"\n");
+  QCOMPARE(recorder.write(script), qint64(script.size()));
+  recorder.close();
+  QVERIFY(recorder.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+  const QString entry = sandbox.dir.filePath(QStringLiteral("playback.desktop"));
+  QFile desktop(entry);
+  QVERIFY(desktop.open(QIODevice::WriteOnly));
+  const QByteArray contents = mikai::gui::xdg::desktopContents(
+      mikai::gui::xdg::Entry::VideoPlayer, executable).toUtf8();
+  QCOMPARE(desktop.write(contents), qint64(contents.size()));
+  desktop.close();
+  const QStringList inputs = {
+      QStringLiteral("mikai-janai://play?ref=123&provider=moon&team=7&episode=Special%201&t=92"),
+      QUrl::fromLocalFile(sandbox.dir.filePath(QString::fromUtf8("відео with spaces.mp4"))).toString()
+  };
+  for (const QString& input : inputs) {
+    QFile::remove(output);
+    QFile::remove(childPidPath);
+    QProcess process;
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("MIKAI_PROTOCOL_TEST_OUTPUT"), output);
+    environment.insert(QStringLiteral("MIKAI_PROTOCOL_TEST_PID"), childPidPath);
+    process.setProcessEnvironment(environment);
+    process.start(gio, {QStringLiteral("launch"), entry, input});
+    QVERIFY(process.waitForFinished(5000));
+    QCOMPARE(process.exitStatus(), QProcess::NormalExit);
+    QCOMPARE(process.exitCode(), 0);
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo(childPidPath).size() > 0, 5000);
+    QFile childPidFile(childPidPath);
+    QVERIFY(childPidFile.open(QIODevice::ReadOnly));
+    bool pidValid = false;
+    const pid_t childPid = childPidFile.readAll().trimmed().toInt(&pidValid);
+    QVERIFY(pidValid && childPid > 0);
+    int childStatus = 0;
+    pid_t reaped = 0;
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+      if (reaped == childPid) return true;
+      reaped = ::waitpid(childPid, &childStatus, WNOHANG);
+      return reaped == childPid || (reaped < 0 && errno != EINTR);
+    })(), 5000);
+    QCOMPARE(reaped, childPid);
+    QVERIFY(WIFEXITED(childStatus));
+    QCOMPARE(WEXITSTATUS(childStatus), 0);
+    QVERIFY(QFileInfo(output).size() > 0);
+    QFile arguments(output);
+    QVERIFY(arguments.open(QIODevice::ReadOnly));
+    const QList<QByteArray> actual = arguments.readAll().trimmed().split('\n');
+    QCOMPARE(actual.size(), 2);
+    QCOMPARE(actual.at(0), QByteArray("--open-video"));
+    const QString argument = QString::fromUtf8(actual.at(1));
+    const QUrl expected(input);
+    if (expected.isLocalFile()) {
+      // Desktop Entry %u permits a local file URL to become its native path.
+      // Both representations must still be one exact, Unicode-safe argument.
+      const QUrl delivered(argument);
+      const QString path = delivered.isLocalFile() ? delivered.toLocalFile() : argument;
+      QCOMPARE(path, expected.toLocalFile());
+    } else {
+      QCOMPARE(QUrl(argument), expected);
+    }
+  }
+#endif
+}
+
 void TestSystemIntegration::xdgReusesVerifiedPackageEntry() {
 #ifndef Q_OS_LINUX
   QSKIP("XDG integration is available on Linux.");
@@ -331,6 +432,8 @@ void TestSystemIntegration::xdgReusesVerifiedPackageEntry() {
   QCOMPARE(packaged.readAll(), original);
   packaged.close();
   QByteArray legacy = original;
+  legacy.replace(" --open-video %u\n", " --open-video %f\n");
+  legacy.replace("x-scheme-handler/mikai-janai;", "");
   legacy.replace("Name=Mikai Ja Nai\n", "Name=Mikai\n");
   QVERIFY(packaged.open(QIODevice::WriteOnly | QIODevice::Truncate));
   QCOMPARE(packaged.write(legacy), qint64(legacy.size()));
@@ -376,6 +479,9 @@ void TestSystemIntegration::xdgRecognizesAndRemovesLegacyGeneratedEntries() {
     const QString path = entryPath(entry);
     QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
     QString legacy = desktopContents(entry, executable);
+    legacy.replace(QStringLiteral(" --open-video %u\n"),
+                   QStringLiteral(" --open-video %f\n"));
+    legacy.remove(QStringLiteral("x-scheme-handler/mikai-janai;"));
     legacy.replace(QStringLiteral("Name=Mikai Ja Nai\n"),
                    QStringLiteral("Name=Mikai\n"));
     QFile file(path);
@@ -398,6 +504,9 @@ void TestSystemIntegration::xdgRecognizesAndRemovesLegacyGeneratedEntries() {
   const QString playerPath = entryPath(Entry::VideoPlayer);
   QVERIFY(QDir().mkpath(QFileInfo(playerPath).absolutePath()));
   QString legacyRetained = desktopContents(Entry::VideoPlayer, executable);
+  legacyRetained.replace(QStringLiteral(" --open-video %u\n"),
+                         QStringLiteral(" --open-video %f\n"));
+  legacyRetained.remove(QStringLiteral("x-scheme-handler/mikai-janai;"));
   legacyRetained.replace(QStringLiteral("Name=Mikai Ja Nai\n"),
                          QStringLiteral("Name=Mikai\n"));
   legacyRetained.remove(QStringLiteral(
@@ -610,6 +719,28 @@ void TestSystemIntegration::defaultPlayerRefusesForeignOwnerWithoutOpeningSettin
 #endif
 }
 
+void TestSystemIntegration::defaultPlayerPreservesForeignPlaybackHandler() {
+#ifndef Q_OS_WIN
+  QSKIP("Windows registry integration is covered only on Windows.");
+#else
+  CurrentUserRegistrySandbox sandbox;
+  QVERIFY(sandbox.active());
+  const QString protocol = QStringLiteral("Software\\Classes\\mikai-janai");
+  QVERIFY(setString(protocol, QStringLiteral("ForeignValue"), QStringLiteral("preserve")));
+  resetSettingsLaunchAttempt();
+  QString error;
+  QVERIFY(!mikai::gui::requestSystemDefaultPlayer(&error));
+  QVERIFY(!settingsLaunchAttempted);
+  QVERIFY(!error.isEmpty());
+  QVERIFY(!keyExists(QStringLiteral("Software\\Mikai\\DefaultVideoPlayer")));
+  QVERIFY(!keyExists(QStringLiteral("Software\\Classes\\Mikai.Video")));
+  QVERIFY(!keyExists(QStringLiteral("Software\\Classes\\Mikai.Playback")));
+  QString actual;
+  QVERIFY(readString(protocol, QStringLiteral("ForeignValue"), &actual));
+  QCOMPARE(actual, QStringLiteral("preserve"));
+#endif
+}
+
 void TestSystemIntegration::defaultPlayerPartialFailureRollsBackOwnedValues() {
 #ifndef Q_OS_WIN
   QSKIP("Windows registry integration is covered only on Windows.");
@@ -636,6 +767,8 @@ void TestSystemIntegration::defaultPlayerPartialFailureRollsBackOwnedValues() {
   QVERIFY(!error.isEmpty());
   QVERIFY(keyExists(appKey));
   QVERIFY(!keyExists(QStringLiteral("Software\\Classes\\Mikai.Video")));
+  QVERIFY(!keyExists(QStringLiteral("Software\\Classes\\Mikai.Playback")));
+  QVERIFY(!keyExists(QStringLiteral("Software\\Classes\\mikai-janai")));
   QString actual;
   QVERIFY(readString(appKey, QStringLiteral("MikaiRegistrationOwner"), &actual));
   QCOMPARE(actual, QStringLiteral("{7D1829D9-6F44-47BA-B79B-871D57145C86}"));
@@ -674,6 +807,20 @@ void TestSystemIntegration::defaultPlayerSettingsLaunchFailureRetainsRegistratio
   QVERIFY(readString(QStringLiteral("Software\\Mikai\\DefaultVideoPlayer"),
                      QStringLiteral("MikaiRegistrationOwner"), &actual));
   QCOMPARE(actual, QStringLiteral("{7D1829D9-6F44-47BA-B79B-871D57145C86}"));
+  const QString expected = QStringLiteral("\"%1\" -- \"%2\"")
+      .arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()), QStringLiteral("%1"));
+  for (const QString& key : {QStringLiteral("Software\\Classes\\Mikai.Playback"),
+                             QStringLiteral("Software\\Classes\\mikai-janai")}) {
+    QVERIFY(readString(key, QStringLiteral("URL Protocol"), &actual));
+    QVERIFY(actual.isEmpty());
+    QVERIFY(readString(key + QStringLiteral("\\shell\\open\\command"), {}, &actual));
+    QCOMPARE(actual, expected);
+  }
+  QVERIFY(readString(QStringLiteral(
+      "Software\\Mikai\\DefaultVideoPlayer\\Capabilities\\UrlAssociations"),
+      QStringLiteral("mikai-janai"), &actual));
+  QCOMPARE(actual, QStringLiteral("Mikai.Playback"));
+
 #endif
 }
 

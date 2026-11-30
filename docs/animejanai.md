@@ -99,7 +99,8 @@ Run the fork against the same store, module and options the application passes:
 
 ```bash
 S="$HOME/.local/share/Mikai/Mikai Wrapper/native"
-M="$S/components/aji/v0.27.0/trt"
+ABI_RELEASE=v0.32.0
+M="$S/components/aji/$ABI_RELEASE/trt"
 TRT="$(jq -r '.trt' "$M/aji-runtime.json")"
 BUILDER="$(jq -r '.trt_builder[0]' "$M/aji-runtime.json")"
 MODELS="$S/animejanai/models/spatial"
@@ -122,7 +123,7 @@ inspect the mapping; it is not an application dependency.
 For a **legacy local flat closure**, pass its `trtexec` explicitly and use the shell-safe mirror
 as `trtexec-libdir`. A raw space-containing directory reproduces exit 127; omitting its loader
 path/preload can reproduce the bare-soname failure. Those legacy failures are not predictions
-about a valid v0.27.0 shared mapping.
+about a valid shared runtime mapping. Set `ABI_RELEASE` to the installed inference release when reproducing with a different version.
 
 Keep the store's own files untouched when testing: the mirror is read-only in effect, and the
 verified digests in `components/aji/<version>/` must stay as installed.

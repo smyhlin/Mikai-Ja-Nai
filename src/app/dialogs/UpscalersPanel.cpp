@@ -7,10 +7,13 @@
 
 #include <backend/Cancellation.hpp>
 #include <backend/MikaiClient.hpp>
+#include <backend/Downloads.hpp>
+#include <native/models/NativeModelFiles.hpp>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
 #include <QtCore/QFileInfo>
+#include <QtCore/QTemporaryDir>
 
 #include <stdexcept>
 #include <QtCore/QLocale>
@@ -301,25 +304,36 @@ void UpscalersPanel::startDownload(Row& row) {
     row.progress->show();
     setRowStatus(row, tr("Contacting the publisher…"), false);
 
-    backend::MikaiClient* client = client_;
     const mplayer::native::UpscalerModel model = row.model;
     const auto cancelFlag = row.cancelFlag;
     runner_->runTransfer(
-        [client, model, cancelFlag]() -> QVariant {
+        [model, cancelFlag]() -> QVariant {
             backend::WorkCancellationScope scope(cancelFlag.get());
             // The bar is indeterminate for the transfer and turns into the
             // verified result: a few megabytes over a network that may not
             // report its total would otherwise sit at a stalled percentage.
-            const QByteArray bytes =
-                client->fetchBytes(model.url, kDownloadTimeoutMs, {},
-                                   backend::MikaiClient::Redirects::FollowSafe);
+            QTemporaryDir scratch;
+            if (!scratch.isValid()) {
+                throw std::runtime_error(QCoreApplication::translate(
+                    "UpscalersPanel", "Cannot create temporary model storage.").toStdString());
+            }
+            const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
+            const QUrl source(model.url);
+            QString downloadReason;
+            if (!backend::downloadToFile(source, downloaded, model.bytes, model.sha256,
+                    {}, {}, &downloadReason,
+                    [source](const QUrl& target) {
+                        return mplayer::native::modelDownloadUrlAllowed(source, target);
+                    }, kDownloadTimeoutMs)) {
+                throw std::runtime_error(downloadReason.toStdString());
+            }
             if (cancelFlag && cancelFlag->load(std::memory_order_acquire)) {
                 throw std::runtime_error(
                     QCoreApplication::translate("UpscalersPanel", "Download cancelled.").toStdString());
             }
             QString reason;
             const QString registered =
-                mplayer::native::installUpscalerBytes(model, bytes, &reason);
+                mplayer::native::installUpscalerFile(model, downloaded, &reason);
             if (registered.isEmpty()) {
                 throw std::runtime_error(reason.isEmpty()
                                              ? QStringLiteral("the graph was not installed")

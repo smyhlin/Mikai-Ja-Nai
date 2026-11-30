@@ -223,10 +223,9 @@ public:
     QJsonObject transliterate(const QString& text, const QString& system = {}) const;
     QJsonArray getTranslitSystems() const;
 
-    // Artwork download: bypasses the rate limiter, 20s timeout by default. This
-    // is the one transport callers use for large non-artwork payloads (a model
-    // graph, for instance, needs far more than the artwork budget); a negative
-    // timeout keeps the artwork default.
+    // Artwork bypasses the API limiter, with a 20-second timeout and a 16 MiB
+    // encoded-body ceiling. Pinned large artifacts use downloadToFile instead.
+    static constexpr qint64 kMaxArtworkBytes = 16 * 1024 * 1024;
     /// How a payload URL may redirect. Artwork stays on its own origin; a
     /// pinned download follows a redirect only to another https host, because a
     /// mirror such as HuggingFace answers `resolve/` with a CDN location and the
@@ -235,7 +234,8 @@ public:
     QByteArray fetchBytes(
         const QString& url, int timeoutMs = -1,
         const std::function<void(qint64 received, qint64 total)>& progress = {},
-        Redirects redirects = Redirects::SameOrigin) const;
+        Redirects redirects = Redirects::SameOrigin,
+        qint64 maxResponseBytes = kMaxArtworkBytes) const;
 
     QString baseUrl() const { return baseUrl_; }
 

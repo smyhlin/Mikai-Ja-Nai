@@ -4,6 +4,7 @@
 #include <QByteArrayView>
 #include <QMap>
 #include <QString>
+#include <QUrl>
 
 #include <functional>
 #include <optional>
@@ -36,6 +37,7 @@ struct HttpFetchResult {
     bool cancelled = false;
     bool timedOut = false;
     bool responseTooLarge = false;
+    bool redirectRejected = false;
     QString networkError;
     QuotaSnapshot quota;
     QString cacheControl;
@@ -50,6 +52,9 @@ struct HttpFetchOptions {
     bool collectHeaders = false;
     std::function<void(qint64 received, qint64 total)> progress;
     qint64 maxResponseBytes = 0;
+    // Validate the initial URL and every redirect before that destination is contacted.
+    // Credential-bearing requests still stay on their original origin.
+    std::function<bool(const QUrl&)> acceptUrl = {};
 };
 
 enum class HttpMethod { Get, Post, Put, Patch, Delete };
@@ -64,6 +69,10 @@ HttpFetchResult runBlockingRequest(QNetworkAccessManager* manager, HttpMethod me
 // Runs one bounded GET on the calling thread; retry policy remains with callers.
 HttpFetchResult runBlockingFetch(QNetworkAccessManager* manager, const QNetworkRequest& request,
                                  const HttpFetchOptions& options);
+
+// Public HTTPS download policy: reject userinfo and local/private address literals.
+// This is URL validation, not DNS resolution or a DNS-rebinding defence.
+bool isPublicHttpsUrl(const QUrl& url);
 
 // Lazily creates a manager on the calling thread and retires it with that thread.
 QNetworkAccessManager* transportManagerForThread();

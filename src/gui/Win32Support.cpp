@@ -1,5 +1,6 @@
 #include "Win32Support.hpp"
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -143,14 +144,33 @@ QString loadOpenSubtitlesApiKey() {
 }
 
 bool saveOpenSubtitlesApiKey(const QString& key, QString* reason) {
+    if (reason != nullptr) reason->clear();
     const QString path = openSubtitlesApiKeyFilePath();
     QSettings settings;
-    if (key.trimmed().isEmpty()) {
-        // Clearing the key removes both stores: nothing secret is left behind
-        // in either place.
-        QFile::remove(path);
+    auto removeLegacyKey = [&]() {
         settings.remove(QStringLiteral("access/openSubtitlesApiKey"));
-        return true;
+        settings.sync();
+        if (settings.status() == QSettings::NoError) return true;
+        if (reason != nullptr) {
+            *reason = QCoreApplication::translate(
+                "CredentialStore", "Could not remove the legacy OpenSubtitles API key from settings.");
+        }
+        return false;
+    };
+    if (key.trimmed().isEmpty()) {
+        // Do not report a successful clear, or discard the legacy value, if
+        // the durable file could not be removed. A missing file is already clear.
+        QFile file(path);
+        const QFileInfo info(path);
+        if ((info.exists() || info.isSymLink()) && !file.remove()) {
+            if (reason != nullptr) {
+                *reason = QCoreApplication::translate(
+                    "CredentialStore", "Could not remove the stored OpenSubtitles API key: %1")
+                              .arg(file.errorString());
+            }
+            return false;
+        }
+        return removeLegacyKey();
     }
     bool ok = false;
     const QByteArray stored = encodeStoredKey(key.trimmed(), &ok);
@@ -192,8 +212,7 @@ bool saveOpenSubtitlesApiKey(const QString& key, QString* reason) {
     }
     // The new store is the only store: a stale legacy value must not survive
     // a save and resurrect the plaintext copy on the next load.
-    settings.remove(QStringLiteral("access/openSubtitlesApiKey"));
-    return true;
+    return removeLegacyKey();
 }
 
 }  // namespace mikai::gui

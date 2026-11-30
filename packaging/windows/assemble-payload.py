@@ -218,8 +218,11 @@ def import_table_symbols(output):
             imports.setdefault(current_dll, set())
             continue
         if current_dll:
+            # Binutils prints either "vma Hint/Ord Member-Name" or the newer
+            # "vma Ordinal Hint Member-Name". Both are shipped by CI toolchains;
+            # silently dropping the older rows bypassed the Qt/runtime ABI gate.
             match = re.match(
-                r"^\s*[0-9a-fA-F]+\s+(?:<none>|\d+)\s+[0-9a-fA-F]+\s+([^\s]+)$", line)
+                r"^\s*[0-9a-fA-F]+\s+(?:(?:<none>|\d+)\s+)?[0-9a-fA-F]+\s+([^\s]+)(?:\s+\S+)?\s*$", line)
             if match:
                 imports[current_dll].add(match.group(1))
     if not found_import_table:

@@ -46,6 +46,12 @@ class TestApiClient : public QObject {
   void aNoStoreResponseIsNeverKeptAndTheCredentialDecidesWhatIsKept();
   void aFailureIsNotCachedAndACancelledCallReadsNothing();
   void fetchBytesReportsLoopbackDownloadProgress();
+  void artworkAndPinnedPayloadsRespectTheirExplicitByteBudgets();
+  void aNoLengthBodyCannotBypassTheTransportBudget();
+  void aFinishedReplyCannotBypassTheFinalReadBudget();
+  void aRejectedRedirectIsNeverContacted();
+  void aValidatedRedirectStillProtectsCredentials();
+  void publicDownloadUrlsRejectPrivateDestinations();
   void anArtworkTimeoutDoesNotWaitForAnAlreadyFinishedAbort();
 
   // A transport failure is still reported as one, and is not confused with the

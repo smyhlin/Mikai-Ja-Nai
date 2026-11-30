@@ -76,6 +76,8 @@ add_library(mikai_backend STATIC
   src/backend/UpdateFeed.cpp
   src/backend/UpdateFeed.hpp
   src/backend/UpdateCheck.cpp
+  src/backend/UpdateInstallerScripts.cpp
+  src/backend/UpdateInstallerScripts.hpp
   src/backend/UpdateCheck.hpp
   src/backend/Runtime.cpp
   src/backend/Runtime.hpp
@@ -139,6 +141,8 @@ add_library(mikai_native_support STATIC
   src/player/native/components/NativeComponentProvisioning.hpp
   src/player/native/components/NativeComponentStore.cpp
   src/player/native/components/NativeComponentStore.hpp
+  src/player/native/components/NativeInstallRecovery.cpp
+  src/player/native/components/NativeInstallRecovery.hpp
   src/player/native/components/NativeComponentToolchain.cpp
   src/player/native/components/NativeComponentToolchain.hpp
   src/player/native/components/NativeGpuProbe.cpp
@@ -155,6 +159,8 @@ add_library(mikai_native_support STATIC
   src/player/native/models/NativeRife.hpp
   src/player/native/models/NativeSpatialAssets.cpp
   src/player/native/models/NativeSpatialAssets.hpp
+  src/player/native/models/NativeModelFiles.cpp
+  src/player/native/models/NativeModelFiles.hpp
   src/player/native/models/NativeUpscalers.cpp
   src/player/native/models/NativeUpscalers.hpp
   src/player/native/models/NativeUserRecipes.cpp
@@ -758,7 +764,11 @@ qt_add_translations(mikai
   LRELEASE_OPTIONS -nounfinished
 )
 
-set(MIKAI_QTBASE_UK_CATALOG "${MIKAI_QT_PREFIX}/translations/qtbase_uk.qm")
+# Qt's distribution layout is not always <prefix>/translations (for example,
+# Arch installs catalogs in share/qt6/translations). Use the selected Qt's paths.
+get_filename_component(MIKAI_QT_TRANSLATIONS_DIR "${QT6_INSTALL_TRANSLATIONS}"
+  ABSOLUTE BASE_DIR "${QT6_INSTALL_PREFIX}")
+set(MIKAI_QTBASE_UK_CATALOG "${MIKAI_QT_TRANSLATIONS_DIR}/qtbase_uk.qm")
 if(EXISTS "${MIKAI_QTBASE_UK_CATALOG}")
   add_custom_command(TARGET mikai POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:mikai>/translations"

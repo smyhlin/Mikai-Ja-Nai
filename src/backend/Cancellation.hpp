@@ -19,6 +19,7 @@
 // leave on a code path that runs while the process is shutting down.
 
 #include <atomic>
+#include <functional>
 
 namespace mikai::backend {
 
@@ -30,6 +31,8 @@ namespace detail {
 struct CancellationNode {
     const std::atomic_bool* state = nullptr;
     const CancellationNode* previous = nullptr;
+    const std::function<bool()>* predicate = nullptr;
+    mutable bool evaluatingPredicate = false;
 };
 
 inline thread_local const CancellationNode* cancellationChain = nullptr;
@@ -42,6 +45,15 @@ public:
         : node_{state, detail::cancellationChain} {
         detail::cancellationChain = &node_;
     }
+
+    // Borrow an operation-specific predicate so deep shared waits observe the
+    // same cancellation contract as the public provisioning API. The lvalue
+    // must outlive this scope; accepting a temporary would leave a dangling pointer.
+    explicit WorkCancellationScope(const std::function<bool()>& predicate) noexcept
+        : node_{nullptr, detail::cancellationChain, &predicate} {
+        detail::cancellationChain = &node_;
+    }
+    WorkCancellationScope(std::function<bool()>&&) = delete;
 
     ~WorkCancellationScope() { detail::cancellationChain = node_.previous; }
 
@@ -56,6 +68,22 @@ public:
              node = node->previous) {
             const std::atomic_bool* state = node->state;
             if (state != nullptr && state->load(std::memory_order_relaxed)) return true;
+            if (node->predicate && *node->predicate && !node->evaluatingPredicate) {
+                // A predicate may itself consult the outer cancellation scope.
+                // Skip only that active predicate on re-entry, retaining all flags.
+                struct Reset {
+                    bool& active;
+                    ~Reset() { active = false; }
+                } reset{node->evaluatingPredicate};
+                node->evaluatingPredicate = true;
+                try {
+                    if ((*node->predicate)()) return true;
+                } catch (...) {
+                    // Cancellation checks are noexcept; a broken predicate must
+                    // stop the operation instead of terminating a worker thread.
+                    return true;
+                }
+            }
         }
         return false;
     }

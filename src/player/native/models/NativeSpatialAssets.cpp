@@ -7,10 +7,14 @@
 // verified and stored, and that is the whole job.
 
 #include "NativeSpatialAssets.hpp"
+#include "NativeModelFiles.hpp"
+
+#include <backend/Cancellation.hpp>
 
 #include <cmath>
 
-#include <QtCore/QCryptographicHash>
+#include <QtCore/QBuffer>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -20,9 +24,8 @@
 #include <QtCore/QJsonParseError>
 #include <QtCore/QJsonValue>
 #include <QtCore/QSaveFile>
-#include <QtCore/QUuid>
+#include <QtCore/QTemporaryDir>
 
-#include "native/prepare/NativeArtifactStore.hpp"
 #include "native/bundle/NativePaths.hpp"
 
 namespace mplayer {
@@ -39,10 +42,6 @@ constexpr const char* kCreator = "the-database/mpv-AnimeJaNai";
 constexpr const char* kRepositoryUrl = "https://github.com/the-database/mpv-AnimeJaNai";
 constexpr const char* kCommit = "d9cbaae5e92a56e71fdf4da5e063ae3e2611e5f7";
 constexpr const char* kOnnxPath = "BuildMpvUpscale2xAnimeJaNai/mpv-upscale-2x_animejanai/animejanai/onnx";
-
-QString sha256HexOfBytes(const QByteArray& bytes) {
-  return QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
-}
 
 void fail(QString* reasonKey, QString* reason, const QString& key, const QString& text) {
   if (reasonKey) *reasonKey = key;
@@ -302,19 +301,11 @@ bool readStored(const QString& root, const QString& directory, StoredSpatialAsse
     return false;
   }
   QString measureReason;
-  const std::optional<FileDigest> measured = measureFile(graphPath, &measureReason);
-  if (!measured.has_value()) {
-    fail(reasonKey, reason, QStringLiteral("spatial.asset.graph"), measureReason);
-    return false;
-  }
-  if (measured->sha256 != asset.sha256 || measured->bytes != asset.bytes) {
+  QFile graph(graphPath);
+  if (!graph.open(QIODevice::ReadOnly) ||
+      !detail::copyPinnedModel(graph, nullptr, asset.bytes, asset.sha256, &measureReason)) {
     fail(reasonKey, reason, QStringLiteral("spatial.asset.graph"),
-         QStringLiteral("%1 is %2 bytes hashing %3, not %4 bytes hashing %5")
-             .arg(graphPath)
-             .arg(measured->bytes)
-             .arg(measured->sha256)
-             .arg(asset.bytes)
-             .arg(asset.sha256));
+         measureReason.isEmpty() ? graph.errorString() : measureReason);
     return false;
   }
 
@@ -500,6 +491,31 @@ bool SpatialAssetStore::ensureOwned(QString* reason) const {
 SpatialAssetPublication SpatialAssetStore::publish(const SpatialAsset& asset,
                                                    const QByteArray& bytes, QString* reasonKey,
                                                    QString* reason) {
+  QBuffer input;
+  input.setData(bytes);
+  input.open(QIODevice::ReadOnly);
+  return publishInput(asset, input, reasonKey, reason);
+}
+
+SpatialAssetPublication SpatialAssetStore::publishFile(const SpatialAsset& asset,
+                                                       const QString& sourcePath,
+                                                       QString* reasonKey, QString* reason) {
+  const QFileInfo info(sourcePath);
+  QFile input(sourcePath);
+  if (!info.isFile() || info.isSymLink() || !input.open(QIODevice::ReadOnly)) {
+    SpatialAssetPublication outcome;
+    outcome.reasonKey = QStringLiteral("spatial.asset.file");
+    outcome.reason = QCoreApplication::translate(
+        "NativeSpatialAssets", "The model input is not a readable regular file.");
+    fail(reasonKey, reason, outcome.reasonKey, outcome.reason);
+    return outcome;
+  }
+  return publishInput(asset, input, reasonKey, reason);
+}
+
+SpatialAssetPublication SpatialAssetStore::publishInput(const SpatialAsset& asset,
+                                                        QIODevice& input, QString* reasonKey,
+                                                        QString* reason) {
   SpatialAssetPublication outcome;
   const auto refuse = [&outcome, reasonKey, reason](const QString& key, const QString& text) {
     outcome.ok = false;
@@ -531,20 +547,11 @@ SpatialAssetPublication SpatialAssetStore::publish(const SpatialAsset& asset,
     return refuse(QStringLiteral("spatial.asset.root"),
                   QStringLiteral("assets root %1 is not app-owned: %2").arg(root_, ownedReason));
   }
-  if (bytes.isEmpty()) {
-    return refuse(QStringLiteral("spatial.asset.empty"),
-                  QStringLiteral("there are no bytes to publish"));
-  }
-  // Digest and length are checked before anything is written: a payload that is
-  // not exactly the pinned graph writes nothing.
-  const QString digest = sha256HexOfBytes(bytes);
-  if (digest != pinned->sha256 || bytes.size() != pinned->bytes) {
-    return refuse(QStringLiteral("spatial.asset.digest"),
-                  QStringLiteral("the payload is %1 bytes hashing %2, not %3 bytes hashing %4")
-                      .arg(bytes.size())
-                      .arg(digest)
-                      .arg(pinned->bytes)
-                      .arg(pinned->sha256));
+  // Verify before touching a published row. The staged copy is independently
+  // rechecked while copying, so a changing source cannot publish a stale pin.
+  QString inputReason;
+  if (!detail::copyPinnedModel(input, nullptr, pinned->bytes, pinned->sha256, &inputReason)) {
+    return refuse(QStringLiteral("spatial.asset.digest"), inputReason);
   }
 
   const QString token = directoryName(pinned->id);
@@ -568,18 +575,17 @@ SpatialAssetPublication SpatialAssetStore::publish(const SpatialAsset& asset,
                       .arg(finalDirectory, existingReason));
   }
 
-  const QString stagingDirectory =
-      QDir(root_).filePath(QStringLiteral("%1%2").arg(QString::fromLatin1(kStagingPrefix),
-                                                      QUuid::createUuid().toString(
-                                                          QUuid::WithoutBraces)));
-  if (!QDir().mkpath(stagingDirectory)) {
+  QTemporaryDir staging(QDir(root_).filePath(QStringLiteral("%1XXXXXX").arg(
+      QString::fromLatin1(kStagingPrefix))));
+  if (!staging.isValid()) {
     return refuse(QStringLiteral("spatial.asset.staging"),
-                  QStringLiteral("staging directory %1 could not be created")
-                      .arg(stagingDirectory));
+                  QCoreApplication::translate("NativeSpatialAssets", "Cannot create temporary model storage."));
   }
-  const auto abandon = [&outcome, &stagingDirectory, reasonKey, reason](const QString& key,
-                                                                        const QString& text) {
-    QDir(stagingDirectory).removeRecursively();
+  const QString stagingDirectory = staging.path();
+  // The RAII owner outlives every open staged file, including failure returns
+  // from inside a write scope on Windows.
+  const auto abandon = [&outcome, reasonKey, reason](const QString& key,
+                                                    const QString& text) {
     outcome.ok = false;
     outcome.published = false;
     outcome.reasonKey = key;
@@ -597,10 +603,12 @@ SpatialAssetPublication SpatialAssetStore::publish(const SpatialAsset& asset,
                      QStringLiteral("%1 could not be written: %2")
                          .arg(stagedGraph, file.errorString()));
     }
-    if (file.write(bytes) != bytes.size() || !file.flush()) {
+    QString copyReason;
+    if (!detail::copyPinnedModel(input, &file, pinned->bytes, pinned->sha256, &copyReason) ||
+        !file.flush()) {
+      file.close();
       return abandon(QStringLiteral("spatial.asset.write"),
-                     QStringLiteral("%1 could not be written: %2")
-                         .arg(stagedGraph, file.errorString()));
+                     copyReason.isEmpty() ? file.errorString() : copyReason);
     }
     file.close();
     if (file.error() != QFile::NoError) {
@@ -610,20 +618,6 @@ SpatialAssetPublication SpatialAssetStore::publish(const SpatialAsset& asset,
     }
   }
 
-  QString stagedReason;
-  const std::optional<FileDigest> staged = measureFile(stagedGraph, &stagedReason);
-  if (!staged.has_value()) {
-    return abandon(QStringLiteral("spatial.asset.digest"), stagedReason);
-  }
-  if (staged->sha256 != pinned->sha256 || staged->bytes != pinned->bytes) {
-    return abandon(
-        QStringLiteral("spatial.asset.digest"),
-        QStringLiteral("the staged copy is %1 bytes hashing %2, not %3 bytes hashing %4")
-            .arg(staged->bytes)
-            .arg(staged->sha256)
-            .arg(pinned->bytes)
-            .arg(pinned->sha256));
-  }
 
   {
     QJsonObject manifest;
@@ -674,11 +668,17 @@ SpatialAssetPublication SpatialAssetStore::publish(const SpatialAsset& asset,
     }
   }
 
+  if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
+    return abandon(QStringLiteral("spatial.asset.cancelled"),
+                   QCoreApplication::translate("NativeSpatialAssets", "Model publication was cancelled."));
+  }
   if (!QDir().rename(stagingDirectory, finalDirectory)) {
     return abandon(QStringLiteral("spatial.asset.rename"),
                    QStringLiteral("staging directory %1 could not be moved into place")
                        .arg(stagingDirectory));
   }
+
+  staging.setAutoRemove(false);
 
   StoredSpatialAsset stored;
   QString storedKey;
@@ -749,6 +749,17 @@ SpatialAssetPublication publishSpatialAssetBytes(const SpatialAsset& asset, cons
   // An explicit, caller-vouched root - the tests' temporary directory.
   SpatialAssetStore store(root);
   return store.publish(asset, bytes, nullptr, nullptr);
+}
+
+SpatialAssetPublication publishSpatialAssetFile(const SpatialAsset& asset,
+                                                const QString& sourcePath,
+                                                const QString& root) {
+  if (root.isEmpty()) {
+    SpatialAssetStore store;
+    return store.publishFile(asset, sourcePath);
+  }
+  SpatialAssetStore store(root);
+  return store.publishFile(asset, sourcePath);
 }
 
 QVector<StoredSpatialAsset> storedSpatialAssets(const QString& root) {

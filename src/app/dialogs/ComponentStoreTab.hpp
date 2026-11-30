@@ -456,6 +456,9 @@ private:
     bool componentDirsAvailable_ = false;
     bool inventoryReady_ = false;
     bool inventoryScanning_ = false;
+    /// Coalesce refreshes that arrive during an older scan. Recovery must not
+    /// leave that older snapshot as the final visible inventory.
+    bool inventoryRefreshRequested_ = false;
     bool acquisitionChecking_ = false;
     bool acquisitionSequenceActive_ = false;
     bool animeJanaiDirectMlInstalled_ = false;

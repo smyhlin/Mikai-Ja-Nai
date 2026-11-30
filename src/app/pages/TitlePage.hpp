@@ -98,6 +98,11 @@ public:
               std::optional<PlaybackLink> pendingLink = std::nullopt);
     ~TitlePage() override;
 
+    /// Live episode records retained by visible tabs, players and pending work.
+    /// The count excludes expired weak diagnostics and is useful for bounded-
+    /// memory probes without exposing or extending any record's lifetime.
+    qsizetype liveEpisodeEntryCount() const;
+
     void setPendingPlaybackLink(const PlaybackLink& link);
 
     /// Save the quality cache and close every open player. False when a player
@@ -110,6 +115,7 @@ public:
     void escapePage();
 
 Q_SIGNALS:
+    void playbackLinkRequested(const QString& url);
     void backRequested();
     void homeRequested();
     void settingsRequested();
@@ -136,8 +142,8 @@ private:
         QString embedUrl;
         QString label;
         QString kind;
-        QPushButton* button = nullptr;
-        QWidget* watchedMark = nullptr;
+        QPointer<QPushButton> button;
+        QPointer<QWidget> watchedMark;
         QPointer<QLabel> typeBadge;
         int stateIndex = -1;
         bool unavailable = false;
@@ -145,21 +151,27 @@ private:
         bool paintedWatched = false;
     };
 
-    /// One release tab: its episodes, the page of them on screen, and the pager.
+    using EpisodeEntryPtr = std::shared_ptr<EpisodeEntry>;
+
+    /// One release tab: its source episodes, visible slots and the pager.
     ///
-    /// Entries are held by pointer, not by value: a pill's click handler and an
-    /// open player's recovery path both keep a handle across re-layouts, and a
-    /// QVector that reallocates would dangle them.
+    /// Shared handles belong to the consumers that can use a record: the tab,
+    /// live player, queued extraction callback, or deferred button. Replacing a
+    /// tab releases its ownership without invalidating those other consumers.
     struct TabState {
         QString provider;
-        QVector<EpisodeEntry*> entries;
+        QVector<EpisodeEntryPtr> entries;
+        /// Only actual numbered sources are indexed. Missing rows are implicit
+        /// until their bounded visible range is rendered.
+        QMap<int, EpisodeEntryPtr> numberedEntries;
+        int numberedTotal = 0;
         int page = 0;
         int pageSize = 0;
         int subpage = 0;
         bool showFullRange = false;
         QString typeFilter;
         QButtonGroup* filterGroup = nullptr;
-        QVector<EpisodeEntry*> displayed;
+        QVector<EpisodeEntryPtr> displayed;
         QWidget* subpageHost = nullptr;
         QHBoxLayout* subpageLayout = nullptr;
         QWidget* grid = nullptr;
@@ -190,7 +202,7 @@ private:
         QPointer<mplayer::quick::PlayerController> controller;
         /// The episode the player is on right now, for stream recovery. A dub/sub
         /// switch replaces it, so recovery must not rewind to the opening episode.
-        EpisodeEntry* entry = nullptr;
+        EpisodeEntryPtr entry = nullptr;
         /// True from the moment this player asks for a runtime until the wait has
         /// been answered, so a second request from the same controller joins the one
         /// wait instead of starting another resolution.
@@ -290,12 +302,17 @@ private:
     /// disclosure button is kept in step when the sheet is dismissed from
     /// anywhere else (scrim, close, Escape).
     void setDetailsOpen(bool open);
-    void selectWatchEntry(EpisodeEntry* entry);
-    EpisodeEntry* firstUsableEntry(int stateIndex) const;
-    EpisodeEntry* entryForNumber(int stateIndex, const QString& number) const;
-    bool entryIsPlayable(const EpisodeEntry* entry) const;
-    EpisodeEntry* preferredEntry(int stateIndex) const;
-    void applyEpisodeState(EpisodeEntry* entry);
+    EpisodeEntryPtr makeEpisodeEntry();
+    int episodeCount(const TabState& state) const;
+    int episodeIndex(const TabState& state, const QString& number) const;
+    QString episodeNumberAt(const TabState& state, int index) const;
+    EpisodeEntryPtr episodeAt(TabState& state, int stateIndex, int index);
+    void selectWatchEntry(EpisodeEntryPtr entry);
+    EpisodeEntryPtr firstUsableEntry(int stateIndex) const;
+    EpisodeEntryPtr entryForNumber(int stateIndex, const QString& number) const;
+    bool entryIsPlayable(const EpisodeEntryPtr entry) const;
+    EpisodeEntryPtr preferredEntry(int stateIndex) const;
+    void applyEpisodeState(EpisodeEntryPtr entry);
     void refreshEpisodeStates();
     void noteEpisodeStarted(const QString& number);
     void setEpisodeWatched(const QString& number, bool watched);
@@ -307,7 +324,7 @@ private:
     /// Real episode count of the active release, restated after a language
     /// switch and after a release change.
     void updateEpisodeSummary();
-    QString episodeType(const EpisodeEntry* entry) const;
+    QString episodeType(const EpisodeEntryPtr entry) const;
     QString episodeTypeCaption(const QString& type) const;
     void updateLicenseInfo(const backend::PlayerResult& player);
 
@@ -333,30 +350,30 @@ private:
     void renderTabPage(int stateIndex);
     void goToEpisodePage(int stateIndex, int page);
     /// Creates the pill for `entry` and points `entry->button` at it.
-    QPushButton* buildEpisodeButton(EpisodeEntry* entry, QWidget* grid);
+    QPushButton* buildEpisodeButton(EpisodeEntryPtr entry, QWidget* grid);
     void reflowGrid(int stateIndex);
     /// Width the episode grid really has: the scroll viewport minus the column
     /// and workspace insets. Never derived from the grid's own width, which a
     /// wider layout leaves stale.
     int availableEpisodeWidth() const;
 
-    void playEpisode(EpisodeEntry* entry);
+    void playEpisode(EpisodeEntryPtr entry);
     bool confirmExplicitPlayback();
-    void ensureQualities(EpisodeEntry* entry,
-                         const std::function<void(EpisodeEntry*, const QMap<int, QString>&)>&
-                             callback);
+    void ensureQualities(EpisodeEntryPtr entry,
+                         const std::function<void(EpisodeEntryPtr, const QMap<int, QString>&)>& callback,
+                         const std::function<void(const backend::Failure&)>& failure = {});
     void finishFetch(const QString& embed, const QMap<int, QString>& qualities,
-                     const QString& message);
-    void markNoSource(EpisodeEntry* entry);
+                     const backend::Failure& failure);
+    void markNoSource(EpisodeEntryPtr entry);
 
-    void episodeContextMenu(EpisodeEntry* entry, const QPoint& globalPos);
-    void copyEpisode(EpisodeEntry* entry);
+    void episodeContextMenu(EpisodeEntryPtr entry, const QPoint& globalPos);
+    void copyEpisode(EpisodeEntryPtr entry);
     /// Copies a direct stream link of a known height and says so in the status
     /// line, so a quality row behaves like the rest of the page.
     void copyStreamUrl(const QString& url, int height);
-    void openExternalPlayer(EpisodeEntry* entry);
-    void openExternalStream(EpisodeEntry* entry, const QMap<int, QString>& qualities);
-    void openEmbedInBrowser(EpisodeEntry* entry);
+    void openExternalPlayer(EpisodeEntryPtr entry);
+    void openExternalStream(EpisodeEntryPtr entry, const QMap<int, QString>& qualities);
+    void openEmbedInBrowser(EpisodeEntryPtr entry);
     void probeReleaseQualities();
     /// How a provider ranks for this title right now: the viewer's explicit tab
     /// choice wins outright, and only a page without one re-applies the
@@ -370,7 +387,7 @@ private:
     QVector<QVariantMap> episodeVariants(const QString& number) const;
     QVector<QVariantMap> tabPlaylist(int stateIndex, const QString& number, int* currentIndex);
 
-    void openPlayer(EpisodeEntry* entry, const QMap<int, QString>& qualities);
+    void openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qualities);
     /// False when the session's player refused its close because native work is
     /// still stopping: the session stays registered so the removal can be
     /// retried, and nothing of it is deleted or forgotten.
@@ -473,8 +490,10 @@ protected:
     QString resolvedOpeningTimeEpisode_;
     std::optional<int> resolvedOpeningTimeSec_;
     QVector<TabState> tabStates_;
-    /// Owns every episode record ever built for this page; freed on shutdown.
-    QVector<EpisodeEntry*> ownedEntries_;
+    // Weak diagnostic/translation index; never owns an episode. Amortized
+    // pruning bounds expired control blocks across long browsing sessions.
+    std::vector<std::weak_ptr<EpisodeEntry>> entryRegistry_;
+    std::size_t nextEntryRegistryPrune_ = 64;
 
     QWidget* header_ = nullptr;
     QWidget* headerRow_ = nullptr;
@@ -535,7 +554,7 @@ protected:
     QPushButton* heroWatchButton_ = nullptr;
     /// The manual mark: checked while the selected episode is watched.
     QPushButton* watchWatchedButton_ = nullptr;
-    EpisodeEntry* watchEntry_ = nullptr;
+    EpisodeEntryPtr watchEntry_ = nullptr;
     /// The three-item legend under the provider tabs, and its captions.
     QWidget* episodeLegend_ = nullptr;
     QLabel* legendCurrent_ = nullptr;
@@ -639,20 +658,22 @@ protected:
     /// Next stable session id; never reused, so a disposed id can never name
     /// a replacement session.
     quint64 nextSessionId_ = 1;
-    QMap<QString, QVector<EpisodeEntry*>> fetchWaiters_;
+    QMap<QString, QVector<EpisodeEntryPtr>> fetchWaiters_;
     struct TrackWaiter {
         quint64 sessionId = 0;
         int sourceSequence = 0;
-        EpisodeEntry* entry = nullptr;
+        EpisodeEntryPtr entry = nullptr;
         QString sourceEmbed;
     };
     QMap<QString, QVector<TrackWaiter>> trackWaiters_;
     QSet<QString> trackProbesInFlight_;
     /// The caller waiting on an in-flight extraction, kept per episode because
     /// the same embed can be awaited by a pill and by an open player at once.
-    QMap<EpisodeEntry*,
-         QVector<std::function<void(EpisodeEntry*, const QMap<int, QString>&)>>>
-        entryCallbacks_;
+    struct QualityCompletion {
+        std::function<void(EpisodeEntryPtr, const QMap<int, QString>&)> success;
+        std::function<void(const backend::Failure&)> failure;
+    };
+    QMap<EpisodeEntryPtr, QVector<QualityCompletion>> entryCallbacks_;
 
     /// What each related carousel registered when it was built, so a language
     /// switch re-words the captions in place. Rebuilding the carousels instead

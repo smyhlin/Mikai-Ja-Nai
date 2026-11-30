@@ -78,6 +78,9 @@ class TestFeedRender : public QObject {
   void closingEpisodePlayerKeepsTitlePageUsable();
 
   void episodeMarksPersistAcrossReopenAndViewChanges();
+  void openingTitleSkipsTheWatchedRunAfterItsCurrentEpisode();
+  void aSparseMaximumEpisodeRangeBuildsOnlyVisibleSlots();
+  void releaseSwitchesRetireTheirEpisodeRecords();
   void episodeContextMenuActionsUpdateOnlyTheOrderedPreviousEpisodes();
   void episodeContextMenuHandlesPagingAndSpecialIdentifiers();
   void titlePageRendersDeclaredEpisodesTheReleaseLacks();

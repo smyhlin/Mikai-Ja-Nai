@@ -321,16 +321,18 @@ void TestVideoScaling::hiddenPlaybackChangesThePicturePerMode() {
     const auto restore = qScopeGuard([&] { mplayer::VideoSession::setVideoScalePolicy(saved); });
     mplayer::VideoSession::setVideoScalePolicy(mplayer::VideoScalePolicy{});
 
-    // Keep this pixel test on the Widgets renderer adapter without opening the
-    // main player's window.
+    // Keep this pixel test on the Widgets adapter without opening the main
+    // player. The surface must be exposed: an already-painted hidden window
+    // intentionally skips/acknowledges frames instead of presenting them.
     mplayer::VideoSurface surface;
-    surface.setAttribute(Qt::WA_DontShowOnScreen, true);
     surface.setAttribute(Qt::WA_ShowWithoutActivating, true);
     surface.setWindowFlag(Qt::Tool);
     surface.resize(960, 400);
     surface.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&surface, 8000));
+    QVERIFY(surface.canPresentNow());
     QVERIFY2(surface.session()->open(QDir::toNativeSeparators(fixture)),
-             "the hidden surface could not create an engine");
+             "the native surface could not create an engine");
 
     QImage first;
     const bool framed = pumpUntil(
@@ -353,7 +355,12 @@ void TestVideoScaling::hiddenPlaybackChangesThePicturePerMode() {
              .arg(surface.session()->videoHeight())
              .arg(first.width())
              .arg(first.height()));
-    QVERIFY2(framed, "the native hidden surface did not render the fixture");
+    QVERIFY2(framed, "the native surface did not render the fixture");
+    note(QStringLiteral("presentable=%1 freshFrames=%2 position=%3")
+             .arg(surface.canPresentNow())
+             .arg(surface.session()->playbackDiagnostics().renderedOutputFrames)
+             .arg(surface.session()->position()));
+    QVERIFY(first.save(QDir(outDir).filePath(QStringLiteral("first.png"))));
     QVERIFY(surface.width() >= 200 && surface.height() >= 120);
     if (paused) {
         surface.session()->setPaused(true);
@@ -496,8 +503,12 @@ void TestVideoScaling::hiddenPlaybackChangesThePicturePerMode() {
     QImage portrait;
     const bool portraitFramed = pumpUntil(
         [&] {
+            // Metadata can precede the first decoded frame. Opening a source
+            // resets diagnostics, and only a fresh current-epoch presentation
+            // increments this counter; a retained outgoing picture does not.
             if (surface.session()->videoWidth() != 1080 ||
-                surface.session()->videoHeight() != 1920) {
+                surface.session()->videoHeight() != 1920 ||
+                surface.session()->playbackDiagnostics().renderedOutputFrames == 0) {
                 return false;
             }
             portrait = surface.grabVideoFramebuffer();
@@ -507,6 +518,12 @@ void TestVideoScaling::hiddenPlaybackChangesThePicturePerMode() {
         },
         8000);
     QVERIFY2(portraitFramed, "the portrait stream did not render in the existing session");
+    note(QStringLiteral("portrait epoch=%1 freshFrames=%2 span=%3 width=%4")
+             .arg(surface.session()->sourceEpoch())
+             .arg(surface.session()->playbackDiagnostics().renderedOutputFrames)
+             .arg(litWidth(portrait))
+             .arg(portrait.width()));
+    QVERIFY(portrait.save(QDir(outDir).filePath(QStringLiteral("portrait-transition.png"))));
     QVERIFY2(litWidth(portrait) < portrait.width() / 2,
              qPrintable(QStringLiteral("portrait stream filled width: %1 of %2")
                             .arg(litWidth(portrait))

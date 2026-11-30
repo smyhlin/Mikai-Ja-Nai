@@ -124,6 +124,11 @@ bool pathHasNoReparsePoints(const QString& root, const QString& path);
 /// created by this call.
 QString nativeRoot();
 
+// Prefer the canonical per-user store. When it has never been created, retain
+// an existing, unredirected store written before the organization identity was
+// initialized. Neither location is moved, merged, created or deleted here.
+QString selectNativeDataRoot(const QString& dataDirectory, const QString& legacyDataDirectory);
+
 /// The app-owned subdirectory names, in the order §9.2 lists them, with the
 /// source-asset store M35 adds (`assets`) named alongside the rest.
 QStringList nativeSubdirectoryNames();
@@ -137,8 +142,9 @@ bool ensureOwnedNativeDirectory(const QString& directory, QString* reason = null
 
 /// Deletes the app-owned leftovers a killed install or download leaves behind:
 /// abandoned `scratch/` entries, `aji-stage-*` staging trees, `*.partial` copies
-/// and `*.previous` backups, each only once it is old enough that no live writer
-/// can still own it. Installed components, models and configuration are never
+/// once they are old enough that no live writer can still own them. Runtime
+/// `*.previous` backups are preserved: only their installer can prove a valid
+/// replacement committed. Installed components, models and configuration are never
 /// touched - only work that was interrupted mid-flight. Returns what it removed.
 ///
 /// This is what makes "delete the store and start over" unnecessary: the state

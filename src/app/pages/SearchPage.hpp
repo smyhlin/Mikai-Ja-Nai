@@ -1,6 +1,7 @@
 #pragma once
 
 #include <utility>
+#include <functional>
 
 #include <backend/Errors.hpp>
 #include <backend/Models.hpp>
@@ -89,10 +90,7 @@ public:
     /// The detail already fetched for `ref`, if any. A card's detail lookup
     /// lands for every title on the page, so opening one usually has the answer
     /// in hand and the title page can skip asking for it again.
-    const backend::AnimeDetail* cachedDetail(const QString& ref) const {
-        const auto it = cardDetails_.constFind(ref);
-        return it == cardDetails_.constEnd() ? nullptr : &it.value();
-    }
+    const backend::AnimeDetail* cachedDetail(const QString& ref) const;
 
     /// Closes the keyboard-shortcuts overlay when one is open. A focus-stealing
     /// overlay left open under modal Settings keeps keyboard focus while the
@@ -102,6 +100,7 @@ public:
     bool escapeSearch();
 
 Q_SIGNALS:
+    void catalogueDictionariesLoaded(bool success);
     void openRequested(const QString& ref, const QString& poster);
     void settingsRequested();
     void checkForUpdatesRequested();
@@ -283,7 +282,8 @@ private:
     QList<backend::AnimeSummary> readRecentTitles();
     void persistRecentTitles();
     void showCarousel(const QString& key, const QList<backend::AnimeSummary>& items);
-    void requestCardDetail(const QString& ref);
+    using DetailCompletion = std::function<void(const backend::AnimeDetail*)>;
+    void requestCardDetail(const QString& ref, DetailCompletion completion = {});
     void applyCardDetail(const QString& ref, const backend::AnimeDetail& detail);
     void queueRecentPosterHeal(const QString& ref, const backend::AnimeDetail& detail);
     void flushRecentPosters();
@@ -341,7 +341,6 @@ private:
     void openByRef(const QString& ref);
     /// The public mikai.me page for a ref, including the slug from the detail
     /// already cached for it. Without the slug the id alone is a dead link.
-    QString pageUrlFor(const QString& ref) const;
     void openItem(QListWidgetItem* item);
     void resultsContextMenu(const QPoint& position);
     void animeCardMenu(const QString& ref, const QPoint& globalPos);
@@ -421,7 +420,9 @@ private:
     /// Thumb URL paired with the label waiting for it, per feed block.
     QHash<QString, QVector<FeedPosterSlot>> feedPosterLabels_;
     QSet<QString> detailLookups_;
+    QHash<QString, QVector<DetailCompletion>> detailCompletions_;
     QHash<QString, backend::AnimeDetail> cardDetails_;
+    QHash<QString, qint64> cardDetailTimes_;
     QHash<QString, backend::PosterSet> healedPosters_;
     QHash<QString, int> feedSeq_;
     QHash<QString, CarouselSection*> carousels_;

@@ -10,6 +10,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QIODevice>
+#include <QtCore/QLockFile>
 #include <QtCore/QReadWriteLock>
 #include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <memory>
 
 #ifdef Q_OS_WIN
 #  include <windows.h>
@@ -410,11 +412,35 @@ QString chooseNativeRoot() {
     }
     const QString dataDir =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (!dataDir.isEmpty()) return QDir(dataDir).filePath(QStringLiteral("native"));
+    if (!dataDir.isEmpty()) {
+        const QString genericData = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+        const QString legacyData = genericData.isEmpty() ? QString() :
+            QDir(genericData).filePath(QCoreApplication::applicationName());
+        return selectNativeDataRoot(dataDir, legacyData);
+    }
     return exeDir.isEmpty() ? QString() : QDir(exeDir).filePath(QStringLiteral("native"));
 }
 
 }  // namespace
+
+QString selectNativeDataRoot(const QString& dataDirectory, const QString& legacyDataDirectory) {
+    if (dataDirectory.isEmpty()) return {};
+    const QString canonical = QDir(dataDirectory).filePath(QStringLiteral("native"));
+    const QFileInfo canonicalInfo(canonical);
+    // Existing state, including an unsafe/dangling link, must never be silently
+    // bypassed. Normal ownership checks will refuse an unsafe canonical path.
+    if (canonicalInfo.exists() || canonicalInfo.isSymLink() || legacyDataDirectory.isEmpty()) {
+        return canonical;
+    }
+    const QString legacy = QDir(legacyDataDirectory).filePath(QStringLiteral("native"));
+    const QFileInfo legacyInfo(legacy);
+    const QString anchor = QFileInfo(legacyDataDirectory).absolutePath();
+    if (QDir::isAbsolutePath(legacy) && legacyInfo.isDir() &&
+        pathHasNoReparsePoints(anchor, legacy)) {
+        return legacy;
+    }
+    return canonical;
+}
 
 QString nativeRoot() {
     if (QCoreApplication::instance() == nullptr &&
@@ -476,19 +502,28 @@ bool ensureOwnedNativeDirectory(const QString& directory, QString* reason) {
 QStringList pruneNativeStore(const QString& rootOverride) {
     const QString root = rootOverride.isEmpty() ? nativeRoot() : QDir::cleanPath(rootOverride);
     if (root.isEmpty() || !QFileInfo(root).isDir() || QFileInfo(root).isSymLink()) return {};
-    // A writer holds a stage for the length of one archive extraction and a
-    // partial for one file copy; an hour is far past either, and a backup is
-    // only kept until its replacement finished, which is seconds. Anything
-    // younger than its own window may belong to another window of this app, so
-    // it is left alone rather than raced.
+    // Age alone cannot distinguish an abandoned stage from a long-running
+    // download. AJI and RIFE cleanup also takes the installer's transaction lock.
+    // A backup may be the only surviving verified installation and is never
+    // age-pruned; recovery must establish a verified canonical tree first.
     constexpr qint64 kScratchSeconds = 24 * 60 * 60;
     constexpr qint64 kStageSeconds = 60 * 60;
-    constexpr qint64 kBackupSeconds = 24 * 60 * 60;
     const QDateTime now = QDateTime::currentDateTimeUtc();
     QStringList removed;
 
     const auto olderThan = [&](const QFileInfo& info, qint64 seconds) {
         return info.lastModified().isValid() && info.lastModified().toUTC().secsTo(now) > seconds;
+    };
+    const auto cleanupLock = [&](const QString& path) -> std::unique_ptr<QLockFile> {
+        const QString parent = QFileInfo(path).absolutePath();
+        if (!pathWithinRoot(root, path) || !pathHasNoReparsePoints(root, parent)) return {};
+        const QFileInfo info(path);
+        if ((info.exists() && !info.isFile()) || info.isSymLink() ||
+            (info.exists() && !pathHasNoReparsePoints(root, path))) return {};
+        auto lock = std::make_unique<QLockFile>(path);
+        lock->setStaleLockTime(0);
+        if (!lock->tryLock(0)) return {};
+        return lock;
     };
     const auto drop = [&](const QString& path) {
         const QFileInfo info(path);
@@ -526,14 +561,22 @@ QStringList pruneNativeStore(const QString& rootOverride) {
                 if (entry.isSymLink()) continue;
                 const QString name = entry.fileName();
                 if (name.contains(QStringLiteral(".staging-"))) {
-                    if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
+                    const QString targetName = name.left(name.indexOf(QStringLiteral(".staging-")));
+                    const auto lock = cleanupLock(QDir(kind.absoluteFilePath()).filePath(
+                        targetName + QStringLiteral(".install.lock")));
+                    if (lock && olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                 } else if (name.contains(QStringLiteral(".previous-"))) {
-                    if (olderThan(entry, kBackupSeconds)) drop(entry.absoluteFilePath());
+                    // Preserve interrupted transactions for verified installer recovery.
                 }
             }
             for (const QFileInfo& release : QDir(kind.absoluteFilePath()).entryInfoList(
                      QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
-                if (release.isSymLink()) continue;
+                if (release.isSymLink() || release.fileName().contains(QStringLiteral(".previous"))) continue;
+                std::unique_ptr<QLockFile> releaseLock;
+                if (kind.fileName() == QLatin1String("aji")) {
+                    releaseLock = cleanupLock(QDir(release.absoluteFilePath()).filePath(QStringLiteral(".install.lock")));
+                    if (!releaseLock) continue;
+                }
                 for (const QFileInfo& entry : QDir(release.absoluteFilePath()).entryInfoList(
                          QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden)) {
                     if (entry.isSymLink()) continue;
@@ -545,11 +588,11 @@ QStringList pruneNativeStore(const QString& rootOverride) {
                     } else if (name.endsWith(QStringLiteral(".partial"))) {
                         if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                     } else if (name.endsWith(QStringLiteral(".previous"))) {
-                        if (olderThan(entry, kBackupSeconds)) drop(entry.absoluteFilePath());
+                        // Preserve interrupted transactions for verified installer recovery.
                     } else if (name.contains(QStringLiteral(".staging-"))) {
                         if (olderThan(entry, kStageSeconds)) drop(entry.absoluteFilePath());
                     } else if (name.contains(QStringLiteral(".previous-"))) {
-                        if (olderThan(entry, kBackupSeconds)) drop(entry.absoluteFilePath());
+                        // Preserve interrupted transactions for verified installer recovery.
                     }
                 }
             }

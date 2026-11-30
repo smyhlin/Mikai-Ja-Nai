@@ -6,6 +6,8 @@ class TestPlaybackSelection : public QObject {
   Q_OBJECT
 
  private slots:
+  void watchedRunsAndLabelOnlySpecialsResolveExactly();
+  void aVariantPlaylistKeepsItsReleaseProviderAndMissingEpisodes();
   void emptyReleasesReturnsInvalid();
   void sharedLinkOverridesFavouriteAndDefault();
   void favouriteTeamWinsOverDefaultProvider();
