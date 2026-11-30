@@ -1,4 +1,18 @@
 #include "TestUpscalerCatalog.hpp"
+#include "../../fixtures/IdentityOnnxFixture.hpp"
+#include <backend/Cancellation.hpp>
+#include <native/models/NativeModelFiles.hpp>
+#include <native/models/NativeSpatialAssets.hpp>
+#include <native/components/AnimeJanaiConfig.hpp>
+#include <QtCore/QBuffer>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
+#include <cstring>
+#include <functional>
 
 #include "native/models/NativeUpscalers.hpp"
 #include "native/components/AnimeJanaiRuntime.hpp"
@@ -157,4 +171,243 @@ void TestUpscalerCatalog::anUpscalerSelectionIsNotTreatedAsAPreset() {
         QStringLiteral("upscaler:not-a-model"), mplayer::native::Backend::TensorRT, {}, {}, {});
     QVERIFY(!unknown.available);
     QCOMPARE(unknown.reasonKey, QStringLiteral("animejanai.preset.invalid"));
+}
+
+
+namespace {
+
+bool writeModelFile(const QString& path, const QByteArray& data) {
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.flush();
+}
+
+QByteArray readModelFile(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+UpscalerModel modelForFixture(const QByteArray& bytes, const QString& name) {
+    UpscalerModel model;
+    model.fileName = name;
+    model.bytes = bytes.size();
+    model.sha256 = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+    model.id = QStringLiteral("sha256:") + model.sha256;
+    return model;
+}
+
+class ZeroModelSource : public QIODevice {
+public:
+    explicit ZeroModelSource(qint64 bytes) : total_(bytes) { open(QIODevice::ReadOnly | QIODevice::Unbuffered); }
+    bool isSequential() const override { return true; }
+    bool atEnd() const override { return read_ == total_; }
+    qint64 largestRead = 0;
+    qint64 consumed() const { return read_; }
+protected:
+    qint64 readData(char* output, qint64 requested) override {
+        largestRead = qMax(largestRead, requested);
+        const qint64 count = qMin(requested, total_ - read_);
+        std::memset(output, 0, static_cast<size_t>(count));
+        read_ += count;
+        return count;
+    }
+    qint64 writeData(const char*, qint64) override { return -1; }
+private:
+    qint64 total_;
+    qint64 read_ = 0;
+};
+
+}  // namespace
+
+void TestUpscalerCatalog::modelPublisherHostsAreExplicitAndHttpsOnly() {
+    const QUrl hf(QStringLiteral("https://huggingface.co/owner/repo/resolve/main/model.onnx"));
+    for (const QString& host : {QStringLiteral("huggingface.co"), QStringLiteral("us.aws.cdn.hf.co"),
+                               QStringLiteral("us-west-2.aws.cdn.hf.co"), QStringLiteral("us.gcp.cdn.hf.co"),
+                               QStringLiteral("cdn-lfs-eu-1.hf.co"), QStringLiteral("transfer.xethub-eu.hf.co")}) {
+        QVERIFY(modelDownloadUrlAllowed(hf, QUrl(QStringLiteral("https://%1/file?signature=fixture").arg(host))));
+    }
+    const QUrl github(QStringLiteral("https://raw.githubusercontent.com/owner/repo/commit/model.onnx"));
+    QVERIFY(modelDownloadUrlAllowed(github, github));
+    QVERIFY(!modelDownloadUrlAllowed(github, hf));
+    QVERIFY(!modelDownloadUrlAllowed(hf, github));
+    for (const QString& url : {
+             QStringLiteral("http://huggingface.co/file"),
+             QStringLiteral("https://huggingface.co:444/file"),
+             QStringLiteral("https://user@huggingface.co/file"),
+             QStringLiteral("https://huggingface.co.evil.example/file"),
+             QStringLiteral("https://arbitrary.hf.co/file"),
+             QStringLiteral("https://s3.us-east-1.amazonaws.com/file"),
+             QStringLiteral("https://127.0.0.1/file"),
+             QStringLiteral("https://[::1]/file"),
+             QStringLiteral("file:///tmp/file"),
+             QStringLiteral("https://huggingface.co/file#fragment")}) {
+        QVERIFY2(!modelDownloadUrlAllowed(hf, QUrl(url)), qPrintable(url));
+    }
+    QVERIFY(!modelDownloadUrlAllowed(QUrl(QStringLiteral("https://other.example/model")), hf));
+}
+
+void TestUpscalerCatalog::modelCopyReadsBoundedChunksAndStopsAtThePin() {
+    constexpr qint64 expected = 1024 * 1024;
+    const QByteArray zeros(64 * 1024, '\0');
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    for (qint64 done = 0; done < expected; done += zeros.size()) hash.addData(zeros);
+    const QString digest = QString::fromLatin1(hash.result().toHex());
+
+    QTemporaryFile staged;
+    QVERIFY(staged.open());
+    ZeroModelSource valid(expected);
+    QString reason;
+    QVERIFY2(detail::copyPinnedModel(valid, &staged, expected, digest, &reason), qPrintable(reason));
+    QCOMPARE(staged.size(), expected);
+    QVERIFY(valid.largestRead <= 64 * 1024);
+
+    QTemporaryFile rejected;
+    QVERIFY(rejected.open());
+    ZeroModelSource oversized(128 * expected);
+    QVERIFY(!detail::copyPinnedModel(oversized, &rejected, expected, digest, &reason));
+    QCOMPARE(oversized.consumed(), expected + 1);
+    QVERIFY(oversized.largestRead <= 64 * 1024);
+    QVERIFY(rejected.size() <= expected);
+    QVERIFY(reason.contains(QStringLiteral("size")));
+}
+
+void TestUpscalerCatalog::aModelFileIsPublishedWithoutConsumingItsSource() {
+    QTemporaryDir inputs;
+    QVERIFY(inputs.isValid());
+    const QByteArray graph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+    const UpscalerModel model = modelForFixture(graph, QStringLiteral("audit-streamed-model.onnx"));
+    const QString source = inputs.filePath(QStringLiteral("graph.onnx"));
+    const QString target = QDir(customAnimeJanaiModelsDir()).filePath(model.fileName);
+    const auto cleanup = qScopeGuard([&] {
+        QFile::remove(target + QStringLiteral(".source.json"));
+        QFile::remove(target);
+    });
+    QVERIFY(writeModelFile(source, graph));
+    QString reason;
+    const QString id = installUpscalerFile(model, source, &reason);
+    QVERIFY2(!id.isEmpty(), qPrintable(reason));
+    QCOMPARE(readModelFile(target), graph);
+    QCOMPARE(readModelFile(source), graph);
+    const QByteArray record = readModelFile(target + QStringLiteral(".source.json"));
+    QVERIFY(!record.isEmpty());
+    QCOMPARE(installUpscalerFile(model, source, &reason), id);
+    QCOMPARE(installUpscalerBytes(model, graph, &reason), id);
+    QCOMPARE(readModelFile(target + QStringLiteral(".source.json")), record);
+
+    // Neither a different pin under this name nor an invalid integrity record
+    // may turn a repeated installation into an overwrite or an implicit repair.
+    QByteArray changed = graph;
+    changed[changed.size() - 1] ^= 1;
+    const UpscalerModel other = modelForFixture(changed, model.fileName);
+    QVERIFY(writeModelFile(source, changed));
+    QVERIFY(installUpscalerFile(other, source, &reason).isEmpty());
+    QCOMPARE(readModelFile(target), graph);
+    QCOMPARE(readModelFile(target + QStringLiteral(".source.json")), record);
+    QVERIFY(writeModelFile(source, graph));
+    QVERIFY(writeModelFile(target + QStringLiteral(".source.json"), QByteArrayLiteral("{}")));
+    QVERIFY(installUpscalerFile(model, source, &reason).isEmpty());
+    QCOMPARE(readModelFile(target), graph);
+    QCOMPARE(readModelFile(target + QStringLiteral(".source.json")), QByteArrayLiteral("{}"));
+}
+
+void TestUpscalerCatalog::invalidModelFilesLeaveNoPublishedGraphOrPartial() {
+    QTemporaryDir inputs;
+    QVERIFY(inputs.isValid());
+    const QByteArray graph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+    const UpscalerModel model = modelForFixture(graph, QStringLiteral("audit-invalid-streamed-model.onnx"));
+    const QString target = QDir(customAnimeJanaiModelsDir()).filePath(model.fileName);
+    const QString source = inputs.filePath(QStringLiteral("graph.onnx"));
+    const QStringList before = QDir(customAnimeJanaiModelsDir()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot);
+    QByteArray wrong = graph;
+    wrong[0] ^= 1;
+    for (const QByteArray& invalid : {graph.left(graph.size() - 1), graph + 'x', wrong}) {
+        QVERIFY(writeModelFile(source, invalid));
+        QString reason;
+        QVERIFY(installUpscalerFile(model, source, &reason).isEmpty());
+        QVERIFY(!reason.isEmpty());
+        QCOMPARE(readModelFile(source), invalid);
+        QVERIFY(!QFileInfo::exists(target));
+        QVERIFY(!QFileInfo::exists(target + QStringLiteral(".source.json")));
+    }
+    const QByteArray malformed(2048, '\0');
+    QVERIFY(writeModelFile(source, malformed));
+    QString reason;
+    QVERIFY(installUpscalerFile(modelForFixture(malformed, model.fileName), source, &reason).isEmpty());
+    QVERIFY(!QFileInfo::exists(target));
+    QCOMPARE(QDir(customAnimeJanaiModelsDir()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), before);
+
+    UpscalerModel escaping = model;
+    escaping.fileName = QStringLiteral("../escaped.onnx");
+    QVERIFY(writeModelFile(source, graph));
+    QVERIFY(installUpscalerFile(escaping, source, &reason).isEmpty());
+    QVERIFY(!QFileInfo::exists(QDir(customAnimeJanaiModelsDir()).filePath(escaping.fileName)));
+}
+
+void TestUpscalerCatalog::cancellingWhileStagingAModelRemovesOnlyTheNewCopy() {
+    QTemporaryDir inputs;
+    QVERIFY(inputs.isValid());
+    QByteArray graph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+    mikai::tests::fixtures::detail::appendBytes(graph, 3, QByteArray(2 * 1024 * 1024, 'x'));
+    const UpscalerModel model = modelForFixture(graph, QStringLiteral("audit-cancelled-streamed-model.onnx"));
+    const QString source = inputs.filePath(QStringLiteral("graph.onnx"));
+    QVERIFY(writeModelFile(source, graph));
+    const QDir owned(customAnimeJanaiModelsDir());
+    const QStringList before = owned.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot);
+    QTemporaryDir stagingOwner;
+    QVERIFY(stagingOwner.isValid());
+    QString reason;
+    {
+        QFile input(source);
+        QVERIFY(input.open(QIODevice::ReadOnly));
+        QTemporaryFile staged(stagingOwner.filePath(QStringLiteral("model-part-XXXXXX")));
+        QVERIFY(staged.open());
+        const QString partial = staged.fileName();
+        const std::function<bool()> cancelAfterStagingWrite = [&] { return staged.size() > 0; };
+        const mikai::backend::WorkCancellationScope scope(cancelAfterStagingWrite);
+        QVERIFY(!detail::copyPinnedModel(input, &staged, model.bytes, model.sha256, &reason));
+        QVERIFY(staged.size() > 0);
+        QVERIFY(staged.size() <= 64 * 1024);
+        QVERIFY(QFileInfo::exists(partial));
+        QVERIFY2(reason.contains(QStringLiteral("cancelled")), qPrintable(reason));
+    }
+    QVERIFY(QDir(stagingOwner.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+    // The public file entry point observes the same work scope before touching
+    // an installed graph; the mid-copy case above checks the shared primitive
+    // without assuming that the OS exposes an unnamed temporary file in QDir.
+    std::atomic_bool cancelled{true};
+    {
+        const mikai::backend::WorkCancellationScope scope(&cancelled);
+        QVERIFY(installUpscalerFile(model, source, &reason).isEmpty());
+    }
+    QVERIFY(!QFileInfo::exists(owned.filePath(model.fileName)));
+    QCOMPARE(readModelFile(source), graph);
+    QCOMPARE(owned.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), before);
+}
+
+void TestUpscalerCatalog::spatialFilePublicationRejectsWrongPinsAndCancellation() {
+    QTemporaryDir owned;
+    QTemporaryDir inputs;
+    QVERIFY(owned.isValid());
+    QVERIFY(inputs.isValid());
+    const SpatialAsset asset = spatialAssetCatalog().first();
+    const QString source = inputs.filePath(QStringLiteral("graph.onnx"));
+    SpatialAssetStore store(owned.path());
+    QVERIFY(writeModelFile(source, QByteArrayLiteral("truncated")));
+    QVERIFY(!store.publishFile(asset, source).ok);
+    QVERIFY(QDir(owned.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+    {
+        QFile file(source);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QVERIFY(file.resize(asset.bytes));  // Exact length is not identity.
+    }
+    QVERIFY(!store.publishFile(asset, source).ok);
+    QVERIFY(QDir(owned.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+    std::atomic_bool cancelled{true};
+    {
+        const mikai::backend::WorkCancellationScope scope(&cancelled);
+        const auto result = publishSpatialAssetFile(asset, source, owned.path());
+        QVERIFY(!result.ok);
+        QVERIFY(result.reason.contains(QStringLiteral("cancelled")));
+    }
+    QVERIFY(QFileInfo::exists(source));
+    QVERIFY(QDir(owned.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
 }

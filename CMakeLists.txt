@@ -159,6 +159,8 @@ add_library(mikai_native_support STATIC
   src/player/native/models/NativeRife.hpp
   src/player/native/models/NativeSpatialAssets.cpp
   src/player/native/models/NativeSpatialAssets.hpp
+  src/player/native/models/NativeModelFiles.cpp
+  src/player/native/models/NativeModelFiles.hpp
   src/player/native/models/NativeUpscalers.cpp
   src/player/native/models/NativeUpscalers.hpp
   src/player/native/models/NativeUserRecipes.cpp

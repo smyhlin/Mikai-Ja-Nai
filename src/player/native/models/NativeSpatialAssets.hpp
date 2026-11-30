@@ -23,6 +23,8 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 
+class QIODevice;
+
 namespace mplayer {
 namespace native {
 
@@ -137,12 +139,20 @@ class SpatialAssetStore {
   SpatialAssetPublication publish(const SpatialAsset& asset, const QByteArray& bytes,
                                   QString* reasonKey = nullptr, QString* reason = nullptr);
 
+  /// Publishes a regular input file with the same immutable-store rules.
+  /// Verifies and copies in bounded chunks; never consumes or removes the source.
+  /// Honors WorkCancellationScope before publication.
+  SpatialAssetPublication publishFile(const SpatialAsset& asset, const QString& sourcePath,
+                                      QString* reasonKey = nullptr, QString* reason = nullptr);
+
   /// Every published copy in this root, each re-proved against its immutable
   /// file. A directory that no longer verifies is returned with `verified` false
   /// and a reason - never dropped, never deleted.
   QVector<StoredSpatialAsset> stored(QString* reason = nullptr) const;
 
  private:
+  SpatialAssetPublication publishInput(const SpatialAsset& asset, QIODevice& input,
+                                       QString* reasonKey, QString* reason);
   QString root_;
   bool explicitRoot_ = false;
 };
@@ -151,6 +161,11 @@ class SpatialAssetStore {
 /// the app-owned `native/assets`). Identical rules to `SpatialAssetStore::publish`.
 SpatialAssetPublication publishSpatialAssetBytes(const SpatialAsset& asset, const QByteArray& bytes,
                                                 const QString& root = QString());
+
+/// File-based counterpart, with bounded copying and identical ownership rules.
+SpatialAssetPublication publishSpatialAssetFile(const SpatialAsset& asset,
+                                               const QString& sourcePath,
+                                               const QString& root = QString());
 
 /// Enumerate the published copies in `root` (empty means the app-owned root).
 QVector<StoredSpatialAsset> storedSpatialAssets(const QString& root = QString());

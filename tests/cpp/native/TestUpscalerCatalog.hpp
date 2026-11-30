@@ -15,4 +15,10 @@ private slots:
     void onlyThePinnedBytesVerify();
     void aTruncatedOrForeignDownloadIsRefusedByName();
     void anUpscalerSelectionIsNotTreatedAsAPreset();
+    void modelPublisherHostsAreExplicitAndHttpsOnly();
+    void modelCopyReadsBoundedChunksAndStopsAtThePin();
+    void aModelFileIsPublishedWithoutConsumingItsSource();
+    void invalidModelFilesLeaveNoPublishedGraphOrPartial();
+    void cancellingWhileStagingAModelRemovesOnlyTheNewCopy();
+    void spatialFilePublicationRejectsWrongPinsAndCancellation();
 };

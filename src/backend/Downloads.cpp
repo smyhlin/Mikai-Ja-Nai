@@ -6,8 +6,10 @@
 #include "Runtime.hpp"
 
 #include <QByteArrayView>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDebug>
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -297,6 +299,18 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
                     const std::function<void(qint64 received, qint64 total)>& progress,
                     const std::function<bool()>& cancelled, QString* reason,
                     const std::function<bool(const QUrl&)>& acceptUrl) {
+    return downloadToFile(url, destination, expectedBytes, expectedSha256, progress,
+                          cancelled, reason, acceptUrl, 0);
+}
+
+bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
+                    const QString& expectedSha256,
+                    const std::function<void(qint64 received, qint64 total)>& progress,
+                    const std::function<bool()>& cancelled, QString* reason,
+                    const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs) {
+    const QDeadlineTimer deadline = timeoutMs > 0
+        ? QDeadlineTimer(timeoutMs, Qt::PreciseTimer)
+        : QDeadlineTimer(QDeadlineTimer::Forever);
     // Only this call's private partial is removed on failure.
     auto refuse = [&](const QString& text) {
         if (reason) {
@@ -320,6 +334,9 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     // Redact paths and signed URLs before composing caller-visible errors.
     const QString namedDestination = redactDiagnostic(destination);
     const QString namedUrl = redactDiagnostic(url.toString());
+    const auto timeoutMessage = [&] {
+        return QCoreApplication::translate("Downloads", "timed out while downloading %1").arg(namedUrl);
+    };
     if (acceptUrl && !acceptUrl(url)) {
         return refuse(QStringLiteral("refusing an unsafe download URL"));
     }
@@ -395,6 +412,11 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
                 reportLocalProgress(true);
                 return fail(QStringLiteral("cancelled while copying %1").arg(namedDestination));
             }
+            if (deadline.hasExpired()) {
+                file.close();
+                reportLocalProgress(true);
+                return fail(timeoutMessage());
+            }
             const qint64 n = localIn.read(buffer.data(), buffer.size());
             if (n > 0 && expectedBytes > 0 && n > expectedBytes - localReceived) {
                 file.close();
@@ -416,6 +438,7 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
         if ((cancelled && cancelled()) || WorkCancellationScope::cancellationRequested()) {
             return fail(QStringLiteral("cancelled while copying %1").arg(namedDestination));
         }
+        if (deadline.hasExpired()) return fail(timeoutMessage());
         if (!flushed || file.error() != QFileDevice::NoError) {
             return fail(QStringLiteral("could not write all of %1 to disk").arg(namedDestination));
         }
@@ -439,7 +462,9 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     if (acceptUrl) {
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                              QNetworkRequest::UserVerifiedRedirectPolicy);
+        request.setMaximumRedirectsAllowed(5);
     }
+    if (deadline.hasExpired()) return fail(timeoutMessage());
     QNetworkReply* reply = manager.get(request);
     QByteArray buffer(kDownloadChunkBytes, Qt::Uninitialized);
     reply->setReadBufferSize(buffer.size());
@@ -513,6 +538,16 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     });
     stall.start(kStallTimeoutMs);
 
+    // A caller's overall deadline includes DNS, redirects and disk writes; the
+    // independent stall limit still catches a silent response earlier.
+    QTimer deadlineTimer;
+    deadlineTimer.setSingleShot(true);
+    deadlineTimer.setTimerType(Qt::PreciseTimer);
+    QObject::connect(&deadlineTimer, &QTimer::timeout, &loop, [&] { reply->abort(); });
+    if (!deadline.isForever()) {
+        deadlineTimer.start(static_cast<int>(qMax<qint64>(1, deadline.remainingTime())));
+    }
+
     // Poll independently of data so a quiet reply remains cancellable.
     QTimer cancelPoll;
     cancelPoll.setInterval(kCancelPollMs);
@@ -539,6 +574,7 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     });
     if (!reply->isFinished()) loop.exec();
     stall.stop();
+    deadlineTimer.stop();
     cancelPoll.stop();
     // Check deferred storage errors before publishing the file.
     const bool flushed = file.flush();
@@ -556,6 +592,7 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     if (wasCancelled) {
         return fail(QStringLiteral("cancelled while downloading %1").arg(namedUrl));
     }
+    if (deadline.hasExpired()) return fail(timeoutMessage());
     if (redirectRejected) {
         return fail(QStringLiteral("refusing an unsafe download redirect"));
     }

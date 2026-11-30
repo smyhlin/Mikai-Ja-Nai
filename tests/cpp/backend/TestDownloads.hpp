@@ -63,6 +63,11 @@ class TestDownloads : public QObject {
   void hostToolEnvironmentStripsAppImageLoaderPaths();
 #endif
     void aPinnedPayloadFollowsAMirrorRedirect();
+    void anOverallDeadlineStopsATricklingDownload();
+    void aLocalCopyHonorsTheOverallDeadline();
+    void aRejectedRedirectNeverContactsTheOtherServer();
+    void aRedirectLoopStopsAtThePolicyHopLimit();
+    void anAllowedRedirectKeepsStreamingAndPinVerification();
 };
 
 /// Standalone entry point for the mikai_tests runner; the class above carries

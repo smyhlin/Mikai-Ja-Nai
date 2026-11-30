@@ -66,6 +66,12 @@ bool verifyUpscalerBytes(const UpscalerModel& model, const QByteArray& bytes,
 QString installUpscalerBytes(const UpscalerModel& model, const QByteArray& bytes,
                              QString* reasonOut = nullptr);
 
+/// Bounded file-based counterpart. Copies a regular source without consuming it,
+/// rechecks the exact catalogue pin before publication, and honors the active
+/// WorkCancellationScope. Existing graphs and integrity records are preserved.
+QString installUpscalerFile(const UpscalerModel& model, const QString& sourcePath,
+                            QString* reasonOut = nullptr);
+
 /// Removes a stored upscaler and its integrity record. False when nothing owned
 /// matches, which is not an error the caller has to invent words for.
 bool removeInstalledUpscaler(const UpscalerModel& model, QString* reasonOut = nullptr);

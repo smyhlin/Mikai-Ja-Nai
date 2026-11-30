@@ -2383,6 +2383,12 @@
         <source>GPU kernels for this device (%1) are not installed.</source>
         <translation>Ядра GPU для цього пристрою (%1) не встановлено.</translation>
     </message>
+    <message>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="633"/>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp" line="1127"/>
+        <source>Cannot create temporary model storage.</source>
+        <translation>Не вдалося створити тимчасове сховище моделі.</translation>
+    </message>
 </context>
 <context>
     <name>CredentialStore</name>
@@ -4990,6 +4996,11 @@ If a portable folder was moved, disable startup from the old location before mov
         <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="318"/>
         <source>Download cancelled.</source>
         <translation>Завантаження скасовано.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="317"/>
+        <source>Cannot create temporary model storage.</source>
+        <translation>Не вдалося створити тимчасове сховище моделі.</translation>
     </message>
 </context>
 <context>
@@ -15101,6 +15112,131 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <location filename="../src/player/core/VideoSession.cpp" line="317"/>
         <source>Original size (1:1)</source>
         <translation>Оригінальний розмір (1:1)</translation>
+    </message>
+</context>
+<context>
+    <name>Downloads</name>
+    <message>
+        <location filename="../src/backend/Downloads.cpp" line="338"/>
+        <source>timed out while downloading %1</source>
+        <translation>Час очікування завантаження %1 вичерпано</translation>
+    </message>
+</context>
+<context>
+    <name>NativeModelFiles</name>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="66"/>
+        <source>Model publication was cancelled.</source>
+        <translation>Збереження моделі скасовано.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="75"/>
+        <source>The model pin is invalid.</source>
+        <translation>Контрольні дані моделі недійсні.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="78"/>
+        <source>The model input cannot be read.</source>
+        <translation>Не вдалося прочитати вхідні дані моделі.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="81"/>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="98"/>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="108"/>
+        <source>The model size does not match its pin.</source>
+        <translation>Розмір моделі не відповідає контрольним даним.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="94"/>
+        <source>The model input could not be read completely.</source>
+        <translation>Не вдалося повністю прочитати вхідні дані моделі.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="101"/>
+        <source>The staged model could not be written completely.</source>
+        <translation>Не вдалося повністю записати тимчасову копію моделі.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeModelFiles.cpp" line="111"/>
+        <source>The model digest does not match its pin.</source>
+        <translation>Хеш моделі не відповідає контрольним даним.</translation>
+    </message>
+</context>
+<context>
+    <name>NativeSpatialAssets</name>
+    <message>
+        <location filename="../src/player/native/models/NativeSpatialAssets.cpp" line="508"/>
+        <source>The model input is not a readable regular file.</source>
+        <translation>Вхідний файл моделі недоступний для читання або не є звичайним файлом.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeSpatialAssets.cpp" line="582"/>
+        <source>Cannot create temporary model storage.</source>
+        <translation>Не вдалося створити тимчасове сховище моделі.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeSpatialAssets.cpp" line="673"/>
+        <source>Model publication was cancelled.</source>
+        <translation>Збереження моделі скасовано.</translation>
+    </message>
+</context>
+<context>
+    <name>NativeUpscalers</name>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="126"/>
+        <source>The model filename is invalid.</source>
+        <translation>Назва файлу моделі недійсна.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="135"/>
+        <source>The app-owned model store is unavailable or redirected.</source>
+        <translation>Сховище моделей програми недоступне або перенаправлене.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="141"/>
+        <source>The model installation lock is redirected.</source>
+        <translation>Файл блокування встановлення моделі перенаправлено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="146"/>
+        <source>This model is already being installed.</source>
+        <translation>Ця модель уже встановлюється.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="156"/>
+        <source>The existing model is not an app-owned regular file.</source>
+        <translation>Наявна модель не є звичайним файлом у сховищі програми.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="171"/>
+        <source>The existing model integrity record does not match its pin.</source>
+        <translation>Наявний запис цілісності моделі не відповідає контрольним даним.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="180"/>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="215"/>
+        <source>The model changed while its integrity record was being prepared.</source>
+        <translation>Модель змінилася під час підготовки запису її цілісності.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="186"/>
+        <source>A model integrity record already exists at the destination.</source>
+        <translation>У місці призначення вже існує запис цілісності моделі.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="201"/>
+        <source>Model publication was cancelled.</source>
+        <translation>Збереження моделі скасовано.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="205"/>
+        <source>The verified model could not be published without replacing an existing file.</source>
+        <translation>Не вдалося зберегти перевірену модель без заміни наявного файлу.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp" line="237"/>
+        <source>The model input is not a readable regular file.</source>
+        <translation>Вхідний файл моделі недоступний для читання або не є звичайним файлом.</translation>
     </message>
 </context>
 </TS>
