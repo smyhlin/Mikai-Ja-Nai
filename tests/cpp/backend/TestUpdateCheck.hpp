@@ -10,6 +10,17 @@ private slots:
     void ignoresPrereleaseAndDrafts();
   void parsesReleaseAssetsAndSha256Sums();
   void parsesNightlyPrereleaseAndChannelSwitch();
+    void portablePackageRootRequiresSafePackageLayout();
+    void portableUpdaterPublishesVersionedPackageAndPreservesUserFiles();
+    void portableUpdaterRefusesRunningApplication();
+    void portableUpdaterRejectsMalformedArchiveAndPayload_data();
+    void portableUpdaterRejectsMalformedArchiveAndPayload();
+    void portableUpdaterLeavesOriginalOnCopyFailure();
+    void portableUpdaterDoesNotFollowDestinationLinks();
+    void portableUpdaterPreservesPreviousOnPublishFailure_data();
+    void portableUpdaterPreservesPreviousOnPublishFailure();
+    void appImageUpdaterStagesBeforeReplacingOriginal();
+    void windowsUpdaterRollsBackUnlaunchableExecutable();
 
 
 };

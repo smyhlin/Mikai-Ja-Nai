@@ -1,6 +1,162 @@
 #include "TestUpdateCheck.hpp"
 
 #include <backend/UpdateCheck.hpp>
+#include <backend/UpdateInstallerScripts.hpp>
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
+namespace {
+struct UpdateToolResult {
+    int exitCode = -1;
+    QByteArray output;
+};
+
+bool writeUpdateFixtureFile(const QString& path, const QByteArray& bytes, bool executable = false) {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) return false;
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return false;
+    file.close();
+    return file.error() == QFile::NoError &&
+        (!executable || QFile::setPermissions(path, QFile::permissions(path) | QFileDevice::ExeOwner));
+}
+
+QByteArray readUpdateFixtureFile(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+UpdateToolResult runUpdateTool(const QString& program, const QStringList& arguments,
+                              const QString& workingDirectory,
+                              const QProcessEnvironment& environment = QProcessEnvironment::systemEnvironment()) {
+    QProcess process;
+    process.setProgram(program);
+    process.setArguments(arguments);
+    process.setWorkingDirectory(workingDirectory);
+    process.setProcessEnvironment(environment);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start();
+    if (!process.waitForStarted(5000)) return {-1, process.errorString().toUtf8()};
+    if (!process.waitForFinished(20000)) {
+        process.kill();
+        process.waitForFinished(1000);
+        return {-1, process.readAll() + QByteArrayLiteral("updater fixture timed out")};
+    }
+    return {process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1, process.readAll()};
+}
+
+class PortableUpdateFixture {
+public:
+    QTemporaryDir temp;
+    QString target = temp.filePath(QStringLiteral("install [portable] 'quoted'"));
+    QString source = temp.filePath(QStringLiteral("archive source"));
+    QString packageName = QStringLiteral("mikai-9.9.9-fixture");
+    QString payload = QDir(source).filePath(packageName);
+#ifdef Q_OS_WIN
+    mikai::backend::InstallKind kind = mikai::backend::InstallKind::WindowsPortable;
+    QString relativeExe = QStringLiteral("mikai.cmd");
+    QString archive = temp.filePath(QStringLiteral("update.zip"));
+    QByteArray replacement = QByteArrayLiteral("@echo off\r\n> \"%~f0.launched\" echo launched\r\n");
+#else
+    mikai::backend::InstallKind kind = mikai::backend::InstallKind::LinuxTarball;
+    QString relativeExe = QStringLiteral("bin/mikai");
+    QString archive = temp.filePath(QStringLiteral("update.tar.gz"));
+    QByteArray replacement = QByteArrayLiteral("#!/bin/sh\nprintf launched > \"$0.launched\"\n");
+#endif
+    QByteArray original = QByteArrayLiteral("original executable bytes\n");
+    QByteArray lastOutput;
+
+    QString executable() const { return QDir(target).filePath(relativeExe); }
+    QStringList recoveryDirectories() const {
+        return QDir(temp.path()).entryList({QStringLiteral(".mikai-update*")},
+                                          QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
+    }
+    QString backup(const QString& recovery) const {
+        return QDir(temp.filePath(recovery)).filePath(QStringLiteral("previous"));
+    }
+    bool initialize() {
+        return temp.isValid() &&
+            writeUpdateFixtureFile(executable(), original, true) &&
+            writeUpdateFixtureFile(QDir(target).filePath(QStringLiteral("native/model.bin")), "user model") &&
+            writeUpdateFixtureFile(QDir(target).filePath(QStringLiteral(".custom-setting")), "user setting") &&
+            writeUpdateFixtureFile(QDir(payload).filePath(relativeExe), replacement, true);
+    }
+    bool createArchive() {
+#ifdef Q_OS_WIN
+        const QString creator = temp.filePath(QStringLiteral("archive.ps1"));
+        if (!writeUpdateFixtureFile(creator, QByteArrayLiteral(
+                "param([string]$Source, [string]$Destination)\n"
+                "$ErrorActionPreference = 'Stop'\n"
+                "Add-Type -AssemblyName System.IO.Compression.FileSystem\n"
+                "[IO.Compression.ZipFile]::CreateFromDirectory($Source, $Destination)\n"))) return false;
+        const auto result = runUpdateTool(QStringLiteral("powershell.exe"),
+            {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+             QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+             QStringLiteral("-File"), creator, source, archive}, temp.path());
+#else
+        const auto result = runUpdateTool(QStringLiteral("tar"),
+            {QStringLiteral("-czf"), archive, QStringLiteral("-C"), source, QStringLiteral(".")}, temp.path());
+#endif
+        lastOutput = result.output;
+        return result.exitCode == 0;
+    }
+    UpdateToolResult run(qint64 pid = 2147483647,
+                         const QProcessEnvironment& environment = QProcessEnvironment::systemEnvironment()) {
+#ifdef Q_OS_WIN
+        const QString script = temp.filePath(QStringLiteral("apply-update.ps1"));
+        if (!writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(kind))) return {};
+        return runUpdateTool(QStringLiteral("powershell.exe"),
+            {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+             QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+             QStringLiteral("-File"), script, QString::number(pid), archive, target, relativeExe,
+             QStringLiteral("0")}, temp.path(), environment);
+#else
+        const QString script = temp.filePath(QStringLiteral("apply-update.sh"));
+        if (!writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(kind))) return {};
+        return runUpdateTool(QStringLiteral("/bin/sh"),
+            {script, QString::number(pid), archive, target, relativeExe, QStringLiteral("0")},
+            temp.path(), environment);
+#endif
+    }
+};
+
+#ifdef Q_OS_LINUX
+QString shellQuote(QString value) {
+    return QLatin1Char('\'') + value.replace(QLatin1Char('\''), QStringLiteral("'\\''")) + QLatin1Char('\'');
+}
+
+bool failingUpdateTool(const QTemporaryDir& temp, const QString& tool, bool failRollback,
+                       bool failAfterCopy, QProcessEnvironment* environment) {
+    const QString realTool = QStandardPaths::findExecutable(tool);
+    if (realTool.isEmpty()) return false;
+    const QString toolsDir = temp.filePath(QStringLiteral("fixture tools"));
+    const QString condition = failRollback ? QStringLiteral("-ge") : QStringLiteral("-eq");
+    const QString invoke = QStringLiteral("exec %1 \"$@\"\n").arg(shellQuote(realTool));
+    const QString failure = failAfterCopy
+        ? QStringLiteral("%1 \"$@\"\nexit 73\n").arg(shellQuote(realTool))
+        : QStringLiteral("exit 73\n");
+    const QString script = QStringLiteral(
+        "#!/bin/sh\ncount=0\n"
+        "[ ! -f \"$MIKAI_UPDATER_FIXTURE_COUNTER\" ] || count=$(cat \"$MIKAI_UPDATER_FIXTURE_COUNTER\")\n"
+        "count=$((count+1))\nprintf '%s\\n' \"$count\" > \"$MIKAI_UPDATER_FIXTURE_COUNTER\"\n"
+        "if [ \"$count\" %1 2 ]; then\n%2fi\n%3").arg(condition, failure, invoke);
+    if (!writeUpdateFixtureFile(QDir(toolsDir).filePath(tool), script.toUtf8(), true)) return false;
+    environment->insert(QStringLiteral("MIKAI_UPDATER_FIXTURE_COUNTER"), temp.filePath(QStringLiteral("counter")));
+    environment->insert(QStringLiteral("PATH"), toolsDir + QDir::listSeparator() + environment->value(QStringLiteral("PATH")));
+    return true;
+}
+#endif
+}  // namespace
 
 using mikai::backend::UpdateCheckStatus;
 using mikai::backend::parseLatestReleaseResponse;
@@ -103,6 +259,225 @@ void TestUpdateCheck::parsesNightlyPrereleaseAndChannelSwitch() {
     const auto forcedSwitch =
         mikai::backend::parseNightlyReleaseResponse(json, QStringLiteral("abcdef1"), true);
     QCOMPARE(forcedSwitch.status, UpdateCheckStatus::UpdateAvailable);
+}
+
+void TestUpdateCheck::portablePackageRootRequiresSafePackageLayout() {
+    using mikai::backend::InstallKind;
+    using mikai::backend::portableUpdateRoot;
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString root = temp.filePath(QStringLiteral("portable"));
+    const QString exe = QDir(root).filePath(QStringLiteral("bin/mikai"));
+    QVERIFY(writeUpdateFixtureFile(exe, "fixture", true));
+    QVERIFY(portableUpdateRoot(exe, InstallKind::LinuxTarball).isEmpty());
+    QVERIFY(writeUpdateFixtureFile(QDir(root).filePath(QStringLiteral("VERSION")), "fixture"));
+    QVERIFY(writeUpdateFixtureFile(QDir(root).filePath(QStringLiteral("share/licenses/mikai/third-party.json")), "{}"));
+    QCOMPARE(portableUpdateRoot(exe, InstallKind::LinuxTarball), root);
+    const QString windowsExe = QDir(root).filePath(QStringLiteral("mikai.exe"));
+    QVERIFY(writeUpdateFixtureFile(windowsExe, "fixture"));
+    QVERIFY(portableUpdateRoot(windowsExe, InstallKind::WindowsPortable).isEmpty());
+    QVERIFY(writeUpdateFixtureFile(QDir(root).filePath(QStringLiteral("third-party.json")), "{}"));
+    QCOMPARE(portableUpdateRoot(windowsExe, InstallKind::WindowsPortable), root);
+    const QString buildExe = temp.filePath(QStringLiteral("build/mikai"));
+    QVERIFY(writeUpdateFixtureFile(buildExe, "fixture", true));
+    QVERIFY(portableUpdateRoot(buildExe, InstallKind::LinuxTarball).isEmpty());
+#ifndef Q_OS_WIN
+    const QString alias = temp.filePath(QStringLiteral("linked portable"));
+    QVERIFY(QFile::link(root, alias));
+    QVERIFY(portableUpdateRoot(QDir(alias).filePath(QStringLiteral("bin/mikai")), InstallKind::LinuxTarball).isEmpty());
+    QVERIFY(QFile::rename(QDir(root).filePath(QStringLiteral("bin")), QDir(root).filePath(QStringLiteral("real-bin"))));
+    QVERIFY(QFile::link(QDir(root).filePath(QStringLiteral("real-bin")), QDir(root).filePath(QStringLiteral("bin"))));
+    QVERIFY(portableUpdateRoot(exe, InstallKind::LinuxTarball).isEmpty());
+#endif
+}
+
+void TestUpdateCheck::portableUpdaterPublishesVersionedPackageAndPreservesUserFiles() {
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    const auto result = fixture.run();
+    QCOMPARE(result.exitCode, 0);
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.replacement);
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("native/model.bin"))), QByteArray("user model"));
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral(".custom-setting"))), QByteArray("user setting"));
+    QVERIFY(!QFileInfo::exists(QDir(fixture.target).filePath(fixture.packageName)));
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(fixture.executable() + QStringLiteral(".launched")), 5000);
+    const QStringList recoveries = fixture.recoveryDirectories();
+    QCOMPARE(recoveries.size(), 1);
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.backup(recoveries.first())).filePath(fixture.relativeExe)), fixture.original);
+}
+
+void TestUpdateCheck::portableUpdaterRefusesRunningApplication() {
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    const auto result = fixture.run(QCoreApplication::applicationPid());
+    QVERIFY(result.exitCode != 0);
+    QVERIFY2(result.output.contains("still running"), result.output.constData());
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+    QVERIFY(fixture.recoveryDirectories().isEmpty());
+    QVERIFY(!QFileInfo::exists(fixture.executable() + QStringLiteral(".launched")));
+}
+
+void TestUpdateCheck::portableUpdaterRejectsMalformedArchiveAndPayload_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::newRow("corrupt archive") << QStringLiteral("corrupt");
+    QTest::newRow("missing executable") << QStringLiteral("missing");
+    QTest::newRow("multiple roots") << QStringLiteral("multiple");
+}
+
+void TestUpdateCheck::portableUpdaterRejectsMalformedArchiveAndPayload() {
+    QFETCH(QString, mode);
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    if (mode == QLatin1String("missing")) {
+        QVERIFY(QFile::remove(QDir(fixture.payload).filePath(fixture.relativeExe)));
+    } else if (mode == QLatin1String("multiple")) {
+        QVERIFY(writeUpdateFixtureFile(QDir(fixture.source).filePath(QStringLiteral("unexpected.txt")), "extra root"));
+    }
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    if (mode == QLatin1String("corrupt")) QVERIFY(writeUpdateFixtureFile(fixture.archive, "not an archive"));
+    const auto result = fixture.run();
+    QVERIFY2(result.exitCode != 0, result.output.constData());
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("native/model.bin"))), QByteArray("user model"));
+    QVERIFY(fixture.recoveryDirectories().isEmpty());
+}
+
+void TestUpdateCheck::portableUpdaterLeavesOriginalOnCopyFailure() {
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+#ifdef Q_OS_WIN
+    const QString lockedPath = QDir(fixture.target).filePath(QStringLiteral("native/model.bin"));
+    struct OwnedHandle {
+        HANDLE handle = INVALID_HANDLE_VALUE;
+        ~OwnedHandle() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
+    } locked;
+    locked.handle = CreateFileW(reinterpret_cast<const wchar_t*>(lockedPath.utf16()), GENERIC_READ,
+                                0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    QVERIFY(locked.handle != INVALID_HANDLE_VALUE);
+    const auto result = fixture.run();
+#elif defined(Q_OS_LINUX)
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    QVERIFY(failingUpdateTool(fixture.temp, QStringLiteral("cp"), false, true, &environment));
+    const auto result = fixture.run(2147483647, environment);
+#else
+    QSKIP("Portable updater fixtures run on Windows and Linux.");
+#endif
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+    QVERIFY2(result.exitCode != 0, result.output.constData());
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+    QVERIFY(fixture.recoveryDirectories().isEmpty());
+#endif
+}
+
+void TestUpdateCheck::portableUpdaterDoesNotFollowDestinationLinks() {
+#ifndef Q_OS_LINUX
+    QSKIP("The Linux helper replaces copied destination links; the Windows helper rejects reparse points.");
+#else
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    const QString outside = fixture.temp.filePath(QStringLiteral("outside installation"));
+    QVERIFY(writeUpdateFixtureFile(QDir(outside).filePath(QStringLiteral("library")), "external bytes"));
+    QVERIFY(QFile::link(outside, QDir(fixture.target).filePath(QStringLiteral("lib"))));
+    QVERIFY(writeUpdateFixtureFile(QDir(fixture.payload).filePath(QStringLiteral("lib/library")), "replacement library"));
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    const auto result = fixture.run();
+    QCOMPARE(result.exitCode, 0);
+    QCOMPARE(readUpdateFixtureFile(QDir(outside).filePath(QStringLiteral("library"))), QByteArray("external bytes"));
+    QVERIFY(!QFileInfo(QDir(fixture.target).filePath(QStringLiteral("lib"))).isSymLink());
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("lib/library"))), QByteArray("replacement library"));
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(fixture.executable() + QStringLiteral(".launched")), 5000);
+#endif
+}
+
+void TestUpdateCheck::portableUpdaterPreservesPreviousOnPublishFailure_data() {
+    QTest::addColumn<bool>("failRollback");
+    QTest::newRow("publication fails; rollback succeeds") << false;
+    QTest::newRow("publication and rollback fail; backup retained") << true;
+}
+
+void TestUpdateCheck::portableUpdaterPreservesPreviousOnPublishFailure() {
+#ifndef Q_OS_LINUX
+    QSKIP("The Linux helper's rename failure is injected with a private fixture tool.");
+#else
+    QFETCH(bool, failRollback);
+    PortableUpdateFixture fixture;
+    QVERIFY(fixture.initialize());
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    QVERIFY(failingUpdateTool(fixture.temp, QStringLiteral("mv"), failRollback, false, &environment));
+    const auto result = fixture.run(2147483647, environment);
+    QVERIFY2(result.exitCode != 0, result.output.constData());
+    if (failRollback) {
+        QVERIFY(!QFileInfo::exists(fixture.target));
+        const QStringList recoveries = fixture.recoveryDirectories();
+        QCOMPARE(recoveries.size(), 1);
+        QCOMPARE(readUpdateFixtureFile(QDir(fixture.backup(recoveries.first())).filePath(fixture.relativeExe)), fixture.original);
+        QVERIFY2(result.output.contains("previous version retained"), result.output.constData());
+    } else {
+        QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+        QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("native/model.bin"))), QByteArray("user model"));
+        QVERIFY(fixture.recoveryDirectories().isEmpty());
+    }
+#endif
+}
+
+void TestUpdateCheck::appImageUpdaterStagesBeforeReplacingOriginal() {
+#ifndef Q_OS_LINUX
+    QSKIP("AppImage is available on Linux.");
+#else
+    for (const bool failCopy : {false, true}) {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QString target = temp.filePath(QStringLiteral("Mikai [portable].AppImage"));
+        const QString package = temp.filePath(QStringLiteral("new.AppImage"));
+        const QString script = temp.filePath(QStringLiteral("apply.sh"));
+        const QByteArray replacement = QByteArrayLiteral("#!/bin/sh\nprintf launched > \"$0.launched\"\n");
+        QVERIFY(writeUpdateFixtureFile(target, "old image", true));
+        QVERIFY(writeUpdateFixtureFile(package, replacement));
+        QVERIFY(writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(mikai::backend::InstallKind::LinuxAppImage)));
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        if (failCopy) {
+            QVERIFY(failingUpdateTool(temp, QStringLiteral("cp"), false, true, &environment));
+            // The AppImage helper has one copy; start its counter at one so
+            // that the injected error follows a real partial/staged write.
+            QVERIFY(writeUpdateFixtureFile(temp.filePath(QStringLiteral("counter")), "1\n"));
+        }
+        const auto result = runUpdateTool(QStringLiteral("/bin/sh"),
+            {script, QStringLiteral("2147483647"), package, target, QStringLiteral("0")}, temp.path(), environment);
+        QCOMPARE(readUpdateFixtureFile(package), replacement);
+        if (failCopy) {
+            QVERIFY(result.exitCode != 0);
+            QCOMPARE(readUpdateFixtureFile(target), QByteArray("old image"));
+        } else {
+            QCOMPARE(result.exitCode, 0);
+            QCOMPARE(readUpdateFixtureFile(target), replacement);
+            QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(target + QStringLiteral(".launched")), 5000);
+            const QStringList recoveries = QDir(temp.path()).entryList({QStringLiteral(".mikai-update*")}, QDir::Dirs | QDir::Hidden);
+            QCOMPARE(recoveries.size(), 1);
+            QCOMPARE(readUpdateFixtureFile(QDir(temp.filePath(recoveries.first())).filePath(QStringLiteral("previous"))), QByteArray("old image"));
+        }
+    }
+#endif
+}
+
+void TestUpdateCheck::windowsUpdaterRollsBackUnlaunchableExecutable() {
+#ifndef Q_OS_WIN
+    QSKIP("Windows Start-Process rollback requires Windows.");
+#else
+    PortableUpdateFixture fixture;
+    fixture.relativeExe = QStringLiteral("mikai.exe");
+    fixture.replacement = QByteArrayLiteral("invalid executable fixture");
+    QVERIFY(fixture.initialize());
+    QVERIFY2(fixture.createArchive(), fixture.lastOutput.constData());
+    const auto result = fixture.run();
+    QVERIFY2(result.exitCode != 0, result.output.constData());
+    QCOMPARE(readUpdateFixtureFile(fixture.executable()), fixture.original);
+    QCOMPARE(readUpdateFixtureFile(QDir(fixture.target).filePath(QStringLiteral("native/model.bin"))), QByteArray("user model"));
+    QVERIFY(fixture.recoveryDirectories().isEmpty());
+#endif
 }
 
 int runTestUpdateCheck(int argc, char** argv) {
