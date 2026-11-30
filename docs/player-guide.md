@@ -39,14 +39,16 @@ Catalogue variant selection and local track selection are different operations: 
 *Hover preview uses a fast keyframe-first decode with the lowest-resolution HLS variant (`previewSourceUrl` + `hls-bitrate=min`), `start=<t>` cold open, `FastKeyframe` scrubbing with post-arrival exact refinement, `vd-lavc-skipframe=nonref`, and a 4-frame `HoverPreviewImageProvider` ring buffer with sync lookup (#43–#48).*
 - MoonAnime **Opening**, **Ending**, **Mixed opening**, **Mixed ending** and **Recap** ranges are tinted with the app accent; the hover card names each range under the pointer.
 - When MoonAnime supplies skip markers, **Skip Opening**, **Skip Ending** and the other segment offers appear above the right side of the player dock while that range is playing. Select one to seek to its end; overlapping segments remain separate offers. Markers depend on the selected episode and provider.
-- The separate **+85** control advances by 85 seconds, bounded by a known duration.
-- **← / →** seeks backward/forward by 5 seconds when duration is known. Steps use the playback core's current position, so rapid presses are not shortened by a delayed progress update. If duration is unknown, those keys request the previous/next episode instead.
+- The skip-forward control uses the saved skip interval (85 seconds by default). The skip-back control seeks back 10 seconds.
+- **← / →** seeks backward or forward by 5 seconds on seekable media. Hold **Shift** for 10 seconds in the full player. Relative steps use the playback core's current position and can work on seekable media with unknown duration.
 - **↑ / ↓** changes volume by 10 percentage points; **M** toggles mute. Scroll over the volume slider or speaker to change volume by 5 percentage points per wheel notch; this also works in PiP.
 - **T / C / Q** open Audio, Subtitles, and Quality and speed, respectively. Menus can be navigated with **↑ / ↓** (or **← / →**), confirmed with **Enter**, and closed with **Esc**.
 
 In fullscreen, the dock and its overlays hide after about 2.5 seconds without pointer movement. That idle hide is deferred while the pointer rests on the timeline, the volume control or the dock, while an overlay is open, or during a drag. The next movement brings the chrome back. In windowed mode the dock stays visible.
 
-The **Q** control opens the in-scene **Settings** menu. It lists the speed presets (**0.5x Slow**, **1.0x Normal**, **1.2x Slightly faster**, **1.5x Fast**, **1.7x Very fast**, **2.0x Double speed**), quick **SCALING** modes, and **Make mikai the default video player**. Speed and scaling choices can be adjusted without leaving the menu. Default-player registration adds Mikai as a candidate and opens the platform's default-applications settings; it does not change your default automatically.
+The **Q** control opens the in-scene **Settings** menu. It lists the speed presets (**0.5x Slow**, **1.0x Normal**, **1.2x Slightly faster**, **1.5x Fast**, **1.7x Very fast**, **2.0x Double speed**), quick **SCALING** modes, and **Make mikai the default video player**. The speed slider spans **0.25× to 2×**. Speed and scaling choices can be adjusted without closing the menu.
+
+For temporary **2×** playback, press and hold the left mouse button over the picture in the full player. Release it to return to the previous rate. Use the speed slider for a lasting change in the current player. Default-player registration adds Mikai as a candidate and opens the platform's default-applications settings; it does not change your default automatically.
 
 ![Player Settings popover menu with quality, speed, audio, subtitles and scaling controls](images/gallery-2026-11-24/player-settings-menu.png)
 
@@ -56,16 +58,19 @@ The player’s **?** or **/** shortcut overlay lists the available keys:
 
 | Key | Action |
 |---|---|
-| `Space` | Play / pause |
+| `Space` or `K` | Play / pause |
+| `P` | Picture-in-picture |
 | `F` or `F11` | Fullscreen / windowed |
 | `M` | Mute / unmute |
-| `S` | Episode list |
+| `S` | Open the episode list when present |
+| `N` or `Page Down` | Next episode |
+| `Shift+N` or `Page Up` | Previous episode |
 | `T` | Choose audio track/variant |
 | `C` | Choose subtitle track/variant |
 | `Q` | Quality and speed |
-| `←` / `→` | Seek −/+ 5 seconds when duration is known; otherwise request previous/next episode |
+| `←` / `→` | Seek ±5 seconds on seekable media. Hold `Shift` in the full player for ±10 seconds. |
 | `↑` / `↓` | Volume ±10% |
-| `Esc` | Dismiss the topmost open panel/overlay; when none remain, close the player |
+| `Esc` | Dismiss an overlay, restore the full player from PiP, leave fullscreen, or close the window, as applicable. |
 
 A left-button double-click on the player picture also toggles fullscreen/windowed. **Esc** is a sequence, not an immediate close: open panels are dismissed first. Right-click the picture for an in-scene menu with **Copy frame**, **Compare quality**, **Copy link**, **Open containing folder** and **Media information** when applicable, **Cut moment…**, **Subtitles ›**, **Keyboard shortcuts (?)**, and **Exit (Esc)**. **Copy frame** captures the currently presented picture to the clipboard. Menus are scene overlays rather than separate popup windows; keyboard focus stays in the player.
 
@@ -81,7 +86,7 @@ In a windowed or fullscreen frameless player the top-right corner holds **Minimi
 
 ## Picture-in-picture
 
-Choose the player’s **Picture in picture** control to compact the same player window and session; playback does not restart, switch surfaces or create a second decode. **Restore full player** returns to the full layout, and **Close player** closes the player. PiP keeps the timeline, position/remaining-time readout, play/pause, −85/+85 seek, volume, audio/subtitle menus and player settings menu available in its compact controls. Compare and the other picture-context actions are not shown in the compact layout.
+Choose the player’s **Picture in picture** control to compact the same player window and session; playback does not restart, switch surfaces or create a second decode. **Restore full player** returns to the full layout, and **Close player** closes the player. PiP keeps the timeline, position/remaining-time readout, play/pause, skip controls, volume, audio/subtitle menus and player settings menu available in its compact controls. Compare and the other picture-context actions are not shown in the compact layout.
 
 ![Redesigned compact Picture-in-Picture window with minimal overlay](images/gallery-2026-11-24/player-pip.png)
 
@@ -95,7 +100,7 @@ In **Settings → Application → Access → HDR playback**, choose **Auto (reco
 
 The title details sidebar links its format, status, studio, genres and tags to catalogue filters. Its poster opens the cover viewer, its titles can be copied, and **Episodes** jumps to the episode list. Other metadata remains selectable text.
 
-**Video scaling**, on the card below, offers **Native (fit to window)**, **Fill (crop edges)**, **Stretch**, **16:9**, **4:3** and **Original size (1:1)**, followed by a zoom percentage and upscaler/downscaler choices. The **SCALING** section of the player’s **Q** Settings menu repeats the first five modes as quick switches. On the settings card, **Stretch** disables the zoom field because it ignores the percentage. A running player adopts a saved change without a restart, and a paused picture redraws once the writes complete. PiP follows the same policy; Compare holds Fit with no zoom while it owns the picture. **Original size (1:1)** and the scalers remain Settings-only choices.
+**Video scaling**, on the card below, offers **Native (fit to window)**, **Fill (crop edges)**, **Stretch**, **16:9**, **4:3** and **Original size (1:1)** and **Non-linear stretch (NLS)**, followed by a zoom percentage and upscaler/downscaler choices. The **SCALING** section of the player's **Q** Settings menu includes these modes as quick switches. On the Settings card, **Stretch** and **Non-linear stretch** disable the zoom field. A running player adopts a saved change without a restart, and a paused picture redraws once the writes complete. PiP follows the same policy; Compare holds Fit with no zoom while it owns the picture. The individual display scalers are available on the Settings card.
 
 While an engine build holds playback, the player shows **Preparing enhancement — playback paused** instead of an unexplained frozen picture. The preparation progress appears in a separate non-activating status window; closing the player during that build shows **Finishing enhancement…** if the stop takes more than a third of a second, and does not keep the window up for the old eleven-second settle. A source change keeps the last presented picture until the new source produces a frame; that is a visual hold, not proof that playback is still advancing.
 
@@ -124,7 +129,7 @@ The subtitle selector ends with a **Subtitle delay** group: **0.1 s earlier**, *
 
 Right-click the picture → **Subtitles ›** offers **From disk…** for local or network video and **OpenSubtitles…**. The second opens a search dialog seeded with the current caption and system language, with the language list selectable. Enter a free API key from opensubtitles.com — it is stored in the app-data folder, protected with Windows DPAPI on Windows and in a file only your user account can read elsewhere, never in the application's settings, and reused — then **Search**, pick a result and **Download and attach**. The file is written to a temporary folder that lives as long as the player and attached with the same `sub-add` path as a disk file, so it appears in the subtitle selector immediately.
 
-The search is a boundary of its own: it needs network access and the key, and it is the only player feature that talks to a service other than Mikai and the catalogue providers. Nothing is uploaded — the query is the title text you see in the dialog and the language code.
+OpenSubtitles search needs network access and its own key. The request includes the search terms and selected language. Review those fields before searching, particularly when a local filename filled in the initial query.
 
 ## External subtitles and audio tracks
 
@@ -146,26 +151,7 @@ For a local file, open the picture context menu and choose **Media information**
 
 ## Compare two processing results
 
-With a video active, choose **Compare quality** from the player’s picture context menu. A loading indicator appears at the center of the player while the **Quality Comparison** window opens. Compare captures the current playback frame and lets you render/select two candidates against that same frame. Its candidates are spatial/original-frame choices; it does not run RIFE or compare interpolated playback.
-
-For native AnimeJaNai models, Compare renders candidates by replaying the real source through an isolated core configured with the player's hardware decoder (`nvdec`/`d3d11`) and filter string verbatim. The replay pauses the core, loads at pre-roll, awaits engine configuration, seeks exactly to `held − (depth + 1)` frames, and steps frames forward to the held position rather than reloading the stream (which would destroy the configured engine instance and present a pass-through frame). The offscreen renderer draws strictly when `MPV_RENDER_UPDATE_FRAME` is signalled, verifies that output geometry matches the configured engine, and gates results with `PictureMetrics` against an unprocessed same-pipeline baseline. Candidates producing blank output, flat contrast (<24 levels), or lack of scale-normalized detail (<0.5 levels on a 1024 px normalized copy) are refused with an explanation instead of presenting an invalid frame.
-
-Compare uses the active player session and can be opened from either the full or compact player layout. A missing shaders folder or too few variants is reported in the player instead of opening an empty window. An AnimeJaNai spatial candidate that names a downloaded upscaler builds (or reuses) its engine before it renders; while a required build is pending, the pane reports that it is unavailable. When a source refuses the second decode Compare needs for its own capture — a signed or single-use stream URL, for instance — it can use the frozen original frame from the playing surface with its filters removed for that read. Closing or switching a side while a build is in flight waits for the filter to detach rather than terminating the process. Compare holds playback paused while the comparison is open, then resumes it on close only if it was playing beforehand — and a pause you request during the comparison is kept. Use each side’s selector, the badge under its picture, to choose a candidate; comparison is for inspecting outputs at a captured position, not a live second playback.
-
-Choose a view in the **Mode:** menu; the window opens in **Side-by-side**:
-
-- **Split H** and **Split V** show A and B on opposite sides of a horizontal or vertical divider. Drag the divider to change the split; double-click it to return to the midpoint.
-- **Side-by-side** shows each candidate in its own pane.
-- **Flicker** alternates between A and B; the **Flicker, Hz:** control applies in this mode.
-- **Difference** shows the visual difference between the candidates; the **Gain:** control applies in this mode.
-
-Choose **Bilinear** or **Nearest Neighbor** in the **Filter:** list for scaling. The mouse wheel zooms around the pointer. Drag the picture to pan; double-click the picture away from the split divider fits the image. **Fit** (or **F**) fits the view. **S** swaps A and B; **R** captures the current player frame again; **P** pins/unpins the Compare window so it stays on top. Hold **Space** to peek at Side A; releasing it restores the selected comparison view, including its zoom and pan. **F11** toggles Compare fullscreen. **Esc** leaves fullscreen first, otherwise closes Compare. While the pointer is over the picture, the toolbar reads out its pixel position and colour.
-
-![Compare window in side-by-side mode with the original selected on the left and Anime4K A Fast selected on the right](images/gallery-2026-11-24/compare.png)
-
-*Compare on the paused 15-second 1920×1080 HEVC/AAC synthetic fixture (`gallery-2026-11-24`). Side A is Original (`off`); Side B has **Anime4K A (Fast)** selected. The image does not establish performance or visual-quality benchmarks.*
-
-**Export…** appears only in Flicker mode, and stays disabled until both current A/B renders are ready; while a job runs it reads **Exporting…**. The dialog takes a **Folder:**, a **File name:** and one of three **Format:** choices: **GIF animation**, **MP4 video (silent)** and **Animated WebP**. The export alternates the two rendered stills at the current flicker rate: the GIF loops with a 256-colour palette per frame, the animated WebP loops the same pair, and the MP4 is a silent Motion JPEG clip of at most ten seconds. Use WebP or MP4 when more colour detail is needed; Motion JPEG may not play in every browser or video player. A completion window offers **Open file**, **Open folder** and **Copy file**. Exports are written atomically, so an error or a cancellation does not publish a partial file.
+In the full player, right-click a loaded video frame and choose **Compare quality**. Use [Compare two processing results](compare-guide.md) to choose A/B candidates, inspect a split or difference view, and export a Flicker comparison. Restore the full player first if you are in PiP.
 
 ## Cut a moment
 
