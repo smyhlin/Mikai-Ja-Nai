@@ -521,8 +521,9 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
         : portableUpdateRoot(QCoreApplication::applicationFilePath(), staged.installKind);
     const QString relativeExecutable = QStringLiteral("bin/mikai");
     const QString scriptName = QStringLiteral("apply-update.sh");
-    const QString program = QStringLiteral("/bin/sh");
-    QStringList arguments;
+    const QString program = QCoreApplication::applicationFilePath();
+    QStringList arguments{QString::fromLatin1(kLinuxUpdateHelperFlag),
+        staged.installKind == InstallKind::LinuxTarball ? QStringLiteral("tarball") : QStringLiteral("image")};
 #else
     Q_UNUSED(currentPid);
     return fail(QCoreApplication::translate(
@@ -546,7 +547,9 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
     process.setProgram(program);
     process.setArguments(arguments);
     process.setWorkingDirectory(staged.stagingDir);
+#ifdef Q_OS_WIN
     process.setProcessEnvironment(hostToolEnvironment());
+#endif
     const QString logPath = QDir(staged.stagingDir).filePath(QStringLiteral("apply-update.log"));
     process.setStandardOutputFile(logPath, QIODevice::Append);
     process.setStandardErrorFile(logPath, QIODevice::Append);

@@ -25,6 +25,13 @@ private slots:
     void portableUpdaterPreservesPreviousOnPublishFailure_data();
     void portableUpdaterPreservesPreviousOnPublishFailure();
     void appImageUpdaterStagesBeforeReplacingOriginal();
+#ifdef Q_OS_LINUX
+    void linuxUpdaterRollsBackUnlaunchableReplacement_data();
+    void linuxUpdaterRollsBackUnlaunchableReplacement();
+    void linuxUpdaterRefusesConcurrentTransaction();
+    void linuxUpdaterPreservesBackupWithoutStartupReceipt();
+    void linuxUpdaterRetainsOnlyOneConfirmedBackup();
+#endif
     void windowsUpdaterRollsBackUnlaunchableExecutable();
 
 

@@ -1,4 +1,15 @@
 #include "UpdateInstallerScripts.hpp"
+#include "Downloads.hpp"
+
+#include <QCryptographicHash>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QLockFile>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QThread>
+
+#include <cstdio>
 
 #include <QDir>
 #include <QFileInfo>
@@ -33,7 +44,7 @@ cleanup() {
     fi
     if [ -n "$WORK" ]; then
         if [ -n "$BACKUP" ] && exists "$BACKUP"; then
-            rm -rf -- "$WORK/extract" "$WORK/next" 2>/dev/null || true
+            rm -rf -- "$WORK/extract" "$WORK/next" "$WORK/members" 2>/dev/null || true
             printf 'Previous installation retained at %s\n' "$BACKUP" >&2
         else
             rm -rf -- "$WORK" 2>/dev/null || true
@@ -50,6 +61,38 @@ case "$TARGET" in /*) ;; *) die 'The update target must be absolute.' ;; esac
 [ -f "$PACKAGE" ] && [ ! -L "$PACKAGE" ] || die 'The staged package is not a regular file.'
 PARENT=$(dirname -- "$TARGET")
 [ "$(readlink -f -- "$PARENT")" = "$PARENT" ] || die 'The update parent contains a symbolic link.'
+launch_replacement() {
+    printf '%s\n' 'MIKAI_UPDATER_LAUNCH'
+    IFS= read -r launch_result ||
+        die 'The launch result is unknown; both installations were preserved.'
+    case "$launch_result" in
+        ready) retain_confirmed_backup ;;
+        started) ;;
+        rejected)
+            if ! move_new "$TARGET" "$WORK/failed" || ! move_new "$BACKUP" "$TARGET"; then
+                die 'The replacement could not be launched or rolled back; see the recovery directory.'
+            fi
+            die 'The replacement could not be launched; the previous version was restored.'
+            ;;
+        *) die 'Startup was not confirmed; both installations were preserved.' ;;
+    esac
+}
+retain_confirmed_backup() {
+    # Retire only older recovery copies recorded by this protocol for this
+    # exact installation. Unmarked, failed and ambiguous copies are preserved.
+    printf '%s' "$TARGET" > "$WORK/confirmed-target" || return 0
+    owner=$(id -u) || return 0
+    for prior in "$PARENT"/.mikai-update.????????; do
+        [ "$prior" != "$WORK" ] && [ -d "$prior" ] && [ ! -L "$prior" ] || continue
+        [ "$(stat -c '%u:%a' -- "$prior")" = "$owner:700" ] || continue
+        [ -f "$prior/confirmed-target" ] && [ ! -L "$prior/confirmed-target" ] || continue
+        cmp -s -- "$WORK/confirmed-target" "$prior/confirmed-target" || continue
+        [ ! -L "$prior/previous" ] || continue
+        rm -rf --one-file-system -- "$prior/previous" || continue
+        rm -- "$prior/confirmed-target" || continue
+        rmdir -- "$prior" 2>/dev/null || true
+    done
+}
 wait_for_exit() {
     case "$WAIT_SECONDS" in ''|*[!0-9]*) die 'Invalid wait timeout.' ;; esac
     [ "$WAIT_SECONDS" -le 120 ] || die 'Invalid wait timeout.'
@@ -145,7 +188,7 @@ overlay "$PAYLOAD" "$WORK/next"
 [ -x "$WORK/next/$RELATIVE_EXE" ] || die 'The replacement executable is not runnable.'
 move_new "$TARGET" "$BACKUP" || die 'Could not preserve the previous installation.'
 move_new "$WORK/next" "$TARGET" || die 'Could not publish the replacement installation.'
-"$TARGET/$RELATIVE_EXE" &
+launch_replacement
 )SH";
 
 constexpr auto kLinuxAppImage = R"SH(
@@ -161,7 +204,7 @@ chmod --reference="$TARGET" -- "$WORK/next"
 chmod u+x -- "$WORK/next"
 move_new "$TARGET" "$BACKUP" || die 'Could not preserve the previous AppImage.'
 move_new "$WORK/next" "$TARGET" || die 'Could not publish the replacement AppImage.'
-"$TARGET" &
+launch_replacement
 )SH";
 
 constexpr auto kWindowsPortable = R"PS(param(
@@ -305,6 +348,157 @@ if ($failed) { exit 1 }
 )PS";
 
 }  // namespace
+
+#ifdef Q_OS_LINUX
+namespace {
+
+constexpr auto kUpdateStartupFile = "MIKAI_UPDATE_STARTUP_FILE";
+constexpr auto kUpdateLaunchRequest = "MIKAI_UPDATER_LAUNCH";
+constexpr int kLaunchTimeoutMs = 5000;
+constexpr int kStartupTimeoutMs = 15000;
+
+QByteArray launchLinuxReplacement(const QString& executable, QProcessEnvironment environment,
+                                   const std::function<void(const QByteArray&)>& log) {
+    const QString workingDirectory = QFileInfo(executable).absolutePath();
+    QProcess probe;
+    probe.setProgram(executable);
+    probe.setArguments({QStringLiteral("--version"), QString::fromLatin1(kLinuxUpdateProtocolFlag)});
+    probe.setWorkingDirectory(workingDirectory);
+    probe.setProcessEnvironment(environment);
+    probe.start();
+    if (!probe.waitForStarted(kLaunchTimeoutMs) || !probe.waitForFinished(kLaunchTimeoutMs)) {
+        log("Replacement version check: " + probe.errorString().toLocal8Bit() + '\n');
+        if (probe.state() == QProcess::NotRunning) return "rejected\n";
+        probe.kill();
+        probe.waitForFinished(kLaunchTimeoutMs);
+        return "unknown\n";
+    }
+    if (probe.exitStatus() != QProcess::NormalExit || probe.exitCode() != 0) {
+        log("Replacement version check failed.\n" + probe.readAllStandardError());
+        return "rejected\n";
+    }
+
+    const bool expectStartup = probe.readAllStandardOutput().split('\n').contains(kLinuxUpdateReadyProtocol);
+    QTemporaryDir receipt(QDir(QDir::tempPath()).filePath(QStringLiteral(".mikai-update-ready-XXXXXX")));
+    if (expectStartup && !receipt.isValid()) return "rejected\n";
+    const QString readyFile = expectStartup ? receipt.filePath(QStringLiteral("mikai-update-ready")) : QString();
+    if (expectStartup) environment.insert(QString::fromLatin1(kUpdateStartupFile), readyFile);
+
+    QProcess replacement;
+    replacement.setProgram(executable);
+    replacement.setWorkingDirectory(workingDirectory);
+    replacement.setProcessEnvironment(environment);
+    qint64 replacementPid = 0;
+    if (!replacement.startDetached(&replacementPid)) {
+        log("Replacement launch: " + replacement.errorString().toLocal8Bit() + '\n');
+        return "rejected\n";
+    }
+    log("Replacement process started: " + QByteArray::number(replacementPid) + '\n');
+    if (!expectStartup) return "started\n";
+
+    QElapsedTimer deadline;
+    deadline.start();
+    while (deadline.elapsed() < kStartupTimeoutMs) {
+        QFile ready(readyFile);
+        if (ready.open(QIODevice::ReadOnly) && ready.read(32) == kLinuxUpdateReadyProtocol)
+            return "ready\n";
+        QThread::msleep(50);
+    }
+    // A process may be slow, or an AppImage runtime may fork. Preserve the
+    // backup on timeout instead of guessing that it is safe to move the target.
+    return "unknown\n";
+}
+
+}  // namespace
+
+int runLinuxUpdateHelper(InstallKind kind, const QStringList& arguments,
+                         const QProcessEnvironment& environment, QByteArray* diagnostics) {
+    const auto log = [&](const QByteArray& message) {
+        if (diagnostics) {
+            diagnostics->append(message);
+        } else {
+            std::fwrite(message.constData(), 1, static_cast<size_t>(message.size()), stderr);
+            std::fflush(stderr);
+        }
+    };
+    const bool tarball = kind == InstallKind::LinuxTarball;
+    const qsizetype fixedCount = tarball ? 5 : 4;
+    if ((!tarball && kind != InstallKind::LinuxAppImage) || arguments.size() < fixedCount ||
+        arguments.size() > fixedCount + 1 || !QDir::isAbsolutePath(arguments.first()) ||
+        (tarball && arguments.at(4) != QLatin1String("bin/mikai"))) {
+        log("Invalid Linux update helper arguments.\n");
+        return 1;
+    }
+    const QString& target = arguments.at(3);
+    const QFileInfo installation(target);
+    const QString parent = installation.absolutePath();
+    if (!installation.isAbsolute() || target != QDir::cleanPath(target) ||
+        installation.isSymLink() || QFileInfo(parent).canonicalFilePath() != parent) {
+        log("Invalid Linux update target.\n");
+        return 1;
+    }
+    const QString id = QString::fromLatin1(QCryptographicHash::hash(target.toUtf8(), QCryptographicHash::Sha256).toHex());
+    const QString lockPath = QDir(parent).filePath(QStringLiteral(".mikai-update-%1.lock").arg(id));
+    if (QFileInfo(lockPath).isSymLink()) {
+        log("Invalid Linux update lock.\n");
+        return 1;
+    }
+    QLockFile lock(lockPath);
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock()) {
+        log("Another update is active for this installation or its lock cannot be written.\n");
+        return 1;
+    }
+
+    QProcessEnvironment host = hostToolEnvironment(environment);
+    for (const auto name : {"APPIMAGE", "APPDIR", "ARGV0", "OWD", kUpdateStartupFile})
+        host.remove(QString::fromLatin1(name));
+    QProcess script;
+    script.setProgram(QStringLiteral("/bin/sh"));
+    script.setArguments(arguments);
+    script.setProcessEnvironment(host);
+    script.setWorkingDirectory(QFileInfo(arguments.first()).absolutePath());
+    script.setProcessChannelMode(QProcess::MergedChannels);
+    script.start();
+    if (!script.waitForStarted(kLaunchTimeoutMs)) {
+        log(script.errorString().toLocal8Bit() + '\n');
+        return 1;
+    }
+
+    bool requested = false;
+    while (script.state() != QProcess::NotRunning) {
+        while (script.canReadLine()) {
+            const QByteArray line = script.readLine();
+            if (!requested && line == QByteArray(kUpdateLaunchRequest) + '\n') {
+                requested = true;
+                const QString executable = tarball ? QDir(target).filePath(arguments.at(4)) : target;
+                script.write(launchLinuxReplacement(executable, host, log));
+                script.closeWriteChannel();
+            } else {
+                log(line);
+            }
+        }
+        if (script.state() != QProcess::NotRunning) script.waitForReadyRead(-1);
+    }
+    log(script.readAll());
+    return script.exitStatus() == QProcess::NormalExit ? script.exitCode() : 1;
+}
+
+void confirmLinuxUpdateStartup() {
+    const QString path = qEnvironmentVariable(kUpdateStartupFile);
+    qunsetenv(kUpdateStartupFile);
+    if (path.isEmpty()) return;
+    const QFileInfo file(path);
+    const QFileInfo directory(file.absolutePath());
+    if (!file.isAbsolute() || file.fileName() != QLatin1String("mikai-update-ready") ||
+        !directory.fileName().startsWith(QLatin1String(".mikai-update-ready-")) ||
+        directory.canonicalFilePath() != file.absolutePath()) {
+        return;
+    }
+    QFile ready(path);
+    if (ready.open(QIODevice::WriteOnly | QIODevice::NewOnly)) ready.write(kLinuxUpdateReadyProtocol);
+}
+#endif
 
 QByteArray updateInstallerScript(InstallKind kind) {
     switch (kind) {

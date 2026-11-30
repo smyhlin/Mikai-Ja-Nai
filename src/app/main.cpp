@@ -1,4 +1,5 @@
 #include "backend/UpdateCheck.hpp"
+#include "backend/UpdateInstallerScripts.hpp"
 #include "CrashLog.hpp"
 #include "I18n.hpp"
 #include "WindowRaisePolicy.hpp"
@@ -318,6 +319,20 @@ void startNativeMaintenance(mikai::app::Runner& runner, mikai::app::MainWindow* 
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef Q_OS_LINUX
+    if (argc >= 3 && QByteArrayView(argv[1]) == mikai::backend::kLinuxUpdateHelperFlag) {
+        const QStringList arguments = launchArguments(argc, argv);
+        int helperArgc = 1;
+        char* helperArgv[] = {argv[0], nullptr};
+        QCoreApplication helper(helperArgc, helperArgv);
+        const auto kind = arguments.at(2) == QLatin1String("tarball")
+            ? mikai::backend::InstallKind::LinuxTarball
+            : arguments.at(2) == QLatin1String("image") ? mikai::backend::InstallKind::LinuxAppImage
+                                                       : mikai::backend::InstallKind::Unknown;
+        return mikai::backend::runLinuxUpdateHelper(kind, arguments.mid(3),
+                                                   QProcessEnvironment::systemEnvironment());
+    }
+#endif
     // A build that cannot name itself cannot be told apart from the one it
     // replaced. Printed before a QApplication exists, so it works over ssh and
     // answers "did my update apply" without a session.
@@ -328,6 +343,10 @@ int main(int argc, char** argv) {
         if (flag == "--version" || flag == "-V") {
             std::printf("mikai %s (%s, built %s)\n", MIKAI_PROJECT_VERSION,
                         MIKAI_BUILD_REVISION, MIKAI_BUILD_STAMP);
+#ifdef Q_OS_LINUX
+            if (argc == 3 && index == 1 && QByteArrayView(argv[2]) == mikai::backend::kLinuxUpdateProtocolFlag)
+                std::puts(mikai::backend::kLinuxUpdateReadyProtocol);
+#endif
             return 0;
         }
     }
@@ -505,6 +524,9 @@ int main(int argc, char** argv) {
         // missing-component downloads from that transient inventory.
         window.setNativeMaintenancePending(true);
         window.show();
+#ifdef Q_OS_LINUX
+        QTimer::singleShot(0, &window, &mikai::backend::confirmLinuxUpdateStartup);
+#endif
         // After the first paint: the runtime is resolved on a worker rather than
         // blocking show(), and the app is fully usable without a runtime - home,
         // search and settings never touch mpv.
