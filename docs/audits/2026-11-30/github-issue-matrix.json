@@ -7577,14 +7577,14 @@
   "current_audit": {
     "date": "2026-11-30",
     "integration_pull_request": "https://github.com/smyhlin/Mikai-Ja-Nai/pull/357",
-    "documentation_source_revision": "f6b1890",
+    "documentation_source_revision": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
     "original_open_issues": 38,
     "new_audit_findings": 5,
     "backlog_issue_count": 43,
     "implementation_supplied": 42,
     "partial_implementation": 1,
     "dispositions_are_issue_closure_decisions": false,
-    "final_combined_validation": "pending; integrator-owned validation.md records exact revisions, results, failures and skips",
+    "final_combined_validation": "Local full gate: 82/82 at c6234ed, exit0. Later bounded changes: affected suites 3/3 at6b6751e, then PublicApiUi1/1 at460e523, both exit0. Hosted CI is a separate exact-revision result on PR357; see validation.md.",
     "validation_report": "validation.md",
     "repository_inventory": {
       "report": "repository-inventory.json",
@@ -7624,7 +7624,8 @@
         "report": "backend-model-streaming-proof.json",
         "scope": "17 Native catalogue passes, 30 Downloads passes and one opt-in skip, plus five real pinned graph downloads/publications. No Windows or inference claim."
       }
-    ]
+    ],
+    "validation_results": "validation-results.json"
   },
   "audit_findings": [
     {
@@ -7672,7 +7673,8 @@
         "status": "supplied",
         "validation_report": "validation.md",
         "component_reports": [
-          "backend-audit.md"
+          "backend-audit.md",
+          "windows-updater-paths.md"
         ],
         "remaining_acceptance": [
           "Linux isolated updater: 23 passed/one Windows-only skip. A Windows literal-working-directory follow-up is supplied but has no local Windows execution proof. The old Windows rc1 had no retained assertion output; diagnostics are now captured, and its exact historical failing assertion remains unknown."
@@ -7690,7 +7692,11 @@
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/355",
       "disposition": "implementation_supplied",
       "implementation_note": "Nightly publication validates selected assets/provenance and rights gates, verifies remote bytes, removes stale owned assets and explicitly updates the tag after verification.",
-      "source_paths": [],
+      "source_paths": [
+        ".github/workflows/nightly-build.yml",
+        "packaging/ci/release.py",
+        "packaging/ci/test_release.py"
+      ],
       "current_implementation": {
         "status": "supplied",
         "validation_report": "validation.md",
@@ -7740,7 +7746,7 @@
       "title": "Direct MainWindow destruction can outlive borrowed title-page dependencies",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/358",
       "disposition": "implementation_supplied",
-      "implementation_note": "MainWindow explicitly destroys the page stack while Runner/QualityCache dependencies are alive and clears its borrowed page pointers first. A direct-destruction regression drains fixture work while its client remains alive.",
+      "implementation_note": "MainWindow explicitly destroys its page stack while Runner/QualityCache are alive, clears borrowed pointers and rejects reentrant media/title/setup/settings admissions during destruction. The direct-destruction regression drains fixture work while its client remains alive and observes dependency and reentrant-open behavior.",
       "source_paths": [
         "src/app/pages/MainWindow.cpp",
         "tests/cpp/app/TestPublicApiUi.cpp"
@@ -7752,7 +7758,7 @@
           "catalogue-results.md"
         ],
         "remaining_acceptance": [
-          "The first targeted run had six passing Qt assertions but launcher exit 2 and is not counted as a successful run. Fixture worker draining was corrected; final combined rerun remains pending."
+          "The failed initial fixture process remains recorded. Full combined Linux gate and later affected PublicApiUi runs pass; frozen ASan proof predates this change. Broader native multi-player teardown and Windows behavior remain separate platform evidence."
         ],
         "issue_closure": "not decided by this matrix"
       }

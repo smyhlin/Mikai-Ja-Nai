@@ -1,0 +1,1302 @@
+{
+  "schema_version": 1,
+  "captured_at_utc": "2026-11-30T01:43:49.187894+00:00",
+  "baseline_commit": "811f997b39642cc258a7d818a0c131c65d4fd023",
+  "latest_source_commit": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+  "interpretation": "CTest entries are suites/contracts. Zero CTest skips is not a claim of zero internal Qt skips. Focused runs apply only to their recorded source/platform. Hosted CI is separate.",
+  "combined_build": {
+    "sourceHead": "c6234ed9cf0b70b21d685bc0166fddfa766e8d3a",
+    "returncode": 0,
+    "seconds": 378.27,
+    "compilerWarnings": [],
+    "compilerErrors": []
+  },
+  "combined_linux_gate": {
+    "sourceHead": "c6234ed9cf0b70b21d685bc0166fddfa766e8d3a",
+    "returncode": 0,
+    "seconds": 228.25,
+    "command": [
+      "python3",
+      "<audit-evidence>/portable-openbox/with-private-openbox.py",
+      "--",
+      "dbus-run-session",
+      "--",
+      "env",
+      "QT_QPA_PLATFORM=offscreen",
+      "ctest",
+      "--test-dir",
+      "build/audit-linux",
+      "--output-on-failure",
+      "--no-tests=error",
+      "--label-exclude",
+      "mikai_tests_blob",
+      "-j1",
+      "--output-junit",
+      "<audit-evidence>/combined-ctest.xml"
+    ],
+    "environment": "Qt default offscreen; 10 selected suites use native XCB under verified private Xvfb/Openbox; private D-Bus; software OpenGL; sequential; isolated SSD XDG/TMPDIR/launcher scratch",
+    "QTEST_FUNCTION_TIMEOUT": 120000,
+    "ctest": {
+      "name": "(empty)",
+      "tests": "82",
+      "failures": "0",
+      "disabled": "0",
+      "skipped": "0",
+      "hostname": "",
+      "time": "224",
+      "timestamp": "2026-11-30T03:30:43"
+    },
+    "failedSuites": [],
+    "internalQtSkips": [],
+    "junit_attributes": {
+      "name": "(empty)",
+      "tests": "82",
+      "failures": "0",
+      "disabled": "0",
+      "skipped": "0",
+      "hostname": "",
+      "time": "224",
+      "timestamp": "2026-11-30T03:30:43"
+    },
+    "entries": [
+      {
+        "name": "LauncherContracts",
+        "seconds": 3.14361,
+        "result": "passed"
+      },
+      {
+        "name": "LinuxPackageContracts",
+        "seconds": 1.01403,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_translation_completeness",
+        "seconds": 0.055036,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_provenance_check",
+        "seconds": 0.0415431,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_anime4k_shaders",
+        "seconds": 0.0321481,
+        "result": "passed"
+      },
+      {
+        "name": "NativeStageContracts",
+        "seconds": 0.323308,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestAnimeJanaiRuntime",
+        "seconds": 9.97664,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestRuntimeSelection",
+        "seconds": 3.36789,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeTypes",
+        "seconds": 0.33336,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeRecipe",
+        "seconds": 0.324972,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeProfiles",
+        "seconds": 0.337785,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeRife",
+        "seconds": 0.324415,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestUpscalerCatalog",
+        "seconds": 0.360661,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeBundle",
+        "seconds": 0.738816,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePrepPlan",
+        "seconds": 0.349236,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeManifest",
+        "seconds": 0.478338,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeBuilder",
+        "seconds": 0.338241,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePreparationReferences",
+        "seconds": 0.343115,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeComponents",
+        "seconds": 1.04621,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeInstallRecovery",
+        "seconds": 0.420536,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestComponentState",
+        "seconds": 0.849526,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeStoredModels",
+        "seconds": 0.382086,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePreparedPlan",
+        "seconds": 0.507145,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePlaybackController",
+        "seconds": 0.541047,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeStatus",
+        "seconds": 0.694831,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackDiagnostics",
+        "seconds": 0.350235,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackControls",
+        "seconds": 18.0711,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestSkipSegments",
+        "seconds": 6.2152,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestTimelineMarks",
+        "seconds": 1.146,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestMediaInformation",
+        "seconds": 0.399491,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestHdrRenderContracts",
+        "seconds": 0.336837,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPacingContract",
+        "seconds": 0.340816,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestVideoScaling",
+        "seconds": 5.79104,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestHoverPreview",
+        "seconds": 1.57667,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestQuickMenuModel",
+        "seconds": 0.332351,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestQuickIconProvider",
+        "seconds": 0.332736,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePrefs",
+        "seconds": 0.564644,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeMenu",
+        "seconds": 0.327375,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeUserRecipes",
+        "seconds": 0.367958,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeAssets",
+        "seconds": 0.336782,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestMpvAsync",
+        "seconds": 2.38678,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCompareGif",
+        "seconds": 0.424536,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCompareClip",
+        "seconds": 0.343249,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestClipExport",
+        "seconds": 8.62372,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestClipSizeEstimate",
+        "seconds": 0.350481,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCompareLoading",
+        "seconds": 2.78728,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestComparePipeline",
+        "seconds": 7.83177,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestJson",
+        "seconds": 0.326409,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestModels",
+        "seconds": 0.359255,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestReleases",
+        "seconds": 0.337516,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestAnime4K",
+        "seconds": 0.384176,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestBenchmarkReport",
+        "seconds": 0.347204,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestI18n",
+        "seconds": 8.99347,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestThemeIcons",
+        "seconds": 0.339562,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestThemeRoles",
+        "seconds": 0.501123,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestStreams",
+        "seconds": 0.740382,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPagers",
+        "seconds": 0.348769,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestQualityCache",
+        "seconds": 0.574005,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestRateLimiter",
+        "seconds": 4.54056,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestWatchHistory",
+        "seconds": 34.3936,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestFavouriteTeams",
+        "seconds": 0.355685,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackLink",
+        "seconds": 0.331444,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackSelection",
+        "seconds": 0.337277,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestDownloads",
+        "seconds": 1.38683,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestDiagnostics",
+        "seconds": 0.425039,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestApiClient",
+        "seconds": 0.753015,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestFeedRender",
+        "seconds": 12.0489,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestUpdateFeed",
+        "seconds": 0.337079,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestUpdateCheck",
+        "seconds": 0.745038,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPublicApiUi",
+        "seconds": 10.9229,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestRunner",
+        "seconds": 12.5613,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestLayering",
+        "seconds": 0.340377,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestWindowRaise",
+        "seconds": 4.85811,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestSystemIntegration",
+        "seconds": 0.420182,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCrashLog",
+        "seconds": 0.341665,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestClipboard",
+        "seconds": 0.323571,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestLiveOracle",
+        "seconds": 0.33344,
+        "result": "passed"
+      },
+      {
+        "name": "BundleCliContracts",
+        "seconds": 0.0782008,
+        "result": "passed"
+      },
+      {
+        "name": "SuiteRegistryContracts",
+        "seconds": 0.00789078,
+        "result": "passed"
+      },
+      {
+        "name": "HoverPlaybackCanary",
+        "seconds": 36.6388,
+        "result": "passed"
+      },
+      {
+        "name": "ProbeManifestsList",
+        "seconds": 1.85324,
+        "result": "passed"
+      },
+      {
+        "name": "VideoScalingPersistence",
+        "seconds": 1.82894,
+        "result": "passed"
+      }
+    ],
+    "internal_qt_skip_inventory_complete": false
+  },
+  "same_environment_repeat": {
+    "sourceHead": "c6234ed9cf0b70b21d685bc0166fddfa766e8d3a",
+    "returncode": 0,
+    "seconds": 3.69,
+    "sameScratchAsFullSuite": true,
+    "command": [
+      "python3",
+      "<audit-evidence>/portable-openbox/with-private-openbox.py",
+      "--",
+      "dbus-run-session",
+      "--",
+      "<source>/build/audit-linux/mikai_test_launcher",
+      "<source>/build/audit-linux/mikai_tests",
+      "<source>/build/audit-linux/shaders",
+      "/usr/lib/libmpv.so.2.6.0",
+      "/usr/lib",
+      "/usr/lib/qt6/plugins",
+      "<isolated-scratch>/combined-9_ehnruq/repeat-launcher",
+      "TestPublicApiUi",
+      "aWatchedFractionalEpisodeKeepsItsClassificationBadge",
+      "-v1",
+      "-o",
+      "<audit-evidence>/public-ui-repeat.txt,txt"
+    ]
+  },
+  "later_bounded_source_changes": [
+    {
+      "description": "Literal Windows updater launch and reentrant media/title admission guard",
+      "source_commit": "6b6751e2b7a8418df2cbb5cce18daeda8d14866e",
+      "build": {
+        "sourceHead": "6b6751e2b7a8418df2cbb5cce18daeda8d14866e",
+        "returncode": 0,
+        "seconds": 39.01,
+        "compilerWarnings": [],
+        "compilerErrors": []
+      },
+      "test_run": {
+        "sourceHead": "6b6751e2b7a8418df2cbb5cce18daeda8d14866e",
+        "returncode": 0,
+        "seconds": 15.63,
+        "command": [
+          "python3",
+          "<audit-evidence>/portable-openbox/with-private-openbox.py",
+          "--",
+          "dbus-run-session",
+          "--",
+          "env",
+          "QT_QPA_PLATFORM=offscreen",
+          "ctest",
+          "--test-dir",
+          "build/audit-linux",
+          "--output-on-failure",
+          "--no-tests=error",
+          "--label-exclude",
+          "mikai_tests_blob",
+          "-R",
+          "^mikai_tests_Test(PublicApiUi|UpdateCheck|SystemIntegration)$",
+          "-j1",
+          "--output-junit",
+          "<audit-evidence>/latest-affected-ctest.xml"
+        ],
+        "environment": "Qt default offscreen; 10 selected suites use native XCB under verified private Xvfb/Openbox; private D-Bus; software OpenGL; sequential; isolated SSD XDG/TMPDIR/launcher scratch",
+        "QTEST_FUNCTION_TIMEOUT": 120000,
+        "ctest": {
+          "name": "(empty)",
+          "tests": "3",
+          "failures": "0",
+          "disabled": "0",
+          "skipped": "0",
+          "hostname": "",
+          "time": "12",
+          "timestamp": "2026-11-30T03:38:27"
+        },
+        "failedSuites": [],
+        "internalQtSkips": []
+      },
+      "junit_attributes": {
+        "name": "(empty)",
+        "tests": "3",
+        "failures": "0",
+        "disabled": "0",
+        "skipped": "0",
+        "hostname": "",
+        "time": "12",
+        "timestamp": "2026-11-30T03:38:27"
+      },
+      "entries": [
+        {
+          "name": "mikai_tests_TestUpdateCheck",
+          "seconds": 0.738383,
+          "result": "passed"
+        },
+        {
+          "name": "mikai_tests_TestPublicApiUi",
+          "seconds": 11.1603,
+          "result": "passed"
+        },
+        {
+          "name": "mikai_tests_TestSystemIntegration",
+          "seconds": 0.476073,
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "description": "Refuse queued setup/settings modal admission during MainWindow destruction",
+      "source_commit": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+      "build": {
+        "sourceHead": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+        "returncode": 0,
+        "seconds": 27.9,
+        "compilerWarnings": [],
+        "compilerErrors": []
+      },
+      "test_run": {
+        "sourceHead": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+        "returncode": 0,
+        "seconds": 13.92,
+        "command": [
+          "python3",
+          "<audit-evidence>/portable-openbox/with-private-openbox.py",
+          "--",
+          "dbus-run-session",
+          "--",
+          "env",
+          "QT_QPA_PLATFORM=offscreen",
+          "ctest",
+          "--test-dir",
+          "build/audit-linux",
+          "--output-on-failure",
+          "--no-tests=error",
+          "--label-exclude",
+          "mikai_tests_blob",
+          "-R",
+          "^mikai_tests_TestPublicApiUi$",
+          "-j1",
+          "--output-junit",
+          "<audit-evidence>/final-modal-ctest.xml"
+        ],
+        "environment": "Qt default offscreen; 10 selected suites use native XCB under verified private Xvfb/Openbox; private D-Bus; software OpenGL; sequential; isolated SSD XDG/TMPDIR/launcher scratch",
+        "QTEST_FUNCTION_TIMEOUT": 120000,
+        "ctest": {
+          "name": "(empty)",
+          "tests": "1",
+          "failures": "0",
+          "disabled": "0",
+          "skipped": "0",
+          "hostname": "",
+          "time": "10",
+          "timestamp": "2026-11-30T03:43:12"
+        },
+        "failedSuites": [],
+        "internalQtSkips": []
+      },
+      "junit_attributes": {
+        "name": "(empty)",
+        "tests": "1",
+        "failures": "0",
+        "disabled": "0",
+        "skipped": "0",
+        "hostname": "",
+        "time": "10",
+        "timestamp": "2026-11-30T03:43:12"
+      },
+      "entries": [
+        {
+          "name": "mikai_tests_TestPublicApiUi",
+          "seconds": 10.6239,
+          "result": "passed"
+        }
+      ]
+    }
+  ],
+  "baseline_linux_gate": {
+    "source_commit": "811f997b39642cc258a7d818a0c131c65d4fd023",
+    "result": "76 of 81 entries passed; original shared-XCB parallel run and failed WM startup are not environment-equivalent to the final gate",
+    "junit_attributes": {
+      "name": "(empty)",
+      "tests": "81",
+      "failures": "5",
+      "disabled": "0",
+      "skipped": "0",
+      "hostname": "",
+      "time": "98",
+      "timestamp": "2026-11-30T01:59:49"
+    },
+    "entries": [
+      {
+        "name": "LauncherContracts",
+        "seconds": 3.28673,
+        "result": "passed"
+      },
+      {
+        "name": "LinuxPackageContracts",
+        "seconds": 1.1157,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_translation_completeness",
+        "seconds": 0.0672659,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_provenance_check",
+        "seconds": 0.044435,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_anime4k_shaders",
+        "seconds": 0.0268101,
+        "result": "passed"
+      },
+      {
+        "name": "NativeStageContracts",
+        "seconds": 0.335804,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestAnimeJanaiRuntime",
+        "seconds": 9.95443,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestRuntimeSelection",
+        "seconds": 4.87068,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeTypes",
+        "seconds": 0.110041,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeRecipe",
+        "seconds": 0.116115,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeProfiles",
+        "seconds": 0.105486,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeRife",
+        "seconds": 0.105199,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestUpscalerCatalog",
+        "seconds": 0.100127,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeBundle",
+        "seconds": 0.159157,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePrepPlan",
+        "seconds": 0.106406,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeManifest",
+        "seconds": 0.133422,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeBuilder",
+        "seconds": 0.113591,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePreparationReferences",
+        "seconds": 0.109761,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeComponents",
+        "seconds": 0.914693,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestComponentState",
+        "seconds": 0.692574,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeStoredModels",
+        "seconds": 0.113276,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePreparedPlan",
+        "seconds": 0.131312,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePlaybackController",
+        "seconds": 0.137537,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeStatus",
+        "seconds": 0.491433,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackDiagnostics",
+        "seconds": 0.111113,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackControls",
+        "seconds": 18.0187,
+        "result": "failed"
+      },
+      {
+        "name": "mikai_tests_TestSkipSegments",
+        "seconds": 12.7614,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestTimelineMarks",
+        "seconds": 1.33917,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestMediaInformation",
+        "seconds": 0.332585,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestHdrRenderContracts",
+        "seconds": 0.119882,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPacingContract",
+        "seconds": 0.112983,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestVideoScaling",
+        "seconds": 7.54863,
+        "result": "failed"
+      },
+      {
+        "name": "mikai_tests_TestHoverPreview",
+        "seconds": 2.46756,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestQuickMenuModel",
+        "seconds": 0.286117,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestQuickIconProvider",
+        "seconds": 0.212544,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativePrefs",
+        "seconds": 0.203923,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeMenu",
+        "seconds": 0.246413,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeUserRecipes",
+        "seconds": 0.210549,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestNativeAssets",
+        "seconds": 0.160808,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestMpvAsync",
+        "seconds": 2.38841,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCompareGif",
+        "seconds": 0.224664,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCompareClip",
+        "seconds": 0.171952,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestClipExport",
+        "seconds": 8.95085,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestClipSizeEstimate",
+        "seconds": 0.109512,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCompareLoading",
+        "seconds": 2.61311,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestComparePipeline",
+        "seconds": 9.41512,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestJson",
+        "seconds": 0.138123,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestModels",
+        "seconds": 0.170623,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestReleases",
+        "seconds": 0.134965,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestAnime4K",
+        "seconds": 0.153797,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestBenchmarkReport",
+        "seconds": 0.13162,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestI18n",
+        "seconds": 33.6982,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestThemeIcons",
+        "seconds": 0.152876,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestThemeRoles",
+        "seconds": 0.378599,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestStreams",
+        "seconds": 0.52586,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPagers",
+        "seconds": 0.167271,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestQualityCache",
+        "seconds": 0.269122,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestRateLimiter",
+        "seconds": 4.33226,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestWatchHistory",
+        "seconds": 6.46351,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestFavouriteTeams",
+        "seconds": 0.110102,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackLink",
+        "seconds": 0.100608,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPlaybackSelection",
+        "seconds": 0.0955676,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestDownloads",
+        "seconds": 0.634744,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestDiagnostics",
+        "seconds": 0.143062,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestApiClient",
+        "seconds": 0.501414,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestFeedRender",
+        "seconds": 27.6592,
+        "result": "failed"
+      },
+      {
+        "name": "mikai_tests_TestUpdateFeed",
+        "seconds": 0.103824,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestUpdateCheck",
+        "seconds": 0.0969373,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestPublicApiUi",
+        "seconds": 9.06462,
+        "result": "failed"
+      },
+      {
+        "name": "mikai_tests_TestRunner",
+        "seconds": 12.3739,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestLayering",
+        "seconds": 0.16387,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestWindowRaise",
+        "seconds": 9.19041,
+        "result": "failed"
+      },
+      {
+        "name": "mikai_tests_TestSystemIntegration",
+        "seconds": 0.10326,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestCrashLog",
+        "seconds": 0.105088,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestClipboard",
+        "seconds": 0.10463,
+        "result": "passed"
+      },
+      {
+        "name": "mikai_tests_TestLiveOracle",
+        "seconds": 0.100955,
+        "result": "passed"
+      },
+      {
+        "name": "BundleCliContracts",
+        "seconds": 0.0841334,
+        "result": "passed"
+      },
+      {
+        "name": "SuiteRegistryContracts",
+        "seconds": 0.00918941,
+        "result": "passed"
+      },
+      {
+        "name": "HoverPlaybackCanary",
+        "seconds": 36.1879,
+        "result": "passed"
+      },
+      {
+        "name": "ProbeManifestsList",
+        "seconds": 2.49144,
+        "result": "passed"
+      },
+      {
+        "name": "VideoScalingPersistence",
+        "seconds": 1.42989,
+        "result": "passed"
+      }
+    ]
+  },
+  "earlier_integration_failures": [
+    {
+      "source_commit": "0bbe34ffdf45a1e9eb6cd26ef4442e6220235ec9",
+      "passed": 79,
+      "entries": 82,
+      "exit_code": 8,
+      "wall_seconds": 526.89,
+      "failures": [
+        "TestPlaybackControls",
+        "TestPublicApiUi",
+        "TestSystemIntegration"
+      ]
+    },
+    {
+      "source_commit": "4d64146a110ed4bf3d7112c54b6c0d2c6c8b91b7",
+      "description": "Initial direct-window fixture had six Qt passes but failed process after expired borrowed client access",
+      "launcher_exit_code": 2,
+      "success": false
+    }
+  ],
+  "focused_evidence": {
+    "sanitizers": {
+      "source_commit": "2d820ba6f5c5ea916e76a27e2caf7ff5b455301a",
+      "suites_passed": 5,
+      "asan_ubsan_diagnostics": 0,
+      "leak_detection": false,
+      "platform": "Linux/offscreen",
+      "critical_feedrender_cases_executed": 3,
+      "report": "sanitizer-validation.md"
+    },
+    "native_scaling": {
+      "workstream_commit": "179921b3d3ced27ce1307a73a1ba90d64225421f",
+      "integrated_commit": "e3c11e492b5873ca9e5f81207a0b0bbd6cfd5f1f",
+      "qt_passed": 14,
+      "qt_failed": 0,
+      "qt_skipped": 0,
+      "launcher_exit_code": 0,
+      "report": "native-scaling-validation.md"
+    },
+    "native_playback": {
+      "workstream_commit": "7edcd647b3878952b85c6ffff14a9cc02d56b6ec",
+      "integrated_commit": "405ed32788546eef765c574bfd3ef5d515e00f98",
+      "qt_passed": 28,
+      "qt_failed": 0,
+      "qt_skipped": 0,
+      "launcher_exit_code": 0,
+      "configuration": "Debug; private XCB/Openbox; software OpenGL; system mpv",
+      "report": "player-native-followup.md"
+    },
+    "model_streaming": {
+      "workstream_commit": "2539e7b9586fbbd35670acdc8f9931591cf3e501",
+      "integrated_commit": "70d2e108bb64b1f541531ccc5f75e619e8cf08e6",
+      "native_catalogue_passed": 17,
+      "downloads_passed": 30,
+      "downloads_existing_opt_in_skips": 1,
+      "live_graphs_verified": 5,
+      "live_graph_bytes": 9311483,
+      "inference_executed": false,
+      "report": "backend-model-streaming-proof.json"
+    },
+    "packaging_python": {
+      "testsRun": 46,
+      "passed": 45,
+      "failures": 0,
+      "errors": 0,
+      "skips": [
+        {
+          "id": "test_windows_runtime.WindowsRuntimeTests.test_dist_closes_real_pe_dependencies_from_compiler_bin",
+          "reason": "Windows dist closure test requires SystemRoot"
+        }
+      ],
+      "excluded": [
+        {
+          "id": "test_windows_runtime.WindowsRuntimeTests.test_package_script_selects_first_duplicate_tool_and_creates_real_artifacts",
+          "reason": "Requires native PowerShell and Inno Setup ISCC; assigned to Windows CI."
+        }
+      ],
+      "seconds": 1.001,
+      "sourceHead": "5875279",
+      "collectionNote": "Recovered from the complete unittest text result after the metadata serializer rejected a TestCase object; no test rerun or inferred success."
+    },
+    "release_contracts": {
+      "passed": 16,
+      "live_publication": false
+    },
+    "cross_compiled_pe": {
+      "real_pe_checks_passed": 3,
+      "format_checks_passed": 2,
+      "native_windows_installer_executed": false
+    },
+    "ukrainian_catalogue": {
+      "active_source_texts": 2769,
+      "unfinished": 0,
+      "combined_completeness_gate": "passed"
+    }
+  },
+  "hosted_ci": {
+    "current_results": "https://github.com/smyhlin/Mikai-Ja-Nai/pull/357/checks",
+    "capture_status": "The final hosted matrix is recorded on the PR; this report captures local results before that matrix completes.",
+    "prior_runs": [
+      {
+        "run_id": 46328328691,
+        "source_commit": "2d820ba6f5c5ea916e76a27e2caf7ff5b455301a",
+        "linux_passed": 78,
+        "linux_entries": 81,
+        "windows_passed": 79,
+        "windows_entries": 82,
+        "conclusion": "failure"
+      },
+      {
+        "run_id": 46331622383,
+        "source_commit": "0bbe34ffdf45a1e9eb6cd26ef4442e6220235ec9",
+        "linux_passed": 79,
+        "linux_entries": 82,
+        "windows_passed": 81,
+        "windows_entries": 83,
+        "conclusion": "failure"
+      }
+    ],
+    "manual_lanes_not_run_as_pr_jobs": [
+      "sanitizers",
+      "bundled-runtime-smoke"
+    ]
+  },
+  "remaining_boundaries": [
+    "#340 DNS validation is not pinned to the actual connection",
+    "Native Windows execution is a hosted-platform claim, not local proof",
+    "No full GPU/HDR/device performance or native AI inference matrix",
+    "Not all historical issue acceptance scenarios were individually rerun",
+    "Frozen sanitizer proof does not cover the final source tree; leak detection was disabled"
+  ],
+  "retained_raw_evidence_sha256": [
+    {
+      "name": "build-combined.log",
+      "bytes": 23801,
+      "sha256": "9d88a5f118ca8151f0c2ad25b92c1d861b2e607b8cfbcb237ffcca9881a1e628"
+    },
+    {
+      "name": "combined-ctest.log",
+      "bytes": 25124,
+      "sha256": "d34ddb8d3dd45a59f15b3d090609e53e8485cf99ebfe017bfc45c2a8254926a8"
+    },
+    {
+      "name": "combined-ctest.xml",
+      "bytes": 43821,
+      "sha256": "5f0d4d2d8a740fbe1fc4c66b9e6379e968b18a5931c0ab6c5f52b5e93ec577dd"
+    },
+    {
+      "name": "public-ui-repeat.txt",
+      "bytes": 979,
+      "sha256": "bd35ce1afa1481dcae5617053dd8d04fc4dc5a65bd90020cd50e9d9080b1c1a4"
+    },
+    {
+      "name": "public-ui-repeat-launcher.log",
+      "bytes": 5681,
+      "sha256": "c72e3189fd1d2a4180ac57923e8c8f11548347494d0c942410b2830d2a5d1b40"
+    },
+    {
+      "name": "build-latest.log",
+      "bytes": 1428,
+      "sha256": "9c4e70de1056bbf20a927fbc1a99d2ac67b96f27a0bb345494b12767d5fb449c"
+    },
+    {
+      "name": "latest-affected-ctest.log",
+      "bytes": 6658,
+      "sha256": "e96849dcca67955b051a08a15dc0584be7a8b70151825cc43a8780df06653888"
+    },
+    {
+      "name": "latest-affected-ctest.xml",
+      "bytes": 1623,
+      "sha256": "cf0c517f5b4bd48764ad7f112a75a2e933864ecfc928bd35db058cf99fb8318a"
+    },
+    {
+      "name": "build-final-modal.log",
+      "bytes": 793,
+      "sha256": "a154216a226bb53b812e6aa025154ba4726a6ccee6dac568f640e83342ed4990"
+    },
+    {
+      "name": "final-modal-ctest.log",
+      "bytes": 6382,
+      "sha256": "0a1a11359d295956bd81d0b0a1f820547ae75bd93ee16cb4b755f8e5859cd1ed"
+    },
+    {
+      "name": "final-modal-ctest.xml",
+      "bytes": 661,
+      "sha256": "91036e2e1129b3cb376b8a8abc6273b4f30b903b8b85b540ceea4376a73c1534"
+    },
+    {
+      "name": "baseline-ctest.log",
+      "bytes": 94987,
+      "sha256": "4d1d1842369bf723ecabda8134005386545b5a600067c24105dbe1fd2fb88012"
+    },
+    {
+      "name": "baseline-ctest.xml",
+      "bytes": 111206,
+      "sha256": "991a0be21666e584122904d10a485949931b9b01ed3c1641055ffffee3842fed"
+    },
+    {
+      "name": "final-ctest-result.json",
+      "bytes": 629,
+      "sha256": "806b8ab2d28a5c3ebcfafa546e70f08ef7d58f84ab82778472b63eca2c965fa6"
+    },
+    {
+      "name": "lifetime-public-ui-result.json",
+      "bytes": 1063,
+      "sha256": "cc611eaed673b50d4ce1bcbee6ceeea86d5f4c907782b690b75dbb4ae6264567"
+    },
+    {
+      "name": "asan-focused-metadata.json",
+      "bytes": 1739,
+      "sha256": "b0f9cb5fa8f88c5f6477a352db390c19674d3c244fbcb63779ff3693007c4995"
+    },
+    {
+      "name": "asan-critical-feedrender-metadata.json",
+      "bytes": 1544,
+      "sha256": "e78bd60122a65a4dc23555b1cedecc30bdd80c1d0d6e2c5f96d7fef1709efd31"
+    },
+    {
+      "name": "native-scaling-candidate-metadata.json",
+      "bytes": 1702,
+      "sha256": "23cb96815a2e0aabde3f7fcf496673a4f1921480f348aa958b36988941a4d467"
+    },
+    {
+      "name": "sidecar-final-metadata.json",
+      "bytes": 2126,
+      "sha256": "f77a9055638eadd3b2cdee91335095c9c780e96c0069f8da01fb0abb19726c6a"
+    },
+    {
+      "name": "python-contracts-final-result.json",
+      "bytes": 742,
+      "sha256": "32124e2b8f7365ae97c8ba91df872628536dcc0cb7a7c79cde044946a8f28363"
+    }
+  ]
+}

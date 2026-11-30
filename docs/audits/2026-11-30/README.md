@@ -79,28 +79,28 @@ Backend/player manifests cover 235/333 files at separate workstream snapshots, w
 
 ## Executed evidence and pending verification
 
-Separate runs establish separate claims. The final combined revision remains pending in [validation.md](validation.md); each focused result applies only to its recorded revision, environment and selected checks.
+Separate runs establish separate claims. The combined Linux gate passed 82/82 at c6234ed; later bounded source changes passed their affected suites. [validation.md](validation.md) records exact revisions, process results and limitations. Hosted Linux/Windows checks remain a separate execution on the pushed PR revision.
 
 | Check | Recorded result | Interpretation / pending work |
 |---|---|---|
 | Baseline build | Succeeded | Establishes a compilable starting point. |
 | Baseline CTest | 76/81 suites passed in shared-XCB parallel execution | Failures require isolated/sequential comparison; no all-green baseline claim. |
-| First integrated batch build | Succeeded | Later follow-ups still require the final combined build. |
+| Combined integration build at c6234ed | Succeeded, no compiler warning/error diagnostics | Later bounded changes also rebuilt successfully; exact results in validation.md. |
 | Release contracts | 16 passed | Mocked API/process boundaries; no live release was published. |
 | Standalone updater suite | 23 passed; one Windows-only skip | Does not replace execution of Windows updater helpers. |
-| Packaging Python suite | 47-case suite; one case unexecutable here without ISCC/PowerShell, one Qt SDK skip | Final environment-qualified result pending; not reported as 47 passes. |
+| Packaging Python suite | 46 executed: 45 passed, one Windows SystemRoot skip, zero failures/errors | One additional collected case requires native ISCC/PowerShell and was excluded locally; not reported as 47 passes. |
 | Cross-built PE and format checks | Three PE checks and two format checks passed | Fixture/package-contract evidence, not native installer execution. |
 | Focused ASan/UBSan at `2d820ba` | Five selected suites passed; three critical FeedRender cases explicitly ran without skips | Linux/offscreen, leak detection disabled; see [sanitizer report](sanitizer-validation.md). Not final-head coverage. |
 | Native FeedRender focus/layout at `0bbe34f` | Two targeted cases passed; four Qt passes including initialization/cleanup, no skips | Private XCB/Openbox and software OpenGL; not the whole native suite. |
 | [Native VideoScaling](native-scaling-validation.md) at `179921b` / integrated `e3c11e4` | 14 passed, zero failed/skipped | Real presentation and fresh-frame fixtures; Linux software OpenGL. |
 | Native Debug PlaybackControls at `7edcd64` / integrated `405ed32` | 28 passed, zero failed/skipped; launcher exit 0 | Real mpv and private XCB/Openbox; [follow-up report](player-native-followup.md). No Windows/device/inference claim. |
 | Model streaming at `2539e7b` / integrated `70d2e10` | Native catalogue 17 passed; Downloads 30 passed/one opt-in skip; five real graph proofs passed | [Recorded proof](backend-model-streaming-proof.json): all four HF graphs plus the smallest pinned spatial graph; no Windows or inference claim. |
-| Final combined Linux/Windows CI and CTest | Pending | Record exact revision, process results, failures, skips and reruns in [validation.md](validation.md). |
+| Combined local CTest and affected reruns | 82/82 at c6234ed; 3/3 at 6b6751e; 1/1 at 460e523; all process exits 0 | [Exact evidence](validation.md). These are suite/contract counts, not individual assertions. Hosted Linux/Windows results are on PR #357. |
 | Hardware playback and installer execution | Pending | No GPU-performance, native Windows installer or all-device claim. |
 
 ## Priority and remaining acceptance work
 
-Complete combined #326 startup/recovery/inventory and #358 destruction validation. The initial destruction fixture had passing Qt assertions but launcher exit 2; its worker drain was corrected, and the failed process is not counted as a pass. #340 remains partial until validation is bound to the actual connection.
+The combined #326 recovery and #358 destruction suites passed; the latest affected PublicApiUi run also passed. The initial destruction fixture had passing Qt assertions but launcher exit 2; that failed process remains recorded, and the corrected fixture performs the production worker drain. #340 remains partial until validation is bound to the actual connection.
 
 The #317/#324 critical cases have frozen-source sanitizer proof; final-head and broader multi-player teardown remain separate. Concurrent-player/EOF failures, cache eviction, canonical links, grid scroll and localized-chip transitions retain their missing acceptance fixtures.
 
@@ -113,6 +113,7 @@ Windows registration/updating, desktop link launches, hardware decoding/HDR/nati
 - [Player behavior and focused review](player-audit.md), with [per-file player coverage](player-coverage.json).
 - [Backend/native audit](backend-audit.md), with [per-file backend coverage](backend-coverage.json).
 - [Nightly publication contract, failure limits and API references](nightly-publication.md).
+- [Windows portable updater literal-path analysis](windows-updater-paths.md).
 - [OpenSubtitles DNS, TLS, HTTP/2 and proxy follow-up](subtitle-connection-policy.md), based on pinned official Qt source.
 - [Repository inventory and coverage provenance](repository-inventory.json).
 - [Frozen-source sanitizer proof](sanitizer-validation.md), [native player follow-up](player-native-followup.md), [model streaming proof](backend-model-streaming-proof.json), and [final integration validation](validation.md).
