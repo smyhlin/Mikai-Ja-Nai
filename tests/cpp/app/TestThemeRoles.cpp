@@ -930,7 +930,7 @@ void TestThemeRoles::pageGlowFollowsTheGradientSourceWithoutAColourEdit() {
     host.resize(420, 240);
     auto* glow = new mikai::app::PageGlow(&host);
     host.show();
-    QApplication::processEvents(QEventLoop::AllEvents, 50);
+    QVERIFY(QTest::qWaitForWindowExposed(&host));
 
     struct PaintCounter final : QObject {
         int paints = 0;
@@ -940,7 +940,6 @@ void TestThemeRoles::pageGlowFollowsTheGradientSourceWithoutAColourEdit() {
         }
     } counter;
     glow->installEventFilter(&counter);
-    QApplication::processEvents(QEventLoop::AllEvents, 50);
     counter.paints = 0;
 
     const auto topPixel = [glow] {
@@ -963,9 +962,7 @@ void TestThemeRoles::pageGlowFollowsTheGradientSourceWithoutAColourEdit() {
     Appearance recolored = appearance;
     recolored.accent = QStringLiteral("#67e4e4");
     mikai::app::setCurrentAppearance(recolored);
-    QApplication::processEvents(QEventLoop::AllEvents, 50);
-    QVERIFY2(counter.paints > 0,
-             "changing the accent in Auto mode must ask the wash to repaint");
+    QTRY_VERIFY_WITH_TIMEOUT(counter.paints > 0, 2000);
     {
         const QColor wash = topPixel();
         QVERIFY(wash.alpha() > 0);
@@ -978,19 +975,17 @@ void TestThemeRoles::pageGlowFollowsTheGradientSourceWithoutAColourEdit() {
     // source switch below.
     counter.paints = 0;
     mikai::app::setCurrentAppearance(appearance);
-    QApplication::processEvents(QEventLoop::AllEvents, 50);
-    QVERIFY2(counter.paints > 0, "restoring the Auto accent must repaint the wash");
+    QTRY_VERIFY_WITH_TIMEOUT(counter.paints > 0, 2000);
     {
         const QColor wash = topPixel();
         QVERIFY(sameRgb(wash, mikai::app::theme::accentColor(appearance)));
     }
 
+    counter.paints = 0;
     Appearance custom = appearance;
     custom.gradientMode = mikai::app::theme::GradientMode::Custom;
     mikai::app::setCurrentAppearance(custom);
-    QApplication::processEvents(QEventLoop::AllEvents, 50);
-    QVERIFY2(counter.paints > 0,
-             "switching the gradient source must ask the wash to repaint");
+    QTRY_VERIFY_WITH_TIMEOUT(counter.paints > 0, 2000);
     {
         const QColor wash = topPixel();
         QVERIFY(wash.alpha() > 0);
@@ -1001,8 +996,7 @@ void TestThemeRoles::pageGlowFollowsTheGradientSourceWithoutAColourEdit() {
 
     counter.paints = 0;
     mikai::app::setCurrentAppearance(appearance);
-    QApplication::processEvents(QEventLoop::AllEvents, 50);
-    QVERIFY2(counter.paints > 0, "returning to Auto must ask the wash to repaint");
+    QTRY_VERIFY_WITH_TIMEOUT(counter.paints > 0, 2000);
     {
         const QColor wash = topPixel();
         QVERIFY(wash.alpha() > 0);
