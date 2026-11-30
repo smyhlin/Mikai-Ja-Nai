@@ -9,7 +9,8 @@ private slots:
     void rejectsMalformedAndUnsafeResponses();
     void ignoresPrereleaseAndDrafts();
   void parsesReleaseAssetsAndSha256Sums();
-  void parsesNightlyPrereleaseAndChannelSwitch();
+    void selectsExactlyOneChecksummedPlatformPackage();
+    void parsesNightlyPrereleaseAndChannelSwitch();
     void portablePackageRootRequiresSafePackageLayout();
     void portableUpdaterPublishesVersionedPackageAndPreservesUserFiles();
     void portableUpdaterResolvesVersionedLauncher();

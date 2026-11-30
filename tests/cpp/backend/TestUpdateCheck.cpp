@@ -13,6 +13,7 @@
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 
+#include <algorithm>
 #include <cstdio>
 
 #ifdef Q_OS_WIN
@@ -236,24 +237,73 @@ void TestUpdateCheck::parsesReleaseAssetsAndSha256Sums() {
     const auto parsed = parseLatestReleaseResponse(json, QStringLiteral("1.4.0"));
     QCOMPARE(parsed.status, UpdateCheckStatus::UpdateAvailable);
     QCOMPARE(parsed.assets.size(), 2);
-    const auto appImg = mikai::backend::selectUpdateAsset(parsed.assets, mikai::backend::InstallKind::LinuxAppImage);
-    QVERIFY(appImg.has_value());
-    QCOMPARE(appImg->name, QStringLiteral("Mikai-1.5.0-x86_64.AppImage"));
-    const QVector<mikai::backend::UpdateAsset> unsafeAssets{
-        {QStringLiteral("../../payload.AppImage"), QUrl(QStringLiteral("https://github.com/x")), 10},
-        {QStringLiteral("..\\\\payload.AppImage"), QUrl(QStringLiteral("https://github.com/x")), 10},
-    };
-    QVERIFY(!mikai::backend::selectUpdateAsset(
-                 unsafeAssets, mikai::backend::InstallKind::LinuxAppImage).has_value());
-
-    const auto sums = mikai::backend::findChecksumsAsset(parsed.assets);
-    QVERIFY(sums.has_value());
     const QByteArray sumText =
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  Mikai-1.5.0-x86_64.AppImage\n";
-    QCOMPARE(mikai::backend::parseSha256Sums(sumText, QStringLiteral("Mikai-1.5.0-x86_64.AppImage")),
+    const auto appImg = mikai::backend::selectUpdateAsset(
+        parsed, mikai::backend::InstallKind::LinuxAppImage, sumText);
+    QVERIFY(appImg.has_value());
+    QCOMPARE(appImg->name, QStringLiteral("Mikai-1.5.0-x86_64.AppImage"));
+    auto unsafe = parsed;
+    unsafe.assets = {
+        {QStringLiteral("../../payload.AppImage"), QUrl(QStringLiteral("https://github.com/x")), 10},
+        {QStringLiteral("..\\payload.AppImage"), QUrl(QStringLiteral("https://github.com/x")), 10},
+    };
+    QVERIFY(!mikai::backend::selectUpdateAsset(
+                 unsafe, mikai::backend::InstallKind::LinuxAppImage, sumText));
+    QVERIFY(mikai::backend::findChecksumsAsset(parsed.assets));
+    QCOMPARE(mikai::backend::parseSha256Sums(sumText, appImg->name),
              QStringLiteral("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+    QVERIFY(mikai::backend::parseSha256Sums(sumText + sumText, appImg->name).isEmpty());
     QCOMPARE(mikai::backend::detectInstallKind(QStringLiteral("/usr/bin/mikai"), QString()),
              mikai::backend::InstallKind::SystemPackage);
+}
+
+void TestUpdateCheck::selectsExactlyOneChecksummedPlatformPackage() {
+    using namespace mikai::backend;
+    constexpr auto portable = "mikai-0.2.4.1-windows-x64-portable.zip";
+    constexpr auto setup = "mikai-0.2.4.1-windows-x64-setup.exe";
+    constexpr auto tarball = "mikai-0.2.4.1-linux-x86_64.tar.gz";
+    constexpr auto oldPortable = "mikai-0.2.3.2-windows-x64-portable.zip";
+    const auto checksum = [](const char* name) {
+        return QByteArray(64, '0') + "  " + name + '\n';
+    };
+
+    UpdateCheckResult release;
+    release.isPrerelease = true;
+    QByteArray sums;
+    for (const char* name : {portable, setup, tarball, "mikai-0.2.4.1-windows-x64-verification.zip",
+                             "mikai-0.2.4.1-source.tar.gz", "VulkanRT-X64-1.4.363.0-Installer.exe"}) {
+        sums += checksum(name);
+        release.assets.append(UpdateAsset{QString::fromLatin1(name), {}, 100});
+    }
+    for (const char* name : {oldPortable, "mikai-0.2.3.2-windows-x64-setup.exe",
+                             "mikai-0.2.3.2-linux-x86_64.tar.gz"}) {
+        release.assets.prepend(UpdateAsset{QString::fromLatin1(name), {}, 100});
+    }
+    const auto expect = [&](InstallKind kind, const char* expected) {
+        const auto asset = selectUpdateAsset(release, kind, sums);
+        QVERIFY(asset.has_value());
+        QCOMPARE(asset->name, QString::fromLatin1(expected));
+    };
+    for (int order = 0; order < 2; ++order) {
+        expect(InstallKind::WindowsPortable, portable);
+        expect(InstallKind::WindowsInstaller, setup);
+        expect(InstallKind::LinuxTarball, tarball);
+        QVERIFY(!selectUpdateAsset(release, InstallKind::LinuxAppImage, sums));
+        std::reverse(release.assets.begin(), release.assets.end());
+    }
+
+    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums + checksum(oldPortable)));
+    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums + checksum(portable)));
+    release.assets.append(UpdateAsset{QString::fromLatin1(portable), {}, 100});
+    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums));
+    release.assets.removeLast();
+
+    release.isPrerelease = false;
+    release.version = QStringLiteral("0.2.3.2");
+    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums));
+    sums += checksum(oldPortable);
+    expect(InstallKind::WindowsPortable, oldPortable);
 }
 
 void TestUpdateCheck::parsesNightlyPrereleaseAndChannelSwitch() {

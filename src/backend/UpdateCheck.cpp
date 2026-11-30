@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -28,11 +29,6 @@ namespace {
 constexpr auto kLatestReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/latest";
 constexpr auto kNightlyReleaseEndpoint = "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/tags/nightly";
 constexpr int kTimeoutMs = 10000;
-
-bool isSafeAssetName(const QString& name) {
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]*$"));
-    return pattern.match(name).hasMatch();
-}
 
 bool parseVersion(QString value, int (&parts)[4], QString* canonical = nullptr, bool requireV = false) {
     if (value.startsWith(QLatin1Char('v'))) {
@@ -316,65 +312,82 @@ bool isSelfUpdatable(InstallKind kind) {
            kind == InstallKind::LinuxAppImage || kind == InstallKind::LinuxTarball;
 }
 
-std::optional<UpdateAsset> selectUpdateAsset(const QVector<UpdateAsset>& assets, InstallKind kind) {
-    for (const UpdateAsset& asset : assets) {
-        if (!isSafeAssetName(asset.name)) continue;
-        const QString lower = asset.name.toLower();
-        switch (kind) {
-            case InstallKind::LinuxAppImage:
-                if (lower.endsWith(QLatin1String(".appimage"))) return asset;
-                break;
-            case InstallKind::LinuxTarball:
-                if (lower.contains(QLatin1String("linux")) &&
-                    (lower.endsWith(QLatin1String(".tar.gz")) || lower.endsWith(QLatin1String(".tgz")))) {
-                    return asset;
-                }
-                break;
-            case InstallKind::WindowsInstaller:
-                if (lower.endsWith(QLatin1String(".exe")) &&
-                    (lower.contains(QLatin1String("setup")) || lower.contains(QLatin1String("installer")))) {
-                    return asset;
-                }
-                break;
-            case InstallKind::WindowsPortable:
-                if (lower.endsWith(QLatin1String(".zip")) &&
-                    (lower.contains(QLatin1String("win")) || lower.contains(QLatin1String("portable")))) {
-                    return asset;
-                }
-                break;
-            case InstallKind::SystemPackage:
-            case InstallKind::Unknown:
-                return std::nullopt;
-        }
+namespace {
+
+QHash<QString, QString> readChecksums(const QByteArray& content) {
+    static const QRegularExpression linePattern(
+        QStringLiteral("\\A([0-9a-fA-F]{64})\\s+\\*?([A-Za-z0-9][A-Za-z0-9._+-]*)\\z"));
+    QHash<QString, QString> checksums;
+    const QString text = QString::fromUtf8(content);
+    for (const QString& line : text.split(QLatin1Char('\n'))) {
+        const auto match = linePattern.match(line.trimmed());
+        if (!match.hasMatch()) continue;
+        const QString name = match.captured(2);
+        const QString digest = checksums.contains(name) ? QString() : match.captured(1).toLower();
+        checksums.insert(name, digest);
     }
-    return std::nullopt;
+    return checksums;
+}
+
+QStringView packageSuffix(InstallKind kind) {
+    switch (kind) {
+        case InstallKind::WindowsInstaller: return u"-windows-x64-setup.exe";
+        case InstallKind::WindowsPortable: return u"-windows-x64-portable.zip";
+        case InstallKind::LinuxAppImage: return u"-x86_64.AppImage";
+        case InstallKind::LinuxTarball: return u"-linux-x86_64.tar.gz";
+        case InstallKind::SystemPackage:
+        case InstallKind::Unknown: return {};
+    }
+    return {};
+}
+
+}  // namespace
+
+std::optional<UpdateAsset> selectUpdateAsset(const UpdateCheckResult& release, InstallKind kind,
+                                           const QByteArray& checksumContents) {
+    constexpr QStringView prefix = u"mikai-";
+    const QStringView suffix = packageSuffix(kind);
+    if (suffix.isEmpty()) return std::nullopt;
+
+    const auto checksums = readChecksums(checksumContents);
+    std::optional<UpdateAsset> selected;
+    for (const UpdateAsset& asset : release.assets) {
+        const QStringView name(asset.name);
+        if (!name.startsWith(prefix, Qt::CaseInsensitive) ||
+            !name.endsWith(suffix, Qt::CaseInsensitive) ||
+            name.size() <= prefix.size() + suffix.size() ||
+            checksums.value(asset.name).isEmpty()) {
+            continue;
+        }
+        const QString version = name.mid(prefix.size(), name.size() - prefix.size() - suffix.size()).toString();
+        int parts[4]{};
+        QString canonicalVersion;
+        const bool legacyNightlyImage = release.isPrerelease && kind == InstallKind::LinuxAppImage &&
+                                        version == QLatin1String("nightly");
+        if ((!legacyNightlyImage &&
+             (!parseVersion(version, parts, &canonicalVersion) || version != canonicalVersion)) ||
+            (!release.isPrerelease && version != release.version)) {
+            continue;
+        }
+        if (selected) return std::nullopt;
+        selected = asset;
+    }
+    return selected;
 }
 
 std::optional<UpdateAsset> findChecksumsAsset(const QVector<UpdateAsset>& assets) {
+    std::optional<UpdateAsset> selected;
     for (const UpdateAsset& asset : assets) {
         const QString upper = asset.name.toUpper();
-        if (upper == QLatin1String("SHA256SUMS") || upper == QLatin1String("SHA256SUMS.TXT")) {
-            return asset;
-        }
+        if (upper != QLatin1String("SHA256SUMS") && upper != QLatin1String("SHA256SUMS.TXT")) continue;
+        if (selected) return std::nullopt;
+        selected = asset;
     }
-    return std::nullopt;
+    return selected;
 }
 
 QString parseSha256Sums(const QByteArray& content, const QString& assetName) {
-    static const QRegularExpression linePattern(
-        QStringLiteral("^([0-9a-fA-F]{64})\\s+\\*?(.+)$"));
-    const QString text = QString::fromUtf8(content);
-    for (const QString& rawLine : text.split(QLatin1Char('\n'))) {
-        const QString line = rawLine.trimmed();
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
-        const auto match = linePattern.match(line);
-        if (!match.hasMatch()) continue;
-        const QString candidate = QFileInfo(match.captured(2).trimmed()).fileName();
-        if (candidate == assetName) {
-            return match.captured(1).toLower();
-        }
-    }
-    return {};
+    return readChecksums(content).value(assetName);
 }
 
 bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
@@ -391,11 +404,6 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
     if (!isSelfUpdatable(kind)) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "This installation is managed externally and cannot self-update."));
-    }
-    const auto asset = selectUpdateAsset(release.assets, kind);
-    if (!asset) {
-        return fail(QCoreApplication::translate(
-            "UpdateCheck", "No matching release package was found for this platform."));
     }
     const auto checksums = findChecksumsAsset(release.assets);
     if (!checksums) {
@@ -419,12 +427,12 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not download release SHA256SUMS."));
     }
-    const QString expectedSha = parseSha256Sums(sumFetch.body, asset->name);
-    if (expectedSha.isEmpty()) {
+    const auto asset = selectUpdateAsset(release, kind, sumFetch.body);
+    if (!asset) {
         return fail(QCoreApplication::translate(
-                        "UpdateCheck", "SHA256SUMS does not contain a checksum for %1.")
-                        .arg(asset->name));
+            "UpdateCheck", "No matching release package was found for this platform."));
     }
+    const QString expectedSha = parseSha256Sums(sumFetch.body, asset->name);
 
     const QString baseData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     static const QRegularExpression kSafeVersionRe(QStringLiteral("[^A-Za-z0-9._+-]"));
