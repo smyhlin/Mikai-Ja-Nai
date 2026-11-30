@@ -27,6 +27,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QSettings>
 #include <QtCore/qscopeguard.h>
+#include <QtTest/QSignalSpy>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
@@ -608,6 +609,25 @@ void TestComponentState::verificationTurnsAConfirmedBarIndeterminate() {
     QCOMPARE(runtimeBar->maximum(), 100);
     QCOMPARE(runtimeBar->value(), 100);
     runner.waitForDone(5000);
+}
+
+void TestComponentState::refreshRequestedDuringScanIsNotLost() {
+    mikai::app::Runner runner;
+    mikai::app::ComponentStoreTab tab;
+    QSignalSpy snapshots(&tab, &mikai::app::ComponentStoreTab::inventoryUpdated);
+    tab.setRunner(&runner);
+    QVERIFY(tab.acquisitionRunning());
+    // Finish the worker without dispatching its older GUI snapshot. Recovery
+    // can change disk state at exactly this boundary and request another scan.
+    QVERIFY(runner.waitForDone(5000));
+    QCOMPARE(snapshots.count(), 0);
+    tab.refresh();
+    tab.refresh();
+    waitUntil([&] { return snapshots.count() >= 2 && !tab.acquisitionRunning(); });
+    QCOMPARE(snapshots.count(), 2);
+    QVERIFY(tab.inventoryReady());
+    QVERIFY(!tab.acquisitionRunning());
+    QVERIFY(runner.waitForDone(5000));
 }
 
 void TestComponentState::verificationIsNotADownload() {

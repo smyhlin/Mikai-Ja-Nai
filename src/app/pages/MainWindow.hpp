@@ -74,6 +74,10 @@ public:
     /// refusal is logged when nothing is needed.
     void ensureNativeComponents();
 
+    /// Re-check the component inventory after background installation recovery.
+    /// The component tab owns the worker; open settings keep their draft values.
+    void refreshComponentInventory();
+
 protected:
     void closeEvent(QCloseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;

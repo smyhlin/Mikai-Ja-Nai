@@ -1192,6 +1192,7 @@ bool ComponentStoreTab::storageBusy() const {
 }
 
 void ComponentStoreTab::refresh() {
+    inventoryRefreshRequested_ = true;
     if (storagePanel_ != nullptr) storagePanel_->refresh();
     if (gpuLabel_ != nullptr) {
         gpuLabel_->setText(tr("GPU: %1").arg(native::computeCapabilityText(native::observeComputeCapability())));
@@ -1203,6 +1204,7 @@ void ComponentStoreTab::refresh() {
 
 void ComponentStoreTab::scheduleInventoryRefresh() {
     if (runner_ == nullptr || inventoryScanning_ || downloadActive() || verifyActive() || storageBusy()) return;
+    inventoryRefreshRequested_ = false;
     inventoryScanning_ = true;
     const bool acquisitionInventory = componentStagePending_;
     if (acquisitionInventory) {
@@ -1231,6 +1233,7 @@ void ComponentStoreTab::scheduleInventoryRefresh() {
                 acquisitionSequenceActive_ = false;
                 updateControls();
             }
+            if (inventoryRefreshRequested_) scheduleInventoryRefresh();
         },
         [this, live, generation, acquisitionInventory](const backend::Failure& failure) {
             if (!live->load() || generation != inventoryGeneration_) return;
@@ -1246,6 +1249,7 @@ void ComponentStoreTab::scheduleInventoryRefresh() {
                                      .detail = cause});
             updateControls();
             emit inventoryUpdated();
+            if (inventoryRefreshRequested_) scheduleInventoryRefresh();
         });
 }
 

@@ -1284,6 +1284,10 @@ void MainWindow::openSettingsForIntent(
     openSettingsImpl(intent, core);
 }
 
+void MainWindow::refreshComponentInventory() {
+    if (componentsTab_ != nullptr) componentsTab_->refresh();
+}
+
 void MainWindow::offerAnimeJanaiSetup() {
     if (setupDeclined_ || setupPromptOffered_ || setupPromptScheduled_ ||
         componentsTab_ == nullptr) return;
