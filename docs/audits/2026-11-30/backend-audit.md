@@ -17,7 +17,7 @@ The workstream started at `811f997b39642cc258a7d818a0c131c65d4fd023`. The covera
 | Inventory and pattern scan | 182 | The file was enumerated, fingerprinted and scanned; this does not establish that every line was manually reviewed. |
 | Delegated OS integration review | 6 | Inventory is present here; the root workstream owns implementation and deeper review. |
 
-The inventory includes substantial native patches and tests. Counting them as covered inventory must not be confused with proving GPU behavior, binary ABI compatibility on every platform, or every line of third-party patch code. Fingerprints describe this workstream's snapshot; the consolidated repository inventory describes the final integrated tree.
+The inventory includes substantial native patches and tests. Counting them as covered inventory must not be confused with proving GPU behavior, binary ABI compatibility on every platform, or every line of third-party patch code. Fingerprints describe this workstream's snapshot; the consolidated repository inventory describes every original path at its explicitly recorded integration snapshot.
 
 ## Findings and delivered behavior
 
@@ -123,8 +123,8 @@ The implementation was prepared on an isolated worktree and cherry-picked into i
 |---|---|---|
 | `eed87e53` | `c5fdd34` | Byte budgets, redirect predicates, cancellation propagation, legacy-root selection and initial backup preservation. |
 | `7a78873c` | `fc102af` | Transactional portable/AppImage updater helpers and regression fixtures. |
-| `9a16ab97` | `745187b` | Durable credential-removal failure propagation. |
-| `b828028b` | `5d3ed20` | Genuine versioned Linux launcher and contained-link support. |
+| `9a16ab97` | `5d3ed20` | Durable credential-removal failure propagation. |
+| `b828028b` | `745187b` | Genuine versioned Linux launcher and contained-link support. |
 | `85ed29c3` | `40941f9` | Reap finite updater fixture children under the real launcher. |
 | `9500aa3e` | `c672e05` | Verified current-release native recovery and shared installation/pruning locks. |
 

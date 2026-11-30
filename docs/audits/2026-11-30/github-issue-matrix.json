@@ -6359,14 +6359,16 @@
       "state_at_intake": "open",
       "title": "Recover interrupted AJI/RIFE installs before deleting the last verified runtime backup",
       "url": "https://github.com/smyhlin/Mikai-Ja-Nai/issues/326",
-      "disposition": "partial_backend_change_recovery_followup",
+      "disposition": "implemented_verified_recovery_pending_final_integration_validation",
       "triage": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
       "source_paths": [
         "src/app/main.cpp",
         "src/player/native/bundle/NativePaths.cpp",
         "src/player/native/components/AnimeJanaiInstallation.cpp",
         "src/player/native/components/NativeComponentStore.cpp",
-        "tests/cpp/native/TestNativeBundle.cpp"
+        "tests/cpp/native/TestNativeBundle.cpp",
+        "src/player/native/components/NativeInstallRecovery.cpp",
+        "tests/cpp/native/TestNativeInstallRecovery.cpp"
       ],
       "requirement_sections": [
         {
@@ -6389,7 +6391,7 @@
       "discussion_urls": [
         "https://github.com/smyhlin/Mikai-Ja-Nai/issues/326#issuecomment-7207842653"
       ],
-      "implementation_note": "Backend owner reports conservative previous-backup retention and checked rollback. Automatic interrupted-install recovery itself remains unresolved; do not close the full recovery issue from this containment change."
+      "implementation_note": "Integrated as c672e05 with startup202f42f and optional-setup gate9655c76: current-release AJI/RIFE validators, cross-process installer/recovery/pruner locks, unique verified backup restoration, ambiguous/invalid candidate preservation, checked rollback and cancellable worker execution. Isolated recovery suite17/17 and production AJI/RIFE validator proofs passed; combined-suite/platform evidence belongs to the final validation report."
     },
     {
       "number": 327,

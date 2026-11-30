@@ -17,7 +17,7 @@ Coverage has four distinct levels:
 | Focused semantic review | Agents traced named call paths, ownership, failure handling and issue acceptance conditions. Component manifests distinguish these reads from inventory-only files and delegated work. |
 | Executed verification | Only recorded builds, tests and experiments count as execution evidence. Added tests, source inspection, mocked services and native hardware checks are different kinds of evidence. |
 
-The backend manifest covers 231 files; the player manifest covers 333. Their scopes overlap delegated app and test ownership, so these counts must not be added to infer unique deep coverage. Historical closed issues were reconciled, not individually re-proven at the current head. Examples needing that distinction include deferred account/device authentication in #37, the first-class Teams view expectation in #134, and stale status prose in #15/#16. Existing false-positive closures are preserved instead of generating duplicate findings.
+The backend manifest covers 235 files; the player manifest covers 333. Their scopes overlap delegated app and test ownership, so these counts must not be added to infer unique deep coverage. Historical closed issues were reconciled, not individually re-proven at the current head. Examples needing that distinction include deferred account/device authentication in #37, the first-class Teams view expectation in #134, and stale status prose in #15/#16. Existing false-positive closures are preserved instead of generating duplicate findings.
 
 ## Main risk and fix groups
 
@@ -25,7 +25,7 @@ The backend manifest covers 231 files; the player manifest covers 333. Their sco
 
 **Bounded GUI and network work.** Sparse numeric catalogues retain actual sources plus visible placeholders instead of allocating the declared range. Shared episode ownership replaces permanent retention across release and player changes. Negative source and card-detail caches recover and expire; empty result-index buckets retire. Artwork gains byte and pixel limits. Model downloads enforce catalogue-derived byte ceilings, but still buffer within those ceilings: streaming to disk is not claimed.
 
-**Durability and recovery.** Updater helpers now target the package payload correctly and protect against modifying a running installation or losing a previous payload during failure. Uninstall cleanup respects registration ownership. Credential storage failures remain visible and retryable instead of reporting Saved. Interrupted native-runtime installation recovery remains active work; preserving a backup alone does not establish safe recovery.
+**Durability and recovery.** Updater helpers now target the package payload correctly and protect against modifying a running installation or losing a previous payload during failure. Uninstall cleanup respects registration ownership. Credential storage failures remain visible and retryable instead of reporting Saved. Interrupted native-runtime installations now recover under the same process lock as acquisition and pruning, using verified component identity; ambiguous copies remain preserved with diagnostics.
 
 **Trust boundaries and release provenance.** OpenSubtitles redirects are checked per hop with a narrow HTTPS host/port policy. DNS-to-connection pinning remains unresolved. Nightly publication now uses validated package selection, source/provenance and existing rights gates, verifies remote assets, and explicitly moves the tag after verification. GitHub release assets and tags cannot be updated as one atomic transaction; the detailed report states the remaining interruption behavior.
 
@@ -48,7 +48,7 @@ The backend manifest covers 231 files; the player manifest covers 333. Their sco
 | [#323](https://github.com/smyhlin/Mikai-Ja-Nai/issues/323) | Retired cards remove empty lookup buckets. | I |
 | [#324](https://github.com/smyhlin/Mikai-Ja-Nai/issues/324) | Shared episode ownership and retirement plateau fixtures replace permanent retention. | I |
 | [#325](https://github.com/smyhlin/Mikai-Ja-Nai/issues/325) | Chosen source owns subsequent playlist; unavailable gaps stay explicit. | I |
-| [#326](https://github.com/smyhlin/Mikai-Ja-Nai/issues/326) | Backup protection landed; validated interrupted-install recovery is being completed. | W |
+| [#326](https://github.com/smyhlin/Mikai-Ja-Nai/issues/326) | Verified recovery, shared install/prune locks and checked rollback implemented; 17 isolated transaction tests passed. | I |
 | [#327](https://github.com/smyhlin/Mikai-Ja-Nai/issues/327) | Initialize application identity before native-store discovery; safe legacy fallback. | I |
 | [#328](https://github.com/smyhlin/Mikai-Ja-Nai/issues/328) | Typed extraction failures reach the requesting live player. | I |
 | [#329](https://github.com/smyhlin/Mikai-Ja-Nai/issues/329) | AJI validation/extraction observes operation cancellation. | I |
@@ -98,7 +98,7 @@ This table records the integrator's interim observations. Final combined-run evi
 
 ## Priority and remaining acceptance work
 
-First, complete #326 with real runtime validators, transaction serialization, ambiguity handling and interrupted-stage/backup recovery fixtures. Never delete the last verified runtime merely because a directory name resembles a disposable staging path. Retain #340 as partial until hostname validation is bound to the actual network connection; redirect checks alone cannot provide that guarantee.
+First, exercise the combined #326 startup worker, inventory refresh and prompt gate alongside the full suite. Its isolated transaction and production-validator proofs are recorded in the backend report. Retain #340 as partial until hostname validation is bound to the actual network connection; redirect checks alone cannot provide that guarantee.
 
 Next, execute the final integrated suites and investigate differences against baseline. #317/#324 specifically need the maximum-range, delayed-extraction, release-switch and retirement tests plus sanitizer evidence. The broader playback matrix must cover concurrent players, failed EOF advance, source gaps, explicit-zero links and unresolved history offers. Component reports retain smaller missing fixtures, including cache eviction, canonical-link context menus, grid scroll and localized chip transitions.
 
