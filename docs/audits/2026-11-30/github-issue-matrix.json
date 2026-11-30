@@ -7278,7 +7278,7 @@
         }
       ],
       "triage_at_intake": "Open: needs current-source confirmation, implementation and its stated regression evidence.",
-      "implementation_note": "An unknown duration preserves a valid elapsed clock and sends relative seeks to mpv; nonfinite samples are ignored. The native indefinite-media regression passed.",
+      "implementation_note": "An unknown duration preserves a valid elapsed clock and sends relative seeks to mpv; nonfinite samples are ignored. The native unknown-duration regression passed using the committed raw H.264 fixture.",
       "current_implementation": {
         "status": "supplied",
         "validation_report": "validation.md",
