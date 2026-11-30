@@ -2953,6 +2953,77 @@ void TestPublicApiUi::openSubtitlesApiKeyMigratesOutOfQSettings() {
 #endif
 }
 
+void TestPublicApiUi::openSubtitlesSaveFailureKeepsDialogEditable() {
+#ifndef Q_OS_WIN
+  IsolatedSettings settings;
+  QTemporaryDir dataHome;
+  QVERIFY(dataHome.isValid());
+  const bool hadData = qEnvironmentVariableIsSet("XDG_DATA_HOME");
+  const QByteArray previousData = qgetenv("XDG_DATA_HOME");
+  const bool hadConfig = qEnvironmentVariableIsSet("XDG_CONFIG_HOME");
+  const QByteArray previousConfig = qgetenv("XDG_CONFIG_HOME");
+  const bool testMode = QStandardPaths::isTestModeEnabled();
+  const auto restorePaths = qScopeGuard([&] {
+    if (hadData) qputenv("XDG_DATA_HOME", previousData);
+    else qunsetenv("XDG_DATA_HOME");
+    if (hadConfig) qputenv("XDG_CONFIG_HOME", previousConfig);
+    else qunsetenv("XDG_CONFIG_HOME");
+    QStandardPaths::setTestModeEnabled(testMode);
+  });
+  QStandardPaths::setTestModeEnabled(false);
+  QVERIFY(qputenv("XDG_DATA_HOME", dataHome.path().toUtf8()));
+  QVERIFY(qputenv("XDG_CONFIG_HOME", dataHome.filePath(QStringLiteral("config")).toUtf8()));
+  const QString path = mikai::gui::openSubtitlesApiKeyFilePath();
+  QVERIFY2(path.startsWith(dataHome.path() + QLatin1Char('/')),
+           "the credential path must be isolated before constructing Settings");
+
+  ApiFixture api;
+  QVERIFY(api.start());
+  mikai::backend::MikaiClient client(kFixtureKey, api.base());
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&runner] {
+    runner.cancel();
+    if (!runner.waitForDone(10000)) qFatal("Settings workers did not stop");
+  });
+  mikai::app::SettingsDialog dialog(client, runner);
+  dialog.show();
+  auto* key = dialog.findChild<QLineEdit*>(QStringLiteral("openSubtitlesApiKeyEdit"));
+  auto* save = dialog.findChild<QPushButton*>(QStringLiteral("settingsSaveButton"));
+  auto* status = dialog.findChild<QLabel*>(QStringLiteral("status"));
+  QVERIFY(key != nullptr && save != nullptr && status != nullptr);
+  QSignalSpy saved(&dialog, &mikai::app::SettingsDialog::settingsSaved);
+
+  // A directory at the exact credential filename reliably refuses an atomic
+  // file replacement, including when the test runs with elevated privileges.
+  QVERIFY(QDir().mkpath(path));
+  const QString draft = QStringLiteral("synthetic_subtitle_key_for_failed_save");
+  key->setText(draft);
+  save->click();
+  QCoreApplication::processEvents();
+  QCOMPARE(saved.size(), 0);
+  QVERIFY(dialog.isVisible());
+  QVERIFY(save->isEnabled());
+  QCOMPARE(save->text(), mikai::app::SettingsDialog::tr("Save"));
+  QCOMPARE(key->text(), draft);
+  QVERIFY(!status->isHidden());
+  QVERIFY(status->text().contains(QStringLiteral("OpenSubtitles")));
+  QVERIFY(!status->text().contains(draft));
+  QVERIFY(QFileInfo(path).isDir());
+
+  // The same dialog can retry after storage is repaired, and the prior error
+  // disappears only when the normal Save flow has actually succeeded.
+  QVERIFY(QDir().rmdir(path));
+  save->click();
+  QCoreApplication::processEvents();
+  QCOMPARE(saved.size(), 1);
+  QCOMPARE(mikai::gui::loadOpenSubtitlesApiKey(), draft);
+  QVERIFY(status->isHidden());
+  QVERIFY(dialog.isVisible());
+#else
+  QSKIP("the XDG fixture does not redirect Windows credential storage");
+#endif
+}
+
 int runTestPublicApiUi(int argc, char** argv) {
   TestPublicApiUi suite;
   QStringList arguments;

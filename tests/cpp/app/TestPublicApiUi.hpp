@@ -40,6 +40,7 @@ class TestPublicApiUi : public QObject {
   // P0-03: the OpenSubtitles key lives in the credential store, never in
   // plaintext QSettings.
   void openSubtitlesApiKeyMigratesOutOfQSettings();
+  void openSubtitlesSaveFailureKeepsDialogEditable();
   void managerActionRowsShareOneWidth();
   void quickResumeIsOfferedOncePerEpisodeToken();
   void staleQuickResumeAnswerCannotAffectTheNextEpisode();

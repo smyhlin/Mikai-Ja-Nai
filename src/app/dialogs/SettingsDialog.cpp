@@ -479,6 +479,8 @@ void SettingsDialog::showNativeError(const QString& message) {
 }
 
 void SettingsDialog::save() {
+    status_->clear();
+    status_->hide();
     systemIntegrationError_->clear();
     systemIntegrationError_->hide();
     QMap<QString, QString> presets;
@@ -581,6 +583,22 @@ void SettingsDialog::save() {
     }
     previewLanguagePreference_ = chosenLanguage;
 
+    // Saving credentials can fail independently of the stores above. Keep the
+    // draft editable and do not report a completed Save until it succeeds.
+    {
+        QString keyReason;
+        if (!mikai::gui::saveOpenSubtitlesApiKey(openSubtitlesKey_->text().trimmed(),
+                                                 &keyReason)) {
+            showGeneralError(
+                tr("The OpenSubtitles API key could not be saved: %1")
+                    .arg(keyReason.isEmpty() ? tr("the key file could not be written")
+                                             : keyReason) +
+                tr("\nAny other settings already saved remain saved, even if you cancel. "
+                   "Unsaved language and appearance previews will still be restored."));
+            return;
+        }
+    }
+
     // OS integrations are the final fallible writes. Their own rollback does
     // not undo independent stores already committed above.
     if (!saveSystemIntegrations()) {
@@ -602,17 +620,6 @@ void SettingsDialog::save() {
     appearanceCommitted_ = true;
     QSettings settings;
     settings.setValue(QString::fromLatin1(kUiLanguageSettingKey), chosenLanguage);
-    // P0-03: the OpenSubtitles key no longer lives in plaintext QSettings. A
-    // failed save is logged and the other preferences still commit — the typed
-    // value stays in the field, so the user can retry.
-    {
-        QString keyReason;
-        if (!mikai::gui::saveOpenSubtitlesApiKey(openSubtitlesKey_->text().trimmed(),
-                                                 &keyReason)) {
-            qWarning().noquote() << "mikai: could not save the OpenSubtitles API key:"
-                                 << keyReason;
-        }
-    }
     settings.setValue(feeds::settingsKey(), feeds::serialize(chosen));
     // T-101/T-104: the HDR tone-mapping policy and the native-on-HDR override
     // commit with the rest: VideoSession is the live policy source every engine
