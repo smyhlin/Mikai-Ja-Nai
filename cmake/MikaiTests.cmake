@@ -565,6 +565,7 @@ if(MIKAI_BUILD_PROBES)
     "Run player/window test suites with a native Qt platform and software OpenGL" OFF)
   set(MIKAI_TEST_NATIVE_QPA_SUITES
     TestPlaybackControls
+    TestVideoScaling
     TestSkipSegments
     TestTimelineMarks
     TestHoverPreview
