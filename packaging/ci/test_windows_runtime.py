@@ -22,6 +22,26 @@ def load_assembler():
     return module
 
 
+class ObjDumpImportTableTests(unittest.TestCase):
+    def test_reads_legacy_and_current_named_import_rows(self):
+        assembler = load_assembler()
+        for row in ('  90b0  62  __cxa_call_terminate',
+                    '  0000a308  <none>  0000  __cxa_call_terminate',
+                    '  0000a308  7  0000  __cxa_call_terminate',
+                    '  90b0  62  __cxa_call_terminate  00000000'):
+            with self.subTest(row=row):
+                output = ('The Import Tables (interpreted .idata section contents)\n'
+                          '  DLL Name: LiBsTdC++-6.DlL\n' + row + '\n'
+                          'The Export Tables (interpreted .edata section contents)\n'
+                          '  90b0  62  not_an_import\n')
+                self.assertEqual(assembler.import_table_symbols(output),
+                                 {'libstdc++-6.dll': {'__cxa_call_terminate'}})
+
+    def test_malformed_output_is_not_an_empty_success(self):
+        with self.assertRaisesRegex(ValueError, 'no PE import table'):
+            load_assembler().import_table_symbols('unrecognized output')
+
+
 class WindowsRuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
