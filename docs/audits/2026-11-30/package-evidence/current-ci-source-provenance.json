@@ -1,0 +1,30 @@
+{
+  "pr": 357,
+  "run_id": 46340974896,
+  "head_sha": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+  "base_sha": "811f997b39642cc258a7d818a0c131c65d4fd023",
+  "github_synthetic_merge_sha": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+  "head_tree": "e4a5b8a7b1ac55abda9c7f7662ba9a94e1b75bff",
+  "merge_tree": "e4a5b8a7b1ac55abda9c7f7662ba9a94e1b75bff",
+  "merge_parents": [
+    "811f997b39642cc258a7d818a0c131c65d4fd023",
+    "c1a51366b0ba42d7698e261cbb4cb9783834d8ad"
+  ],
+  "trees_identical": true,
+  "checkout_expression": "inputs.source-ref || github.sha",
+  "interpretation": "Both completed runner checkout logs confirm the synthetic merge SHA. Its tracked-file tree is independently verified identical to the PR head; generated binaries are not claimed byte-identical across commit metadata or build environments.",
+  "actual_runner_checkouts": [
+    {
+      "job": "linux-x86_64 / Qt 6.12",
+      "checked_out_commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+      "raw_log": "github-ci-46340974896-job-141592303085.log",
+      "raw_log_sha256": "1ae34d60b88763946d5f622f7524a5bec9ae6828adca56bacb97c70b7b843c54"
+    },
+    {
+      "job": "windows-x64 / Qt 6.12",
+      "checked_out_commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+      "raw_log": "github-ci-46340974896-job-141592303485.log",
+      "raw_log_sha256": "f7589446b91bcac9c8a83176f8422787ed2ce008f1af792e676dfc3a24502c3e"
+    }
+  ]
+}

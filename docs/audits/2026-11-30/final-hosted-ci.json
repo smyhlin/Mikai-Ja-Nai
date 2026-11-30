@@ -1,0 +1,326 @@
+{
+  "run": {
+    "conclusion": "success",
+    "createdAt": "2026-11-30T02:27:20Z",
+    "databaseId": 46340974896,
+    "headSha": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+    "jobs": [
+      {
+        "completedAt": "2026-11-30T02:56:27Z",
+        "conclusion": "success",
+        "databaseId": 141592303085,
+        "name": "linux-x86_64 / Qt 6.12",
+        "startedAt": "2026-11-30T02:27:22Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-11-30T02:27:23Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-11-30T02:27:23Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:26Z",
+            "conclusion": "success",
+            "name": "Check out source without retained credentials",
+            "number": 2,
+            "startedAt": "2026-11-30T02:27:23Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:26Z",
+            "conclusion": "success",
+            "name": "Set up Python",
+            "number": 3,
+            "startedAt": "2026-11-30T02:27:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:57Z",
+            "conclusion": "success",
+            "name": "Install Linux compiler, runtime and software display dependencies",
+            "number": 4,
+            "startedAt": "2026-11-30T02:27:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:57Z",
+            "conclusion": "skipped",
+            "name": "Ensure Windows installer compiler is available",
+            "number": 5,
+            "startedAt": "2026-11-30T02:27:57Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:28:02Z",
+            "conclusion": "success",
+            "name": "Install public SDK acquisition tooling",
+            "number": 6,
+            "startedAt": "2026-11-30T02:27:57Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:28:27Z",
+            "conclusion": "success",
+            "name": "Provision Qt 6.12 and its matching Windows compiler",
+            "number": 7,
+            "startedAt": "2026-11-30T02:28:02Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:56:07Z",
+            "conclusion": "success",
+            "name": "Build, hermetic CTest, isolated software renderer smoke, package",
+            "number": 8,
+            "startedAt": "2026-11-30T02:28:27Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:56:24Z",
+            "conclusion": "success",
+            "name": "Preserve prepared packages and actual verification logs",
+            "number": 9,
+            "startedAt": "2026-11-30T02:56:07Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:56:24Z",
+            "conclusion": "success",
+            "name": "Post Set up Python",
+            "number": 17,
+            "startedAt": "2026-11-30T02:56:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:56:25Z",
+            "conclusion": "success",
+            "name": "Post Check out source without retained credentials",
+            "number": 18,
+            "startedAt": "2026-11-30T02:56:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:56:25Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "startedAt": "2026-11-30T02:56:25Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896/job/141592303085"
+      },
+      {
+        "completedAt": "2026-11-30T02:55:04Z",
+        "conclusion": "success",
+        "databaseId": 141592303485,
+        "name": "windows-x64 / Qt 6.12",
+        "startedAt": "2026-11-30T02:27:22Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-11-30T02:27:24Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-11-30T02:27:23Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:33Z",
+            "conclusion": "success",
+            "name": "Check out source without retained credentials",
+            "number": 2,
+            "startedAt": "2026-11-30T02:27:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:33Z",
+            "conclusion": "success",
+            "name": "Set up Python",
+            "number": 3,
+            "startedAt": "2026-11-30T02:27:33Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:33Z",
+            "conclusion": "skipped",
+            "name": "Install Linux compiler, runtime and software display dependencies",
+            "number": 4,
+            "startedAt": "2026-11-30T02:27:33Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:33Z",
+            "conclusion": "success",
+            "name": "Ensure Windows installer compiler is available",
+            "number": 5,
+            "startedAt": "2026-11-30T02:27:33Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:27:45Z",
+            "conclusion": "success",
+            "name": "Install public SDK acquisition tooling",
+            "number": 6,
+            "startedAt": "2026-11-30T02:27:33Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:28:41Z",
+            "conclusion": "success",
+            "name": "Provision Qt 6.12 and its matching Windows compiler",
+            "number": 7,
+            "startedAt": "2026-11-30T02:27:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:54:43Z",
+            "conclusion": "success",
+            "name": "Build, hermetic CTest, isolated software renderer smoke, package",
+            "number": 8,
+            "startedAt": "2026-11-30T02:28:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:54:59Z",
+            "conclusion": "success",
+            "name": "Preserve prepared packages and actual verification logs",
+            "number": 9,
+            "startedAt": "2026-11-30T02:54:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:54:59Z",
+            "conclusion": "success",
+            "name": "Post Set up Python",
+            "number": 17,
+            "startedAt": "2026-11-30T02:54:59Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:55:01Z",
+            "conclusion": "success",
+            "name": "Post Check out source without retained credentials",
+            "number": 18,
+            "startedAt": "2026-11-30T02:54:59Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T02:55:01Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "startedAt": "2026-11-30T02:55:01Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896/job/141592303485"
+      },
+      {
+        "completedAt": "2026-11-30T02:27:20Z",
+        "conclusion": "skipped",
+        "databaseId": 141592304515,
+        "name": "Bundled runtime smoke (packaged private libmpv)",
+        "startedAt": "2026-11-30T02:27:21Z",
+        "status": "completed",
+        "steps": [],
+        "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896/job/141592304515"
+      },
+      {
+        "completedAt": "2026-11-30T02:27:20Z",
+        "conclusion": "skipped",
+        "databaseId": 141592347731,
+        "name": "Sanitizer matrix (tsan / ubsan / asan)",
+        "startedAt": "2026-11-30T02:27:28Z",
+        "status": "completed",
+        "steps": [],
+        "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896/job/141592347731"
+      }
+    ],
+    "status": "completed",
+    "updatedAt": "2026-11-30T02:56:27Z",
+    "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896"
+  },
+  "ctest_summaries": [
+    {
+      "platform_job": "linux-x86_64 / Qt 6.12",
+      "line": "2026-11-30T02:55:46.9081860Z 100% tests passed, 0 tests failed out of 82",
+      "ctest_entries": 82,
+      "failed": 0,
+      "passed": 82
+    },
+    {
+      "platform_job": "windows-x64 / Qt 6.12",
+      "line": "2026-11-30T02:52:39.3469341Z 100% tests passed, 0 tests failed out of 83",
+      "ctest_entries": 83,
+      "failed": 0,
+      "passed": 83
+    }
+  ],
+  "failure_diagnostic_lines": [],
+  "raw_job_logs": [
+    {
+      "job": "linux-x86_64 / Qt 6.12",
+      "name": "github-ci-46340974896-job-141592303085.log",
+      "sha256": "1ae34d60b88763946d5f622f7524a5bec9ae6828adca56bacb97c70b7b843c54",
+      "bytes": 611053
+    },
+    {
+      "job": "windows-x64 / Qt 6.12",
+      "name": "github-ci-46340974896-job-141592303485.log",
+      "sha256": "f7589446b91bcac9c8a83176f8422787ed2ce008f1af792e676dfc3a24502c3e",
+      "bytes": 140946
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15343885111,
+      "name": "mikai-windows-x64",
+      "size_in_bytes": 470378149,
+      "expired": false,
+      "expires_at": "2026-12-14T02:54:43Z",
+      "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896/artifacts/15343885111"
+    },
+    {
+      "id": 15343192450,
+      "name": "mikai-linux-x86_64",
+      "size_in_bytes": 257137475,
+      "expired": false,
+      "expires_at": "2026-12-14T02:56:08Z",
+      "url": "https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46340974896/artifacts/15343192450"
+    }
+  ],
+  "checkout_provenance": {
+    "pr": 357,
+    "run_id": 46340974896,
+    "head_sha": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad",
+    "base_sha": "811f997b39642cc258a7d818a0c131c65d4fd023",
+    "github_synthetic_merge_sha": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+    "head_tree": "e4a5b8a7b1ac55abda9c7f7662ba9a94e1b75bff",
+    "merge_tree": "e4a5b8a7b1ac55abda9c7f7662ba9a94e1b75bff",
+    "merge_parents": [
+      "811f997b39642cc258a7d818a0c131c65d4fd023",
+      "c1a51366b0ba42d7698e261cbb4cb9783834d8ad"
+    ],
+    "trees_identical": true,
+    "checkout_expression": "inputs.source-ref || github.sha",
+    "interpretation": "Both completed runner checkout logs confirm the synthetic merge SHA. Its tracked-file tree is independently verified identical to the PR head; generated binaries are not claimed byte-identical across commit metadata or build environments.",
+    "actual_runner_checkouts": [
+      {
+        "job": "linux-x86_64 / Qt 6.12",
+        "checked_out_commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+        "raw_log": "github-ci-46340974896-job-141592303085.log",
+        "raw_log_sha256": "1ae34d60b88763946d5f622f7524a5bec9ae6828adca56bacb97c70b7b843c54"
+      },
+      {
+        "job": "windows-x64 / Qt 6.12",
+        "checked_out_commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb",
+        "raw_log": "github-ci-46340974896-job-141592303485.log",
+        "raw_log_sha256": "f7589446b91bcac9c8a83176f8422787ed2ce008f1af792e676dfc3a24502c3e"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1240 @@
+{
+  "bin/mikai-0.2.4.2": {
+    "needed": [
+      "libQt6QuickControls2.so.6",
+      "libQt6Quick.so.6",
+      "libQt6Qml.so.6",
+      "libQt6Network.so.6",
+      "libQt6Widgets.so.6",
+      "libQt6OpenGL.so.6",
+      "libQt6Gui.so.6",
+      "libGLX.so.0",
+      "libOpenGL.so.0",
+      "libQt6DBus.so.6",
+      "libQt6Core.so.6",
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN/../lib"
+    ],
+    "rpath": [],
+    "soname": [],
+    "raw": "\nDynamic section at offset 0xcba920 contains 42 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6QuickControls2.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Quick.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Qml.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Network.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Widgets.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6OpenGL.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Gui.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libGLX.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libOpenGL.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6DBus.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Core.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/../lib]\n 0x000000000000000c (INIT)               0xbe000\n 0x000000000000000d (FINI)               0x965444\n 0x0000000000000019 (INIT_ARRAY)         0xc87d40\n 0x000000000000001b (INIT_ARRAYSZ)       48 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xc87d70\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3e8\n 0x0000000000000005 (STRTAB)             0x10140\n 0x0000000000000006 (SYMTAB)             0x4e0\n 0x000000000000000a (STRSZ)              105995 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0xcbbc00\n 0x0000000000000002 (PLTRELSZ)           48216 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xb1ab8\n 0x0000000000000007 (RELA)               0x2b7a8\n 0x0000000000000008 (RELASZ)             549648 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE\n 0x000000006ffffffe (VERNEED)            0x2b458\n 0x000000006fffffff (VERNEEDNUM)         13\n 0x000000006ffffff0 (VERSYM)             0x29f4c\n 0x000000006ffffff9 (RELACOUNT)          16916\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libmpv.so.2": {
+    "needed": [
+      "libass.so.9",
+      "libavcodec.so.63",
+      "libavfilter.so.12",
+      "libavformat.so.63",
+      "libavutil.so.61",
+      "libplacebo.so.387",
+      "libswresample.so.7",
+      "libswscale.so.10",
+      "libcdio_paranoia.so.2",
+      "libcdio_cdda.so.2",
+      "libcdio.so.19",
+      "libm.so.6",
+      "libdvdnav.so.4",
+      "liblcms2.so.2",
+      "libavdevice.so.63",
+      "libbluray.so.2",
+      "libluajit-5.1.so.2",
+      "libuchardet.so.0",
+      "libXfixes.so.3",
+      "libX11.so.6",
+      "libz.so.1",
+      "libasound.so.2",
+      "libpulse.so.0",
+      "libjpeg.so.8",
+      "libXss.so.1",
+      "libXext.so.6",
+      "libXpresent.so.1",
+      "libXrandr.so.2",
+      "libXv.so.1",
+      "libEGL.so.1",
+      "libvulkan.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libmpv.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x398ab0 contains 60 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libass.so.9]\n 0x0000000000000001 (NEEDED)             Shared library: [libavcodec.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libavfilter.so.12]\n 0x0000000000000001 (NEEDED)             Shared library: [libavformat.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libplacebo.so.387]\n 0x0000000000000001 (NEEDED)             Shared library: [libswresample.so.7]\n 0x0000000000000001 (NEEDED)             Shared library: [libswscale.so.10]\n 0x0000000000000001 (NEEDED)             Shared library: [libcdio_paranoia.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libcdio_cdda.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libcdio.so.19]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libdvdnav.so.4]\n 0x0000000000000001 (NEEDED)             Shared library: [liblcms2.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libavdevice.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libbluray.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libluajit-5.1.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libuchardet.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libXfixes.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libz.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libasound.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libpulse.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libjpeg.so.8]\n 0x0000000000000001 (NEEDED)             Shared library: [libXss.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libXext.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libXpresent.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libXrandr.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libXv.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libEGL.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libvulkan.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libmpv.so.2]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x42000\n 0x000000000000000d (FINI)               0x1ddab4\n 0x0000000000000019 (INIT_ARRAY)         0x2fc050\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x2fc058\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x34e048\n 0x0000000000000005 (STRTAB)             0x34e320\n 0x0000000000000006 (SYMTAB)             0x600\n 0x000000000000000a (STRSZ)              22411 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x349000\n 0x0000000000000002 (PLTRELSZ)           26184 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x3add8\n 0x0000000000000007 (RELA)               0xda18\n 0x0000000000000008 (RELASZ)             185280 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0xd6e8\n 0x000000006fffffff (VERNEEDNUM)         16\n 0x000000006ffffff0 (VERSYM)             0xcd8c\n 0x000000006ffffff9 (RELACOUNT)          7673\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "plugins/platforms/libqxcb.so": {
+    "needed": [
+      "libQt6XcbQpa.so.6",
+      "libQt6Gui.so.6",
+      "libGL.so.1",
+      "libQt6Core.so.6",
+      "libxkbcommon.so.0",
+      "libxkbcommon-x11.so.0",
+      "libxcb-cursor.so.0",
+      "libxcb-icccm.so.4",
+      "libxcb-util.so.1",
+      "libxcb-image.so.0",
+      "libxcb-keysyms.so.1",
+      "libxcb-randr.so.0",
+      "libxcb-render-util.so.0",
+      "libxcb-shm.so.0",
+      "libxcb-sync.so.1",
+      "libxcb-xfixes.so.0",
+      "libxcb-render.so.0",
+      "libxcb-shape.so.0",
+      "libxcb-xkb.so.1",
+      "libxcb.so.1",
+      "libX11-xcb.so.1",
+      "libX11.so.6",
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN/../../lib"
+    ],
+    "rpath": [],
+    "soname": [],
+    "raw": "\nDynamic section at offset 0x3b98 contains 54 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6XcbQpa.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Gui.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libGL.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libQt6Core.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libxkbcommon.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxkbcommon-x11.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-cursor.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-icccm.so.4]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-util.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-image.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-keysyms.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-randr.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-render-util.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-shm.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-sync.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-xfixes.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-render.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-shape.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb-xkb.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11-xcb.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/../../lib]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x2618\n 0x0000000000000019 (INIT_ARRAY)         0x4a90\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x4a98\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x378\n 0x0000000000000005 (STRTAB)             0x740\n 0x0000000000000006 (SYMTAB)             0x3b0\n 0x000000000000000a (STRSZ)              1672 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x4f38\n 0x0000000000000002 (PLTRELSZ)           408 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1298\n 0x0000000000000007 (RELA)               0xf38\n 0x0000000000000008 (RELASZ)             864 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0xe18\n 0x000000006ffffffd (VERDEFNUM)          4\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xe88\n 0x000000006fffffff (VERNEEDNUM)         4\n 0x000000006ffffff0 (VERSYM)             0xdc8\n 0x000000006ffffff9 (RELACOUNT)          20\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/ajn-mvtools.so": {
+    "needed": [
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "ajn-mvtools.so"
+    ],
+    "raw": "\nDynamic section at offset 0x2e34a0 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [ajn-mvtools.so]\n 0x000000000000000c (INIT)               0x1d000\n 0x000000000000000d (FINI)               0x29bbd8\n 0x0000000000000019 (INIT_ARRAY)         0x2b4230\n 0x000000000000001b (INIT_ARRAYSZ)       40 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x2b4258\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2b7048\n 0x0000000000000005 (STRTAB)             0x2b9570\n 0x0000000000000006 (SYMTAB)             0x2850\n 0x000000000000000a (STRSZ)              53039 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x2b6000\n 0x0000000000000002 (PLTRELSZ)           6312 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1aa90\n 0x0000000000000007 (RELA)               0x16c20\n 0x0000000000000008 (RELASZ)             15984 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x16b90\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x162a0\n 0x000000006ffffff9 (RELACOUNT)          229\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libFLAC.so.8": {
+    "needed": [
+      "libogg.so.0",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libFLAC.so.8"
+    ],
+    "raw": "\nDynamic section at offset 0x3eba8 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libogg.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libFLAC.so.8]\n 0x000000000000000c (INIT)               0x8000\n 0x000000000000000d (FINI)               0x30918\n 0x0000000000000019 (INIT_ARRAY)         0x3a4b0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3a4b8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3c048\n 0x0000000000000005 (STRTAB)             0x3ca00\n 0x0000000000000006 (SYMTAB)             0xca8\n 0x000000000000000a (STRSZ)              12712 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x3ad98\n 0x0000000000000002 (PLTRELSZ)           1392 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x72e0\n 0x0000000000000007 (RELA)               0x6350\n 0x0000000000000008 (RELASZ)             3984 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x62c0\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x5ff0\n 0x000000006ffffff9 (RELACOUNT)          153\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libX11-xcb.so.1": {
+    "needed": [],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libX11-xcb.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x41b0 contains 19 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x000000000000000e (SONAME)             Library soname: [libX11-xcb.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1120\n 0x0000000000000019 (INIT_ARRAY)         0x3e70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3e78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x5048\n 0x0000000000000005 (STRTAB)             0x5118\n 0x0000000000000006 (SYMTAB)             0x5070\n 0x000000000000000a (STRSZ)              147 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x4000\n 0x0000000000000007 (RELA)               0x450\n 0x0000000000000008 (RELASZ)             168 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libX11.so.6": {
+    "needed": [
+      "libxcb.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libX11.so.6"
+    ],
+    "raw": "\nDynamic section at offset 0x147208 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libX11.so.6]\n 0x000000000000000c (INIT)               0x19000\n 0x000000000000000d (FINI)               0xa4820\n 0x0000000000000019 (INIT_ARRAY)         0x13b1b0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x13b1b8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x140048\n 0x0000000000000005 (STRTAB)             0x1427c0\n 0x0000000000000006 (SYMTAB)             0x2a68\n 0x000000000000000a (STRSZ)              23108 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x13c000\n 0x0000000000000002 (PLTRELSZ)           3168 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x173d8\n 0x0000000000000007 (RELA)               0x110c0\n 0x0000000000000008 (RELASZ)             25368 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x11000\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x10544\n 0x000000006ffffff9 (RELACOUNT)          977\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXau.so.6": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXau.so.6"
+    ],
+    "raw": "\nDynamic section at offset 0x55f0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXau.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x2094\n 0x0000000000000019 (INIT_ARRAY)         0x4e00\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x4e08\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x6048\n 0x0000000000000005 (STRTAB)             0x6420\n 0x0000000000000006 (SYMTAB)             0x6090\n 0x000000000000000a (STRSZ)              463 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x5000\n 0x0000000000000002 (PLTRELSZ)           600 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x9d8\n 0x0000000000000007 (RELA)               0x930\n 0x0000000000000008 (RELASZ)             168 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x8e0\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x890\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXdmcp.so.6": {
+    "needed": [
+      "libbsd.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXdmcp.so.6"
+    ],
+    "raw": "\nDynamic section at offset 0x75a8 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libbsd.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXdmcp.so.6]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x3968\n 0x0000000000000019 (INIT_ARRAY)         0x6df0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x6df8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x8048\n 0x0000000000000005 (STRTAB)             0x81b8\n 0x0000000000000006 (SYMTAB)             0x460\n 0x000000000000000a (STRSZ)              1007 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x7000\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf28\n 0x0000000000000007 (RELA)               0xe80\n 0x0000000000000008 (RELASZ)             168 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0xe30\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0xdb8\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXext.so.6": {
+    "needed": [
+      "libX11.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXext.so.6"
+    ],
+    "raw": "\nDynamic section at offset 0x15220 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXext.so.6]\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0xe950\n 0x0000000000000019 (INIT_ARRAY)         0x13d80\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x13d88\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x15048\n 0x0000000000000005 (STRTAB)             0x15500\n 0x0000000000000006 (SYMTAB)             0x7a8\n 0x000000000000000a (STRSZ)              3360 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x14000\n 0x0000000000000002 (PLTRELSZ)           1104 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2e00\n 0x0000000000000007 (RELA)               0x2860\n 0x0000000000000008 (RELASZ)             1440 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x2810\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x2690\n 0x000000006ffffff9 (RELACOUNT)          49\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXfixes.so.3": {
+    "needed": [
+      "libX11.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXfixes.so.3"
+    ],
+    "raw": "\nDynamic section at offset 0x86f0 contains 23 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXfixes.so.3]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x4964\n 0x000000006ffffef5 (GNU_HASH)           0x8048\n 0x0000000000000005 (STRTAB)             0x81b0\n 0x0000000000000006 (SYMTAB)             0x458\n 0x000000000000000a (STRSZ)              1340 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x7000\n 0x0000000000000002 (PLTRELSZ)           528 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x11d8\n 0x0000000000000007 (RELA)               0x10e8\n 0x0000000000000008 (RELASZ)             240 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x10a8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x101c\n 0x000000006ffffff9 (RELACOUNT)          1\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXpresent.so.1": {
+    "needed": [
+      "libX11.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXpresent.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x4320 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXpresent.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1dfc\n 0x0000000000000019 (INIT_ARRAY)         0x3dc8\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd0\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x5028\n 0x0000000000000005 (STRTAB)             0x5090\n 0x0000000000000006 (SYMTAB)             0x2c8\n 0x000000000000000a (STRSZ)              655 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x4000\n 0x0000000000000002 (PLTRELSZ)           360 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xa78\n 0x0000000000000007 (RELA)               0x958\n 0x0000000000000008 (RELASZ)             288 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x918\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x8c8\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXrandr.so.2": {
+    "needed": [
+      "libXext.so.6",
+      "libXrender.so.1",
+      "libX11.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXrandr.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0xc9f0 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libXext.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libXrender.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXrandr.so.2]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x8ecc\n 0x0000000000000019 (INIT_ARRAY)         0xbdd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xbdd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xd048\n 0x0000000000000005 (STRTAB)             0xd2c0\n 0x0000000000000006 (SYMTAB)             0x568\n 0x000000000000000a (STRSZ)              1836 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xc000\n 0x0000000000000002 (PLTRELSZ)           600 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x17e8\n 0x0000000000000007 (RELA)               0x16f8\n 0x0000000000000008 (RELASZ)             240 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x16b8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x15ec\n 0x000000006ffffff9 (RELACOUNT)          6\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXrender.so.1": {
+    "needed": [
+      "libX11.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXrender.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0xc830 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXrender.so.1]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x87e4\n 0x0000000000000019 (INIT_ARRAY)         0xbdc8\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xbdd0\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xd048\n 0x0000000000000005 (STRTAB)             0xd1c8\n 0x0000000000000006 (SYMTAB)             0x470\n 0x000000000000000a (STRSZ)              1639 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xc000\n 0x0000000000000002 (PLTRELSZ)           768 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1508\n 0x0000000000000007 (RELA)               0x13e8\n 0x0000000000000008 (RELASZ)             288 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x13a8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x12f8\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXss.so.1": {
+    "needed": [
+      "libX11.so.6",
+      "libXext.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXss.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x4630 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libXext.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXss.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1f20\n 0x0000000000000019 (INIT_ARRAY)         0x3de0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3de8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x5048\n 0x0000000000000005 (STRTAB)             0x5398\n 0x0000000000000006 (SYMTAB)             0x5098\n 0x000000000000000a (STRSZ)              657 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x4000\n 0x0000000000000002 (PLTRELSZ)           384 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xa48\n 0x0000000000000007 (RELA)               0x940\n 0x0000000000000008 (RELASZ)             264 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x910\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x8ca\n 0x000000006ffffff9 (RELACOUNT)          7\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libXv.so.1": {
+    "needed": [
+      "libX11.so.6",
+      "libXext.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libXv.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x6438 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libXext.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libXv.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x34b8\n 0x0000000000000019 (INIT_ARRAY)         0x5dc0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x5dc8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x7048\n 0x0000000000000005 (STRTAB)             0x7108\n 0x0000000000000006 (SYMTAB)             0x3b0\n 0x000000000000000a (STRSZ)              812 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x6000\n 0x0000000000000002 (PLTRELSZ)           504 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xd70\n 0x0000000000000007 (RELA)               0xc20\n 0x0000000000000008 (RELASZ)             336 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0xbd0\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xb6c\n 0x000000006ffffff9 (RELACOUNT)          10\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libapparmor.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libapparmor.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x14c80 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libapparmor.so.1]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0xb9c0\n 0x0000000000000019 (INIT_ARRAY)         0x13b48\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x13b50\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x15048\n 0x0000000000000005 (STRTAB)             0x152e8\n 0x0000000000000006 (SYMTAB)             0x590\n 0x000000000000000a (STRSZ)              2449 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x13d68\n 0x0000000000000002 (PLTRELSZ)           1728 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2720\n 0x0000000000000007 (RELA)               0x21c8\n 0x0000000000000008 (RELASZ)             1368 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1f90\n 0x000000006ffffffd (VERDEFNUM)          11\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x2108\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1e4a\n 0x000000006ffffff9 (RELACOUNT)          49\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libasound.so.2": {
+    "needed": [
+      "libm.so.6",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libasound.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x10fc78 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libasound.so.2]\n 0x000000000000000c (INIT)               0x2a000\n 0x000000000000000d (FINI)               0xc086c\n 0x0000000000000019 (INIT_ARRAY)         0xfbda8\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xfbdb0\n 0x000000000000001c (FINI_ARRAYSZ)       16 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x103048\n 0x0000000000000005 (STRTAB)             0x106328\n 0x0000000000000006 (SYMTAB)             0x3608\n 0x000000000000000a (STRSZ)              43338 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x101a68\n 0x0000000000000002 (PLTRELSZ)           3912 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x28880\n 0x0000000000000007 (RELA)               0x1a0a8\n 0x0000000000000008 (RELASZ)             59352 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x19e70\n 0x000000006ffffffd (VERDEFNUM)          9\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x19fa8\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x18fba\n 0x000000006ffffff9 (RELACOUNT)          2461\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libass.so.9": {
+    "needed": [
+      "libm.so.6",
+      "libfribidi.so.0",
+      "libharfbuzz.so.0",
+      "libunibreak.so.1",
+      "libfontconfig.so.1",
+      "libfreetype.so.6",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libass.so.9"
+    ],
+    "raw": "\nDynamic section at offset 0x1162d8 contains 33 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libfribidi.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libharfbuzz.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libunibreak.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libfontconfig.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libfreetype.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libass.so.9]\n 0x000000000000000c (INIT)               0x5000\n 0x000000000000000d (FINI)               0x36fac\n 0x0000000000000019 (INIT_ARRAY)         0x41bf0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x41bf8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x43048\n 0x0000000000000005 (STRTAB)             0x43210\n 0x0000000000000006 (SYMTAB)             0x4f0\n 0x000000000000000a (STRSZ)              4292 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x42000\n 0x0000000000000002 (PLTRELSZ)           4368 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x3288\n 0x0000000000000007 (RELA)               0x2dc0\n 0x0000000000000008 (RELASZ)             1224 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x2cf0\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x2b24\n 0x000000006ffffff9 (RELACOUNT)          44\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libasyncns.so.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libasyncns.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x7410 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libasyncns.so.0]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x49bc\n 0x0000000000000019 (INIT_ARRAY)         0x6cd8\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x6ce0\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x8048\n 0x0000000000000005 (STRTAB)             0x80f8\n 0x0000000000000006 (SYMTAB)             0x3a0\n 0x000000000000000a (STRSZ)              787 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x6ed8\n 0x0000000000000002 (PLTRELSZ)           720 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xd50\n 0x0000000000000007 (RELA)               0xca8\n 0x0000000000000008 (RELASZ)             168 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xc28\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xbbc\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libavcodec.so.63": {
+    "needed": [
+      "libswresample.so.7",
+      "libavutil.so.61",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libavcodec.so.63"
+    ],
+    "raw": "\nDynamic section at offset 0xe20e90 contains 33 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libswresample.so.7]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libavcodec.so.63]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x64000\n 0x000000000000000d (FINI)               0xa95a5c\n 0x0000000000000019 (INIT_ARRAY)         0xdc0470\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xdc0478\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x14c3048\n 0x0000000000000005 (STRTAB)             0x14c35a0\n 0x0000000000000006 (SYMTAB)             0x848\n 0x000000000000000a (STRSZ)              10480 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xe1c000\n 0x0000000000000002 (PLTRELSZ)           8856 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x61bf8\n 0x0000000000000007 (RELA)               0x6a88\n 0x0000000000000008 (RELASZ)             373104 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x6940\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0x6978\n 0x000000006fffffff (VERNEEDNUM)         4\n 0x000000006ffffff0 (VERSYM)             0x64f0\n 0x000000006ffffff9 (RELACOUNT)          15403\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libavdevice.so.63": {
+    "needed": [
+      "libavfilter.so.12",
+      "libavformat.so.63",
+      "libavcodec.so.63",
+      "libavutil.so.61",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libavdevice.so.63"
+    ],
+    "raw": "\nDynamic section at offset 0x10a80 contains 34 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libavfilter.so.12]\n 0x0000000000000001 (NEEDED)             Shared library: [libavformat.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libavcodec.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libavdevice.so.63]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0xa38c\n 0x0000000000000019 (INIT_ARRAY)         0xedd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xedd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x11048\n 0x0000000000000005 (STRTAB)             0x110b8\n 0x0000000000000006 (SYMTAB)             0x360\n 0x000000000000000a (STRSZ)              2499 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x10000\n 0x0000000000000002 (PLTRELSZ)           2328 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2958\n 0x0000000000000007 (RELA)               0x1b30\n 0x0000000000000008 (RELASZ)             3624 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1a08\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0x1a40\n 0x000000006fffffff (VERNEEDNUM)         5\n 0x000000006ffffff0 (VERSYM)             0x1904\n 0x000000006ffffff9 (RELACOUNT)          132\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libavfilter.so.12": {
+    "needed": [
+      "libswscale.so.10",
+      "libavformat.so.63",
+      "libavcodec.so.63",
+      "libswresample.so.7",
+      "libavutil.so.61",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libavfilter.so.12"
+    ],
+    "raw": "\nDynamic section at offset 0x464320 contains 36 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libswscale.so.10]\n 0x0000000000000001 (NEEDED)             Shared library: [libavformat.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libavcodec.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libswresample.so.7]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libavfilter.so.12]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x80000\n 0x000000000000000d (FINI)               0x34ff70\n 0x0000000000000019 (INIT_ARRAY)         0x3e4890\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3e4898\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x466048\n 0x0000000000000005 (STRTAB)             0x4662b8\n 0x0000000000000006 (SYMTAB)             0x560\n 0x000000000000000a (STRSZ)              8294 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x461000\n 0x0000000000000002 (PLTRELSZ)           9048 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x7d748\n 0x0000000000000007 (RELA)               0x5568\n 0x0000000000000008 (RELASZ)             492000 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x53c0\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0x53f8\n 0x000000006fffffff (VERNEEDNUM)         7\n 0x000000006ffffff0 (VERSYM)             0x5036\n 0x000000006ffffff9 (RELACOUNT)          20079\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libavformat.so.63": {
+    "needed": [
+      "libavcodec.so.63",
+      "libavutil.so.61",
+      "libm.so.6",
+      "libssl.so.3",
+      "libcrypto.so.3",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libavformat.so.63"
+    ],
+    "raw": "\nDynamic section at offset 0x2dbb70 contains 35 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libavcodec.so.63]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libssl.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libavformat.so.63]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x3f000\n 0x000000000000000d (FINI)               0x217390\n 0x0000000000000019 (INIT_ARRAY)         0x2a18b0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x2a18b8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2d9048\n 0x0000000000000005 (STRTAB)             0x2d9558\n 0x0000000000000006 (SYMTAB)             0x800\n 0x000000000000000a (STRSZ)              13846 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x2d7000\n 0x0000000000000002 (PLTRELSZ)           14712 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x3b2d8\n 0x0000000000000007 (RELA)               0x8ed8\n 0x0000000000000008 (RELASZ)             205824 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x8d30\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0x8d68\n 0x000000006fffffff (VERNEEDNUM)         6\n 0x000000006ffffff0 (VERSYM)             0x8716\n 0x000000006ffffff9 (RELACOUNT)          8425\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libavutil.so.61": {
+    "needed": [
+      "libm.so.6",
+      "libcrypto.so.3",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libavutil.so.61"
+    ],
+    "raw": "\nDynamic section at offset 0xfca60 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libavutil.so.61]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x16000\n 0x000000000000000d (FINI)               0xc3d4c\n 0x0000000000000019 (INIT_ARRAY)         0xe3770\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xe3778\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x208048\n 0x0000000000000005 (STRTAB)             0x209448\n 0x0000000000000006 (SYMTAB)             0x16f0\n 0x000000000000000a (STRSZ)              13842 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xf8000\n 0x0000000000000002 (PLTRELSZ)           2040 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x15638\n 0x0000000000000007 (RELA)               0x9878\n 0x0000000000000008 (RELASZ)             48576 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x9720\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0x9758\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x916a\n 0x000000006ffffff9 (RELACOUNT)          2007\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libbluray.so.2": {
+    "needed": [
+      "libxml2.so.2",
+      "libfontconfig.so.1",
+      "libfreetype.so.6",
+      "libudfread.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libbluray.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x56d78 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libxml2.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libfontconfig.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libfreetype.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libudfread.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libbluray.so.2]\n 0x000000000000000c (INIT)               0x5000\n 0x000000000000000d (FINI)               0x436c0\n 0x0000000000000019 (INIT_ARRAY)         0x54bf0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x54bf8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x57048\n 0x0000000000000005 (STRTAB)             0x572d8\n 0x0000000000000006 (SYMTAB)             0x580\n 0x000000000000000a (STRSZ)              2720 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x56000\n 0x0000000000000002 (PLTRELSZ)           2400 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x41e8\n 0x0000000000000007 (RELA)               0x2370\n 0x0000000000000008 (RELASZ)             7800 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x22b0\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x2140\n 0x000000006ffffff9 (RELACOUNT)          319\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libbrotlicommon.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libbrotlicommon.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x22350 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libbrotlicommon.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x15b8\n 0x0000000000000019 (INIT_ARRAY)         0x21cf0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x21cf8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x23048\n 0x0000000000000005 (STRTAB)             0x231f8\n 0x0000000000000006 (SYMTAB)             0x23090\n 0x000000000000000a (STRSZ)              339 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x22000\n 0x0000000000000002 (PLTRELSZ)           48 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x738\n 0x0000000000000007 (RELA)               0x630\n 0x0000000000000008 (RELASZ)             264 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x610\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x5ec\n 0x000000006ffffff9 (RELACOUNT)          7\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libbrotlidec.so.1": {
+    "needed": [
+      "libbrotlicommon.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libbrotlidec.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0xd650 contains 27 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libbrotlicommon.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libbrotlidec.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x815c\n 0x0000000000000019 (INIT_ARRAY)         0xcdc0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xcdc8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xe048\n 0x0000000000000005 (STRTAB)             0xe360\n 0x0000000000000006 (SYMTAB)             0xe0a8\n 0x000000000000000a (STRSZ)              748 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xd000\n 0x0000000000000002 (PLTRELSZ)           192 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xa70\n 0x0000000000000007 (RELA)               0x968\n 0x0000000000000008 (RELASZ)             264 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x928\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x8ec\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libbsd.so.0": {
+    "needed": [
+      "libmd.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libbsd.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x16e50 contains 31 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libmd.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libbsd.so.0]\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0x10228\n 0x0000000000000019 (INIT_ARRAY)         0x15960\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x15968\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x18048\n 0x0000000000000005 (STRTAB)             0x18440\n 0x0000000000000006 (SYMTAB)             0x6e8\n 0x000000000000000a (STRSZ)              2576 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x15b90\n 0x0000000000000002 (PLTRELSZ)           3072 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2fa8\n 0x0000000000000007 (RELA)               0x2e58\n 0x0000000000000008 (RELASZ)             336 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x2b90\n 0x000000006ffffffd (VERDEFNUM)          14\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x2d78\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x2980\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libbz2.so.1.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libbz2.so.1.0"
+    ],
+    "raw": "\nDynamic section at offset 0x134d0 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libbz2.so.1.0]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0xe564\n 0x0000000000000019 (INIT_ARRAY)         0x11c90\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x11c98\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x13048\n 0x0000000000000005 (STRTAB)             0x13148\n 0x0000000000000006 (SYMTAB)             0x3f0\n 0x000000000000000a (STRSZ)              903 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x11f10\n 0x0000000000000002 (PLTRELSZ)           432 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1098\n 0x0000000000000007 (RELA)               0xdf8\n 0x0000000000000008 (RELASZ)             672 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xda8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xd28\n 0x000000006ffffff9 (RELACOUNT)          19\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libcap.so.2": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libcap.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0xa748 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libcap.so.2]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0x678c\n 0x0000000000000019 (INIT_ARRAY)         0x9768\n 0x000000000000001b (INIT_ARRAYSZ)       16 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9778\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xb048\n 0x0000000000000005 (STRTAB)             0xb218\n 0x0000000000000006 (SYMTAB)             0x4c0\n 0x000000000000000a (STRSZ)              1322 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x9e80\n 0x0000000000000002 (PLTRELSZ)           936 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1da0\n 0x0000000000000007 (RELA)               0x14d0\n 0x0000000000000008 (RELASZ)             2256 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x1440\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1372\n 0x000000006ffffff9 (RELACOUNT)          90\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libcdio.so.19": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libcdio.so.19"
+    ],
+    "raw": "\nDynamic section at offset 0x27e18 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libcdio.so.19]\n 0x000000000000000c (INIT)               0x7000\n 0x000000000000000d (FINI)               0x19a68\n 0x0000000000000019 (INIT_ARRAY)         0x252d0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x252d8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2a048\n 0x0000000000000005 (STRTAB)             0x2a860\n 0x0000000000000006 (SYMTAB)             0xb08\n 0x000000000000000a (STRSZ)              5558 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x25da0\n 0x0000000000000002 (PLTRELSZ)           1440 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x5d78\n 0x0000000000000007 (RELA)               0x4200\n 0x0000000000000008 (RELASZ)             7032 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x4138\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x4170\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x3eb6\n 0x000000006ffffff9 (RELACOUNT)          282\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libcdio_cdda.so.2": {
+    "needed": [
+      "libcdio.so.19",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libcdio_cdda.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x9660 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libcdio.so.19]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libcdio_cdda.so.2]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x53f4\n 0x0000000000000019 (INIT_ARRAY)         0x8b70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x8b78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xa048\n 0x0000000000000005 (STRTAB)             0xa128\n 0x0000000000000006 (SYMTAB)             0x3d0\n 0x000000000000000a (STRSZ)              1336 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x8e78\n 0x0000000000000002 (PLTRELSZ)           984 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x12a0\n 0x0000000000000007 (RELA)               0x1138\n 0x0000000000000008 (RELASZ)             360 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1050\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x1088\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0xfc0\n 0x000000006ffffff9 (RELACOUNT)          11\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libcdio_paranoia.so.2": {
+    "needed": [
+      "libcdio.so.19",
+      "libcdio_cdda.so.2",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libcdio_paranoia.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x87b8 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libcdio.so.19]\n 0x0000000000000001 (NEEDED)             Shared library: [libcdio_cdda.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libcdio_paranoia.so.2]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x540c\n 0x0000000000000019 (INIT_ARRAY)         0x7cd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x7cd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x9048\n 0x0000000000000005 (STRTAB)             0x9468\n 0x0000000000000006 (SYMTAB)             0x90a8\n 0x000000000000000a (STRSZ)              848 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x7f10\n 0x0000000000000002 (PLTRELSZ)           528 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xd58\n 0x0000000000000007 (RELA)               0xb60\n 0x0000000000000008 (RELASZ)             504 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0xaa8\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xae0\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0xa58\n 0x000000006ffffff9 (RELACOUNT)          16\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libcrypto.so.3": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libcrypto.so.3"
+    ],
+    "raw": "\nDynamic section at offset 0x465c38 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libcrypto.so.3]\n 0x000000000000000c (INIT)               0xb2000\n 0x000000000000000d (FINI)               0x310e24\n 0x0000000000000019 (INIT_ARRAY)         0x3e3eb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3e3eb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x444048\n 0x0000000000000005 (STRTAB)             0x44e430\n 0x0000000000000006 (SYMTAB)             0xa6d8\n 0x000000000000000a (STRSZ)              112646 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x43dab0\n 0x0000000000000002 (PLTRELSZ)           3216 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xb1040\n 0x0000000000000007 (RELA)               0x48f40\n 0x0000000000000008 (RELASZ)             426240 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x48e10\n 0x000000006ffffffd (VERDEFNUM)          3\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW NODELETE\n 0x000000006ffffffe (VERNEED)            0x48e70\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x46306\n 0x000000006ffffff9 (RELACOUNT)          17752\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libdbus-1.so.3": {
+    "needed": [
+      "libsystemd.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libdbus-1.so.3"
+    ],
+    "raw": "\nDynamic section at offset 0x51f98 contains 31 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libsystemd.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libdbus-1.so.3]\n 0x000000000000000c (INIT)               0xb000\n 0x000000000000000d (FINI)               0x383d8\n 0x0000000000000019 (INIT_ARRAY)         0x4c430\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x4c438\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x4e048\n 0x0000000000000005 (STRTAB)             0x4f308\n 0x0000000000000006 (SYMTAB)             0x15b0\n 0x000000000000000a (STRSZ)              15499 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x4cc08\n 0x0000000000000002 (PLTRELSZ)           2760 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xa038\n 0x0000000000000007 (RELA)               0x9738\n 0x0000000000000008 (RELASZ)             2304 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x9610\n 0x000000006ffffffd (VERDEFNUM)          3\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x9668\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x90d4\n 0x000000006ffffff9 (RELACOUNT)          89\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libdvdnav.so.4": {
+    "needed": [
+      "libdvdread.so.8",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libdvdnav.so.4"
+    ],
+    "raw": "\nDynamic section at offset 0x14e90 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libdvdread.so.8]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libdvdnav.so.4]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0xed44\n 0x0000000000000019 (INIT_ARRAY)         0x13c20\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x13c28\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x15048\n 0x0000000000000005 (STRTAB)             0x15318\n 0x0000000000000006 (SYMTAB)             0x5c0\n 0x000000000000000a (STRSZ)              2932 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x13e30\n 0x0000000000000002 (PLTRELSZ)           1176 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2178\n 0x0000000000000007 (RELA)               0x20a0\n 0x0000000000000008 (RELASZ)             216 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x2050\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1f24\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libdvdread.so.8": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libdvdread.so.8"
+    ],
+    "raw": "\nDynamic section at offset 0x21820 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libdvdread.so.8]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x162f8\n 0x0000000000000019 (INIT_ARRAY)         0x20c28\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x20c30\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x22048\n 0x0000000000000005 (STRTAB)             0x22218\n 0x0000000000000006 (SYMTAB)             0x4c0\n 0x000000000000000a (STRSZ)              1544 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x20e28\n 0x0000000000000002 (PLTRELSZ)           1200 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x17e0\n 0x0000000000000007 (RELA)               0x1708\n 0x0000000000000008 (RELASZ)             216 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x1688\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x15a0\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libexpat.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libexpat.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x31aa0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libexpat.so.1]\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0x23ac8\n 0x0000000000000019 (INIT_ARRAY)         0x2f5b0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x2f5b8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x32048\n 0x0000000000000005 (STRTAB)             0x322b8\n 0x0000000000000006 (SYMTAB)             0x560\n 0x000000000000000a (STRSZ)              2019 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x31000\n 0x0000000000000002 (PLTRELSZ)           432 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x3110\n 0x0000000000000007 (RELA)               0x1760\n 0x0000000000000008 (RELASZ)             6576 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x1700\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x163c\n 0x000000006ffffff9 (RELACOUNT)          266\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libfontconfig.so.1": {
+    "needed": [
+      "libfreetype.so.6",
+      "libexpat.so.1",
+      "libuuid.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libfontconfig.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x4ae88 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libfreetype.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libexpat.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libuuid.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libfontconfig.so.1]\n 0x000000000000000c (INIT)               0x7000\n 0x000000000000000d (FINI)               0x2fb20\n 0x0000000000000019 (INIT_ARRAY)         0x47c50\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x47c58\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x4a048\n 0x0000000000000005 (STRTAB)             0x4a820\n 0x0000000000000006 (SYMTAB)             0xac8\n 0x000000000000000a (STRSZ)              5733 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x49000\n 0x0000000000000002 (PLTRELSZ)           2952 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x6120\n 0x0000000000000007 (RELA)               0x4710\n 0x0000000000000008 (RELASZ)             6672 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x4670\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x438e\n 0x000000006ffffff9 (RELACOUNT)          270\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libfreetype.so.6": {
+    "needed": [
+      "libpng16.so.16",
+      "libz.so.1",
+      "libbrotlidec.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libfreetype.so.6"
+    ],
+    "raw": "\nDynamic section at offset 0xc8c28 contains 31 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libpng16.so.16]\n 0x0000000000000001 (NEEDED)             Shared library: [libz.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libbrotlidec.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libfreetype.so.6]\n 0x000000000000000c (INIT)               0xd000\n 0x000000000000000d (FINI)               0x9562c\n 0x0000000000000019 (INIT_ARRAY)         0xc0470\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xc0478\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xc8048\n 0x0000000000000005 (STRTAB)             0xc87d0\n 0x0000000000000006 (SYMTAB)             0xa78\n 0x000000000000000a (STRSZ)              5201 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xc6dd0\n 0x0000000000000002 (PLTRELSZ)           1416 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xbaa0\n 0x0000000000000007 (RELA)               0x3bf8\n 0x0000000000000008 (RELASZ)             32424 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x3b68\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x3932\n 0x000000006ffffff9 (RELACOUNT)          1346\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libfribidi.so.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libfribidi.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x1b7a0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libfribidi.so.0]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x4fb4\n 0x0000000000000019 (INIT_ARRAY)         0x1ac70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x1ac78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x1c048\n 0x0000000000000005 (STRTAB)             0x1c1f0\n 0x0000000000000006 (SYMTAB)             0x498\n 0x000000000000000a (STRSZ)              1449 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1b000\n 0x0000000000000002 (PLTRELSZ)           144 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x13f8\n 0x0000000000000007 (RELA)               0x1098\n 0x0000000000000008 (RELASZ)             864 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x1058\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xfda\n 0x000000006ffffff9 (RELACOUNT)          32\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libgcrypt.so.20": {
+    "needed": [
+      "libgpg-error.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libgcrypt.so.20"
+    ],
+    "raw": "\nDynamic section at offset 0x140a48 contains 31 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libgpg-error.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libgcrypt.so.20]\n 0x000000000000000c (INIT)               0xf000\n 0x000000000000000d (FINI)               0xf6e00\n 0x0000000000000019 (INIT_ARRAY)         0x136b90\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x136b98\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x140048\n 0x0000000000000005 (STRTAB)             0x1407b0\n 0x0000000000000006 (SYMTAB)             0xa58\n 0x000000000000000a (STRSZ)              4757 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x138d30\n 0x0000000000000002 (PLTRELSZ)           1968 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xda50\n 0x0000000000000007 (RELA)               0x3bf8\n 0x0000000000000008 (RELASZ)             40536 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x3b10\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x3b48\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x38be\n 0x000000006ffffff9 (RELACOUNT)          1683\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libglib-2.0.so.0": {
+    "needed": [
+      "libpcre.so.3",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libglib-2.0.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x146030 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libpcre.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libglib-2.0.so.0]\n 0x000000000000000c (INIT)               0x1d000\n 0x000000000000000d (FINI)               0xac2c4\n 0x0000000000000019 (INIT_ARRAY)         0x138428\n 0x000000000000001b (INIT_ARRAYSZ)       16 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x138438\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x13b048\n 0x0000000000000005 (STRTAB)             0x13e458\n 0x0000000000000006 (SYMTAB)             0x3700\n 0x000000000000000a (STRSZ)              39891 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x138870\n 0x0000000000000002 (PLTRELSZ)           5136 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1b1c0\n 0x0000000000000007 (RELA)               0x1a308\n 0x0000000000000008 (RELASZ)             3768 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW NODELETE\n 0x000000006ffffffe (VERNEED)            0x1a1e8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x191f4\n 0x000000006ffffff9 (RELACOUNT)          130\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libgpg-error.so.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libgpg-error.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x262e0 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libgpg-error.so.0]\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0x19744\n 0x0000000000000019 (INIT_ARRAY)         0x247c8\n 0x000000000000001b (INIT_ARRAYSZ)       16 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x247d8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x26048\n 0x0000000000000005 (STRTAB)             0x26560\n 0x0000000000000006 (SYMTAB)             0x808\n 0x000000000000000a (STRSZ)              3451 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x24d20\n 0x0000000000000002 (PLTRELSZ)           1920 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x36b8\n 0x0000000000000007 (RELA)               0x2f68\n 0x0000000000000008 (RELASZ)             1872 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x2eb0\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x2ee8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x2cbc\n 0x000000006ffffff9 (RELACOUNT)          70\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libgraphite2.so.3": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libgraphite2.so.3"
+    ],
+    "raw": "\nDynamic section at offset 0x27918 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libgraphite2.so.3]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0x20084\n 0x0000000000000019 (INIT_ARRAY)         0x25e50\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x25e58\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x28048\n 0x0000000000000005 (STRTAB)             0x282c0\n 0x0000000000000006 (SYMTAB)             0x568\n 0x000000000000000a (STRSZ)              1622 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x27000\n 0x0000000000000002 (PLTRELSZ)           408 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2178\n 0x0000000000000007 (RELA)               0x1560\n 0x0000000000000008 (RELASZ)             3096 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x1510\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1456\n 0x000000006ffffff9 (RELACOUNT)          125\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libharfbuzz.so.0": {
+    "needed": [
+      "libglib-2.0.so.0",
+      "libfreetype.so.6",
+      "libgraphite2.so.3",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libharfbuzz.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0xd2b38 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libglib-2.0.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libfreetype.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgraphite2.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libharfbuzz.so.0]\n 0x000000000000000c (INIT)               0x9000\n 0x000000000000000d (FINI)               0x99aa4\n 0x0000000000000019 (INIT_ARRAY)         0xcd970\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xcd978\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xcf048\n 0x0000000000000005 (STRTAB)             0xcfca0\n 0x0000000000000006 (SYMTAB)             0xf48\n 0x000000000000000a (STRSZ)              11923 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xce000\n 0x0000000000000002 (PLTRELSZ)           2256 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x7968\n 0x0000000000000007 (RELA)               0x7080\n 0x0000000000000008 (RELASZ)             2280 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x7020\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x6c3c\n 0x000000006ffffff9 (RELACOUNT)          90\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libicudata.so.70": {
+    "needed": [],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libicudata.so.70"
+    ],
+    "raw": "\nDynamic section at offset 0x1c1d180 contains 18 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x000000000000000e (SONAME)             Library soname: [libicudata.so.70]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x11a4\n 0x000000006ffffef5 (GNU_HASH)           0x1c1e048\n 0x0000000000000005 (STRTAB)             0x1c1e100\n 0x0000000000000006 (SYMTAB)             0x1c1e070\n 0x000000000000000a (STRSZ)              122 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1c1cfc8\n 0x0000000000000007 (RELA)               0x3e8\n 0x0000000000000008 (RELASZ)             120 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              SYMBOLIC BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffff9 (RELACOUNT)          1\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libicuuc.so.70": {
+    "needed": [
+      "libicudata.so.70",
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libicuuc.so.70"
+    ],
+    "raw": "\nDynamic section at offset 0x222d78 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libicudata.so.70]\n 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libicuuc.so.70]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x66000\n 0x000000000000000d (FINI)               0x158e34\n 0x000000006ffffef5 (GNU_HASH)           0x1fb048\n 0x0000000000000005 (STRTAB)             0x201980\n 0x0000000000000006 (SYMTAB)             0x6c28\n 0x000000000000000a (STRSZ)              148469 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1f7cc8\n 0x0000000000000002 (PLTRELSZ)           1680 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x64ee8\n 0x0000000000000007 (RELA)               0x42d78\n 0x0000000000000008 (RELASZ)             139632 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              SYMBOLIC BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x42c28\n 0x000000006fffffff (VERNEEDNUM)         5\n 0x000000006ffffff0 (VERSYM)             0x40ee6\n 0x000000006ffffff9 (RELACOUNT)          5504\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libjpeg.so.8": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libjpeg.so.8"
+    ],
+    "raw": "\nDynamic section at offset 0x80f38 contains 24 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libjpeg.so.8]\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0x4c864\n 0x000000006ffffef5 (GNU_HASH)           0x81028\n 0x0000000000000005 (STRTAB)             0x81440\n 0x0000000000000006 (SYMTAB)             0x678\n 0x000000000000000a (STRSZ)              2805 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x80000\n 0x0000000000000002 (PLTRELSZ)           1896 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x3208\n 0x0000000000000007 (RELA)               0x2140\n 0x0000000000000008 (RELASZ)             4296 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x2088\n 0x000000006ffffffd (VERDEFNUM)          3\n 0x000000006ffffffe (VERNEED)            0x20e0\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1f5e\n 0x000000006ffffff9 (RELACOUNT)          149\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/liblcms2.so.2": {
+    "needed": [
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "liblcms2.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x62ab8 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [liblcms2.so.2]\n 0x000000000000000c (INIT)               0xa000\n 0x000000000000000d (FINI)               0x45174\n 0x0000000000000019 (INIT_ARRAY)         0x5b870\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x5b878\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x62048\n 0x0000000000000005 (STRTAB)             0x62b28\n 0x0000000000000006 (SYMTAB)             0xdd0\n 0x000000000000000a (STRSZ)              8077 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x5ce20\n 0x0000000000000002 (PLTRELSZ)           1224 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x8b70\n 0x0000000000000007 (RELA)               0x58a0\n 0x0000000000000008 (RELASZ)             13008 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x5800\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x54b6\n 0x000000006ffffff9 (RELACOUNT)          538\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libluajit-5.1.so.2": {
+    "needed": [
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libluajit-5.1.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x85088 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libluajit-5.1.so.2]\n 0x000000000000000c (INIT)               0x7000\n 0x000000000000000d (FINI)               0x69e54\n 0x0000000000000019 (INIT_ARRAY)         0x82550\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x82558\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x85028\n 0x0000000000000005 (STRTAB)             0x85510\n 0x0000000000000006 (SYMTAB)             0x780\n 0x000000000000000a (STRSZ)              2931 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x84000\n 0x0000000000000002 (PLTRELSZ)           2160 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x63a8\n 0x0000000000000007 (RELA)               0x2c88\n 0x0000000000000008 (RELASZ)             14112 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x2bb8\n 0x000000006fffffff (VERNEEDNUM)         4\n 0x000000006ffffff0 (VERSYM)             0x29cc\n 0x000000006ffffff9 (RELACOUNT)          560\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/liblz4.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "liblz4.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x1fd40 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [liblz4.so.1]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x1aad4\n 0x0000000000000019 (INIT_ARRAY)         0x1ed50\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x1ed58\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x20048\n 0x0000000000000005 (STRTAB)             0x203e0\n 0x0000000000000006 (SYMTAB)             0x688\n 0x000000000000000a (STRSZ)              2400 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1f000\n 0x0000000000000002 (PLTRELSZ)           168 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1dd8\n 0x0000000000000007 (RELA)               0x1b38\n 0x0000000000000008 (RELASZ)             672 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x1af8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1a18\n 0x000000006ffffff9 (RELACOUNT)          24\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/liblzma.so.5": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "liblzma.so.5"
+    ],
+    "raw": "\nDynamic section at offset 0x2aea8 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [liblzma.so.5]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0x1d140\n 0x0000000000000019 (INIT_ARRAY)         0x29ab0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x29ab8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2b048\n 0x0000000000000005 (STRTAB)             0x2b3f0\n 0x0000000000000006 (SYMTAB)             0x698\n 0x000000000000000a (STRSZ)              2743 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x2a000\n 0x0000000000000002 (PLTRELSZ)           672 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2510\n 0x0000000000000007 (RELA)               0x1fd0\n 0x0000000000000008 (RELASZ)             1344 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1ed0\n 0x000000006ffffffd (VERDEFNUM)          3\n 0x000000006ffffffe (VERNEED)            0x1f30\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1dc0\n 0x000000006ffffff9 (RELACOUNT)          52\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libmd.so.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libmd.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0xc6c8 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libmd.so.0]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x873c\n 0x0000000000000019 (INIT_ARRAY)         0xbcd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xbcd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xd048\n 0x0000000000000005 (STRTAB)             0xd2c8\n 0x0000000000000006 (SYMTAB)             0x570\n 0x000000000000000a (STRSZ)              1024 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xbf78\n 0x0000000000000002 (PLTRELSZ)           216 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x14f0\n 0x0000000000000007 (RELA)               0x12b0\n 0x0000000000000008 (RELASZ)             576 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1228\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x1260\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x1178\n 0x000000006ffffff9 (RELACOUNT)          20\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libogg.so.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libogg.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0xa830 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libogg.so.0]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x483c\n 0x0000000000000019 (INIT_ARRAY)         0x9cc0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9cc8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xb048\n 0x0000000000000005 (STRTAB)             0xb2c0\n 0x0000000000000006 (SYMTAB)             0x568\n 0x000000000000000a (STRSZ)              1385 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x9ec0\n 0x0000000000000002 (PLTRELSZ)           744 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1428\n 0x0000000000000007 (RELA)               0x1350\n 0x0000000000000008 (RELASZ)             216 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x1320\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x127a\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libopus.so.0": {
+    "needed": [
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libopus.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x5daf0 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libopus.so.0]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0x48018\n 0x0000000000000019 (INIT_ARRAY)         0x5c730\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x5c738\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x5e048\n 0x0000000000000005 (STRTAB)             0x5e2b0\n 0x0000000000000006 (SYMTAB)             0x558\n 0x000000000000000a (STRSZ)              2106 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x5ce00\n 0x0000000000000002 (PLTRELSZ)           1104 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x20a8\n 0x0000000000000007 (RELA)               0x1730\n 0x0000000000000008 (RELASZ)             2424 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x16b0\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x15fa\n 0x000000006ffffff9 (RELACOUNT)          96\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libpcre.so.3": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libpcre.so.3"
+    ],
+    "raw": "\nDynamic section at offset 0x75510 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libpcre.so.3]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x565b0\n 0x0000000000000019 (INIT_ARRAY)         0x74bf0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x74bf8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x76048\n 0x0000000000000005 (STRTAB)             0x76140\n 0x0000000000000006 (SYMTAB)             0x3e8\n 0x000000000000000a (STRSZ)              971 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x74f10\n 0x0000000000000002 (PLTRELSZ)           456 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1188\n 0x0000000000000007 (RELA)               0xe10\n 0x0000000000000008 (RELASZ)             888 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xdb0\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xd34\n 0x000000006ffffff9 (RELACOUNT)          25\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libplacebo.so.387": {
+    "needed": [
+      "libunwind.so.8",
+      "libshaderc_shared.so.1",
+      "libvulkan.so.1",
+      "liblcms2.so.2",
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libplacebo.so.387"
+    ],
+    "raw": "\nDynamic section at offset 0x16c160 contains 33 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libunwind.so.8]\n 0x0000000000000001 (NEEDED)             Shared library: [libshaderc_shared.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libvulkan.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [liblcms2.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libplacebo.so.387]\n 0x000000000000000c (INIT)               0x1d000\n 0x000000000000000d (FINI)               0xe65dc\n 0x0000000000000019 (INIT_ARRAY)         0x1338d0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x1338d8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x151048\n 0x0000000000000005 (STRTAB)             0x152a00\n 0x0000000000000006 (SYMTAB)             0x1ca8\n 0x000000000000000a (STRSZ)              14173 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x149000\n 0x0000000000000002 (PLTRELSZ)           9000 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1aa70\n 0x0000000000000007 (RELA)               0x9a90\n 0x0000000000000008 (RELASZ)             69600 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x9960\n 0x000000006fffffff (VERNEEDNUM)         4\n 0x000000006ffffff0 (VERSYM)             0x9406\n 0x000000006ffffff9 (RELACOUNT)          2558\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libpng16.so.16": {
+    "needed": [
+      "libz.so.1",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libpng16.so.16"
+    ],
+    "raw": "\nDynamic section at offset 0x3c0f8 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libz.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libpng16.so.16]\n 0x000000000000000c (INIT)               0x5000\n 0x000000000000000d (FINI)               0x2dbbc\n 0x0000000000000019 (INIT_ARRAY)         0x39c40\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x39c48\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3b048\n 0x0000000000000005 (STRTAB)             0x3b9a0\n 0x0000000000000006 (SYMTAB)             0xc48\n 0x000000000000000a (STRSZ)              5975 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x39e80\n 0x0000000000000002 (PLTRELSZ)           936 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x4538\n 0x0000000000000007 (RELA)               0x4460\n 0x0000000000000008 (RELASZ)             216 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x4368\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x43a0\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x40f0\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libpulse.so.0": {
+    "needed": [
+      "libpulsecommon-15.99.so",
+      "libm.so.6",
+      "libdbus-1.so.3",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libpulse.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x52568 contains 33 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libpulsecommon-15.99.so]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libdbus-1.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libpulse.so.0]\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x000000000000000c (INIT)               0xc000\n 0x000000000000000d (FINI)               0x3be40\n 0x0000000000000019 (INIT_ARRAY)         0x52d10\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x52d18\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2f0\n 0x0000000000000005 (STRTAB)             0x4a38\n 0x0000000000000006 (SYMTAB)             0xe08\n 0x000000000000000a (STRSZ)              14435 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x537b8\n 0x0000000000000002 (PLTRELSZ)           6072 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x99d0\n 0x0000000000000007 (RELA)               0x88a8\n 0x0000000000000008 (RELASZ)             4392 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x87a0\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW NODELETE\n 0x000000006ffffffe (VERNEED)            0x87d8\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x829c\n 0x000000006ffffff9 (RELACOUNT)          174\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libpulsecommon-15.99.so": {
+    "needed": [
+      "libm.so.6",
+      "libsndfile.so.1",
+      "libdbus-1.so.3",
+      "libX11-xcb.so.1",
+      "libX11.so.6",
+      "libxcb.so.1",
+      "libsystemd.so.0",
+      "libasyncns.so.0",
+      "libapparmor.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libpulsecommon-15.99.so"
+    ],
+    "raw": "\nDynamic section at offset 0x8b030 contains 37 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libsndfile.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libdbus-1.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11-xcb.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libX11.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libxcb.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libsystemd.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libasyncns.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libapparmor.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libpulsecommon-15.99.so]\n 0x000000000000000c (INIT)               0x12000\n 0x000000000000000d (FINI)               0x5a074\n 0x0000000000000019 (INIT_ARRAY)         0x82ea8\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x82eb0\n 0x000000000000001c (FINI_ARRAYSZ)       16 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x85048\n 0x0000000000000005 (STRTAB)             0x86998\n 0x0000000000000006 (SYMTAB)             0x1c40\n 0x000000000000000a (STRSZ)              22166 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x83698\n 0x0000000000000002 (PLTRELSZ)           6672 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xf8f0\n 0x0000000000000007 (RELA)               0xe7f8\n 0x0000000000000008 (RELASZ)             4344 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW NODELETE\n 0x000000006ffffffe (VERNEED)            0xe648\n 0x000000006fffffff (VERNEEDNUM)         6\n 0x000000006ffffff0 (VERSYM)             0xdd66\n 0x000000006ffffff9 (RELACOUNT)          163\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libshaderc_shared.so.1": {
+    "needed": [
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libshaderc_shared.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0xa05ce8 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libshaderc_shared.so.1]\n 0x000000000000000c (INIT)               0x104000\n 0x000000000000000d (FINI)               0x6d5038\n 0x0000000000000019 (INIT_ARRAY)         0x7f9b78\n 0x000000000000001b (INIT_ARRAYSZ)       1312 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x7fa098\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x865048\n 0x0000000000000005 (STRTAB)             0x86fdb8\n 0x0000000000000006 (SYMTAB)             0xb098\n 0x000000000000000a (STRSZ)              454446 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x84b000\n 0x0000000000000002 (PLTRELSZ)           83400 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xef310\n 0x0000000000000007 (RELA)               0xa1268\n 0x0000000000000008 (RELASZ)             319656 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0xa10a8\n 0x000000006fffffff (VERNEEDNUM)         5\n 0x000000006ffffff0 (VERSYM)             0x9e096\n 0x000000006ffffff9 (RELACOUNT)          7482\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libsndfile.so.1": {
+    "needed": [
+      "libFLAC.so.8",
+      "libvorbis.so.0",
+      "libvorbisenc.so.2",
+      "libopus.so.0",
+      "libogg.so.0",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libsndfile.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x7e048 contains 34 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libFLAC.so.8]\n 0x0000000000000001 (NEEDED)             Shared library: [libvorbis.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libvorbisenc.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libopus.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libogg.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libsndfile.so.1]\n 0x000000000000000c (INIT)               0x7000\n 0x000000000000000d (FINI)               0x5ce0c\n 0x0000000000000019 (INIT_ARRAY)         0x79f70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x79f78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x7f048\n 0x0000000000000005 (STRTAB)             0x7f1b0\n 0x0000000000000006 (SYMTAB)             0x458\n 0x000000000000000a (STRSZ)              3730 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x7c000\n 0x0000000000000002 (PLTRELSZ)           3384 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x5b38\n 0x0000000000000007 (RELA)               0x2730\n 0x0000000000000008 (RELASZ)             13320 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x2648\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000006ffffffe (VERNEED)            0x2680\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x24ca\n 0x000000006ffffff9 (RELACOUNT)          547\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libssl.so.3": {
+    "needed": [
+      "libcrypto.so.3",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libssl.so.3"
+    ],
+    "raw": "\nDynamic section at offset 0xab1c8 contains 31 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libssl.so.3]\n 0x000000000000000c (INIT)               0x1e000\n 0x000000000000000d (FINI)               0x79150\n 0x0000000000000019 (INIT_ARRAY)         0x97eb0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x97eb8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xa5048\n 0x0000000000000005 (STRTAB)             0xa5e90\n 0x0000000000000006 (SYMTAB)             0x1138\n 0x000000000000000a (STRSZ)              21299 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xa0050\n 0x0000000000000002 (PLTRELSZ)           11712 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1a658\n 0x0000000000000007 (RELA)               0xcd38\n 0x0000000000000008 (RELASZ)             55584 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0xcc80\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW NODELETE\n 0x000000006ffffffe (VERNEED)            0xccb8\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0xc47c\n 0x000000006ffffff9 (RELACOUNT)          2281\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libswresample.so.7": {
+    "needed": [
+      "libavutil.so.61",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libswresample.so.7"
+    ],
+    "raw": "\nDynamic section at offset 0x1e610 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libswresample.so.7]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0x168fc\n 0x0000000000000019 (INIT_ARRAY)         0x1c530\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x1c538\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x1f048\n 0x0000000000000005 (STRTAB)             0x1f120\n 0x0000000000000006 (SYMTAB)             0x3c8\n 0x000000000000000a (STRSZ)              1262 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1e000\n 0x0000000000000002 (PLTRELSZ)           912 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2608\n 0x0000000000000007 (RELA)               0x1048\n 0x0000000000000008 (RELASZ)             5568 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0xf80\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0xfb8\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0xef6\n 0x000000006ffffff9 (RELACOUNT)          228\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libswscale.so.10": {
+    "needed": [
+      "libavutil.so.61",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libswscale.so.10"
+    ],
+    "raw": "\nDynamic section at offset 0x123ba8 contains 32 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libavutil.so.61]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libswscale.so.10]\n 0x0000000000000010 (SYMBOLIC)           0x0\n 0x000000000000000c (INIT)               0x12000\n 0x000000000000000d (FINI)               0xf1304\n 0x0000000000000019 (INIT_ARRAY)         0x10ff70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x10ff78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x168048\n 0x0000000000000005 (STRTAB)             0x1681b0\n 0x0000000000000006 (SYMTAB)             0x458\n 0x000000000000000a (STRSZ)              2552 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x123000\n 0x0000000000000002 (PLTRELSZ)           2424 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x11368\n 0x0000000000000007 (RELA)               0x1e58\n 0x0000000000000008 (RELASZ)             62736 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1d70\n 0x000000006ffffffd (VERDEFNUM)          2\n 0x000000000000001e (FLAGS)              SYMBOLIC\n 0x000000006ffffffe (VERNEED)            0x1da8\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x1c40\n 0x000000006ffffff9 (RELACOUNT)          2608\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libsystemd.so.0": {
+    "needed": [
+      "liblzma.so.5",
+      "libzstd.so.1",
+      "liblz4.so.1",
+      "libcap.so.2",
+      "libgcrypt.so.20",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libsystemd.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0xcba50 contains 36 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [liblzma.so.5]\n 0x0000000000000001 (NEEDED)             Shared library: [libzstd.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [liblz4.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libcap.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcrypt.so.20]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libsystemd.so.0]\n 0x000000000000000c (INIT)               0x13000\n 0x000000000000000d (FINI)               0x913e0\n 0x0000000000000019 (INIT_ARRAY)         0xbead0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xbead8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xc7048\n 0x0000000000000005 (STRTAB)             0xc8440\n 0x0000000000000006 (SYMTAB)             0x1720\n 0x000000000000000a (STRSZ)              17933 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xc4850\n 0x0000000000000002 (PLTRELSZ)           5496 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x10ec8\n 0x0000000000000007 (RELA)               0xbb40\n 0x0000000000000008 (RELASZ)             21384 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0xb520\n 0x000000006ffffffd (VERDEFNUM)          32\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xb990\n 0x000000006fffffff (VERNEEDNUM)         4\n 0x000000006ffffff0 (VERSYM)             0xae56\n 0x000000006ffffff9 (RELACOUNT)          875\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libuchardet.so.0": {
+    "needed": [
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libuchardet.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x30488 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libuchardet.so.0]\n 0x000000000000000c (INIT)               0x4000\n 0x000000000000000d (FINI)               0xa268\n 0x0000000000000019 (INIT_ARRAY)         0x2d9d0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x2d9d8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x31048\n 0x0000000000000005 (STRTAB)             0x31298\n 0x0000000000000006 (SYMTAB)             0x31088\n 0x000000000000000a (STRSZ)              490 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x2ff78\n 0x0000000000000002 (PLTRELSZ)           168 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x3d08\n 0x0000000000000007 (RELA)               0x7e0\n 0x0000000000000008 (RELASZ)             13608 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x750\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x722\n 0x000000006ffffff9 (RELACOUNT)          535\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libudfread.so.0": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libudfread.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0xa3b8 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libudfread.so.0]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x5578\n 0x0000000000000019 (INIT_ARRAY)         0x9d30\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9d38\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xb048\n 0x0000000000000005 (STRTAB)             0xb100\n 0x0000000000000006 (SYMTAB)             0x3a8\n 0x000000000000000a (STRSZ)              694 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x9f30\n 0x0000000000000002 (PLTRELSZ)           432 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xbf8\n 0x0000000000000007 (RELA)               0xb38\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xae8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xa8e\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libunibreak.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libunibreak.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0xe2a8 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libunibreak.so.1]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1f64\n 0x0000000000000019 (INIT_ARRAY)         0x4df0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x4df8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xe048\n 0x0000000000000005 (STRTAB)             0xe0b8\n 0x0000000000000006 (SYMTAB)             0x360\n 0x000000000000000a (STRSZ)              494 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x5000\n 0x0000000000000002 (PLTRELSZ)           96 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xa10\n 0x0000000000000007 (RELA)               0x800\n 0x0000000000000008 (RELASZ)             528 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x7d0\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x79e\n 0x000000006ffffff9 (RELACOUNT)          15\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libunwind.so.8": {
+    "needed": [
+      "libc.so.6",
+      "ld-linux-x86-64.so.2",
+      "liblzma.so.5"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libunwind.so.8"
+    ],
+    "raw": "\nDynamic section at offset 0x10ab0 contains 22 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x0000000000000001 (NEEDED)             Shared library: [liblzma.so.5]\n 0x000000000000000e (SONAME)             Library soname: [libunwind.so.8]\n 0x000000006ffffef5 (GNU_HASH)           0x1b028\n 0x0000000000000005 (STRTAB)             0x1b2b0\n 0x0000000000000006 (SYMTAB)             0x520\n 0x000000000000000a (STRSZ)              2041 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x10000\n 0x0000000000000002 (PLTRELSZ)           888 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1be8\n 0x0000000000000007 (RELA)               0x19a8\n 0x0000000000000008 (RELASZ)             576 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x18f8\n 0x000000006fffffff (VERNEEDNUM)         3\n 0x000000006ffffff0 (VERSYM)             0x180a\n 0x000000006ffffff9 (RELACOUNT)          18\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libuuid.so.1": {
+    "needed": [
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libuuid.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x8498 contains 31 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]\n 0x000000000000000e (SONAME)             Library soname: [libuuid.so.1]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x5cc0\n 0x0000000000000019 (INIT_ARRAY)         0x7c48\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x7c50\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x9048\n 0x0000000000000005 (STRTAB)             0x9128\n 0x0000000000000006 (SYMTAB)             0x408\n 0x000000000000000a (STRSZ)              874 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x7e78\n 0x0000000000000002 (PLTRELSZ)           960 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x10c0\n 0x0000000000000007 (RELA)               0x1000\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0xea0\n 0x000000006ffffffd (VERDEFNUM)          6\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0xf60\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0xe12\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libvorbis.so.0": {
+    "needed": [
+      "libm.so.6",
+      "libogg.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libvorbis.so.0"
+    ],
+    "raw": "\nDynamic section at offset 0x2ce98 contains 30 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libogg.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libvorbis.so.0]\n 0x000000000000000c (INIT)               0x3000\n 0x000000000000000d (FINI)               0x198a8\n 0x0000000000000019 (INIT_ARRAY)         0x2ba70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x2ba78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2d048\n 0x0000000000000005 (STRTAB)             0x2d430\n 0x0000000000000006 (SYMTAB)             0x6d8\n 0x000000000000000a (STRSZ)              2663 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x2be90\n 0x0000000000000002 (PLTRELSZ)           792 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2738\n 0x0000000000000007 (RELA)               0x2150\n 0x0000000000000008 (RELASZ)             1512 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x20e0\n 0x000000006fffffff (VERNEEDNUM)         2\n 0x000000006ffffff0 (VERSYM)             0x1fa8\n 0x000000006ffffff9 (RELACOUNT)          50\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libvorbisenc.so.2": {
+    "needed": [
+      "libvorbis.so.0",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libvorbisenc.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0xaa348 contains 29 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libvorbis.so.0]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libvorbisenc.so.2]\n 0x000000000000000c (INIT)               0x14000\n 0x000000000000000d (FINI)               0x16640\n 0x0000000000000019 (INIT_ARRAY)         0x8ed30\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x8ed38\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xab048\n 0x0000000000000005 (STRTAB)             0xab1f0\n 0x0000000000000006 (SYMTAB)             0xab088\n 0x000000000000000a (STRSZ)              344 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xa9f90\n 0x0000000000000002 (PLTRELSZ)           96 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x13970\n 0x0000000000000007 (RELA)               0x638\n 0x0000000000000008 (RELASZ)             78648 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x608\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x5e8\n 0x000000006ffffff9 (RELACOUNT)          3273\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libvulkan.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libvulkan.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0xb86d0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libvulkan.so.1]\n 0x000000000000000c (INIT)               0x8000\n 0x000000000000000d (FINI)               0x62528\n 0x0000000000000019 (INIT_ARRAY)         0x9a120\n 0x000000000000001b (INIT_ARRAYSZ)       16 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x9a130\n 0x000000000000001c (FINI_ARRAYSZ)       16 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x9c048\n 0x0000000000000005 (STRTAB)             0x9c9a8\n 0x0000000000000006 (SYMTAB)             0xc50\n 0x000000000000000a (STRSZ)              7460 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x9b000\n 0x0000000000000002 (PLTRELSZ)           1488 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x72a0\n 0x0000000000000007 (RELA)               0x4c48\n 0x0000000000000008 (RELASZ)             9816 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0x4ba8\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x4904\n 0x000000006ffffff9 (RELACOUNT)          134\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libxcb.so.1": {
+    "needed": [
+      "libXau.so.6",
+      "libXdmcp.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libxcb.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x2eb20 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libXau.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libXdmcp.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libxcb.so.1]\n 0x000000000000000c (INIT)               0xb000\n 0x000000000000000d (FINI)               0x1e660\n 0x0000000000000019 (INIT_ARRAY)         0x28cc0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x28cc8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x2a048\n 0x0000000000000005 (STRTAB)             0x2b510\n 0x0000000000000006 (SYMTAB)             0x17b8\n 0x000000000000000a (STRSZ)              17934 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x29000\n 0x0000000000000002 (PLTRELSZ)           1152 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0xaa88\n 0x0000000000000007 (RELA)               0xa860\n 0x0000000000000008 (RELASZ)             552 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffe (VERNEED)            0xa800\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0xa246\n 0x000000006ffffff9 (RELACOUNT)          7\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libxml2.so.2": {
+    "needed": [
+      "libicuuc.so.70",
+      "libz.so.1",
+      "liblzma.so.5",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libxml2.so.2"
+    ],
+    "raw": "\nDynamic section at offset 0x1ed5a8 contains 34 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libicuuc.so.70]\n 0x0000000000000001 (NEEDED)             Shared library: [libz.so.1]\n 0x0000000000000001 (NEEDED)             Shared library: [liblzma.so.5]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libxml2.so.2]\n 0x000000000000000c (INIT)               0x2f000\n 0x000000000000000d (FINI)               0x181afc\n 0x0000000000000019 (INIT_ARRAY)         0x1d7a88\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x1d7a90\n 0x000000000000001c (FINI_ARRAYSZ)       16 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x1e2048\n 0x0000000000000005 (STRTAB)             0x1e5458\n 0x0000000000000006 (SYMTAB)             0x3700\n 0x000000000000000a (STRSZ)              37196 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1dfa58\n 0x0000000000000002 (PLTRELSZ)           2472 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x2d7c0\n 0x0000000000000007 (RELA)               0x19258\n 0x0000000000000008 (RELASZ)             83304 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x18af8\n 0x000000006ffffffd (VERDEFNUM)          44\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x19118\n 0x000000006fffffff (VERNEEDNUM)         4\n 0x000000006ffffff0 (VERSYM)             0x17bfc\n 0x000000006ffffff9 (RELACOUNT)          3393\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libz.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libz.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0x1b980 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libz.so.1]\n 0x000000000000000c (INIT)               0x2000\n 0x000000000000000d (FINI)               0x12c14\n 0x0000000000000019 (INIT_ARRAY)         0x1ac90\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x1ac98\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x1c048\n 0x0000000000000005 (STRTAB)             0x1c3e8\n 0x0000000000000006 (SYMTAB)             0x690\n 0x000000000000000a (STRSZ)              1430 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0x1b000\n 0x0000000000000002 (PLTRELSZ)           432 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x1d88\n 0x0000000000000007 (RELA)               0x1a88\n 0x0000000000000008 (RELASZ)             768 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffc (VERDEF)             0x1850\n 0x000000006ffffffd (VERDEFNUM)          14\n 0x000000006ffffffe (VERNEED)            0x1a38\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x175e\n 0x000000006ffffff9 (RELACOUNT)          28\n 0x0000000000000000 (NULL)               0x0\n"
+  },
+  "bin/mpv/libzstd.so.1": {
+    "needed": [
+      "libc.so.6"
+    ],
+    "runpath": [
+      "$ORIGIN"
+    ],
+    "rpath": [],
+    "soname": [
+      "libzstd.so.1"
+    ],
+    "raw": "\nDynamic section at offset 0xd2998 contains 28 entries:\n  Tag        Type                         Name/Value\n 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000e (SONAME)             Library soname: [libzstd.so.1]\n 0x000000000000000c (INIT)               0xa000\n 0x000000000000000d (FINI)               0xbbf04\n 0x0000000000000019 (INIT_ARRAY)         0xcdb70\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0xcdb78\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0xcf048\n 0x0000000000000005 (STRTAB)             0xd0398\n 0x0000000000000006 (SYMTAB)             0x1640\n 0x000000000000000a (STRSZ)              13824 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000003 (PLTGOT)             0xcdf48\n 0x0000000000000002 (PLTRELSZ)           360 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x8ef0\n 0x0000000000000007 (RELA)               0x89e0\n 0x0000000000000008 (RELASZ)             1296 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x000000006ffffffe (VERNEED)            0x8990\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x84d8\n 0x000000006ffffff9 (RELACOUNT)          49\n 0x0000000000000000 (NULL)               0x0\n"
+  }
+}

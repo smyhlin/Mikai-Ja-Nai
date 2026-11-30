@@ -124,3 +124,7 @@ Hosted Windows TestUpdateCheck passed at1b4a42a. The subsequent Windows player/d
 ## Repository security settings follow-up
 
 Dependency alerts/graph and Dependabot security-update PRs were enabled and verified. Existing secret scanning and push protection were already enabled. Code-scanning analysis and an appropriate main-branch policy remain separate follow-ups; see the [recorded settings evidence](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357#issuecomment-7266641104).
+
+## Post-CI verification appendix
+
+This evidence-only descendant records results obtained after the tested PR head c1a5136. [Final hosted CI](final-hosted-ci.md) passed Linux **82/82** and Windows **83/83**, with both actual checkout logs and source-tree equivalence recorded. The [exact Linux package proof](package-smoke-proof.md) preserves two passing observations and the failed package-only helper Qt condition separately. Raw hosted logs and the selected package evidence are included; the [publication index](evidence-publication.json) identifies the omitted large archives/executables by hash. These additional records do not change the implementation ledger or assert that this later documentation commit was itself the tested source.

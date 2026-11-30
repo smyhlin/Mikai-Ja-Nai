@@ -1,0 +1,101 @@
+{
+  "schema": "mikai.ci.verification/1",
+  "profile": "linux-x86_64",
+  "status": "passed",
+  "optionalNativeIncluded": false,
+  "steps": [
+    {
+      "step": "cmake-version",
+      "exitCode": 0,
+      "seconds": 0.06
+    },
+    {
+      "step": "compiler-version",
+      "exitCode": 0,
+      "seconds": 0.07
+    },
+    {
+      "step": "qt-version",
+      "exitCode": 0,
+      "seconds": 0.01
+    },
+    {
+      "step": "python-dependencies",
+      "exitCode": 0,
+      "seconds": 0.26
+    },
+    {
+      "step": "provision-contracts",
+      "exitCode": 0,
+      "seconds": 0.52
+    },
+    {
+      "step": "build-contracts",
+      "exitCode": 0,
+      "seconds": 0.11
+    },
+    {
+      "step": "release-contracts",
+      "exitCode": 0,
+      "seconds": 0.77
+    },
+    {
+      "step": "translation-contracts",
+      "exitCode": 0,
+      "seconds": 0.21
+    },
+    {
+      "step": "system-dependencies",
+      "exitCode": 0,
+      "seconds": 0.02
+    },
+    {
+      "step": "configure",
+      "exitCode": 0,
+      "seconds": 17.95
+    },
+    {
+      "step": "build",
+      "exitCode": 0,
+      "seconds": 1014.8
+    },
+    {
+      "step": "ctest",
+      "exitCode": 0,
+      "seconds": 338.46
+    },
+    {
+      "step": "optional-native-manifest",
+      "exitCode": 3,
+      "seconds": 0.01
+    },
+    {
+      "step": "renderer-smoke",
+      "exitCode": 0,
+      "seconds": 4.13
+    },
+    {
+      "step": "package",
+      "exitCode": 0,
+      "seconds": 16.55
+    }
+  ],
+  "optionalNativeManifest": {
+    "exitCode": 3,
+    "status": "redistribution-blocked",
+    "nativeRuntimeVerified": false
+  },
+  "artifacts": [
+    {
+      "file": "SHA256SUMS",
+      "sha256": "effffa34124f58bf5e2b226ab4c31cff4b345e91a02ec03ce72e270152402ee9",
+      "bytes": 100
+    },
+    {
+      "file": "mikai-0.2.4.2-linux-x86_64.tar.gz",
+      "sha256": "aa7ac3b2e9bc481b7844a20791b2b953d6d5f0e6baa2af856bfb956bb2fabdb9",
+      "bytes": 100433934
+    }
+  ],
+  "commit": "b35cd7db5c71646f617a5fedd09a67129e040cdb"
+}

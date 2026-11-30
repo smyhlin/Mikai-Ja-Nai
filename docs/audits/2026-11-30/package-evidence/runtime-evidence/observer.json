@@ -1,0 +1,44 @@
+{
+  "observer_pid": 512500,
+  "command": [
+    "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv_surface_smoke",
+    "av://lavfi:testsrc2=size=640x360:rate=25"
+  ],
+  "cwd": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin",
+  "environment": {
+    "LD_LIBRARY_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/bin/mpv:/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/lib",
+    "QT_PLUGIN_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/plugins",
+    "QT_QPA_PLATFORM_PLUGIN_PATH": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/unpacked/mikai-0.2.4.2-linux-x86_64/plugins/platforms",
+    "QT_QPA_PLATFORM": "xcb",
+    "QT_OPENGL": "software",
+    "LIBGL_ALWAYS_SOFTWARE": "1",
+    "MIKAI_LIVE": "0",
+    "LD_DEBUG": "libs,files,versions",
+    "LD_DEBUG_OUTPUT": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/runtime-evidence/loader",
+    "XDG_CONFIG_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/cfg",
+    "XDG_DATA_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/data",
+    "XDG_CACHE_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/cache",
+    "XDG_STATE_HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/state",
+    "XDG_RUNTIME_DIR": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/run",
+    "TMPDIR": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/tmp",
+    "HOME": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/pkg-zotvpuu_/home"
+  },
+  "started_unix": 1796008323.2923946,
+  "map_snapshots": [
+    {
+      "trigger": "selected-module",
+      "file": "selected-module-maps.txt",
+      "captured_unix": 1796008324.823899
+    },
+    {
+      "trigger": "render-summary",
+      "file": "render-summary-maps.txt",
+      "captured_unix": 1796008327.7053733
+    }
+  ],
+  "probe_pid": 512501,
+  "exit_code": 0,
+  "timed_out": false,
+  "seconds": 4.448237053991761,
+  "finished_unix": 1796008327.740635
+}
