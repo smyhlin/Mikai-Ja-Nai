@@ -139,6 +139,8 @@ If an option is absent, inspect **Settings → Processing** availability and **S
 
 ### Interpret the output
 
+See the [25-cell RTX 5090 Linux AppImage capture](../bench_results.md#2026-12-01-kyiv--linux-appimage-on-rtx-5090) for an example with the unfiltered baseline, AnimeJaNai, standalone upscalers and RIFE. The table uses input resolution and reports untimed render throughput on the packaged clips.
+
 Benchmark entries describe a particular clip and selected model/profile configuration. Keep failed or unavailable rows distinct from completed entries; do not treat a failure as a measured result. Packaged clips are project-generated synthetic black-frame H.264, not anime footage. Historical captures in [`bench_results.md`](../bench_results.md) used separate black-frame clips and are not comparable to the packaged files or a guarantee about anime-scene behavior. Results vary with GPU, driver, backend, clip, output size, model/profile settings and engine/cache state; unlike runs are not controlled comparisons.
 
 Preserve the generated JSON with the GPU/driver, CPU, OS, application revision, backend, input/output dimensions, selected model/profile configuration, each custom model's full file location and 12-character SHA-256 prefix, and whether engines were already cached or built. The report destination differs by platform: Windows writes under `bench/` beside the executable; Linux uses Qt's writable `AppLocalDataLocation/bench`.

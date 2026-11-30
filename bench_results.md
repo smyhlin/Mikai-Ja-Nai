@@ -10,7 +10,7 @@ Do not treat those dynamic entries or current settings as members of the stock
 historical selection, or merge their results into its comparison tables.
 
 The current packaged benchmark clips are newly generated project-owned files,
-not the historical third-party fixtures used for the captures below. Matching
+distinct from the third-party fixtures used in the historical captures. Matching
 resolution and duration alone does not establish comparable results.
 
 The separately dated **retired model-graph experiments** at the end preserve
@@ -22,6 +22,50 @@ Measured results from **Settings → Benchmark**, grouped by machine and model. 
 **Historical matrix scope:** all 31 non-RIFE models—23 Anime4K presets, 3 AnimeJaNai profiles, and 5 Spatial graphs—at all five bundled input resolutions, plus baseline. **RIFE was excluded from that matrix by request.** The later RIFE 4.25-only default/variant comparison is recorded separately below.
 
 > **Workload limitation:** the historical clips are synthetic black-frame H.264 fixtures, not anime footage. These measurements describe that fixture workload; they are **not a guarantee of real-scene playback performance**. Black frames omit motion, scene changes, and real-scene complexity. A runtime refusal is not evidence that a GPU lacks performance or VRAM.
+
+## 2026-12-01 (Kyiv) — Linux AppImage on RTX 5090
+
+Settings → Benchmark export schema 1 from the local Linux x86_64 AppImage.
+This capture completed **25 of 25 measurements**, with five input clips per
+workload and no reported failures. The full run took 96.4 s
+(2026-11-30T23:51:04.899Z to 2026-11-30T23:52:41.306Z).
+The report timestamps are UTC.
+
+| Environment | Recorded value |
+|---|---|
+| Application | 0.2.4.2 (479fd9c) |
+| OS / Qt | EndeavourOS / 6.12.0 |
+| GPU / driver | NVIDIA GeForce RTX 5090, SM 12.0 / 620.73.04 |
+| Selected backend | TensorRT (`tensorrt`); the unfiltered row reports `none` |
+| Input | Five packaged synthetic black-frame H.264 clips |
+
+**Measured render throughput (FPS).** Columns are input dimensions.
+Values are rounded to one decimal place, as in the app.
+
+| Workload | 480 × 360 | 640 × 480 | 768 × 576 | 1280 × 720 | 1920 × 1080 |
+|---|---:|---:|---:|---:|---:|
+| Original (unfiltered baseline) | 5,051.3 | 5,011.4 | 4,821.6 | 3,951.7 | 2,181.6 |
+| AnimeJaNai Quality (slot 1001) | 3,010.2 | 2,716.7 | 2,478.2 | 2,368.7 | 1,673.3 |
+| 4× Real-ESRGAN AnimeVideo v3 (FP32) | 2,570.9 | 2,262.4 | 1,968.9 | 1,388.2 | 792.4 |
+| 2× HFA2kCompact (FP32) | 2,937.7 | 2,665.0 | 2,419.8 | 1,934.5 | 1,334.6 |
+| RIFE v4.26 | 1,822.9 | 1,592.5 | 1,433.9 | 1,100.0 | 717.5 |
+
+The benchmark counts eligible new frames rendered to an off-screen framebuffer
+in untimed playback and divides by the sample duration. All rows used the
+same framebuffer size for a given clip, at 2× the input width and height.
+That geometry describes the render target, including the baseline and the 4×
+graph, and does not specify intermediate model output dimensions or the RIFE
+interpolation factor. The total run duration includes setup and is separate
+from the FPS sampling window.
+
+Engine preparation is outside the FPS sample. The export reports
+`enginePreparationMs: -1` for every row, so elapsed preparation time and
+cache state are unavailable. The export also omits the effective model
+digests and exact profile settings. These rates describe a single synthetic
+run and should be compared only within the recorded conditions.
+
+Source export: `benchmark-20261130T235241306Z-4feaf434-ef5f-4742-b3ce-f0927eb0e219.json`.
+SHA-256 of the original export: `bf6ff73fd1e50135fdcea55e15db7cf0d1abadc917e4d8c88da5a2919b9fafd8`.
 
 ## 2026-11-22 — libaji v0.32.0 native tensor-core GPU kernels vs. TensorRT 11.4.0.106 (RTX 5090)
 
