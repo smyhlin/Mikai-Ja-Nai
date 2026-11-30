@@ -7577,14 +7577,14 @@
   "current_audit": {
     "date": "2026-11-30",
     "integration_pull_request": "https://github.com/smyhlin/Mikai-Ja-Nai/pull/357",
-    "documentation_source_revision": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+    "documentation_source_revision": "145a2d3e19ee4421c0dbd5615753f60d551417e6",
     "original_open_issues": 38,
     "new_audit_findings": 5,
     "backlog_issue_count": 43,
     "implementation_supplied": 42,
     "partial_implementation": 1,
     "dispositions_are_issue_closure_decisions": false,
-    "final_combined_validation": "Local full gate: 82/82 at c6234ed, exit0. Later bounded changes: affected suites 3/3 at6b6751e, then PublicApiUi1/1 at460e523, both exit0. Hosted CI is a separate exact-revision result on PR357; see validation.md.",
+    "final_combined_validation": "Local full gate: 82/82 at c6234ed, exit0. Later bounded changes: affected suites 3/3 at6b6751e, then PublicApiUi1/1 at460e523, both exit0. Hosted CI is a separate exact-revision result on PR357; see validation.md. Later: fullPublicApiUi ASan/UBSan46pass0fail0skip at1b4a42a; hostedLinux82/82 andWindows81/83 at1b4a42a; subsequent narrow Windows followups pass2/2 affected Linux suites at145a2d3. See windows-ci-followup.md and current PR checks.",
     "validation_report": "validation.md",
     "repository_inventory": {
       "report": "repository-inventory.json",
@@ -7623,6 +7623,11 @@
         "integration_revision": "70d2e10",
         "report": "backend-model-streaming-proof.json",
         "scope": "17 Native catalogue passes, 30 Downloads passes and one opt-in skip, plus five real pinned graph downloads/publications. No Windows or inference claim."
+      },
+      {
+        "revision": "1b4a42a173ad7c5c55159829940b009d061ad582",
+        "report": "latest-ui-sanitizer-validation.md",
+        "scope": "Full native PublicApiUi ASan/UBSan46Qtpasses,44testfunctions+init/cleanup,0fail0skip,launcher0; leak detection disabled, native inference/model inspectionOFF."
       }
     ],
     "validation_results": "validation-results.json"
@@ -7677,7 +7682,7 @@
           "windows-updater-paths.md"
         ],
         "remaining_acceptance": [
-          "Linux isolated updater: 23 passed/one Windows-only skip. A Windows literal-working-directory follow-up is supplied but has no local Windows execution proof. The old Windows rc1 had no retained assertion output; diagnostics are now captured, and its exact historical failing assertion remains unknown."
+          "Windows TestUpdateCheck passed at1b4a42a in5.49seconds. The exact assertions in two older failed runs remain unknown; native install/uninstall and broader supported-system acceptance remain separate."
         ],
         "issue_closure": "not decided by this matrix"
       }
@@ -7758,7 +7763,7 @@
           "catalogue-results.md"
         ],
         "remaining_acceptance": [
-          "The failed initial fixture process remains recorded. Full combined Linux gate and later affected PublicApiUi runs pass; frozen ASan proof predates this change. Broader native multi-player teardown and Windows behavior remain separate platform evidence."
+          "The failed initial fixture process remains recorded. Later fullPublicApiUi underASan/UBSan at1b4a42a explicitly passed all3lifecyclecases with46Qtpasses and0fail/skip. Broader multi-player/native-inference/hardware/Windows execution and leak detection remain separate."
         ],
         "issue_closure": "not decided by this matrix"
       }

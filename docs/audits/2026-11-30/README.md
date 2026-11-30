@@ -91,6 +91,7 @@ Separate runs establish separate claims. The combined Linux gate passed 82/82 at
 | Packaging Python suite | 46 executed: 45 passed, one Windows SystemRoot skip, zero failures/errors | One additional collected case requires native ISCC/PowerShell and was excluded locally; not reported as 47 passes. |
 | Cross-built PE and format checks | Three PE checks and two format checks passed | Fixture/package-contract evidence, not native installer execution. |
 | Focused ASan/UBSan at `2d820ba` | Five selected suites passed; three critical FeedRender cases explicitly ran without skips | Linux/offscreen, leak detection disabled; see [sanitizer report](sanitizer-validation.md). Not final-head coverage. |
+| Later ASan/UBSan at 1b4a42a | Full PublicApiUi: 46 Qt passes, zero failures/skips; actual sanitizer linkage and three lifecycle cases verified | [Complete current-window-code proof](latest-ui-sanitizer-validation.md); leak detection disabled; exact source/platform scope retained. |
 | Native FeedRender focus/layout at `0bbe34f` | Two targeted cases passed; four Qt passes including initialization/cleanup, no skips | Private XCB/Openbox and software OpenGL; not the whole native suite. |
 | [Native VideoScaling](native-scaling-validation.md) at `179921b` / integrated `e3c11e4` | 14 passed, zero failed/skipped | Real presentation and fresh-frame fixtures; Linux software OpenGL. |
 | Native Debug PlaybackControls at `7edcd64` / integrated `405ed32` | 28 passed, zero failed/skipped; launcher exit 0 | Real mpv and private XCB/Openbox; [follow-up report](player-native-followup.md). No Windows/device/inference claim. |
@@ -102,9 +103,9 @@ Separate runs establish separate claims. The combined Linux gate passed 82/82 at
 
 The combined #326 recovery and #358 destruction suites passed; the latest affected PublicApiUi run also passed. The initial destruction fixture had passing Qt assertions but launcher exit 2; that failed process remains recorded, and the corrected fixture performs the production worker drain. #340 remains partial until validation is bound to the actual connection.
 
-The #317/#324 critical cases have frozen-source sanitizer proof; final-head and broader multi-player teardown remain separate. Concurrent-player/EOF failures, cache eviction, canonical links, grid scroll and localized-chip transitions retain their missing acceptance fixtures.
+The #317/#324 critical cases have frozen-source sanitizer proof, and the later full PublicApiUi sanitizer run covers the current window-lifecycle code. Broader multi-player teardown and all-final-source sanitizer coverage remain separate. Concurrent-player/EOF failures, cache eviction, canonical links, grid scroll and localized-chip transitions retain their missing acceptance fixtures.
 
-Windows registration/updating, desktop link launches, hardware decoding/HDR/native enhancement and supported GPU/driver combinations need platform proof. Five model downloads do not prove every catalogue row or inference. Hosted nightly execution retains its publication gates.
+Hosted Windows TestUpdateCheck passed at1b4a42a. The subsequent Windows player/download failures and narrow fixes are recorded in [windows-ci-followup.md](windows-ci-followup.md). Native installer/registration scenarios, hardware decoding/HDR/native enhancement and supported GPU/driver combinations retain separate acceptance requirements. Five model downloads do not prove every catalogue row or inference. Hosted nightly execution retains its publication gates.
 
 ## Detailed evidence
 
@@ -113,8 +114,13 @@ Windows registration/updating, desktop link launches, hardware decoding/HDR/nati
 - [Player behavior and focused review](player-audit.md), with [per-file player coverage](player-coverage.json).
 - [Backend/native audit](backend-audit.md), with [per-file backend coverage](backend-coverage.json).
 - [Nightly publication contract, failure limits and API references](nightly-publication.md).
-- [Windows portable updater literal-path analysis](windows-updater-paths.md).
+- [Windows portable updater literal-path analysis](windows-updater-paths.md) and [hosted Windows follow-up](windows-ci-followup.md).
+- [Latest window-lifecycle sanitizer proof](latest-ui-sanitizer-validation.md) with [execution and hash manifest](latest-ui-sanitizer-validation.json).
 - [OpenSubtitles DNS, TLS, HTTP/2 and proxy follow-up](subtitle-connection-policy.md), based on pinned official Qt source.
 - [Repository inventory and coverage provenance](repository-inventory.json).
 - [Frozen-source sanitizer proof](sanitizer-validation.md), [native player follow-up](player-native-followup.md), [model streaming proof](backend-model-streaming-proof.json), and [final integration validation](validation.md).
 - [Integration PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357), which supplies the final reviewable changes and CI history.
+
+## Repository security settings follow-up
+
+Dependency alerts/graph and Dependabot security-update PRs were enabled and verified. Existing secret scanning and push protection were already enabled. Code-scanning analysis and an appropriate main-branch policy remain separate follow-ups; see the [recorded settings evidence](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357#issuecomment-7266641104).

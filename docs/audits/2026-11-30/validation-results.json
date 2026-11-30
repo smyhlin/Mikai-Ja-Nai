@@ -2,7 +2,7 @@
   "schema_version": 1,
   "captured_at_utc": "2026-11-30T01:43:49.187894+00:00",
   "baseline_commit": "811f997b39642cc258a7d818a0c131c65d4fd023",
-  "latest_source_commit": "460e5231198fce14da6ce7b10ce04bcf71bb7b25",
+  "latest_source_commit": "145a2d3e19ee4421c0dbd5615753f60d551417e6",
   "interpretation": "CTest entries are suites/contracts. Zero CTest skips is not a claim of zero internal Qt skips. Focused runs apply only to their recorded source/platform. Hosted CI is separate.",
   "combined_build": {
     "sourceHead": "c6234ed9cf0b70b21d685bc0166fddfa766e8d3a",
@@ -643,6 +643,70 @@
           "result": "passed"
         }
       ]
+    },
+    {
+      "description": "Windows local-drop path oracle and explicit download deadline cause",
+      "source_commit": "145a2d3e19ee4421c0dbd5615753f60d551417e6",
+      "build": {
+        "sourceHead": "145a2d3e19ee4421c0dbd5615753f60d551417e6",
+        "returncode": 0,
+        "seconds": 21.37,
+        "compilerWarnings": [],
+        "compilerErrors": []
+      },
+      "test_run": {
+        "sourceHead": "145a2d3e19ee4421c0dbd5615753f60d551417e6",
+        "returncode": 0,
+        "seconds": 22.47,
+        "command": [
+          "python3",
+          "<audit-evidence>/portable-openbox/with-private-openbox.py",
+          "--",
+          "dbus-run-session",
+          "--",
+          "env",
+          "QT_QPA_PLATFORM=offscreen",
+          "ctest",
+          "--test-dir",
+          "build/audit-linux",
+          "--output-on-failure",
+          "--no-tests=error",
+          "--label-exclude",
+          "mikai_tests_blob",
+          "-R",
+          "^mikai_tests_Test(Downloads|PlaybackControls)$",
+          "-j1",
+          "--output-junit",
+          "<audit-evidence>/windows-followup-ctest.xml"
+        ],
+        "environment": "Qt default offscreen; 10 selected suites use native XCB under verified private Xvfb/Openbox; private D-Bus; software OpenGL; sequential; isolated SSD XDG/TMPDIR/launcher scratch",
+        "QTEST_FUNCTION_TIMEOUT": 120000,
+        "ctest": {
+          "name": "(empty)",
+          "tests": "2",
+          "failures": "0",
+          "disabled": "0",
+          "skipped": "0",
+          "hostname": "",
+          "time": "19",
+          "timestamp": "2026-11-30T04:25:14"
+        },
+        "failedSuites": [],
+        "internalQtSkips": []
+      },
+      "entries": [
+        {
+          "name": "mikai_tests_TestPlaybackControls",
+          "seconds": 17.7712,
+          "result": "passed"
+        },
+        {
+          "name": "mikai_tests_TestDownloads",
+          "seconds": 1.46611,
+          "result": "passed"
+        }
+      ],
+      "report": "windows-ci-followup.md"
     }
   ],
   "baseline_linux_gate": {
@@ -1163,6 +1227,25 @@
       "active_source_texts": 2769,
       "unfinished": 0,
       "combined_completeness_gate": "passed"
+    },
+    "latest_ui_sanitizers": {
+      "source_commit": "1b4a42a173ad7c5c55159829940b009d061ad582",
+      "qt_passed": 46,
+      "qt_test_functions": 44,
+      "qt_failed": 0,
+      "qt_skipped": 0,
+      "launcher_exit_code": 0,
+      "diagnostics": [],
+      "leak_detection": false,
+      "native_inference_compiled": false,
+      "qt_seconds": 34.515,
+      "wrapper_seconds": 40.946,
+      "binary_linkage": [
+        "libasan.so.8",
+        "libubsan.so.1"
+      ],
+      "report": "latest-ui-sanitizer-validation.md",
+      "execution_and_manifest": "latest-ui-sanitizer-validation.json"
     }
   },
   "hosted_ci": {
@@ -1186,6 +1269,21 @@
         "windows_passed": 81,
         "windows_entries": 83,
         "conclusion": "failure"
+      },
+      {
+        "run_id": 46337257616,
+        "source_commit": "1b4a42a173ad7c5c55159829940b009d061ad582",
+        "linux_passed": 82,
+        "linux_entries": 82,
+        "windows_passed": 81,
+        "windows_entries": 83,
+        "conclusion": "failure",
+        "windows_failed_suites": [
+          "TestPlaybackControls",
+          "TestDownloads"
+        ],
+        "windows_updatecheck": "passed,5.49 seconds",
+        "followup_report": "windows-ci-followup.md"
       }
     ],
     "manual_lanes_not_run_as_pr_jobs": [
@@ -1198,7 +1296,7 @@
     "Native Windows execution is a hosted-platform claim, not local proof",
     "No full GPU/HDR/device performance or native AI inference matrix",
     "Not all historical issue acceptance scenarios were individually rerun",
-    "Frozen sanitizer proof does not cover the final source tree; leak detection was disabled"
+    "Sanitizer snapshots are5selectedsuites at2d820ba and fullPublicApiUi at1b4a42a, not every suite at the final source. Leak detection disabled."
   ],
   "retained_raw_evidence_sha256": [
     {
@@ -1301,5 +1399,24 @@
       "bytes": 742,
       "sha256": "32124e2b8f7365ae97c8ba91df872628536dcc0cb7a7c79cde044946a8f28363"
     }
-  ]
+  ],
+  "repository_security_settings": {
+    "dependency_alerts": {
+      "before": "disabled",
+      "after": "enabled",
+      "verification_http": 204
+    },
+    "security_update_prs": {
+      "before": "disabled",
+      "after": {
+        "enabled": true,
+        "paused": false
+      }
+    },
+    "existing_secret_scanning": "enabled",
+    "existing_secret_push_protection": "enabled",
+    "code_scanning_at_inspection": "no analysis found",
+    "main_protection_at_inspection": "none",
+    "operations_evidence": "https://github.com/smyhlin/Mikai-Ja-Nai/pull/357#issuecomment-7266641104"
+  }
 }

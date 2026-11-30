@@ -61,5 +61,4 @@ unchanged.
 The modified C++ helper and test translation units pass Linux Qt 6.12/GCC
 `-Wall -Wextra -fsyntax-only`. This validates generation/compilation, **not the
 Windows process launch**. No release was created, published or installed; no
-user installation was modified. The next Windows CI with the new diagnostic
-wrapper is the required runtime confirmation.
+user installation was modified. Subsequent Windows CI run46337257616 at1b4a42a passed TestUpdateCheck in5.49seconds, providing runtime confirmation of this suite. That matrix still failed two unrelated player/download entries, documented in windows-ci-followup.md. The exact assertions of the two older failed runs remain unknown.
