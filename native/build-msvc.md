@@ -11,7 +11,7 @@ official v0.9.0 tag baseline plus authorized mutable local edits
 `matchesPinnedCommit: false`). It is not the runtime the application installs
 for Standard AnimeJaNai playback and it does not build one:
 
-- the current official release cohort is **v0.27.0 / ABI 9**, recorded in
+- the current official release cohort is **v0.33.0 / ABI 9**, recorded in
   `native/manifest/sources.json` under `currentOfficialRelease`, and it is
   acquired as a release asset rather than built here;
 - its opt-in Windows **TensorRT for RTX 1.7** backend (`aji_trtrtx.dll` plus
@@ -73,10 +73,10 @@ unaffected: there `--config Release` selects the configuration, as above.
 - TensorRT 11.3 (`include/NvInfer.h` + `lib/nvinfer_11.lib`). TensorRT 10 is
   **not** a dependency, and the build refuses to fall back to it silently.
   TensorRT for RTX is a **separate product**, not part of this SDK and not a
-  build input here. The pinned local SDK is TensorRT 11.3.0.99; the upstream
-  source's own build recipe targets TensorRT 11.4.0.106 with CUDA 13.4, which is
+  build input here. The pinned local SDK is TensorRT 11.3.0.99; the recorded v0.27.0
+  upstream build recipe targets TensorRT 11.4.0.106 with CUDA 13.4, which is
   a statement about that recipe only
-  (`sources.json#sources[id=animejanai-inference].currentOfficialRelease.buildRecord`).
+  (`sources.json#sources[id=animejanai-inference].officialReleaseV027.buildRecord`).
 - Optionally the DirectML ONNX Runtime and DirectML packages.
 
 On this machine the SDK trees are acquired under `F:\ZKS\mikai-native-sdks\` and

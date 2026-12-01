@@ -60,7 +60,9 @@ from the FPS sampling window.
 
 Engine preparation is outside the FPS sample. The export reports
 `enginePreparationMs: -1` for every row, so elapsed preparation time and
-cache state are unavailable. The export also omits the effective model
+cache state are unavailable. The selected backend identifies the requested
+provider. It does not distinguish native GPU kernels from TensorRT engine
+execution within that provider. The export also omits the effective model
 digests and exact profile settings. These rates describe a single synthetic
 run and should be compared only within the recorded conditions.
 

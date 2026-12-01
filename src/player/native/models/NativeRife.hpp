@@ -8,9 +8,9 @@
 //    versioned full/lite variants and, for v4.26, a heavy graph; names preserve
 //    the archive spelling (`rife_v4.14_lite_ensemble`,
 //    `rife_v4.26_heavy`). `rifeModelCode` is version-aware (414 full, 4141
-//    lite); ensemble is a separate conf key and never changes it. Heavy remains
-//    unavailable with the official Aji v0.22.2 backends: their RIFE model
-//    mapping turns code 4262 into `rife_v4.26`, not `rife_v4.26_heavy`.
+//    lite); ensemble is a separate conf key and never changes it. Official
+//    v0.33.0 maps code 4262 to `rife_v4.26_heavy` without ensemble. Older
+//    releases mapped the same code to the standard graph.
 //
 //  * A curated name is a REQUEST, not a graph. Each one carries an exact content
 //    pin - the lower-case SHA-256 of the exact original graph bytes this build's
