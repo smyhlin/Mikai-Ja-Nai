@@ -1,4 +1,5 @@
 #include "pages/MainWindow.hpp"
+#include "pages/CompanionSession.hpp"
 #include "gui/VideoDropTarget.hpp"
 
 #include "dialogs/SettingsDialog.hpp"
@@ -272,6 +273,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
     connect(search_, &SearchPage::openRequested, this,
             [this](const QString& ref, const QString& poster) { openTitle(ref, poster); });
     connect(search_, &SearchPage::settingsRequested, this, &MainWindow::openSettings);
+    connect(search_, &SearchPage::companionRequested, this, &MainWindow::openCompanion);
     connect(search_, &SearchPage::checkForUpdatesRequested, this,
             [this] { checkForUpdates(true); });
     connect(search_, &SearchPage::accessSettingsRequested, this,
@@ -288,6 +290,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
 
 MainWindow::~MainWindow() {
     destroying_ = true;
+    delete companion_;
     updateCheckAlive_->store(false);
     delete videoDrop_;
     videoDrop_ = nullptr;
@@ -417,6 +420,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     // interval cannot swallow the last write.
     QSettings().setValue(QStringLiteral("window/mainGeometry"), saveGeometry());
     qualityCache_->flushNow();
+    delete std::exchange(companion_, nullptr);
     QWidget::closeEvent(event);
 }
 
@@ -1262,6 +1266,13 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
             if (!alive->load()) return;
             QMessageBox::warning(this, tr("Update failed"), failure.message);
         });
+}
+
+void MainWindow::openCompanion() {
+    if (!companion_) companion_ = new CompanionSession(client_, this);
+    companion_->show();
+    companion_->raise();
+    companion_->activateWindow();
 }
 
 void MainWindow::openSettings() {

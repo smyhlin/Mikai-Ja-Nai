@@ -461,6 +461,13 @@ block()
     IMPORTS QtQuick
   )
 endblock()
+find_package(Qt6 6.12 QUIET COMPONENTS WebSockets)
+if(TARGET Qt6::WebSockets)
+  target_sources(mikai_player_quick PRIVATE
+    src/player/cast/VlcReceiver.hpp src/player/cast/VlcReceiver.cpp)
+  target_link_libraries(mikai_player_quick PUBLIC Qt6::WebSockets)
+  target_compile_definitions(mikai_player_quick PUBLIC MIKAI_CAST_VLC_WEBSOCKETS)
+endif()
 qt_add_resources(mikai_player_quick "mikai_cast"
   PREFIX "/mikai/cast"
   BASE "src/player/cast"
@@ -603,6 +610,7 @@ set(APP_SOURCES
   src/app/dialogs/settings/SettingsPresetsTab.cpp
   src/app/dialogs/settings/SettingsProcessingTab.cpp
   src/app/dialogs/settings/SettingsUi.cpp
+  src/app/pages/CompanionSession.cpp
   src/app/pages/MainWindow.cpp
   src/app/pages/SearchPage.cpp
   src/app/pages/SearchPageFilters.cpp
@@ -658,12 +666,18 @@ set(APP_HEADERS
   src/app/dialogs/settings/SettingsHelpers.hpp
   src/app/dialogs/settings/SettingsUi.hpp
   src/app/pages/EpisodeGrid.hpp
+  src/app/pages/CompanionSession.hpp
   src/app/pages/MainWindow.hpp
   src/app/pages/SearchPage.hpp
   src/app/pages/TitlePage.hpp
 )
 
 add_library(mikai_app STATIC ${APP_SOURCES} ${APP_HEADERS})
+qt_add_resources(mikai_app "mikai_companion"
+  PREFIX "/mikai/companion"
+  BASE src/app/companion
+  FILES src/app/companion/index.html src/app/companion/app.css src/app/companion/app.js
+    src/app/companion/hls.js src/app/companion/hls.LICENSE)
 qt_add_resources(mikai_app "mikai_assets"
   PREFIX "/icons"
   BASE resources

@@ -8,7 +8,7 @@ pkgdesc='Mikai Ja Nai desktop client for the Mikai anime catalogue, with a libmp
 arch=('x86_64')
 url=''
 license=('Unlicense')
-depends=('qt6-base' 'qt6-declarative' 'libglvnd')
+depends=('qt6-base' 'qt6-declarative' 'qt6-websockets' 'libglvnd')
 makedepends=('cmake' 'ninja' 'patchelf' 'qt6-tools')
 optdepends=('nvidia-utils: NVML GPU probe for optional AnimeJaNai components')
 # A stripped single package: this is a release build, not a rebuild service.

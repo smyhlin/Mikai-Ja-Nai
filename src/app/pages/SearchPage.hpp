@@ -103,6 +103,7 @@ Q_SIGNALS:
     void catalogueDictionariesLoaded(bool success);
     void openRequested(const QString& ref, const QString& poster);
     void settingsRequested();
+    void companionRequested();
     void checkForUpdatesRequested();
     /// The quota chip was activated: open Settings on its Access page.
     void accessSettingsRequested();
@@ -464,6 +465,7 @@ private:
     QAction* openUrlAction_ = nullptr;
     QToolButton* keysButton_ = nullptr;
     QToolButton* settingsButton_ = nullptr;
+    QToolButton* companionButton_ = nullptr;
     QToolButton* updatesButton_ = nullptr;
     QPushButton* searchButton_ = nullptr;
     QLineEdit* query_ = nullptr;

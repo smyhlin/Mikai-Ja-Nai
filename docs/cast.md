@@ -1,38 +1,61 @@
-# Play on Chromecast or iPad
+# Watch on another device
 
-Open a video in Mikai, open the player’s picture menu, and choose **Play on another device…**. Choose **Chromecast** or **iPad / AirPlay**. If the PC has more than one active network, choose the address that can reach your screen under **Sharing settings**. The sharing window controls this session. Closing it, replacing the source, or choosing **Stop sharing** revokes the link and closes its connections.
+Mikai offers three ways to watch away from the PC. Use the player’s picture menu to share the current video, or open **Mikai Web** on the desktop sidebar to browse and choose episodes from another device.
 
-## Choose the video
+| Where you want to watch | What to open |
+|---|---|
+| Chromecast or a TV with Google Cast | **Play on another device… → Chromecast** in the player |
+| Apple TV directly from the PC | **Play on another device… → Apple TV** in the player, with **Remote Playback** open in VLC on Apple TV |
+| iPad in Safari | **Play on another device… → iPad** for the current video, or **Mikai Web** for the catalogue |
+| Apple TV using AirPlay from an iPad | Open either iPad link in Safari and use the AirPlay button in the video |
 
-| Option | Receiver gets | When to use it |
-|---|---|---|
-| Original MP4 | A byte-range HTTP view of the selected local MP4 | Start quickly with a file whose video and audio codecs the receiver supports. |
-| Compatible video | A prepared MP4 with H.264 video, stereo AAC, and a fast-start index | Use for a container or codecs the receiver cannot play directly, or for an accessible episode URL. Install an FFmpeg build with libx264 and AAC on the PC and make it available on PATH. |
-| Apply active AnimeJaNai / RIFE | A completed MP4 based on the active single-stage standard AnimeJaNai plan | Choose for a local video with an available NVIDIA TensorRT plan and an SDR source. The app downloads and verifies the optional v0.33.0 encoder and prepares the entire file before sharing it. Linux uses the packaged encoder FFmpeg libraries plus the PC’s FFmpeg converter. Windows acquires the pinned shared FFmpeg build required by the encoder. |
-
-The prepared modes currently use the first source audio track and omit subtitles. The compatible output is SDR 8-bit 4:2:0 with a 1920×1080 size limit. Compatible mode caps the frame rate at 30 fps. AnimeJaNai allows up to 60 fps for interpolation. Compatible mode converts PQ or HLG to SDR when FFmpeg includes zscale. Original MP4 preserves the file’s own tracks and encoding, which the receiver decides how to play. ASS styling, external tracks, and Anime4K need a separate compositing path. Live or unseekable sources are outside this player action.
+Keep the devices on a network that lets them reach one another. Under **Sharing settings**, select the PC’s address on that network if it has multiple interfaces. A desktop firewall may ask you to allow Mikai to accept local connections. Guest Wi-Fi can isolate devices even when they share an access point.
 
 ## Chromecast
 
-1. Select **Set up Chromecast** once. It needs Python 3.11 or later and pip on the PC. Mikai creates a private environment for the pinned PyChromecast version.
-2. Choose a Chromecast or Google Cast TV from the list. Use **Find devices** to refresh discovery.
-3. Select **Play on TV**. Mikai prepares the video if needed and starts the receiver automatically.
-4. Use pause, resume, seek and stop from the sharing window. Chromecast begins near the playback position captured when the sharing window opened. Mikai pauses local playback after the TV accepts the media.
+1. Select **Set up Chromecast** the first time. On the PC, this requires Python 3.11 or newer with pip. Mikai installs its pinned PyChromecast release in a private environment.
+2. Choose the receiver. Select **Find devices** to refresh discovery.
+3. Select **Play on TV**. Compatible video begins once the opening segments are ready and the TV accepts the stream. Mikai pauses local playback after confirmation.
+4. Use the sharing dialog for pause, resume and seek. With compatible video, the seek bar tracks the shared stream and can seek through what the PC has produced. Use **Stop sharing** to revoke the link.
 
-The Chromecast opens the PC’s local media URL itself. The PC’s firewall must permit the local connection. If the device appears but cannot play, check that it can reach the selected PC address and that the Wi-Fi network allows clients to talk to each other. Try **Compatible video** if the receiver rejects the original file.
+## Apple TV directly from the PC
 
-## iPad and AirPlay
+1. Install VLC on Apple TV from the tvOS App Store.
+2. In VLC, enable **Remote Playback**. Leave that screen open and note the HTTP address shown there.
+3. In Mikai, select **Apple TV**, enter that address, and click **Play on Apple TV**. Mikai sends the media URL directly to VLC on the local network and waits for confirmation before pausing the PC player.
+4. Use the Apple TV remote for playback controls. Keep the Mikai sharing session open while watching.
 
-Choose **Create iPad link**, then open the link in Safari on the iPad. If the PC has `qrencode` on PATH, scan the displayed QR code with the iPad. **Copy link** also works without QR support. Safari can play the video on the iPad. To play on an Apple TV or an AirPlay-compatible television, use the video’s AirPlay button and pick the receiver.
+This direct route uses VLC Remote Playback. If your build offers **Open VLC on PC**, click it and paste the link copied by Mikai into VLC’s **Open URL** box in the desktop browser. The video still plays on Apple TV. Builds that use Qt WebSockets can send the link automatically.
 
-The iPad keeps Safari’s own playback controls, including AirPlay device selection. The PC’s sharing window still owns the video. Keep the link within the local session. Any device that can reach the PC and has that link can fetch the selected file while sharing is active.
+## Choose the video format
 
-## Implementation and verification
+| Setting | Startup | Receiver gets |
+|---|---|---|
+| Original MP4 | Immediately | The local file, including its existing tracks and encoding. The receiver decides which tracks it supports. |
+| Compatible video | After the first segments | An HLS event stream with H.264 and optional AAC. Mikai copies compatible tracks when FFprobe can identify them and converts the rest as playback proceeds. |
+| Apply AnimeJaNai / RIFE | After the full file is prepared | An MP4 with the active supported single-stage NVIDIA AnimeJaNai plan baked in. Use a local SDR source in the desktop player. |
 
-- The local HTTP origin binds to the selected IPv4 address, serves a random per-session route and a single media file, and implements HEAD and single byte ranges. The provider credentials stay on the PC.
-- The sender uses PyChromecast’s Default Media Receiver protocol. The iPad page uses WebKit’s native video playback target picker. Both read the same prepared MP4.
-- Temporary conversion files are removed when their session or cancelled worker ends. The optional encoder archives are hash-checked and are never bundled in the base package.
-- Upstream `aji_encode` can emit HLS segments while encoding, but its default playlist retains only its trailing five segments. This integration uses a complete seekable MP4. Serving a whole episode as it encodes would require an event or VOD playlist, correct timeline handling across seeks and guarded cleanup of segments.
-- `CastContracts` covers the receiver page, ranges, unavailable paths, revocation, original-file admission, and compatible HLS conversion against a server that requires the playback HTTP headers. A physical TV and iPad are needed to verify receiver discovery, the first playback frame, seeking, disconnect and AirPlay route selection.
+Compatible sharing needs FFmpeg on the PC’s PATH. Use a build with libx264 and AAC for video that needs conversion. The stream is limited to 1920×1080 and 30 fps, with one audio track and no subtitles. Known HDR sources require zscale for SDR conversion. Shared HLS starts near the original playback position when launched from the desktop player. A copied video can start at the preceding keyframe. The event stream grows as it is prepared, so forward seeks become available as segments arrive.
 
-Protocol and decoder details are available in the [Google Cast media guide](https://developers.google.com/cast/docs/media), [Apple’s AirPlay media guide](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/AirPlayGuide/PreparingYourMediaforAirPlay/PreparingYourMediaforAirPlay.html) and [VideoJaNai 2.14.3](https://github.com/the-database/VideoJaNai/releases/tag/2.14.3).
+AnimeJaNai and RIFE are separate preparation work. Mikai verifies the optional v0.33.0 encoder archive before use. The output is SDR H.264/AAC, up to 1080p and 60 fps. Linux uses the packaged encoder libraries and the PC’s FFmpeg converter. Windows acquires the pinned shared FFmpeg dependencies required by the encoder. Subtitles, external tracks and Anime4K shader compositing are outside these prepared modes.
+
+## Browse and watch on iPad with Mikai Web
+
+1. In the desktop app’s sidebar, open **Mikai Web**, choose your network, and select **Start Mikai Web**.
+2. Open the generated link in Safari on the iPad. If the PC has `qrencode` on PATH, scan the QR code. **Copy link** works without it.
+3. Search by title or paste a Mikai title link in the search field. Open a result to view its synopsis and select the release, episode and source quality.
+4. Select **Play episode**. The player opens on the same page. Safari can require a tap on the video once it is ready. Use the AirPlay button in the player to send the video to Apple TV. The browser offers **Next episode** and remembers the last selection and playback point within the same browser origin.
+5. Select **Stop Mikai Web** on the PC when finished. Closing the small control window leaves the companion running. Quitting Mikai closes the session.
+
+**Upscaling** defaults to **Off**, which uses the progressive compatible stream. With TensorRT installed in the desktop app, you can select **AnimeJaNai · Quality**, **Balanced**, or **Performance** for a supported SDR episode. The PC fetches the source, applies the chosen profile, and opens the resulting video after processing. This mode needs FFmpeg and FFprobe. Direct video links entered under **Open a video link** play in the browser and use its codec and network permissions.
+
+The catalogue uses the PC app’s configured Mikai API access. The web page receives display data and temporary media links, with no API key or provider URL in catalogue responses. Each session binds to the chosen local IPv4 address and uses an unguessable link. Anyone on that network with the link can access that session while it is active. Stopping it revokes the catalogue and its current media.
+
+## Verification
+
+- `CastContracts` exercises byte ranges, media revocation, the Safari receiver page, source request headers, and access to HLS segments while FFmpeg is still producing the episode. With Qt WebSockets, it also exercises the VLC exchange with a simulated receiver.
+- `CompanionContracts` exercises search, title and release data, HLS delivery, API access controls, and session revocation with a local fixture.
+- `ChromecastSenderContracts` exercises discovery messages and Cast HLS and MP4 load requests with a simulated receiver.
+- Receiver discovery, the first frame, seeking and disconnect also need a run on the physical devices. Safari’s AirPlay route and VLC Remote Playback are separate device workflows.
+
+[Google Cast media support](https://developers.google.com/cast/docs/media) · [Apple AirPlay instructions](https://support.apple.com/en-us/102661) · [VLC on the tvOS App Store](https://apps.apple.com/app/vlc-media-player/id650377962) · [VideoJaNai 2.14.3](https://github.com/the-database/VideoJaNai/releases/tag/2.14.3)

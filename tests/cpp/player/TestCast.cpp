@@ -1,6 +1,13 @@
 #include "cast/CastPreparation.hpp"
 #include "cast/LanMediaSession.hpp"
 
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+#include "cast/VlcReceiver.hpp"
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QWebSocketServer>
+#endif
+
 #include <QDir>
 #include <QFile>
 #include <QTcpSocket>
@@ -11,6 +18,7 @@
 #include <QStandardPaths>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 #include <QtTest>
 
 class TestCast : public QObject {
@@ -23,6 +31,11 @@ private slots:
     void originalModeAcceptsLocalMp4Only();
     void compatibleModeProducesH264AndAac();
     void compatibleHlsUsesPlaybackHeaders();
+    void compatibleVideoCanStartBeforeFfmpegFinishes();
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+    void vlcConfirmsOurVideoBeforeStarting();
+    void vlcLeavesUnrelatedPlaybackAlone();
+#endif
 };
 
 namespace {
@@ -32,6 +45,7 @@ struct Result {
     QByteArray body;
     QByteArray length;
     QByteArray range;
+    QByteArray type;
 };
 
 Result request(QNetworkAccessManager& manager, const QUrl& url,
@@ -42,7 +56,8 @@ Result request(QNetworkAccessManager& manager, const QUrl& url,
     QSignalSpy finished(reply.get(), &QNetworkReply::finished);
     if (!reply->isFinished() && !finished.wait(5000)) return {};
     return {reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), reply->readAll(),
-            reply->rawHeader("Content-Length"), reply->rawHeader("Content-Range")};
+            reply->rawHeader("Content-Length"), reply->rawHeader("Content-Range"),
+            reply->rawHeader("Content-Type")};
 }
 
 QString mediaFixture(const QString& directory, const QByteArray& bytes) {
@@ -223,6 +238,125 @@ void TestCast::compatibleHlsUsesPlaybackHeaders() {
     QVERIFY(playlists > 0);
     QVERIFY(segments > 0);
 }
+
+void TestCast::compatibleVideoCanStartBeforeFfmpegFinishes() {
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    const auto ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffmpeg.isEmpty() || ffprobe.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    const QString input = directory.filePath(QStringLiteral("source.mp4"));
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("testsrc2=size=320x240:rate=24"), QStringLiteral("-f"),
+        QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("sine=frequency=440:sample_rate=48000"), QStringLiteral("-t"),
+        QStringLiteral("16"), QStringLiteral("-c:v"), QStringLiteral("libx264"),
+        QStringLiteral("-profile:v"), QStringLiteral("baseline"), QStringLiteral("-g"),
+        QStringLiteral("48"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+        QStringLiteral("-c:a"), QStringLiteral("aac"), input});
+    QVERIFY(generate.waitForFinished(12000));
+    QCOMPARE(generate.exitCode(), 0);
+
+    std::atomic_bool cancelled = false;
+    std::unique_ptr<QThread> worker(QThread::create([&] {
+        mplayer::cast::prepareMedia({QUrl::fromLocalFile(input).toString(), {}, 16.0},
+            mplayer::cast::VideoMode::Compatible, directory.path(), cancelled,
+            [](mplayer::cast::PreparationPhase, int) {});
+    }));
+    const auto stopWorker = qScopeGuard([&] { cancelled.store(true); });
+    worker->start();
+    const QString playlist = directory.filePath(QString::fromLatin1(mplayer::cast::kStreamPlaylist));
+    QTRY_VERIFY_WITH_TIMEOUT(mplayer::cast::streamHasInitialBuffer(playlist), 9000);
+    QVERIFY(worker->isRunning());
+
+    mplayer::cast::LanMediaSession origin;
+    QVERIFY(origin.start(QHostAddress::LocalHost, playlist, nullptr));
+    QVERIFY(origin.isStreaming());
+    QNetworkAccessManager manager;
+    const auto manifest = request(manager, origin.mediaUrl());
+    QCOMPARE(manifest.status, 200);
+    QCOMPARE(manifest.type, "application/vnd.apple.mpegurl");
+    QVERIFY(manifest.body.contains("#EXT-X-PLAYLIST-TYPE:EVENT"));
+    QVERIFY(!manifest.body.contains("#EXT-X-ENDLIST"));
+    QVERIFY(manifest.body.contains("#EXT-X-START:TIME-OFFSET=0,PRECISE=YES"));
+    QVERIFY(request(manager, origin.pageUrl(0)).body.contains("src=\"media.m3u8\""));
+    auto segment = origin.mediaUrl().resolved(QUrl(QStringLiteral("segment-00000000.ts")));
+    QCOMPARE(request(manager, segment, "bytes=0-187").status, 206);
+    QCOMPARE(request(manager, segment, "bytes=0-187").type, "video/mp2t");
+    segment.setPath(segment.path() + QStringLiteral(".tmp"));
+    QCOMPARE(request(manager, segment).status, 404);
+
+    QProcess probe;
+    probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-show_entries"),
+        QStringLiteral("stream=profile"), QStringLiteral("-of"), QStringLiteral("default"),
+        directory.filePath(QStringLiteral("segment-00000000.ts"))});
+    QVERIFY(probe.waitForFinished(5000));
+    QCOMPARE(probe.exitCode(), 0);
+    QVERIFY(probe.readAllStandardOutput().contains("profile=Constrained Baseline"));
+    cancelled.store(true);
+    QVERIFY(worker->wait(3000));
+}
+
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+void TestCast::vlcConfirmsOurVideoBeforeStarting() {
+    QWebSocketServer server(QStringLiteral("VLC fixture"), QWebSocketServer::NonSecureMode);
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    mplayer::cast::VlcReceiver receiver;
+    QSignalSpy started(&receiver, &mplayer::cast::VlcReceiver::playbackStarted);
+    QSignalSpy ended(&receiver, &mplayer::cast::VlcReceiver::playbackEnded);
+    const QUrl media(QStringLiteral("http://127.0.0.1:8765/watch/session/media.mp4"));
+    QUrl endpoint(QStringLiteral("http://127.0.0.1"));
+    endpoint.setPort(server.serverPort());
+    receiver.play(endpoint, media, 12.75);
+    QTRY_VERIFY(server.hasPendingConnections());
+    std::unique_ptr<QWebSocket> socket(server.nextPendingConnection());
+    QSignalSpy frames(socket.get(), &QWebSocket::textMessageReceived);
+    auto send = [&](const QByteArray& message) { socket->sendTextMessage(QString::fromUtf8(message)); };
+    auto openedUrl = [&] {
+        for (const auto& frame : frames) {
+            const auto object = QJsonDocument::fromJson(frame.first().toString().toUtf8()).object();
+            if (object.value(QStringLiteral("type")) == QLatin1String("openURL"))
+                return object.value(QStringLiteral("url")).toString();
+        }
+        return QString();
+    };
+    QTRY_COMPARE(openedUrl(), media.toString());
+    send(R"({"type":"playing","media":{"id":"http://127.0.0.1:8765/watch/another/media.mp4","duration":90000}})");
+    QTest::qWait(50);
+    QCOMPARE(started.count(), 0);
+    send("{\"type\":\"playing\",\"media\":{\"id\":\"" + media.toEncoded() + "\",\"duration\":90000}}");
+    QTRY_COMPARE(started.count(), 1);
+    auto seek = [&] {
+        for (const auto& frame : frames) {
+            const auto object = QJsonDocument::fromJson(frame.first().toString().toUtf8()).object();
+            if (object.value(QStringLiteral("type")) == QLatin1String("seekTo"))
+                return object.value(QStringLiteral("currentTime")).toInt();
+        }
+        return 0;
+    };
+    QTRY_COMPARE(seek(), 12750);
+    send(R"({"type":"ended"})");
+    QTRY_COMPARE(ended.count(), 1);
+}
+
+void TestCast::vlcLeavesUnrelatedPlaybackAlone() {
+    QWebSocketServer server(QStringLiteral("VLC fixture"), QWebSocketServer::NonSecureMode);
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    mplayer::cast::VlcReceiver receiver;
+    QSignalSpy failed(&receiver, &mplayer::cast::VlcReceiver::failed);
+    QUrl endpoint(QStringLiteral("http://127.0.0.1"));
+    endpoint.setPort(server.serverPort());
+    receiver.play(endpoint, QUrl(QStringLiteral("http://127.0.0.1/watch/new/media.m3u8")), 0);
+    QTRY_VERIFY(server.hasPendingConnections());
+    std::unique_ptr<QWebSocket> socket(server.nextPendingConnection());
+    QSignalSpy frames(socket.get(), &QWebSocket::textMessageReceived);
+    socket->sendBinaryMessage(R"({"type":"playing","media":{"id":"http://localhost/movie.mp4"}})");
+    QTRY_COMPARE(failed.count(), 1);
+    for (const auto& frame : frames) QVERIFY(!frame.first().toString().contains(QLatin1String("openURL")));
+}
+#endif
 
 QTEST_GUILESS_MAIN(TestCast)
 #include "TestCast.moc"

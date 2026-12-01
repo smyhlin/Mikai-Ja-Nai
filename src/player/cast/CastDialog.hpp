@@ -21,6 +21,8 @@ class QWindow;
 
 namespace mplayer::cast {
 
+class VlcReceiver;
+
 class CastDialog final : public QDialog {
     Q_OBJECT
 public:
@@ -28,7 +30,7 @@ public:
     ~CastDialog() override;
 
 signals:
-    void chromecastStarted();
+    void receiverStarted();
 
 private:
     struct Preparation;
@@ -37,6 +39,8 @@ private:
     void applyAppearance();
     void startShare();
     void loadReceiver();
+    void loadAppleTv();
+    void publishMedia(const QString& path);
     void stopShare();
     void updateQr(const QString& url);
     void updateControls();
@@ -57,6 +61,8 @@ private:
     QButtonGroup* destinations_;
     QWidget* receiverPanel_;
     QWidget* ipadPanel_;
+    QWidget* applePanel_;
+    QLineEdit* appleAddress_;
     QWidget* linkPanel_;
     QWidget* transport_;
     QPushButton* options_;
@@ -89,6 +95,10 @@ private:
     bool senderReady_ = false;
     bool loading_ = false;
     bool casting_ = false;
+    bool applePlaying_ = false;
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+    VlcReceiver* vlc_ = nullptr;
+#endif
     bool playing_ = false;
     bool closing_ = false;
     bool preparationFailed_ = false;

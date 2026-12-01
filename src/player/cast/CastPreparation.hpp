@@ -11,11 +11,12 @@ enum class VideoMode { OriginalMp4, Compatible, AnimeJanai };
 
 struct Source {
     QString url;
-    QString title;
+    QString title{};
     double duration = 0;
     double position = 0;
-    native::AnimeJanaiPlan animeJanai;
+    native::AnimeJanaiPlan animeJanai{};
     bool hdr = false;
+    QString cataloguePreset{}; // Built-in AnimeJaNai profile for a resolved catalogue source.
 };
 
 struct PreparedMedia {
@@ -23,7 +24,7 @@ struct PreparedMedia {
     QString error;
 };
 
-enum class PreparationPhase { Starting, Downloading, ApplyingAnimeJanai, Converting };
+enum class PreparationPhase { Starting, Downloading, ApplyingAnimeJanai, Converting, Buffering };
 
 using Progress = std::function<void(PreparationPhase, int percent)>;
 

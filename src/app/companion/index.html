@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#150f1a">
+<title>Mikai Web</title>
+<link rel="stylesheet" href="app.css">
+<script defer src="hls.js"></script>
+<script defer src="app.js"></script>
+<header class="top">
+  <div class="shell bar">
+    <a class="brand" href="#"><span class="mark" aria-hidden="true">M</span>Mikai Web</a>
+    <button id="language" type="button" aria-label="Language">UA</button>
+  </div>
+</header>
+<main class="shell">
+  <section id="catalogue">
+    <h1 data-text="catalogue">Browse anime</h1>
+    <form id="search-form" class="search" role="search">
+      <input id="query" type="search" maxlength="120" enterkeyhint="search" aria-label="Search titles"
+             placeholder="Search titles or paste a Mikai link" data-placeholder="searchPlaceholder">
+      <button class="primary" data-text="search">Search</button>
+    </form>
+    <h2 id="results-heading" data-text="popular">Popular</h2>
+    <p id="catalogue-status" role="status"></p>
+    <div class="grid" id="results"></div>
+    <nav id="pages" class="pager" hidden aria-label="Pages">
+      <button id="previous" data-text="previous">Previous</button>
+      <span id="page"></span>
+      <button id="next" data-text="next">Next</button>
+    </nav>
+  </section>
+  <section id="title-view" hidden>
+    <a class="back" href="#" data-text="back">Back to catalogue</a>
+    <p id="title-status" role="status"></p>
+    <div id="title-content" hidden>
+      <div class="hero">
+        <img id="poster" alt="" hidden>
+        <div>
+          <p id="title-meta" class="meta"></p>
+          <h1 id="title"></h1>
+          <p id="original"></p>
+          <details id="synopsis">
+            <summary data-text="synopsis">Synopsis</summary>
+            <p id="description"></p>
+          </details>
+        </div>
+      </div>
+      <section id="playback" aria-label="Player">
+        <div id="screen" hidden>
+          <video id="video" controls playsinline preload="metadata" x-webkit-airplay="allow" aria-label="Episode player"></video>
+          <div class="now">
+            <strong id="now-playing"></strong>
+            <button id="airplay" type="button" hidden>AirPlay</button>
+            <button id="resume" type="button" hidden></button>
+          </div>
+        </div>
+        <p id="player-status" role="status"></p>
+        <form id="play-form">
+          <div class="selectors">
+            <label><span data-text="release">Release</span><select id="release" required></select></label>
+            <label><span data-text="episode">Episode</span><select id="episode" required></select></label>
+            <label><span data-text="quality">Source quality</span>
+              <select id="height">
+                <option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option>
+              </select>
+            </label>
+            <label><span data-text="upscale">Upscaling</span>
+              <select id="model" aria-describedby="model-note">
+                <option value="" data-text="unprocessed">Off</option>
+                <option value="builtin1001" data-text="modelQuality">AnimeJaNai · Quality</option>
+                <option value="builtin1002" data-text="modelBalanced">AnimeJaNai · Balanced</option>
+                <option value="builtin1003" data-text="modelPerformance">AnimeJaNai · Performance</option>
+              </select>
+            </label>
+          </div>
+          <p id="model-note" class="note"></p>
+          <div class="actions">
+            <button class="primary" id="play" data-text="play">Play episode</button>
+            <button id="stop" type="button" data-text="stop" hidden>Stop</button>
+            <button id="next-episode" type="button" data-text="nextEpisode" hidden>Next episode</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </section>
+  <details class="external" id="external">
+    <summary data-text="external">Open a video link</summary>
+    <form id="link-form" class="search">
+      <input id="external-url" type="url" required maxlength="4096" placeholder="https://…"
+             aria-label="Direct video URL">
+      <button data-text="open">Open</button>
+    </form>
+    <p id="external-status" role="status"></p>
+    <p class="note" data-text="directNote">Open a direct MP4 or HLS link in this browser.</p>
+  </details>
+</main>
+</html>

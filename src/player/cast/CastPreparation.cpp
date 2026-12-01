@@ -1,4 +1,5 @@
 #include "CastPreparation.hpp"
+#include "LanMediaSession.hpp"
 
 #include "../../backend/Downloads.hpp"
 #include "../../backend/Cancellation.hpp"
@@ -8,6 +9,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
@@ -38,6 +42,75 @@ QString sourceArgument(const QString& value) {
 
 bool webSource(const QString& input) {
     return input.startsWith(QLatin1String("https://")) || input.startsWith(QLatin1String("http://"));
+}
+
+QStringList httpInputOptions() {
+    return {QStringLiteral("-rw_timeout"), QStringLiteral("15000000"),
+            QStringLiteral("-protocol_whitelist"), QStringLiteral("http,https,tcp,tls,crypto"),
+            QStringLiteral("-user_agent"), QString::fromLatin1(playbackHttp::kUserAgent),
+            QStringLiteral("-headers"), QString::fromLatin1(playbackHttp::kAcceptLanguage) + QStringLiteral("\r\n"),
+            QStringLiteral("-reconnect"), QStringLiteral("1"),
+            QStringLiteral("-reconnect_streamed"), QStringLiteral("1"),
+            QStringLiteral("-reconnect_on_network_error"), QStringLiteral("1"),
+            QStringLiteral("-reconnect_on_http_error"), QStringLiteral("408,429,5xx"),
+            QStringLiteral("-reconnect_delay_max"), QStringLiteral("4")};
+}
+
+struct StreamCopy {
+    bool video = false;
+    bool audio = false;
+};
+
+QJsonArray inspectStreams(const QString& input, const QProcessEnvironment& environment) {
+    const auto probe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (probe.isEmpty()) return {};
+    QStringList args{QStringLiteral("-v"), QStringLiteral("error"),
+                     QStringLiteral("-analyzeduration"), QStringLiteral("1500000"),
+                     QStringLiteral("-probesize"), QStringLiteral("1048576")};
+    if (webSource(input)) args += httpInputOptions();
+    args << QStringLiteral("-show_entries") << QStringLiteral(
+        "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,profile,channels,sample_rate,color_transfer:stream_disposition=attached_pic")
+         << QStringLiteral("-of") << QStringLiteral("json") << input;
+    QProcess process;
+    process.setProcessEnvironment(environment);
+    process.setStandardInputFile(QProcess::nullDevice());
+    process.setStandardErrorFile(QProcess::nullDevice());
+    process.start(probe, args);
+    using namespace mikai::backend;
+    if (waitForProcessStarted(process, 4000) != ProcessWaitResult::Finished ||
+        waitForProcessFinished(process, 8000) != ProcessWaitResult::Finished ||
+        process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return {};
+    return QJsonDocument::fromJson(process.readAllStandardOutput()).object()
+        .value(QStringLiteral("streams")).toArray();
+}
+
+StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
+    QJsonObject video, audio;
+    for (const auto& entry : streams) {
+        const auto stream = entry.toObject();
+        const auto type = stream.value(QStringLiteral("codec_type")).toString();
+        if (video.isEmpty() && type == QLatin1String("video") &&
+            !stream.value(QStringLiteral("disposition")).toObject()
+                 .value(QStringLiteral("attached_pic")).toInt())
+            video = stream;
+        if (audio.isEmpty() && type == QLatin1String("audio")) audio = stream;
+    }
+    const auto fps = video.value(QStringLiteral("r_frame_rate")).toString().split(QLatin1Char('/'));
+    const double denominator = fps.value(1).toDouble();
+    const double hz = denominator > 0 ? fps.value(0).toDouble() / denominator : 0;
+    const int width = video.value(QStringLiteral("width")).toInt();
+    const int height = video.value(QStringLiteral("height")).toInt();
+    const auto transfer = video.value(QStringLiteral("color_transfer")).toString();
+    return {
+        !hdr && transfer != QLatin1String("smpte2084") && transfer != QLatin1String("arib-std-b67") &&
+        video.value(QStringLiteral("codec_name")) == QLatin1String("h264") &&
+        video.value(QStringLiteral("pix_fmt")) == QLatin1String("yuv420p") &&
+        width > 0 && width <= 1920 && height > 0 && height <= 1080 && hz > 0 && hz <= 30,
+        audio.value(QStringLiteral("codec_name")) == QLatin1String("aac") &&
+        audio.value(QStringLiteral("profile")) == QLatin1String("LC") &&
+        audio.value(QStringLiteral("channels")).toInt() > 0 && audio.value(QStringLiteral("channels")).toInt() <= 2 &&
+        audio.value(QStringLiteral("sample_rate")).toString().toInt() <= 48000
+    };
 }
 
 struct Archive {
@@ -182,10 +255,55 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
     QString converter = ffmpeg;
     if (mode == VideoMode::AnimeJanai) {
-        if (source.hdr || !supportsOfflineAnimeJanai(source.animeJanai))
+        auto plan = source.animeJanai;
+        if (webSource(input)) {
+            if (source.cataloguePreset.isEmpty())
+                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai encoding requires a local video."))};
+            if (ffmpeg.isEmpty())
+                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "Install FFmpeg and make it available on PATH to prepare this video."))};
+
+            progress(PreparationPhase::Downloading, -1);
+            const auto downloaded = dir.filePath(QStringLiteral("source.mkv"));
+            constexpr qint64 limit = 5LL * 1024 * 1024 * 1024;
+            auto args = QStringList{QStringLiteral("-nostdin"), QStringLiteral("-v"), QStringLiteral("error")};
+            args += httpInputOptions();
+            args << QStringLiteral("-i") << input
+                 << QStringLiteral("-map") << QStringLiteral("0:V:0")
+                 << QStringLiteral("-map") << QStringLiteral("0:a:0?")
+                 << QStringLiteral("-c") << QStringLiteral("copy") << QStringLiteral("-fs")
+                 << QString::number(limit) << downloaded;
+            const auto fetched = run(ffmpeg, args, environment, directory, cancelled);
+            if (!fetched.ok) return {{}, converterError(fetched.error)};
+            if (QFileInfo(downloaded).size() >= limit)
+                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The source exceeds the 5 GiB limit for AnimeJaNai sharing."))};
+
+            input = downloaded;
+            native::AnimeJanaiSourceContext context;
+            for (const auto& value : inspectStreams(input, environment)) {
+                const auto stream = value.toObject();
+                if (stream.value(QStringLiteral("codec_type")) != QLatin1String("video")) continue;
+                const auto transfer = stream.value(QStringLiteral("color_transfer")).toString();
+                if (transfer == QLatin1String("smpte2084") || transfer == QLatin1String("arib-std-b67"))
+                    return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai sharing requires an SDR video."))};
+                context.width = stream.value(QStringLiteral("width")).toInt();
+                context.height = stream.value(QStringLiteral("height")).toInt();
+                const auto fps = stream.value(QStringLiteral("r_frame_rate")).toString().split(QLatin1Char('/'));
+                if (fps.value(1).toDouble() > 0) context.fps = fps.value(0).toDouble() / fps.value(1).toDouble();
+                break;
+            }
+            if (context.width <= 0 || context.height <= 0)
+                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "Install FFprobe to identify the source for AnimeJaNai."))};
+
+            progress(PreparationPhase::ApplyingAnimeJanai, -1);
+            auto backend = native::Backend::TensorRT;
+#ifdef Q_OS_WIN
+            if (!native::describeAnimeJanaiInstallation(backend).installed)
+                backend = native::Backend::TensorRTRTX;
+#endif
+            plan = native::prepareAnimeJanaiPlan(source.cataloguePreset, backend, stopped, context);
+        }
+        if (source.hdr || !supportsOfflineAnimeJanai(plan))
             return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "This AnimeJaNai plan cannot be encoded for a receiver."))};
-        if (webSource(input))
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai encoding requires a local video."))};
 
         progress(PreparationPhase::Downloading, -1);
         QString sevenZip;
@@ -198,7 +316,6 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
             return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The verified AnimeJaNai encoder could not be downloaded or unpacked."))};
         const QDir encoder(dir.filePath(QStringLiteral("encoder")));
         auto encoderEnvironment = environment;
-        const auto& plan = source.animeJanai;
         const auto libraryDirectory = QFileInfo(plan.libraryPath).absolutePath();
 #ifdef Q_OS_WIN
         if (!obtain(kWindowsFfmpeg, dir, QStringLiteral("ffmpeg"), sevenZip, cancelled))
@@ -253,7 +370,15 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     if (converter.isEmpty())
         return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "Install FFmpeg and make it available on PATH to prepare this video."))};
 
-    const auto output = dir.filePath(QStringLiteral("receiver.mp4"));
+    const bool streaming = mode == VideoMode::Compatible;
+    if (streaming) progress(PreparationPhase::Buffering, -1);
+    const StreamCopy copy = streaming ? copyCompatibleTracks(inspectStreams(input, environment), source.hdr)
+                                      : StreamCopy{};
+    if (cancelled.load()) return {};
+    const double position = streaming && std::isfinite(source.position) && source.position > 0
+        ? source.position : 0;
+    const auto output = dir.filePath(streaming ? QString::fromLatin1(kStreamPlaylist)
+                                               : QStringLiteral("receiver.mp4"));
     QString filters = QStringLiteral("scale=w=min(1920\\,iw):h=min(1080\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2");
     if (source.hdr) {
         filters.prepend(QStringLiteral("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
@@ -262,52 +387,62 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     QStringList args{QStringLiteral("-nostdin"), QStringLiteral("-hide_banner"), QStringLiteral("-v"),
                      QStringLiteral("error"), QStringLiteral("-nostats"), QStringLiteral("-progress"),
                      QStringLiteral("pipe:1")};
-    if (webSource(input)) {
-        args << QStringLiteral("-rw_timeout") << QStringLiteral("15000000")
-             << QStringLiteral("-protocol_whitelist") << QStringLiteral("http,https,tcp,tls,crypto")
-             << QStringLiteral("-user_agent") << QString::fromLatin1(playbackHttp::kUserAgent)
-             << QStringLiteral("-headers") << (QString::fromLatin1(playbackHttp::kAcceptLanguage) + QStringLiteral("\r\n"))
-             << QStringLiteral("-reconnect") << QStringLiteral("1")
-             << QStringLiteral("-reconnect_streamed") << QStringLiteral("1")
-             << QStringLiteral("-reconnect_on_network_error") << QStringLiteral("1")
-             << QStringLiteral("-reconnect_on_http_error") << QStringLiteral("408,429,5xx")
-             << QStringLiteral("-reconnect_delay_max") << QStringLiteral("4");
+    if (webSource(input)) args += httpInputOptions();
+    if (streaming) {
+        args << QStringLiteral("-readrate") << QStringLiteral("2");
+        if (position > 0)
+            args << QStringLiteral("-ss") << QString::number(position, 'f', 3);
     }
     args << QStringLiteral("-i") << input << QStringLiteral("-map") << QStringLiteral("0:V:0")
          << QStringLiteral("-map") << QStringLiteral("0:a:0?") << QStringLiteral("-sn")
          << QStringLiteral("-map_metadata") << QStringLiteral("-1")
          << QStringLiteral("-map_chapters") << QStringLiteral("-1")
-         << QStringLiteral("-c:v") << QStringLiteral("libx264")
-         << QStringLiteral("-preset") << QStringLiteral("veryfast")
-         << QStringLiteral("-crf") << QStringLiteral("19")
-         << QStringLiteral("-vf") << filters
-         << QStringLiteral("-fpsmax") << (mode == VideoMode::AnimeJanai ? QStringLiteral("60") : QStringLiteral("30"))
-         << QStringLiteral("-pix_fmt") << QStringLiteral("yuv420p")
-         << QStringLiteral("-c:a") << QStringLiteral("aac") << QStringLiteral("-ac")
-         << QStringLiteral("2") << QStringLiteral("-b:a") << QStringLiteral("192k")
-         << QStringLiteral("-movflags") << QStringLiteral("+faststart");
+         << QStringLiteral("-c:v") << (copy.video ? QStringLiteral("copy") : QStringLiteral("libx264"));
+    if (!copy.video) {
+        args << QStringLiteral("-preset") << QStringLiteral("veryfast")
+             << QStringLiteral("-crf") << QStringLiteral("19")
+             << QStringLiteral("-vf") << filters
+             << QStringLiteral("-fpsmax") << (streaming ? QStringLiteral("30") : QStringLiteral("60"))
+             << QStringLiteral("-pix_fmt") << QStringLiteral("yuv420p");
+        if (streaming)
+            args << QStringLiteral("-force_key_frames") << QStringLiteral("expr:gte(t,n_forced*2)");
+    }
+    args << QStringLiteral("-c:a") << (copy.audio ? QStringLiteral("copy") : QStringLiteral("aac"));
+    if (!copy.audio)
+        args << QStringLiteral("-ac") << QStringLiteral("2") << QStringLiteral("-b:a") << QStringLiteral("192k");
     if (source.hdr) {
         args << QStringLiteral("-colorspace") << QStringLiteral("bt709")
              << QStringLiteral("-color_primaries") << QStringLiteral("bt709")
              << QStringLiteral("-color_trc") << QStringLiteral("bt709");
     }
+    if (streaming) {
+        args << QStringLiteral("-avoid_negative_ts") << QStringLiteral("make_zero")
+             << QStringLiteral("-f") << QStringLiteral("hls")
+             << QStringLiteral("-hls_time") << QStringLiteral("2")
+             << QStringLiteral("-hls_playlist_type") << QStringLiteral("event")
+             << QStringLiteral("-hls_flags") << QStringLiteral("temp_file+independent_segments")
+             << QStringLiteral("-hls_segment_filename") << dir.filePath(QString::fromLatin1(kStreamSegmentPattern));
+    } else {
+        args << QStringLiteral("-movflags") << QStringLiteral("+faststart");
+    }
     args << output;
-    const bool durationKnown = std::isfinite(source.duration) && source.duration > 0;
-    progress(PreparationPhase::Converting, durationKnown ? 0 : -1);
+    const double expected = source.duration - position;
+    const bool durationKnown = std::isfinite(expected) && expected > 0;
+    if (!streaming) progress(PreparationPhase::Converting, durationKnown ? 0 : -1);
     qint64 lastTimestamp = 0;
     const auto converted = run(converter, args, environment, directory, cancelled, [&](qint64 timestamp) {
         lastTimestamp = std::max(lastTimestamp, timestamp);
-        if (durationKnown) {
-            const double percent = 100.0 * (double(timestamp) / 1000000.0) / source.duration;
+        if (!streaming && durationKnown) {
+            const double percent = 100.0 * (double(timestamp) / 1000000.0) / expected;
             progress(PreparationPhase::Converting, int(std::clamp(percent, 0.0, 99.0)));
         }
     });
     if (!converted.ok || converted.error.toLower().contains("failed to open segment") ||
-        QFileInfo(output).size() <= 0)
+        (streaming ? !streamHasInitialBuffer(output) : QFileInfo(output).size() <= 0))
         return {{}, converterError(converted.error)};
-    const double tolerance = std::max(2.0, 0.02 * source.duration);
+    const double tolerance = std::max(2.0, 0.02 * expected);
     if (webSource(input) && durationKnown && lastTimestamp > 0 &&
-        double(lastTimestamp) / 1000000.0 + tolerance < source.duration)
+        double(lastTimestamp) / 1000000.0 + tolerance < expected)
         return {{}, converterError("connection ended early")};
     return {output, {}};
 }

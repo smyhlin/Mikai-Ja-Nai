@@ -773,7 +773,15 @@ if(MIKAI_BUILD_PROBES)
   target_link_libraries(mikai_cast_tests PRIVATE mikai_player_quick Qt6::Test)
   add_dependencies(mikai_tests mikai_cast_tests)
   add_test(NAME CastContracts COMMAND mikai_cast_tests)
-  set_tests_properties(CastContracts PROPERTIES TIMEOUT 40)
+  set_tests_properties(CastContracts PROPERTIES TIMEOUT 60)
+  qt_add_executable(mikai_companion_tests tests/cpp/app/TestCompanion.cpp)
+  set_target_properties(mikai_companion_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(mikai_companion_tests PRIVATE mikai_app Qt6::Test)
+  add_dependencies(mikai_tests mikai_companion_tests)
+  add_test(NAME CompanionContracts COMMAND mikai_companion_tests)
+  set_tests_properties(CompanionContracts PROPERTIES TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
   if(MIKAI_PYTHON3_EXECUTABLE)
     add_test(NAME ChromecastSenderContracts
       COMMAND "${MIKAI_PYTHON3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/python/cast_controller_test.py"

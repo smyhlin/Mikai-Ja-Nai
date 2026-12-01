@@ -1084,7 +1084,7 @@ void PlayerController::openCastDialog() {
         connect(dialog, &QDialog::finished, this, [this, dialog] {
             if (castDialog_ == dialog) castDialog_.clear();
         });
-        connect(dialog, &cast::CastDialog::chromecastStarted, this, [this] {
+        connect(dialog, &cast::CastDialog::receiverStarted, this, [this] {
             if (!closed_ && session_) session_->setPaused(true);
         });
     }

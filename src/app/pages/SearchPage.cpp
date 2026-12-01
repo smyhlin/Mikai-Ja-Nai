@@ -188,6 +188,17 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     });
     sidebarLayout->addWidget(keysButton_);
 
+    companionButton_ = new QToolButton(sidebar_);
+    companionButton_->setObjectName(QStringLiteral("mikaiWebButton"));
+    companionButton_->setText(tr("Mikai Web"));
+    companionButton_->setToolTip(tr("Browse and play on another device"));
+    companionButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    companionButton_->setFixedHeight(theme::kControlHeight);
+    companionButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    theme::applyActionRole(companionButton_, theme::ActionRole::Secondary);
+    connect(companionButton_, &QToolButton::clicked, this, &SearchPage::companionRequested);
+    sidebarLayout->addWidget(companionButton_);
+
     settingsButton_ = new QToolButton(sidebar_);
     settingsButton_->setObjectName(QStringLiteral("settingsChip"));
     settingsButton_->setText(tr("Settings"));
@@ -950,6 +961,10 @@ void SearchPage::refreshHeaderIcons() {
     }
     if (keysButton_ != nullptr) {
         keysButton_->setIcon(theme::keyboardIcon(sidebarGlyph, ink.name(), trailing));
+    }
+    if (companionButton_ != nullptr) {
+        companionButton_->setText(tr("Mikai Web"));
+        companionButton_->setToolTip(tr("Browse and play on another device"));
     }
     if (settingsButton_ != nullptr) {
         settingsButton_->setIcon(theme::outlineGearIcon(sidebarGlyph, ink.name(), trailing));

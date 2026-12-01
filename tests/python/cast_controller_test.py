@@ -18,8 +18,9 @@ class Player:
     status = SimpleNamespace(content_id=None, player_state='IDLE',
                              adjusted_current_time=0, duration=120)
 
-    def play_media(self, url, content_type, *, title, current_time):
-        assert content_type == 'video/mp4' and title == 'Fixture'
+    def play_media(self, url, content_type, *, title, current_time, stream_type):
+        assert (content_type, stream_type) in {('video/mp4', 'BUFFERED'), ('application/vnd.apple.mpegurl', 'LIVE')}
+        assert title == 'Fixture'
         self.status.content_id = url
         self.status.adjusted_current_time = current_time
         self.status.player_state = 'PLAYING'
@@ -85,6 +86,8 @@ def main(helper):
             {"action": "play"},
             {"action": "status"},
             {"action": "stop"},
+            {"action": "load", "device": uuid, "position": 0.0, "streaming": True,
+             "url": "http://127.0.0.1/watch/fixture/media.m3u8", "title": "Fixture"},
             {"action": "quit"},
         ]
         result = subprocess.run([sys.executable, "-u", helper, "127.0.0.1"],
@@ -100,6 +103,7 @@ def main(helper):
             {"event": "status", "active": True, "state": "PAUSED", "position": 37.5, "duration": 120},
             {"event": "status", "active": True, "state": "PLAYING", "position": 37.5, "duration": 120},
             {"event": "status", "active": False},
+            {"event": "loaded", "active": True, "state": "PLAYING", "position": 0, "duration": 120},
         ], actual
 
 

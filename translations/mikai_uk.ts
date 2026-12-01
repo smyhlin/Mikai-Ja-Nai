@@ -8233,6 +8233,14 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
 <context>
     <name>mikai::app::SearchPage</name>
     <message>
+        <source>Mikai Web</source>
+        <translation>Mikai Web</translation>
+    </message>
+    <message>
+        <source>Browse and play on another device</source>
+        <translation>Переглянути каталог і відтворити на іншому пристрої</translation>
+    </message>
+    <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="2593"/>
         <source>Untitled</source>
         <translation>Без назви</translation>
@@ -15195,6 +15203,18 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>CastPreparation</name>
     <message>
+        <source>The source exceeds the 5 GiB limit for AnimeJaNai sharing.</source>
+        <translation>Розмір джерела перевищує обмеження у 5 ГіБ для трансляції з AnimeJaNai.</translation>
+    </message>
+    <message>
+        <source>AnimeJaNai sharing requires an SDR video.</source>
+        <translation>Для трансляції з AnimeJaNai потрібне відео SDR.</translation>
+    </message>
+    <message>
+        <source>Install FFprobe to identify the source for AnimeJaNai.</source>
+        <translation>Встановіть FFprobe, щоб визначити параметри джерела для AnimeJaNai.</translation>
+    </message>
+    <message>
         <source>FFmpeg could not start. Check the FFmpeg installation.</source>
         <translation>Не вдалося запустити FFmpeg. Перевірте, чи його встановлено.</translation>
     </message>
@@ -15269,6 +15289,58 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::cast::CastDialog</name>
+    <message>
+        <source>Playing in VLC on Apple TV.</source>
+        <translation>Відтворюється у VLC на Apple TV.</translation>
+    </message>
+    <message>
+        <source>Could not start VLC on Apple TV. Check the address and enable Remote Playback in VLC.</source>
+        <translation>Не вдалося почати відтворення у VLC на Apple TV. Перевірте адресу й увімкніть Remote Playback у VLC.</translation>
+    </message>
+    <message>
+        <source>Buffering the first few seconds…</source>
+        <translation>Буферизуємо перші секунди…</translation>
+    </message>
+    <message>
+        <source>Apple TV</source>
+        <translation>Apple TV</translation>
+    </message>
+    <message>
+        <source>iPad</source>
+        <translation>iPad</translation>
+    </message>
+    <message>
+        <source>In VLC on Apple TV, enable Remote Playback. Enter the address shown on the TV.</source>
+        <translation>У VLC на Apple TV увімкніть Remote Playback і введіть адресу з екрана телевізора.</translation>
+    </message>
+    <message>
+        <source>VLC Remote Playback address</source>
+        <translation>Адреса VLC Remote Playback</translation>
+    </message>
+    <message>
+        <source>Open the link or scan the QR code on your iPad. In Safari, play the video, tap AirPlay and select Apple TV.</source>
+        <translation>Відкрийте посилання або відскануйте QR-код на iPad. Запустіть відео в Safari, натисніть AirPlay і виберіть Apple TV.</translation>
+    </message>
+    <message>
+        <source>Apply AnimeJaNai / RIFE · prepare full video</source>
+        <translation>Застосувати AnimeJaNai / RIFE · підготувати все відео</translation>
+    </message>
+    <message>
+        <source>Opening the video in VLC on Apple TV…</source>
+        <translation>Відкриваємо відео у VLC на Apple TV…</translation>
+    </message>
+    <message>
+        <source>Stream link copied. Paste it into Open URL on the VLC page.</source>
+        <translation>Посилання скопійовано. Вставте його в поле Open URL на сторінці VLC.</translation>
+    </message>
+    <message>
+        <source>Play on Apple TV</source>
+        <translation>Відтворити на Apple TV</translation>
+    </message>
+    <message>
+        <source>Open VLC on PC</source>
+        <translation>Відкрити сторінку VLC на ПК</translation>
+    </message>
     <message>
         <source>Preparing a compatible video…</source>
         <translation>Готуємо сумісне відео…</translation>
@@ -15512,6 +15584,81 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     <message>
         <source>Resume</source>
         <translation>Продовжити</translation>
+    </message>
+</context>
+<context>
+    <name>mikai::app::CompanionSession</name>
+    <message>
+        <source>Mikai Web</source>
+        <translation>Mikai Web</translation>
+    </message>
+    <message>
+        <source>Browse Mikai and play episodes on an iPad or another device on this network.</source>
+        <translation>Переглядайте каталог Mikai й дивіться серії на iPad або іншому пристрої в цій мережі.</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>Локальна мережа</translation>
+    </message>
+    <message>
+        <source>Mikai Web link</source>
+        <translation>Посилання Mikai Web</translation>
+    </message>
+    <message>
+        <source>Mikai Web QR code</source>
+        <translation>QR-код Mikai Web</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрити</translation>
+    </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Копіювати посилання</translation>
+    </message>
+    <message>
+        <source>Could not open Mikai Web on this address.</source>
+        <translation>Не вдалося відкрити Mikai Web на цій адресі.</translation>
+    </message>
+    <message>
+        <source>Stop Mikai Web</source>
+        <translation>Зупинити Mikai Web</translation>
+    </message>
+    <message>
+        <source>Open the link on your device. Mikai Web stays on until you stop it or quit the app.</source>
+        <translation>Відкрийте посилання на своєму пристрої. Mikai Web працюватиме, доки ви його не зупините або не закриєте програму.</translation>
+    </message>
+    <message>
+        <source>Start Mikai Web</source>
+        <translation>Запустити Mikai Web</translation>
+    </message>
+    <message>
+        <source>Mikai Web is off.</source>
+        <translation>Mikai Web вимкнено.</translation>
+    </message>
+    <message>
+        <source>No local IPv4 network is available.</source>
+        <translation>Немає доступної локальної мережі IPv4.</translation>
+    </message>
+    <message>
+        <source>Episode %1</source>
+        <translation>Серія %1</translation>
+    </message>
+    <message>
+        <source>No playable source was found for this release.</source>
+        <translation>Для цього релізу не вдалося знайти доступне джерело відео.</translation>
+    </message>
+    <message>
+        <source>The selected video could not be prepared.</source>
+        <translation>Не вдалося підготувати вибране відео.</translation>
+    </message>
+    <message>
+        <source>Could not open the prepared video on this network.</source>
+        <translation>Не вдалося відкрити підготовлене відео в цій мережі.</translation>
     </message>
 </context>
 </TS>

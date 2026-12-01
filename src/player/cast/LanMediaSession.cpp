@@ -1,6 +1,8 @@
 #include "LanMediaSession.hpp"
 
 #include <QFile>
+#include <QFileInfo>
+#include <QDir>
 #include <QTcpSocket>
 #include <QTimer>
 #include <QUuid>
@@ -18,6 +20,16 @@ constexpr qint64 kHeaderLimit = 16 * 1024;
 constexpr qint64 kChunk = 64 * 1024;
 constexpr int kClientLimit = 24;
 constexpr int kSocketIdleMs = 30000;
+
+bool segmentName(const QByteArray& name) {
+    return name.size() == 19 && name.startsWith("segment-") && name.endsWith(".ts") &&
+           std::all_of(name.begin() + 8, name.begin() + 16,
+                       [](char c) { return c >= '0' && c <= '9'; });
+}
+
+bool hlsPath(const QString& path) {
+    return path.endsWith(QLatin1String(".m3u8"));
+}
 
 struct ByteSpan {
     qint64 first;
@@ -53,8 +65,8 @@ std::optional<ByteSpan> parseRange(const QByteArray& value, qint64 size) {
 
 class Connection final : public QObject {
 public:
-    Connection(QTcpSocket* socket, const QString& mediaPath, const QByteArray& route)
-        : QObject(socket), socket_(socket), media_(mediaPath), route_(route) {
+    Connection(QTcpSocket* socket, const QString& mediaPath, const QString& title, const QByteArray& route)
+        : QObject(socket), socket_(socket), mediaPath_(mediaPath), title_(title), route_(route) {
         socket_->setReadBufferSize(kHeaderLimit);
         timer_.setInterval(kSocketIdleMs);
         timer_.setSingleShot(true);
@@ -101,15 +113,22 @@ private:
             fail("405 Method Not Allowed", "Allow: GET, HEAD, OPTIONS\r\n"); return;
         }
         const QByteArray path = first[1].split('?').first();
-        if (path != route_ && path != route_ + "media.mp4") { fail("404 Not Found"); return; }
+        if (!path.startsWith(route_)) { fail("404 Not Found"); return; }
+        const QByteArray name = path.mid(route_.size());
+        const bool hls = hlsPath(mediaPath_);
+        const QByteArray mediaName = hls ? "media.m3u8" : "media.mp4";
+        const bool segment = hls && segmentName(name);
+        if (!name.isEmpty() && name != mediaName && !segment) { fail("404 Not Found"); return; }
         if (method == "OPTIONS") { fail("204 No Content"); return; }
 
-        if (path == route_) {
+        if (name.isEmpty()) {
             QFile page(QStringLiteral(":/mikai/cast/receiver.html"));
             if (!page.open(QIODevice::ReadOnly)) { fail("500 Internal Server Error"); return; }
-            const QByteArray data = page.readAll();
+            QByteArray data = page.readAll();
+            if (hls) data.replace("media.mp4", "media.m3u8");
+            data.replace("__MIKAI_SHARED_TITLE__", title_.toHtmlEscaped().toUtf8());
             reply("200 OK", "Content-Type: text/html; charset=utf-8\r\n"
-                            "Content-Security-Policy: default-src 'none'; media-src 'self'; "
+                            "Content-Security-Policy: default-src 'none'; media-src 'self' http: https:; form-action 'none'; "
                             "style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                             "frame-ancestors 'none'; base-uri 'none'\r\n", data.size());
             if (method == "GET") socket_->write(data);
@@ -117,10 +136,23 @@ private:
             return;
         }
 
+        media_.setFileName(segment ? QFileInfo(mediaPath_).absoluteDir().filePath(QString::fromLatin1(name))
+                                   : mediaPath_);
         if (!media_.open(QIODevice::ReadOnly) || media_.size() <= 0) {
             fail("404 Not Found"); return;
         }
-        const auto size = media_.size();
+        QByteArray playlist;
+        if (hls && !segment) {
+            // FFmpeg publishes an EVENT playlist atomically. Start this episode
+            // at the beginning even if the client opens it after the live edge moved.
+            playlist = media_.read(1024 * 1024 + 1);
+            if (playlist.size() > 1024 * 1024 || !playlist.startsWith("#EXTM3U\n")) {
+                fail("500 Internal Server Error");
+                return;
+            }
+            playlist.insert(qsizetype(8), "#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n");
+        }
+        const auto size = playlist.isEmpty() ? media_.size() : playlist.size();
         QByteArray range;
         for (qsizetype i = 1; i < lines.size(); ++i) {
             const QByteArray& line = lines[i];
@@ -129,7 +161,8 @@ private:
             range = line.mid(6).trimmed();
             if (range.isEmpty()) { fail("400 Bad Request"); return; }
         }
-        QByteArray headers = "Content-Type: video/mp4\r\nAccept-Ranges: bytes\r\n";
+        const QByteArray type = segment ? "video/mp2t" : hls ? "application/vnd.apple.mpegurl" : "video/mp4";
+        QByteArray headers = "Content-Type: " + type + "\r\nAccept-Ranges: bytes\r\n";
         const auto span = range.isNull() ? std::optional<ByteSpan>(ByteSpan{0, size - 1})
                                         : parseRange(range, size);
         if (!span) {
@@ -137,13 +170,20 @@ private:
                  headers + "Content-Range: bytes */" + QByteArray::number(size) + "\r\n");
             return;
         }
-        if (!media_.seek(span->first)) { fail("500 Internal Server Error"); return; }
+        if (playlist.isEmpty() && !media_.seek(span->first)) {
+            fail("500 Internal Server Error"); return;
+        }
         if (!range.isNull()) {
             headers += "Content-Range: bytes " + QByteArray::number(span->first) + '-' +
                        QByteArray::number(span->last) + '/' + QByteArray::number(size) + "\r\n";
         }
         const auto length = span->last - span->first + 1;
         reply(range.isNull() ? "200 OK" : "206 Partial Content", headers, length);
+        if (!playlist.isEmpty()) {
+            if (method == "GET") socket_->write(playlist.mid(span->first, length));
+            socket_->disconnectFromHost();
+            return;
+        }
         remaining_ = method == "GET" ? length : 0;
         pump();
     }
@@ -161,6 +201,8 @@ private:
     }
 
     QTcpSocket* socket_;
+    QString mediaPath_;
+    QString title_;
     QFile media_;
     QByteArray route_;
     QByteArray request_;
@@ -170,6 +212,29 @@ private:
 };
 
 } // namespace
+
+bool eligibleLanAddress(const QHostAddress& address) {
+    if (address.protocol() != QAbstractSocket::IPv4Protocol || address.isLoopback()) return false;
+    const auto ip = address.toIPv4Address();
+    return (ip >> 24) == 10 || (ip >> 20) == 0xAC1 || (ip >> 16) == 0xC0A8 ||
+           (ip >> 16) == 0xA9FE || (ip >> 22) == 0x191;
+}
+
+bool streamHasInitialBuffer(const QString& playlist) {
+    QFile file(playlist);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    const auto lines = file.read(64 * 1024).split('\n');
+    if (lines.isEmpty() || lines.first().trimmed() != "#EXTM3U") return false;
+    const auto directory = QFileInfo(playlist).absoluteDir();
+    int segments = 0;
+    for (const auto& line : lines) {
+        const auto name = line.trimmed();
+        if (segmentName(name) && QFileInfo(directory.filePath(QString::fromLatin1(name))).size() > 0)
+            ++segments;
+        if (segments >= 3) return true;
+    }
+    return segments > 0 && lines.contains("#EXT-X-ENDLIST");
+}
 
 LanMediaSession::LanMediaSession(QObject* parent) : QObject(parent) {
     static const bool resources = [] { initCastResources(); return true; }();
@@ -183,12 +248,12 @@ LanMediaSession::LanMediaSession(QObject* parent) : QObject(parent) {
                 socket->deleteLater();
                 continue;
             }
-            new Connection(socket, mediaPath_, route_);
+            new Connection(socket, mediaPath_, title_, route_);
         }
     });
 }
 
-bool LanMediaSession::start(const QHostAddress& address, const QString& mediaPath, QString* error) {
+bool LanMediaSession::start(const QHostAddress& address, const QString& mediaPath, QString* error, const QString& title) {
     stop();
     QFile media(mediaPath);
     if (!media.open(QIODevice::ReadOnly) || media.size() <= 0) {
@@ -200,6 +265,7 @@ bool LanMediaSession::start(const QHostAddress& address, const QString& mediaPat
         return false;
     }
     mediaPath_ = mediaPath;
+    title_ = title;
     route_ = "/watch/" + QUuid::createUuid().toString(QUuid::WithoutBraces).toLatin1() + '/';
     return true;
 }
@@ -209,6 +275,7 @@ void LanMediaSession::stop() {
     for (auto* socket : server_.findChildren<QTcpSocket*>(Qt::FindDirectChildrenOnly))
         socket->abort();
     mediaPath_.clear();
+    title_.clear();
     route_.clear();
 }
 
@@ -229,8 +296,11 @@ QUrl LanMediaSession::pageUrl(double startSeconds) const {
 
 QUrl LanMediaSession::mediaUrl() const {
     QUrl url = pageUrl(0);
-    if (!url.isEmpty()) url.setPath(url.path() + QStringLiteral("media.mp4"));
+    if (!url.isEmpty())
+        url.setPath(url.path() + (isStreaming() ? QStringLiteral("media.m3u8") : QStringLiteral("media.mp4")));
     return url;
 }
+
+bool LanMediaSession::isStreaming() const { return hlsPath(mediaPath_); }
 
 } // namespace mplayer::cast

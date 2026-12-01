@@ -7,47 +7,109 @@
 <title>Mikai playback</title>
 <style>
 :root{color-scheme:dark;font:1rem system-ui;background:#101018;color:#f2eaf4}
-main{max-width:65rem;margin:auto;padding:clamp(.8rem,3vw,2rem)}
-h1{font-size:1.4rem;margin:0 0 1rem}
-video{width:100%;max-height:72vh;background:#050506;border-radius:.5rem}
-button{font:inherit;font-weight:600;color:#201622;background:#f586b8;border:0;border-radius:.6rem;padding:.7rem 1rem;margin-top:1rem}
+main{max-width:62rem;margin:auto;padding:clamp(.8rem,3vw,2rem)}
+h1{font-size:1.5rem;margin:0 0 .9rem}
+video{width:100%;max-height:65vh;background:#050506;border-radius:.8rem}
+.actions,form{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+button,input,select{font:inherit;border-radius:.65rem;padding:.65rem .85rem;min-height:44px}
+button{font-weight:650;color:#201622;background:#f586b8;border:1px solid transparent}
+select,input{color:inherit;background:#1c1b28;border:1px solid #5d5366}
+input{flex:1;min-width:min(15rem,100%);box-sizing:border-box}
+section{padding:1rem;margin-top:1rem;background:#181722;border:1px solid #393240;border-radius:.85rem}
+label{font-weight:600}
 p{color:#cec1d0;line-height:1.5}
+[hidden]{display:none}
 </style>
 </head>
 <body>
 <main>
 <h1>Mikai playback</h1>
+<div id="sharedTitle" hidden>__MIKAI_SHARED_TITLE__</div>
 <video controls playsinline preload="metadata" x-webkit-airplay="allow" src="media.mp4"></video>
-<button type="button" hidden>Choose AirPlay device</button>
+<div class="actions">
+<button id="airPlay" type="button" hidden>Choose AirPlay device</button>
 <p id="status" role="status">Keep the Mikai streaming window open on your PC.</p>
+</div>
+<section>
+<div class="actions">
+<label for="videos" id="listLabel">Videos in this session</label>
+<select id="videos"><option value="0" id="sharedOption">Shared from PC</option></select>
+</div>
+<form id="openUrl">
+<input id="videoUrl" aria-label="Video URL" type="url" inputmode="url" placeholder="https://…/video.m3u8" required>
+<button id="openButton" type="submit">Open video URL</button>
+</form>
+</section>
 </main>
 <script>
 const video = document.querySelector('video');
-const airPlay = document.querySelector('button');
+const airPlay = document.querySelector('#airPlay');
 const status = document.querySelector('#status');
+const videos = document.querySelector('#videos');
+const input = document.querySelector('#videoUrl');
 const start = Number(new URLSearchParams(location.search).get('t'));
 const ukrainian = navigator.language.toLowerCase().startsWith('uk');
 const copy = ukrainian ? {
-    title:'Відтворення Mikai', pick:'Вибрати пристрій AirPlay',
+    title:'Відтворення Mikai', pick:'Вибрати Apple TV через AirPlay',
     ready:'Залиште вікно трансляції Mikai відкритим на ПК.',
     wireless:'Відтворення через AirPlay.',
-    unavailable:'Відео недоступне. Перевірте, чи Mikai транслює відео та чи пристрій під’єднаний до тієї самої мережі.'
+    unavailable:'Відео недоступне. Перевірте адресу або трансляцію на ПК.',
+    list:'Відео в цій сесії', shared:'Відео з ПК', open:'Відкрити відео за адресою',
+    address:'Пряме посилання на відео', valid:'Введіть пряме HTTP або HTTPS посилання на відео.'
 } : {
-    title:'Mikai playback', pick:'Choose AirPlay device',
+    title:'Mikai playback', pick:'Choose Apple TV over AirPlay',
     ready:'Keep the Mikai streaming window open on your PC.',
     wireless:'Playing over AirPlay.',
-    unavailable:'Video is unavailable. Check that Mikai is still sharing and this device is on the same network.'
+    unavailable:'Video is unavailable. Check its address or the stream on your PC.',
+    list:'Videos in this session', shared:'Shared from PC', open:'Open video URL',
+    address:'Direct video URL', valid:'Enter a direct HTTP or HTTPS video URL.'
 };
+const shared = {url:video.src, start};
+const media = [shared];
 document.documentElement.lang = ukrainian ? 'uk' : 'en';
 document.title = copy.title;
 document.querySelector('h1').textContent = copy.title;
+document.querySelector('#listLabel').textContent = copy.list;
+document.querySelector('#sharedOption').textContent = document.querySelector('#sharedTitle').textContent || copy.shared;
+document.querySelector('#openButton').textContent = copy.open;
+input.setAttribute('aria-label', copy.address);
 airPlay.textContent = copy.pick;
 status.textContent = copy.ready;
-if (Number.isFinite(start) && start > 0) {
-    video.addEventListener('loadedmetadata', () => {
-        if (start < video.duration) video.currentTime = start;
-    }, {once:true});
+let pendingStart = start;
+video.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(pendingStart) && pendingStart > 0 && pendingStart < video.duration)
+        video.currentTime = pendingStart;
+    pendingStart = 0;
+});
+function selectVideo(index) {
+    const item = media[index];
+    pendingStart = item.start;
+    video.src = item.url;
+    status.textContent = index === 0 ? copy.ready : '';
+    video.play().catch(() => {});
 }
+videos.addEventListener('change', () => selectVideo(Number(videos.value)));
+document.querySelector('#openUrl').addEventListener('submit', (event) => {
+    event.preventDefault();
+    let url;
+    try { url = new URL(input.value.trim()); } catch { status.textContent = copy.valid; return; }
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+        status.textContent = copy.valid;
+        return;
+    }
+    let index = media.findIndex(item => item.url === url.href);
+    if (index < 0) {
+        index = media.length;
+        media.push({url:url.href, start:0});
+        const option = document.createElement('option');
+        option.value = index;
+        option.textContent = url.pathname.split('/').filter(Boolean).pop() || url.hostname;
+        videos.append(option);
+    }
+    videos.value = index;
+    input.value = '';
+    selectVideo(index);
+});
 if (typeof video.webkitShowPlaybackTargetPicker === 'function') {
     airPlay.hidden = false;
     airPlay.onclick = () => video.webkitShowPlaybackTargetPicker();
@@ -58,9 +120,7 @@ if (typeof video.webkitShowPlaybackTargetPicker === 'function') {
         status.textContent = video.webkitCurrentPlaybackTargetIsWireless ? copy.wireless : copy.ready;
     });
 }
-video.addEventListener('error', () => {
-    status.textContent = copy.unavailable;
-});
+video.addEventListener('error', () => { status.textContent = copy.unavailable; });
 </script>
 </body>
 </html>

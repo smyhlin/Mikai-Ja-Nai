@@ -80,8 +80,11 @@ def run():
                     selected.wait(timeout=7)
                     media_url = command["url"]
                     mc = selected.media_controller
-                    mc.play_media(media_url, "video/mp4", title=command["title"],
-                                  current_time=seconds(command["position"]))
+                    streaming = command.get("streaming", False)
+                    content_type = "application/vnd.apple.mpegurl" if streaming else "video/mp4"
+                    mc.play_media(media_url, content_type, title=command["title"],
+                                  current_time=seconds(command["position"]),
+                                  stream_type="LIVE" if streaming else "BUFFERED")
                     deadline = monotonic() + 10
                     while monotonic() < deadline and not status()["active"]:
                         sleep(0.1)

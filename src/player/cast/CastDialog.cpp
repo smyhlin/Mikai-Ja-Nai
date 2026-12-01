@@ -1,4 +1,7 @@
 #include "CastDialog.hpp"
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+#include "VlcReceiver.hpp"
+#endif
 
 #include "../../backend/Downloads.hpp"
 #include "../shell/ShellTheme.hpp"
@@ -9,7 +12,9 @@
 #include <QTime>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDir>
+#include <QSettings>
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -36,6 +41,7 @@ namespace {
 
 constexpr int kChromecast = 0;
 constexpr int kIpad = 1;
+constexpr int kAppleTv = 2;
 
 QString playbackTime(double seconds) {
     const int value = std::isfinite(seconds) ? int(std::clamp(seconds, 0.0, 86399.0)) : 0;
@@ -64,11 +70,14 @@ QString hostPython() {
     return result;
 }
 
-bool lanAddress(const QHostAddress& address) {
-    if (address.protocol() != QAbstractSocket::IPv4Protocol || address.isLoopback()) return false;
-    const auto ip = address.toIPv4Address();
-    return (ip >> 24) == 10 || (ip >> 20) == 0xAC1 || (ip >> 16) == 0xC0A8 ||
-           (ip >> 16) == 0xA9FE || (ip >> 22) == 0x191;
+QUrl vlcAddress(const QString& entered) {
+    const auto text = entered.trimmed();
+    if (text.isEmpty()) return {};
+    const auto url = QUrl(text.contains(QStringLiteral("://")) ? text : QStringLiteral("http://") + text);
+    if (!url.isValid() || url.scheme() != QLatin1String("http") || !url.userInfo().isEmpty() ||
+        (url.path() != QString() && url.path() != QLatin1String("/")) || url.hasQuery() || url.hasFragment() ||
+        !eligibleLanAddress(QHostAddress(url.host()))) return {};
+    return url;
 }
 
 } // namespace
@@ -78,6 +87,9 @@ struct CastDialog::Preparation {
     std::atomic<PreparationPhase> phase = PreparationPhase::Starting;
     std::atomic_int percent = -1;
     std::shared_ptr<QTemporaryDir> files;
+    QHostAddress address;
+    int destination = kChromecast;
+    bool streaming = false;
     PreparedMedia result;
 };
 
@@ -94,6 +106,25 @@ CastDialog::CastDialog(Source source, QWindow* owner)
 
     buildUi();
     applyAppearance();
+    connect(appleAddress_, &QLineEdit::textChanged, this, [this] { updateControls(); });
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+    vlc_ = new VlcReceiver(this);
+    connect(vlc_, &VlcReceiver::playbackStarted, this, [this] {
+        loading_ = false;
+        applePlaying_ = true;
+        status_->setText(tr("Playing in VLC on Apple TV."));
+        emit receiverStarted();
+        updateControls();
+    });
+    connect(vlc_, &VlcReceiver::playbackEnded, this, [this] { stopShare(); });
+    connect(vlc_, &VlcReceiver::failed, this, [this] {
+        loading_ = false;
+        applePlaying_ = false;
+        status_->setText(tr("Could not start VLC on Apple TV. Check the address and enable Remote Playback in VLC."));
+        preparationFailed_ = true;
+        updateControls();
+    });
+#endif
     connect(&shell::accentNotifier(), &shell::AccentNotifier::changed, this, &CastDialog::applyAppearance);
     connect(&shell::cornerRadiusNotifier(), &shell::CornerRadiusNotifier::changed, this, &CastDialog::applyAppearance);
 
@@ -168,12 +199,19 @@ CastDialog::CastDialog(Source source, QWindow* owner)
 
     refresh_.setInterval(900);
     connect(&refresh_, &QTimer::timeout, this, [this] {
-        if (preparation_ && !preparation_->cancelled.load()) {
+        if (preparation_ && !preparation_->cancelled.load() && lan_.mediaUrl().isEmpty()) {
+            if (preparation_->streaming) {
+                const auto playlist = preparation_->files->filePath(QString::fromLatin1(kStreamPlaylist));
+                if (streamHasInitialBuffer(playlist)) publishMedia(playlist);
+            }
             const auto phase = preparation_->phase.load();
             const int percent = preparation_->percent.load();
             if (phase == PreparationPhase::Downloading) status_->setText(tr("Downloading the verified encoder…"));
             if (phase == PreparationPhase::ApplyingAnimeJanai) status_->setText(tr("Applying AnimeJaNai / RIFE…"));
-            if (phase == PreparationPhase::Converting) status_->setText(tr("Preparing a compatible video…"));
+            if (lan_.mediaUrl().isEmpty() && !preparation_->cancelled.load()) {
+                if (phase == PreparationPhase::Converting) status_->setText(tr("Preparing a compatible video…"));
+                if (phase == PreparationPhase::Buffering) status_->setText(tr("Buffering the first few seconds…"));
+            }
             progress_->setRange(0, percent < 0 ? 0 : 100);
             if (percent >= 0) progress_->setValue(percent);
         }
@@ -210,13 +248,15 @@ void CastDialog::buildUi() {
     auto* tabs = new QHBoxLayout;
     tabs->setSpacing(8);
     auto* television = new QPushButton(QStringLiteral("Chromecast"), this);
-    auto* ipad = new QPushButton(tr("iPad / AirPlay"), this);
-    for (auto* tab : {television, ipad}) {
+    auto* apple = new QPushButton(tr("Apple TV"), this);
+    auto* ipad = new QPushButton(tr("iPad"), this);
+    for (auto* tab : {television, apple, ipad}) {
         tab->setObjectName(QStringLiteral("castTab"));
         tab->setCheckable(true);
         tabs->addWidget(tab, 1);
     }
     destinations_->addButton(television, kChromecast);
+    destinations_->addButton(apple, kAppleTv);
     destinations_->addButton(ipad, kIpad);
     television->setChecked(true);
     layout->addLayout(tabs);
@@ -263,12 +303,26 @@ void CastDialog::buildUi() {
     castLayout->addWidget(transport_);
     layout->addWidget(receiverPanel_);
 
+    auto* appleCard = new QFrame(this);
+    appleCard->setObjectName(QStringLiteral("castCard"));
+    applePanel_ = appleCard;
+    auto* appleLayout = new QVBoxLayout(appleCard);
+    appleLayout->setContentsMargins(14, 14, 14, 14);
+    auto* appleHelp = new QLabel(tr("In VLC on Apple TV, enable Remote Playback. Enter the address shown on the TV."), appleCard);
+    appleHelp->setWordWrap(true);
+    appleAddress_ = new QLineEdit(QSettings().value(QStringLiteral("cast/appleTvVlcAddress")).toString(), appleCard);
+    appleAddress_->setAccessibleName(tr("VLC Remote Playback address"));
+    appleAddress_->setPlaceholderText(QStringLiteral("http://192.168.1.10:8080"));
+    appleLayout->addWidget(appleHelp);
+    appleLayout->addWidget(appleAddress_);
+    layout->addWidget(applePanel_);
+
     auto* ipadCard = new QFrame(this);
     ipadCard->setObjectName(QStringLiteral("castCard"));
     ipadPanel_ = ipadCard;
     auto* ipadLayout = new QVBoxLayout(ipadPanel_);
     ipadLayout->setContentsMargins(14, 14, 14, 14);
-    auto* instruction = new QLabel(tr("Open Safari on your iPad and scan the QR code or open the link. Use AirPlay in the video controls to choose a screen."), ipadPanel_);
+    auto* instruction = new QLabel(tr("Open the link or scan the QR code on your iPad. In Safari, play the video, tap AirPlay and select Apple TV."), ipadPanel_);
     instruction->setWordWrap(true);
     ipadLayout->addWidget(instruction);
 
@@ -302,7 +356,7 @@ void CastDialog::buildUi() {
             !interface.flags().testFlag(QNetworkInterface::IsRunning)) continue;
         for (const auto& entry : interface.addressEntries()) {
             const auto address = entry.ip();
-            if (lanAddress(address) && interfaces_->findData(address.toString()) < 0)
+            if (eligibleLanAddress(address) && interfaces_->findData(address.toString()) < 0)
                 interfaces_->addItem(tr("%1 · %2").arg(interface.humanReadableName(), address.toString()),
                                      address.toString());
         }
@@ -314,7 +368,7 @@ void CastDialog::buildUi() {
     mode_->addItem(tr("Compatible video · H.264 / AAC"), int(VideoMode::Compatible));
     if (!source_.hdr && supportsOfflineAnimeJanai(source_.animeJanai) &&
         (QUrl(source_.url).isLocalFile() || QFileInfo(source_.url).isFile()))
-        mode_->addItem(tr("Apply active AnimeJaNai / RIFE"), int(VideoMode::AnimeJanai));
+        mode_->addItem(tr("Apply AnimeJaNai / RIFE · prepare full video"), int(VideoMode::AnimeJanai));
     form->addRow(tr("Video"), mode_);
     settings->hide();
     layout->addWidget(settings);
@@ -399,18 +453,41 @@ void CastDialog::loadReceiver() {
           {QStringLiteral("device"), devices_->currentData().toString()},
           {QStringLiteral("url"), lan_.mediaUrl().toString()},
           {QStringLiteral("title"), source_.title.left(200)},
-          {QStringLiteral("position"), source_.position}});
+          {QStringLiteral("position"), lan_.isStreaming() ? 0.0 : source_.position},
+          {QStringLiteral("streaming"), lan_.isStreaming()}});
+    updateControls();
+}
+
+void CastDialog::loadAppleTv() {
+    const auto url = vlcAddress(appleAddress_->text());
+    if (url.isEmpty() || lan_.mediaUrl().isEmpty()) return;
+    QSettings().setValue(QStringLiteral("cast/appleTvVlcAddress"), url.toString());
+    preparationFailed_ = false;
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+    loading_ = true;
+    status_->setText(tr("Opening the video in VLC on Apple TV…"));
+    vlc_->play(url, lan_.mediaUrl(), lan_.isStreaming() ? 0.0 : source_.position);
+#else
+    // VLC's own interface can receive the URL from the PC's browser.
+    QApplication::clipboard()->setText(lan_.mediaUrl().toString());
+    QDesktopServices::openUrl(url);
+    status_->setText(tr("Stream link copied. Paste it into Open URL on the VLC page."));
+#endif
     updateControls();
 }
 
 void CastDialog::startShare() {
-    const bool television = destinations_->checkedId() == kChromecast;
-    if (preparation_ || interfaces_->currentIndex() < 0 ||
-        (television && (!senderReady_ || devices_->currentIndex() < 0))) return;
+    const int destination = destinations_->checkedId();
+    const bool television = destination == kChromecast;
+    if (interfaces_->currentIndex() < 0 ||
+        (television && (!senderReady_ || devices_->currentIndex() < 0)) ||
+        (destination == kAppleTv && vlcAddress(appleAddress_->text()).isEmpty())) return;
     if (!lan_.mediaUrl().isEmpty()) {
         if (television) loadReceiver();
+        if (destination == kAppleTv) loadAppleTv();
         return;
     }
+    if (preparation_) return;
     preparationFailed_ = false;
     auto request = std::make_shared<Preparation>();
     request->files = std::make_shared<QTemporaryDir>();
@@ -420,11 +497,13 @@ void CastDialog::startShare() {
         updateControls();
         return;
     }
-    preparation_ = request;
-    status_->setText(tr("Preparing to share…"));
-    progress_->setRange(0, 0);
-    const auto address = QHostAddress(interfaces_->currentData().toString());
     const auto mode = VideoMode(mode_->currentData().toInt());
+    request->address = QHostAddress(interfaces_->currentData().toString());
+    request->destination = destination;
+    request->streaming = mode == VideoMode::Compatible;
+    preparation_ = request;
+    status_->setText(request->streaming ? tr("Buffering the first few seconds…") : tr("Preparing to share…"));
+    progress_->setRange(0, 0);
     auto* worker = QThread::create([request, source = source_, mode] {
         request->result = prepareMedia(source, mode, request->files->path(),
             request->cancelled, [request](PreparationPhase phase, int percent) {
@@ -432,28 +511,43 @@ void CastDialog::startShare() {
                 request->phase.store(phase);
             });
     });
-    connect(worker, &QThread::finished, this, [this, request, address, television] {
+    connect(worker, &QThread::finished, this, [this, request] {
         if (request != preparation_) return;
-        preparation_.reset();
         if (!request->cancelled.load()) {
-            QString error = request->result.error;
-            if (!request->result.path.isEmpty() && lan_.start(address, request->result.path, &error)) {
-                currentFiles_ = request->files;
-                page_->setText(lan_.pageUrl(source_.position).toString());
-                if (!television) updateQr(page_->text());
-                status_->setText(television ? QString() : tr("Link ready. Open it on your iPad."));
-                if (television) loadReceiver();
-            } else {
+            if (request->result.path.isEmpty()) {
+                if (!lan_.mediaUrl().isEmpty()) stopShare();
                 preparationFailed_ = true;
-                status_->setText(error);
+                status_->setText(request->result.error);
+            } else if (lan_.mediaUrl().isEmpty()) {
+                publishMedia(request->result.path);
             }
         }
+        preparation_.reset();
         updateControls();
         resize(width(), sizeHint().height());
     });
     connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     worker->start();
     updateControls();
+}
+
+void CastDialog::publishMedia(const QString& path) {
+    QString error;
+    if (!lan_.start(preparation_->address, path, &error, source_.title)) {
+        preparation_->cancelled.store(true);
+        preparationFailed_ = true;
+        status_->setText(error);
+    } else {
+        currentFiles_ = preparation_->files;
+        page_->setText(lan_.pageUrl(lan_.isStreaming() ? 0.0 : source_.position).toString());
+        const int destination = preparation_->destination;
+        status_->setText(destination == kIpad ? tr("Link ready. Open it on your iPad.") : QString());
+        if (destination == kChromecast) loadReceiver();
+        else if (destination == kAppleTv) loadAppleTv();
+        else updateQr(page_->text());
+    }
+    updateControls();
+    resize(width(), sizeHint().height());
 }
 
 void CastDialog::updateQr(const QString& url) {
@@ -475,9 +569,14 @@ void CastDialog::stopShare() {
     if (preparation_) {
         preparation_->cancelled.store(true);
     }
-    const bool restartDiscovery = loading_;
-    if (loading_) stopSender();
+    const bool restartDiscovery = loading_ && destinations_->checkedId() == kChromecast;
+    if (restartDiscovery) stopSender();
     else if (casting_) send({{QStringLiteral("action"), QStringLiteral("stop")}});
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+    vlc_->disconnectReceiver();
+#endif
+    loading_ = false;
+    applePlaying_ = false;
     casting_ = false;
     playing_ = false;
     preparationFailed_ = false;
@@ -648,7 +747,7 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
         }
         if (kind == QLatin1String("loaded")) {
             loading_ = false;
-            if (casting_) emit chromecastStarted();
+            if (casting_) emit receiverStarted();
         }
         if (casting_ || wasCasting || kind == QLatin1String("loaded"))
             castStatus_->setText(casting_ ? (playing_ ? tr("Playing on Chromecast.")
@@ -686,15 +785,19 @@ void CastDialog::stopSender() {
 }
 
 void CastDialog::updateControls() {
-    const bool television = destinations_->checkedId() == kChromecast;
+    const int destination = destinations_->checkedId();
+    const bool television = destination == kChromecast;
+    const bool apple = destination == kAppleTv;
     const bool ready = !lan_.mediaUrl().isEmpty();
-    const bool preparing = bool(preparation_);
-    const bool busy = preparing || loading_ || casting_;
+    const bool preparing = preparation_ && !ready;
+    const bool busy = preparing || loading_ || casting_ || applePlaying_;
     const bool haveSender = !python().isEmpty();
 
     receiverPanel_->setVisible(television);
-    ipadPanel_->setVisible(!television);
-    linkPanel_->setVisible(!television && ready);
+    ipadPanel_->setVisible(destination == kIpad);
+    applePanel_->setVisible(apple);
+    appleAddress_->setEnabled(!busy);
+    linkPanel_->setVisible(destination == kIpad && ready);
     qr_->setVisible(ready && !qr_->pixmap().isNull());
     transport_->setVisible(television && casting_);
     for (auto* tab : destinations_->buttons()) tab->setEnabled(!busy);
@@ -714,11 +817,20 @@ void CastDialog::updateControls() {
     seek_->setEnabled(casting_ && !loading_ && seek_->property("duration").toDouble() > 0);
     copy_->setEnabled(ready);
 
-    prepare_->setText(preparationFailed_ ? tr("Try again") : television ? tr("Play on TV") : tr("Create iPad link"));
+    QString action = television ? tr("Play on TV") : tr("Create iPad link");
+    if (apple) {
+#ifdef MIKAI_CAST_VLC_WEBSOCKETS
+        action = tr("Play on Apple TV");
+#else
+        action = tr("Open VLC on PC");
+#endif
+    }
+    prepare_->setText(preparationFailed_ ? tr("Try again") : action);
     prepare_->setMinimumWidth(prepare_->fontMetrics().horizontalAdvance(prepare_->text()) + 44);
-    prepare_->setVisible(!casting_ && (television || !ready));
-    prepare_->setEnabled(!busy && interfaces_->count() &&
-                         (television ? senderReady_ && devices_->currentIndex() >= 0 : !ready));
+    prepare_->setVisible(!casting_ && !applePlaying_ && (destination != kIpad || !ready));
+    const bool destinationReady = television ? senderReady_ && devices_->currentIndex() >= 0
+                                  : apple ? !vlcAddress(appleAddress_->text()).isEmpty() : !ready;
+    prepare_->setEnabled(!busy && interfaces_->count() && destinationReady);
     stop_->setText(preparing || loading_ ? tr("Cancel") : tr("Stop sharing"));
     stop_->setVisible(ready || preparing || loading_);
     stop_->setEnabled(!preparing || !preparation_->cancelled.load());
