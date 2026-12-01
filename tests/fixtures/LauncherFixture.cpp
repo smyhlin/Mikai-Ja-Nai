@@ -47,6 +47,8 @@
 
 #include <cstdio>
 #ifdef Q_OS_LINUX
+#include <cerrno>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -158,6 +160,38 @@ qint64 spawnDescendant(const QString& identityPath, int parkMs) {
     return pid;
 }
 
+#ifdef Q_OS_LINUX
+bool leaveExitedDescendant(const QString& identityPath) {
+    // WNOWAIT proves that the grandchild has exited while deliberately leaving
+    // its status for the launcher's subreaper. No timing sleep can stand in for
+    // that state transition, and the child executes no Qt code after fork.
+    const pid_t child = ::fork();
+    if (child < 0) return false;
+    if (child == 0) ::_exit(0);
+    siginfo_t exited{};
+    int result = -1;
+    do {
+        result = ::waitid(P_PID, static_cast<id_t>(child), &exited, WEXITED | WNOWAIT);
+    } while (result < 0 && errno == EINTR);
+    if (result != 0 || exited.si_pid != child) return false;
+
+    QFile statFile(QStringLiteral("/proc/%1/stat").arg(static_cast<qlonglong>(child)));
+    if (!statFile.open(QIODevice::ReadOnly)) return false;
+    const auto stat = statFile.readAll();
+    const auto commandEnd = stat.lastIndexOf(')');
+    if (commandEnd < 0) return false;
+    const auto fields = stat.mid(commandEnd + 1).simplified().split(' ');
+    if (fields.size() <= 19 || fields.first() != "Z") return false;
+    const auto text = QByteArray("pid=") + QByteArray::number(child) + "\ncreation=" + fields.at(19) + '\n';
+    QFile identity(identityPath);
+    if (!identity.open(QIODevice::WriteOnly | QIODevice::Truncate) || identity.write(text) != text.size())
+        return false;
+    identity.close();
+    std::puts("[launcher_fixture] already-exited descendant awaits adoption and reap");
+    return true;
+}
+#endif
+
 // Waits (bounded) for the descendant's identity file: once it exists, the
 // descendant is a real, running process with a real PID, so the child's own
 // identity file is only written after the descendant is discoverable from the
@@ -223,6 +257,10 @@ int main(int argc, char** argv) {
         QStringList() << QStringLiteral("descendant-ms"),
         QStringLiteral("How long the descendant parks before exiting by itself."),
         QStringLiteral("ms"));
+    const QCommandLineOption exitedDescendantOption(
+        QStringList() << QStringLiteral("exited-descendant-id"),
+        QStringLiteral("Linux: leave an already-exited grandchild for the subreaper."),
+        QStringLiteral("file"));
     const QCommandLineOption parkOnlyOption(QStringList() << QStringLiteral("park-only"),
                                             QStringLiteral("Internal: park only, spawn nothing."));
     const QCommandLineOption parkMsOption(QStringList() << QStringLiteral("park-ms"),
@@ -236,7 +274,7 @@ int main(int argc, char** argv) {
         QStringLiteral("Create a file and wait for an external consumer to release it."),
         QStringLiteral("ready-file"));
     parser.addOptions({hangOption, exitCodeOption, printIdOption, descendantIdOption,
-                        descendantMsOption, parkOnlyOption, parkMsOption,
+                        descendantMsOption, exitedDescendantOption, parkOnlyOption, parkMsOption,
                         printEnvironmentOption, delayedConsumerOption});
     parser.process(application);
 
@@ -279,6 +317,13 @@ int main(int argc, char** argv) {
         if (!ok) {
             std::fprintf(stderr, "[launcher_fixture] --exit-code needs an integer\n");
             return 73;
+        }
+        if (parser.isSet(exitedDescendantOption)) {
+#ifdef Q_OS_LINUX
+            if (!leaveExitedDescendant(parser.value(exitedDescendantOption))) return 71;
+#else
+            return 71;
+#endif
         }
         if (parser.isSet(descendantIdOption)) {
             const QString identity = parser.value(printIdOption);

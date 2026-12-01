@@ -9,6 +9,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QElapsedTimer>
+#include <QLockFile>
+#include <QThread>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -145,14 +148,14 @@ constexpr Archive kEncoder{
 
 bool obtain(const Archive& pin, const QDir& dir, const QString& folder, const QString& sevenZip,
             const std::atomic_bool& cancelled) {
-    const auto archive = dir.filePath(QString::fromLatin1(pin.name));
-    QString error;
-    if (!mikai::backend::downloadToFile(QUrl(QString::fromLatin1(pin.url)), archive, pin.bytes,
-            QString::fromLatin1(pin.digest), {}, [&] { return cancelled.load(); }, &error))
-        return false;
-    const auto destination = dir.filePath(folder);
-    return QDir().mkpath(destination) &&
-           mikai::backend::extractArchive(sevenZip, archive, destination, &error);
+    return detail::withCachedArchive(QUrl(QString::fromLatin1(pin.url)),
+        QString::fromLatin1(pin.name), pin.bytes, QString::fromLatin1(pin.digest), cancelled,
+        [&](const QString& archive) {
+            const auto destination = dir.filePath(folder);
+            QString error;
+            return QDir().mkpath(destination) &&
+                mikai::backend::extractArchive(sevenZip, archive, destination, &error);
+        });
 }
 
 struct ProcessResult {
@@ -223,6 +226,124 @@ QString converterError(const QByteArray& diagnostic) {
 }
 
 } // namespace
+
+bool detail::withCachedArchive(const QUrl& url, const QString& name, qint64 expectedBytes,
+                               const QString& sha256, const std::atomic_bool& cancelled,
+                               const std::function<bool(const QString&)>& consume,
+                               QString* error) {
+    mikai::backend::WorkCancellationScope work(&cancelled);
+    if (error) error->clear();
+    const auto fail = [&](const QString& reason) {
+        if (error) *error = reason;
+        return false;
+    };
+    const auto stopped = [&] {
+        return cancelled.load(std::memory_order_relaxed) ||
+            mikai::backend::WorkCancellationScope::cancellationRequested();
+    };
+    if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+    const QString digest = sha256.toLower();
+    if (expectedBytes <= 0 || !native::isSha256Hex(digest) || !consume ||
+        name.isEmpty() || native::safeRelativePath(name) != name || name.contains(QLatin1Char('/')))
+        return fail(QStringLiteral("The archive pin or name is invalid."));
+
+    const QString root = native::nativeRoot();
+    const QString cache = QDir(native::nativeSubdirectory(QStringLiteral("tools")))
+        .filePath(QStringLiteral("cast-archives"));
+    QString reason;
+    if (!native::ensureOwnedNativeDirectory(cache, &reason)) return fail(reason);
+    const QString anchor = QFileInfo(root).absolutePath();
+    const auto owned = [&](const QString& path) {
+        const auto trust = native::nativePathTrust(path, true);
+        return !root.isEmpty() && trust.trusted && trust.form == native::NativePathForm::Local &&
+            native::pathWithinRoot(root, path) && native::pathHasNoReparsePoints(anchor, path);
+    };
+    const QString directory = QDir(cache).filePath(digest);
+    const QString target = QDir(directory).filePath(name);
+    const QString lockPath = directory + QStringLiteral(".lock");
+    const auto safeLock = [&] {
+        const QFileInfo info(lockPath);
+        return owned(cache) && owned(lockPath) &&
+            (!info.exists() || info.isFile()) && !info.isSymLink();
+    };
+    if (!safeLock()) return fail(QStringLiteral("The archive cache lock is unavailable or redirected."));
+    QLockFile lock(lockPath);
+    // Do not steal another process's legitimate slow download by file age.
+    // QLockFile still recognizes dead owners; live contention is bounded below.
+    lock.setStaleLockTime(0);
+    QElapsedTimer waiting;
+    waiting.start();
+    for (;;) {
+        if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+        if (!safeLock()) return fail(QStringLiteral("The archive cache lock was redirected."));
+        if (lock.tryLock(0)) break;
+        if (lock.error() != QLockFile::LockFailedError)
+            return fail(QStringLiteral("The archive cache cannot be locked."));
+        if (waiting.elapsed() >= 30000)
+            return fail(QStringLiteral("Timed out waiting for another archive cache operation."));
+        QThread::msleep(50);
+    }
+    if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+    if (!safeLock() || !owned(directory) || !native::ensureOwnedNativeDirectory(directory, &reason))
+        return fail(reason.isEmpty() ? QStringLiteral("The archive cache directory is unavailable or redirected.") : reason);
+
+    // A killed download cannot run its QTemporaryFile cleanup. Under this
+    // digest lock no cooperating writer can still own these exact siblings.
+    // Leave links, directories and any other names entirely untouched.
+    const QString partialPrefix = name + QStringLiteral(".part-");
+    const auto entries = QDir(directory).entryInfoList(
+        QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    for (const auto& entry : entries) {
+        if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+        if (!entry.fileName().startsWith(partialPrefix)) continue;
+        const auto suffix = entry.fileName().mid(partialPrefix.size());
+        const auto generated = [](QChar c) {
+            const auto value = c.unicode();
+            return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+                (value >= '0' && value <= '9');
+        };
+        if (suffix.size() != 6 || !std::all_of(suffix.cbegin(), suffix.cend(), generated)) continue;
+        const auto path = entry.absoluteFilePath();
+        if (!entry.isFile() || entry.isSymLink() || !owned(path)) continue;
+        if (!safeLock() || !owned(directory))
+            return fail(QStringLiteral("The archive cache changed during partial recovery."));
+        const QFileInfo current(path);
+        if (!current.isFile() || current.isSymLink() || !owned(path)) continue;
+        if (!QFile::remove(path)) return fail(QStringLiteral("An abandoned archive partial could not be removed."));
+    }
+
+    const auto regularTarget = [&] {
+        const QFileInfo info(target);
+        return owned(target) && info.isFile() && !info.isSymLink();
+    };
+    const QFileInfo existing(target);
+    if (existing.exists() || existing.isSymLink()) {
+        if (!regularTarget()) return fail(QStringLiteral("The cached archive is not an app-owned regular file."));
+        qint64 bytes = 0;
+        const auto actual = existing.size() == expectedBytes
+            ? native::hashFile(target, &bytes, stopped) : QString();
+        if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+        if (bytes == expectedBytes && actual == digest) {
+            if (!safeLock() || !regularTarget()) return fail(QStringLiteral("The cached archive was redirected."));
+            return consume(target);
+        }
+        // Only this digest's corrupt regular file is removed. Never follow a
+        // link, remove a directory, or clean a different caller's partial.
+        if (!safeLock() || !regularTarget() || !QFile::remove(target))
+            return fail(QStringLiteral("The corrupt owned archive could not be replaced."));
+    }
+    if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+    if (!safeLock() || !owned(directory) || !owned(target) ||
+        QFileInfo::exists(target) || QFileInfo(target).isSymLink())
+        return fail(QStringLiteral("The archive cache changed before download."));
+    // Downloads already owns unique sibling partials and validates size/digest
+    // before atomic no-clobber publication; reuse that single implementation.
+    if (!mikai::backend::downloadToFile(url, target, expectedBytes, digest, {}, stopped, &reason))
+        return fail(reason);
+    if (stopped()) return fail(QStringLiteral("Archive cache operation cancelled."));
+    if (!safeLock() || !regularTarget()) return fail(QStringLiteral("The downloaded archive was redirected."));
+    return consume(target);
+}
 
 QString localMp4(const QString& source) {
     const auto path = sourceArgument(source);

@@ -38,6 +38,11 @@ namespace {
 namespace cast = mplayer::cast;
 constexpr int kSocketLimit = 16;
 constexpr qsizetype kHeaderLimit = 8192;
+// Keep cancellations beyond the HTTP/browser request deadlines. Never evict a
+// recent token to make room: reject new work at capacity until entries expire.
+// Stopping the one active job may reserve one extra entry, so memory stays bounded.
+constexpr qsizetype kStoppedRequestLimit = 256;
+constexpr qint64 kStoppedRequestWindowMs = 5 * 60 * 1000;
 
 void reply(QTcpSocket* socket, const QByteArray& status, const QByteArray& type,
            const QByteArray& data) {
@@ -71,6 +76,11 @@ QString value(const QUrlQuery& query, const char* key) {
 bool validRef(const QString& ref) {
     static const QRegularExpression pattern(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9_~.:-]{0,127}\\z"));
     return pattern.match(ref).hasMatch();
+}
+
+bool isClientRequestId(const QString& id) {
+    static const QRegularExpression pattern(QStringLiteral("\\A[0-9a-fA-F]{32}\\z"));
+    return pattern.match(id).hasMatch();
 }
 
 QString titleName(const backend::Titles& titles) {
@@ -154,10 +164,17 @@ QByteArray asset(const QString& name) {
 } // namespace
 
 struct CompanionSession::Playback {
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    Playback(QString requestId, QStringList requestedSelection)
+        : id(requestId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces)
+                                 : std::move(requestId)),
+          selection(std::move(requestedSelection)) {}
+
+    const QString id;
+    const QStringList selection;
     QTemporaryDir files{QDir::temp().filePath(QStringLiteral("mikai-web-XXXXXX"))};
     std::atomic_bool cancelled{false};
     std::atomic_int phase{-1};
+    std::atomic_int progress{-1};
     QString title;
     QString error;
     bool finished = false;
@@ -196,6 +213,7 @@ CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent
     link_->hide();
     layout->addWidget(link_);
     qr_ = new QLabel(this);
+    qr_->setObjectName(QStringLiteral("companionQr"));
     qr_->setAlignment(Qt::AlignCenter);
     qr_->setAccessibleName(tr("Mikai Web QR code"));
     qr_->hide();
@@ -261,8 +279,13 @@ CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent
 }
 
 CompanionSession::~CompanionSession() {
+    // No QR completion may touch widgets once their owner's teardown starts.
     disconnect(&qrProcess_, nullptr, this, nullptr);
     stop();
+    // kill() is asynchronous. Reap this small helper before QProcess dies; normal
+    // Stop and restart remain nonblocking and FFmpeg still unwinds on its worker.
+    if (qrProcess_.state() != QProcess::NotRunning)
+        qrProcess_.waitForFinished(1000);
 }
 
 void CompanionSession::start() {
@@ -303,6 +326,7 @@ void CompanionSession::stop() {
     for (auto* socket : server_.findChildren<QTcpSocket*>(Qt::FindDirectChildrenOnly))
         socket->abort();
     stopPlayback();
+    stoppedRequests_.clear();
     runner_.reset();
     catalogueRequests_ = 0;
     playbackRequests_ = 0;
@@ -321,9 +345,22 @@ void CompanionSession::stop() {
 
 void CompanionSession::stopPlayback() {
     poll_.stop();
-    if (playback_) playback_->cancelled.store(true);
+    if (playback_) {
+        playback_->cancelled.store(true);
+        if (isClientRequestId(playback_->id)) {
+            pruneStoppedRequests();
+            stoppedRequests_.insert(playback_->id, QDeadlineTimer(kStoppedRequestWindowMs));
+        }
+    }
     media_.stop();
     playback_.reset();
+}
+
+void CompanionSession::pruneStoppedRequests() {
+    for (auto it = stoppedRequests_.begin(); it != stoppedRequests_.end();) {
+        if (it.value().hasExpired()) it = stoppedRequests_.erase(it);
+        else ++it;
+    }
 }
 
 void CompanionSession::readRequest(QTcpSocket* socket) {
@@ -340,6 +377,23 @@ void CompanionSession::readRequest(QTcpSocket* socket) {
     const auto lines = data.first(end).split('\n');
     const auto first = lines.first().trimmed().split(' ');
     if (first.size() != 3 || (first[2] != "HTTP/1.1" && first[2] != "HTTP/1.0")) {
+        reply(socket, "400 Bad Request", "text/plain", {});
+        return;
+    }
+    const auto authority = server_.serverAddress().toString().toLatin1()
+        + ':' + QByteArray::number(server_.serverPort());
+    bool host = false;
+    for (const auto& line : lines.sliced(1)) {
+        if (!line.left(5).toLower().startsWith("host:")) continue;
+        if (host || line.mid(5).trimmed() != authority) {
+            reply(socket, "400 Bad Request", "text/plain", {});
+            return;
+        }
+        host = true;
+    }
+    // A capability link is only valid on the advertised address, never through
+    // a different Host that could turn a browser into a DNS-rebinding client.
+    if (!host) {
         reply(socket, "400 Bad Request", "text/plain", {});
         return;
     }
@@ -392,10 +446,11 @@ void CompanionSession::readRequest(QTcpSocket* socket) {
 void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, const QUrlQuery& query) {
     if (name == "api/search") {
         bool ok = false;
-        const auto page = value(query, "page").toInt(&ok);
+        const bool hasPage = query.hasQueryItem(QStringLiteral("page"));
+        const auto page = hasPage ? value(query, "page").toInt(&ok) : 1;
         const auto search = value(query, "q").trimmed();
-        if (search.size() <= 120 && (!ok || (page >= 1 && page <= 100))) {
-            browse(socket, name, search, ok ? page : 1);
+        if (search.size() <= 120 && (!hasPage || ok) && page >= 1 && page <= 100) {
+            browse(socket, name, search, page);
             return;
         }
     } else if (name == "api/title") {
@@ -405,12 +460,36 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         play(socket, query);
         return;
     } else if (name == "api/state" || name == "api/stop") {
-        if (!playback_ || value(query, "id") != playback_->id) {
+        auto id = value(query, "id");
+        const bool clientRequest = isClientRequestId(id);
+        if (clientRequest) id = id.toLower();
+        if (name == "api/stop") {
+            if (playback_ && id == playback_->id) {
+                stopPlayback();
+                json(socket, {});
+                return;
+            }
+            if (clientRequest) {
+                // Stop may arrive before an unacknowledged Play. Remember that
+                // request without revoking an unrelated browser's active job.
+                pruneStoppedRequests();
+                if (!stoppedRequests_.contains(id) && stoppedRequests_.size() >= kStoppedRequestLimit) {
+                    failure(socket, QStringLiteral("busy"), "503 Service Unavailable");
+                    return;
+                }
+                stoppedRequests_.insert(id, QDeadlineTimer(kStoppedRequestWindowMs));
+                json(socket, {});
+                return;
+            }
+        }
+        if (!playback_ || id != playback_->id) {
             failure(socket, QStringLiteral("sessionEnded"), "404 Not Found");
             return;
         }
-        if (name == "api/stop") { stopPlayback(); json(socket, {}); return; }
+        const int progress = playback_->progress.load();
         json(socket, {{QStringLiteral("phase"), playback_->phase.load()},
+                      {QStringLiteral("progress"), progress < 0 ? QJsonValue(QJsonValue::Null)
+                                                               : QJsonValue(progress)},
                       {QStringLiteral("error"), playback_->error},
                       {QStringLiteral("ready"), !media_.mediaUrl().isEmpty()},
                       {QStringLiteral("finished"), playback_->finished},
@@ -427,7 +506,11 @@ void CompanionSession::browse(QTcpSocket* socket, const QByteArray& route, const
     }
     ++catalogueRequests_;
     const QPointer<QTcpSocket> guarded(socket);
-    runner_->run([client = &client_, route, input, page] {
+    const auto cancelled = std::make_shared<std::atomic_bool>(false);
+    connect(socket, &QTcpSocket::disconnected, socket, [cancelled] { cancelled->store(true); });
+    runner_->run([client = &client_, route, input, page, cancelled] {
+        backend::WorkCancellationScope cancellation(cancelled.get());
+        if (backend::WorkCancellationScope::cancellationRequested()) return QVariant();
         QJsonObject result;
         if (route == "api/search") {
             backend::AnimeQuery query;
@@ -475,19 +558,44 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query) {
     const auto episode = value(query, "episode");
     const auto preset = value(query, "model");
     const int height = value(query, "height").toInt();
+    const auto requestId = value(query, "requestId").toLower();
+    const bool validRequestId = !query.hasQueryItem(QStringLiteral("requestId")) ||
+        isClientRequestId(requestId);
     const auto supportedModel = preset.isEmpty() || preset == QLatin1String("builtin1001") ||
         preset == QLatin1String("builtin1002") || preset == QLatin1String("builtin1003");
     if (!validRef(ref) || releaseId.isEmpty() || releaseId.size() > 128 || episode.isEmpty() ||
-        episode.size() > 40 || !supportedModel || (height != 1080 && height != 720 && height != 480)) {
+        episode.size() > 40 || !supportedModel || !validRequestId ||
+        (height != 1080 && height != 720 && height != 480)) {
         failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request");
         return;
     }
+    pruneStoppedRequests();
+    if (!requestId.isEmpty() && stoppedRequests_.contains(requestId)) {
+        failure(socket, QStringLiteral("sessionEnded"), "410 Gone");
+        return;
+    }
+    const QStringList selection{ref, releaseId, episode, preset, QString::number(height)};
+    // The browser persists its random request ID before sending Play. A reply
+    // lost after acceptance can then be recovered without another worker or a
+    // replacement stream, including while canceled old workers still unwind.
+    if (!requestId.isEmpty() && playback_ && requestId == playback_->id) {
+        if (selection != playback_->selection) {
+            failure(socket, QStringLiteral("requestConflict"), "409 Conflict");
+            return;
+        }
+        json(socket, {{QStringLiteral("id"), playback_->id}}, "202 Accepted");
+        return;
+    }
+    if (!requestId.isEmpty() && stoppedRequests_.size() >= kStoppedRequestLimit) {
+        failure(socket, QStringLiteral("busy"), "503 Service Unavailable");
+        return;
+    }
     if (playbackRequests_ >= 2 ||
-        (playback_ && !playback_->finished && value(query, "previous") != playback_->id)) {
+        (playback_ && playback_->error.isEmpty() && value(query, "previous") != playback_->id)) {
         failure(socket, QStringLiteral("busy"), "409 Conflict");
         return;
     }
-    auto job = std::make_shared<Playback>();
+    auto job = std::make_shared<Playback>(requestId, selection);
     if (!job->files.isValid()) {
         failure(socket, QStringLiteral("storageFailed"), "500 Internal Server Error");
         return;
@@ -518,7 +626,8 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query) {
         source.cataloguePreset = preset;
         const auto result = cast::prepareMedia(source,
             preset.isEmpty() ? cast::VideoMode::Compatible : cast::VideoMode::AnimeJanai,
-            job->files.path(), job->cancelled, [job](cast::PreparationPhase phase, int) {
+            job->files.path(), job->cancelled, [job](cast::PreparationPhase phase, int progress) {
+                job->progress.store(progress < 0 ? -1 : qBound(0, progress, 100));
                 job->phase.store(static_cast<int>(phase));
             });
         return QVariant(QStringList{result.path, result.error});
@@ -529,6 +638,7 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query) {
         job->finished = true;
         const auto fields = result.toStringList();
         if (!fields.value(0).isEmpty()) {
+            job->progress.store(100);
             if (media_.mediaUrl().isEmpty()) publish(fields.first());
         } else {
             media_.stop();

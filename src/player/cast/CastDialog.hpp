@@ -29,6 +29,11 @@ public:
     CastDialog(Source source, QWindow* owner);
     ~CastDialog() override;
 
+    // GUI-thread shutdown gate: cancellation is asynchronous and stays pending
+    // until every preparation thread has finished and reaped its child tools.
+    static void cancelPendingPreparations();
+    static bool hasPendingPreparations();
+
 signals:
     void receiverStarted();
 

@@ -1,4 +1,9 @@
 #include "cast/CastPreparation.hpp"
+#include <chrono>
+#include <future>
+#include <QCryptographicHash>
+#include "native/bundle/NativePaths.hpp"
+#include "cast/CastDialog.hpp"
 #include "cast/LanMediaSession.hpp"
 
 #ifdef MIKAI_CAST_VLC_WEBSOCKETS
@@ -8,9 +13,19 @@
 #include <QWebSocketServer>
 #endif
 
+#include <QApplication>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
+#include <QLockFile>
 #include <QTcpSocket>
+#include <QTimer>
+#include <QUuid>
 #include <QThread>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -28,9 +43,14 @@ private slots:
     void onlyTheSelectedFileIsShared();
     void browserReceivesAnAirPlayPlayer();
     void stoppedSessionsCannotBeReopened();
+    void stopReleasesActiveTransferFiles();
+    void closingDialogCancelsProgressivePreparation();
+    void castSetupRemainsOwned_data();
+    void castSetupRemainsOwned();
     void originalModeAcceptsLocalMp4Only();
     void compatibleModeProducesH264AndAac();
     void compatibleHlsUsesPlaybackHeaders();
+    void cachedArchivesAreVerifiedReusableAndCancellable();
     void compatibleVideoCanStartBeforeFfmpegFinishes();
 #ifdef MIKAI_CAST_VLC_WEBSOCKETS
     void vlcConfirmsOurVideoBeforeStarting();
@@ -64,6 +84,46 @@ QString mediaFixture(const QString& directory, const QByteArray& bytes) {
     QFile file(directory + QStringLiteral("/clip.mp4"));
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return {};
     return file.fileName();
+}
+
+// The test executable doubles as a deterministic Python stand-in. It holds a
+// live-process lock during either setup stage so the dialog's teardown must
+// actually reap its child before rollback, without using the network or pip.
+int castSetupFixture() {
+    const QDir fixture(qEnvironmentVariable("MIKAI_CAST_SETUP_FIXTURE"));
+    const QString stage = qEnvironmentVariable("MIKAI_CAST_SETUP_STAGE");
+    const QStringList arguments = QCoreApplication::arguments();
+    QString root;
+    const bool creating = arguments.size() == 5 && arguments.at(2) == QLatin1String("-c");
+    if (creating) {
+        root = arguments.last();
+        const QString packages = stage == QLatin1String("external")
+            ? fixture.filePath(QStringLiteral("external"))
+            : QDir(root).filePath(QStringLiteral("lib/site-packages"));
+        if (!QDir().mkpath(packages)) return 20;
+        QFile location(QDir(root).filePath(QStringLiteral("mikai-purelib")));
+        if (!location.open(QIODevice::WriteOnly) || location.write(packages.toUtf8()) < 0) return 21;
+        location.close();
+        if (stage == QLatin1String("install")) return 0;
+    } else {
+        const int target = arguments.indexOf(QStringLiteral("--target"));
+        if (target < 0 || target + 1 >= arguments.size()) return 22;
+        root = QFileInfo(QFileInfo(arguments.at(target + 1)).absolutePath()).absolutePath();
+        if (stage == QLatin1String("external")) {
+            QFile invoked(fixture.filePath(QStringLiteral("unexpected-install")));
+            if (invoked.open(QIODevice::WriteOnly)) invoked.write("outside target");
+            return 23;
+        }
+    }
+    QLockFile lock(fixture.filePath(QStringLiteral("worker.lock")));
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock()) return 24;
+    QFile marker(fixture.filePath(QStringLiteral("started")));
+    if (!marker.open(QIODevice::WriteOnly) || marker.write(root.toUtf8()) < 0) return 25;
+    marker.close();
+    if (stage == QLatin1String("external")) return 0;
+    QTimer::singleShot(15000, QCoreApplication::instance(), [] { QCoreApplication::exit(26); });
+    return QCoreApplication::exec();
 }
 
 } // namespace
@@ -125,6 +185,158 @@ void TestCast::stoppedSessionsCannotBeReopened() {
     revoked.setPath(first.path());
     QNetworkAccessManager manager;
     QCOMPARE(request(manager, revoked).status, 404);
+}
+
+void TestCast::stopReleasesActiveTransferFiles() {
+    QTemporaryDir directory;
+    const auto path = directory.filePath(QStringLiteral("large.mp4"));
+    QFile media(path);
+    QVERIFY(media.open(QIODevice::WriteOnly));
+    QVERIFY(media.resize(32 * 1024 * 1024));
+    media.close();
+    mplayer::cast::LanMediaSession origin;
+    QVERIFY(origin.start(QHostAddress::LocalHost, path, nullptr));
+
+    QTcpSocket socket;
+    socket.setReadBufferSize(1024);
+    socket.connectToHost(QHostAddress::LocalHost, origin.mediaUrl().port());
+    QTRY_COMPARE(socket.state(), QAbstractSocket::ConnectedState);
+    const QByteArray query = "GET " + origin.mediaUrl().path().toLatin1() +
+        " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    QCOMPARE(socket.write(query), qint64(query.size()));
+    QTRY_VERIFY(socket.bytesAvailable() > 0);
+    QVERIFY(socket.peek(1024).startsWith("HTTP/1.1 200 OK"));
+
+    // The client deliberately stops reading while the origin owns an open
+    // transfer. Windows must permit immediate temporary-media removal on Stop.
+    origin.stop();
+    QVERIFY2(QFile::remove(path), "Revoked media is still held open by a client transfer.");
+    socket.abort();
+}
+
+void TestCast::closingDialogCancelsProgressivePreparation() {
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg is unavailable.");
+    QTemporaryDir directory;
+    const auto input = directory.filePath(QStringLiteral("source.mp4"));
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("testsrc2=size=320x240:rate=24"), QStringLiteral("-t"),
+        QStringLiteral("20"), QStringLiteral("-c:v"), QStringLiteral("libx264"),
+        QStringLiteral("-g"), QStringLiteral("48"), QStringLiteral("-pix_fmt"),
+        QStringLiteral("yuv420p"), input});
+    QVERIFY(generate.waitForFinished(12000));
+    QCOMPARE(generate.exitCode(), 0);
+
+    auto dialog = std::make_unique<mplayer::cast::CastDialog>(
+        mplayer::cast::Source{QUrl::fromLocalFile(input).toString(), {}, 20.0}, nullptr);
+    const auto cleanup = qScopeGuard([&] {
+        dialog.reset();
+        mplayer::cast::CastDialog::cancelPendingPreparations();
+        QElapsedTimer clock;
+        clock.start();
+        while (mplayer::cast::CastDialog::hasPendingPreparations() && clock.elapsed() < 5000)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    });
+    auto* network = dialog->findChild<QComboBox*>(QStringLiteral("castNetwork"));
+    QVERIFY(network);
+    if (!network->count()) QSKIP("No eligible private IPv4 interface is available.");
+    QPushButton* ipad = nullptr;
+    for (auto* button : dialog->findChildren<QPushButton*>()) {
+        if (button->accessibleName() == QLatin1String("iPad")) ipad = button;
+    }
+    QVERIFY(ipad);
+    ipad->click();
+    auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("castVideoMode"));
+    QVERIFY(mode);
+    const int compatible = mode->findData(int(mplayer::cast::VideoMode::Compatible));
+    QVERIFY(compatible >= 0);
+    mode->setCurrentIndex(compatible);
+    auto* start = dialog->findChild<QPushButton*>(QStringLiteral("castPrimary"));
+    auto* link = dialog->findChild<QLineEdit*>(QStringLiteral("castPlaybackLink"));
+    QVERIFY(start && link);
+    QVERIFY(start->isEnabled());
+    start->click();
+    QTRY_VERIFY_WITH_TIMEOUT(!link->text().isEmpty(), 9000);
+    QVERIFY(mplayer::cast::CastDialog::hasPendingPreparations());
+    const auto previous = QUrl(link->text());
+    dialog.reset();
+    mplayer::cast::CastDialog::cancelPendingPreparations();
+    QTRY_VERIFY_WITH_TIMEOUT(!mplayer::cast::CastDialog::hasPendingPreparations(), 5000);
+    QNetworkAccessManager manager;
+    QCOMPARE(request(manager, previous).status, 0);
+}
+
+void TestCast::castSetupRemainsOwned_data() {
+    QTest::addColumn<QString>("stage");
+    QTest::newRow("close-during-create") << QStringLiteral("create");
+    QTest::newRow("close-during-wheel-install") << QStringLiteral("install");
+    QTest::newRow("reject-external-package-target") << QStringLiteral("external");
+}
+
+void TestCast::castSetupRemainsOwned() {
+    QFETCH(QString, stage);
+    QTemporaryDir fixture;
+    QVERIFY(fixture.isValid());
+#ifdef Q_OS_WIN
+    const auto fakePython = fixture.filePath(QStringLiteral("python3.exe"));
+#else
+    const auto fakePython = fixture.filePath(QStringLiteral("python3"));
+#endif
+    QVERIFY(QFile::copy(QCoreApplication::applicationFilePath(), fakePython));
+    QVERIFY(QFile::setPermissions(fakePython, QFileInfo(QCoreApplication::applicationFilePath()).permissions()));
+
+    const QByteArray oldPath = qgetenv("PATH");
+    const QString oldName = QCoreApplication::applicationName();
+    const bool oldTestMode = QStandardPaths::isTestModeEnabled();
+    QCoreApplication::setApplicationName(QStringLiteral("mikai-cast-setup-%1")
+        .arg(QUuid::createUuid().toString(QUuid::Id128)));
+    QStandardPaths::setTestModeEnabled(true);
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    bool ownsData = false;
+    const auto restore = qScopeGuard([&] {
+        qputenv("PATH", oldPath);
+        qunsetenv("MIKAI_CAST_SETUP_FIXTURE");
+        qunsetenv("MIKAI_CAST_SETUP_STAGE");
+        if (ownsData) QDir(data).removeRecursively();
+        QCoreApplication::setApplicationName(oldName);
+        QStandardPaths::setTestModeEnabled(oldTestMode);
+    });
+    QVERIFY(!QFileInfo::exists(data));
+    ownsData = true;
+    qputenv("PATH", fixture.path().toUtf8() + QDir::listSeparator().toLatin1() + oldPath);
+    qputenv("MIKAI_CAST_SETUP_FIXTURE", fixture.path().toUtf8());
+    qputenv("MIKAI_CAST_SETUP_STAGE", stage.toUtf8());
+    QCOMPARE(QStandardPaths::findExecutable(QStringLiteral("python3")), fakePython);
+    auto dialog = std::make_unique<mplayer::cast::CastDialog>(mplayer::cast::Source{}, nullptr);
+    auto* install = dialog->findChild<QPushButton*>(QStringLiteral("castInstallSupport"));
+    QVERIFY(install);
+    QVERIFY(install->isEnabled());
+    install->click();
+    const QString markerPath = fixture.filePath(QStringLiteral("started"));
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo(markerPath).size() > 0, 5000);
+    QFile marker(markerPath);
+    QVERIFY(marker.open(QIODevice::ReadOnly));
+    const QString partial = QString::fromUtf8(marker.readAll());
+    QVERIFY(!partial.isEmpty());
+    marker.close();
+    if (stage == QLatin1String("external")) {
+        QTRY_VERIFY_WITH_TIMEOUT(install->isEnabled(), 5000);
+        QVERIFY(!QFileInfo::exists(fixture.filePath(QStringLiteral("unexpected-install"))));
+        QVERIFY(QFileInfo(fixture.filePath(QStringLiteral("external"))).isDir());
+    } else {
+        QLockFile live(fixture.filePath(QStringLiteral("worker.lock")));
+        live.setStaleLockTime(0);
+        QVERIFY2(!live.tryLock(), "Fixture must still be running when the dialog closes.");
+        QVERIFY(QFileInfo::exists(partial));
+    }
+    dialog.reset();
+    QLockFile reaped(fixture.filePath(QStringLiteral("worker.lock")));
+    reaped.setStaleLockTime(0);
+    QVERIFY2(reaped.tryLock(), "Closing the dialog left its bootstrap process running.");
+    QVERIFY(!QFileInfo::exists(partial));
+    QVERIFY(!QFileInfo::exists(QDir(data).filePath(QStringLiteral("cast/chromecast-14.1.1/ready"))));
 }
 
 void TestCast::originalModeAcceptsLocalMp4Only() {
@@ -237,6 +449,130 @@ void TestCast::compatibleHlsUsesPlaybackHeaders() {
     QCOMPARE(rejected, 0);
     QVERIFY(playlists > 0);
     QVERIFY(segments > 0);
+}
+
+void TestCast::cachedArchivesAreVerifiedReusableAndCancellable() {
+    QTemporaryDir input;
+    QVERIFY(input.isValid());
+    const QString source = input.filePath(QStringLiteral("fixture.zip"));
+    QByteArray bytes(256 * 1024, 'v');
+    bytes.append(input.path().toUtf8()); // A distinct owned cache key for this fixture.
+    const auto digest = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+    const auto cacheDirectory = QDir(mplayer::native::nativeSubdirectory(QStringLiteral("tools")))
+        .filePath(QStringLiteral("cast-archives/") + digest);
+    QVERIFY(!QFileInfo::exists(cacheDirectory));
+    const auto cleanup = qScopeGuard([&] { QDir(cacheDirectory).removeRecursively(); });
+    const auto write = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(data) == data.size() && file.flush();
+    };
+    QVERIFY(write(source, bytes));
+    std::atomic_bool cancelled{false};
+    QString cached, error;
+    QByteArray received;
+    const auto consume = [&](const QString& path) {
+        cached = path;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) return false;
+        received = file.readAll();
+        return received == bytes;
+    };
+    const auto acquire = [&] {
+        received.clear();
+        return mplayer::cast::detail::withCachedArchive(QUrl::fromLocalFile(source),
+            QStringLiteral("fixture.zip"), bytes.size(), digest, cancelled, consume, &error);
+    };
+    QVERIFY2(acquire(), qPrintable(error)); // Miss publishes the verified source.
+    QCOMPARE(received, bytes);
+    QVERIFY(QFileInfo(cached).isFile());
+    const auto orphan = cached + QStringLiteral(".part-ABC123");
+    const auto neighbour = QDir(cacheDirectory).filePath(QStringLiteral("other.zip.part-ABC123"));
+    const auto namedByUser = cached + QStringLiteral(".part-user-note");
+    QVERIFY(write(orphan, "abandoned transfer"));
+    QVERIFY(write(neighbour, "different archive"));
+    QVERIFY(write(namedByUser, "not a generated partial"));
+#ifndef Q_OS_WIN
+    const auto partialLink = cached + QStringLiteral(".part-SYM123");
+    const auto external = input.filePath(QStringLiteral("external-partial"));
+    QVERIFY(write(external, bytes));
+    QVERIFY(QFile::link(external, partialLink));
+#endif
+    QVERIFY(QFile::remove(source));
+    QVERIFY2(acquire(), qPrintable(error)); // An offline hit must not read the deleted source.
+    QCOMPARE(received, bytes);
+    QVERIFY(!QFileInfo::exists(orphan));
+    QVERIFY(QFileInfo::exists(neighbour));
+    QVERIFY(QFileInfo::exists(namedByUser));
+    QVERIFY(QFile::remove(neighbour));
+    QVERIFY(QFile::remove(namedByUser));
+#ifndef Q_OS_WIN
+    QVERIFY(QFileInfo(partialLink).isSymLink());
+    QCOMPARE(QFileInfo(external).size(), qint64(bytes.size()));
+    QVERIFY(QFile::remove(partialLink));
+#endif
+
+    QVERIFY(write(cached, QByteArray(bytes.size(), 'x'))); // Same size, wrong digest.
+    QVERIFY(write(source, bytes));
+    QVERIFY2(acquire(), qPrintable(error));
+    QCOMPARE(received, bytes);
+    QVERIFY(write(cached, QByteArray(bytes.size(), 'x')));
+    QVERIFY(write(source, QByteArray(bytes.size(), 'y'))); // Neither copy can satisfy the pin.
+    QVERIFY(!acquire());
+    QVERIFY(received.isEmpty());
+    QVERIFY(!QFileInfo::exists(cached));
+    QVERIFY(QDir(cacheDirectory).entryList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+    QVERIFY(write(source, bytes));
+    QVERIFY2(acquire(), qPrintable(error));
+
+    received.clear();
+    QVERIFY(!mplayer::cast::detail::withCachedArchive(QUrl::fromLocalFile(source),
+        QStringLiteral("../outside.zip"), bytes.size(), digest, cancelled, consume, &error));
+    QVERIFY(received.isEmpty());
+#ifndef Q_OS_WIN
+    QVERIFY(QFile::remove(cached));
+    QVERIFY(QFile::link(source, cached));
+    QVERIFY(!acquire()); // A digest-correct external link is still not an owned cache file.
+    QVERIFY(received.isEmpty());
+    QVERIFY(QFileInfo(cached).isSymLink());
+    QFile outside(source);
+    QVERIFY(outside.open(QIODevice::ReadOnly));
+    QCOMPARE(outside.readAll(), bytes);
+    outside.close();
+    QVERIFY(QFile::remove(cached));
+    QVERIFY2(acquire(), qPrintable(error));
+    const QString redirectedLock = cacheDirectory + QStringLiteral(".lock");
+    QVERIFY(QFile::link(source, redirectedLock));
+    QVERIFY(!acquire());
+    QVERIFY(QFileInfo(redirectedLock).isSymLink());
+    QVERIFY(QFile::remove(redirectedLock));
+#endif
+    // A second caller must wait for the same digest's owner, and cancellation
+    // must release that waiter promptly without deleting the correct cache.
+    QLockFile owner(cacheDirectory + QStringLiteral(".lock"));
+    owner.setStaleLockTime(0);
+    QVERIFY(owner.tryLock(0));
+    std::atomic_bool entered{false}, consumed{false};
+    auto waiting = std::async(std::launch::async, [&] {
+        entered.store(true);
+        return mplayer::cast::detail::withCachedArchive(QUrl::fromLocalFile(source),
+            QStringLiteral("fixture.zip"), bytes.size(), digest, cancelled,
+            [&](const QString&) { consumed.store(true); return true; });
+    });
+    const auto join = qScopeGuard([&] {
+        cancelled.store(true);
+        if (waiting.valid()) waiting.wait();
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(entered.load(), 1000);
+    QTest::qWait(80);
+    QVERIFY(waiting.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready);
+    cancelled.store(true);
+    QTRY_VERIFY_WITH_TIMEOUT(waiting.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready, 2000);
+    QVERIFY(!waiting.get());
+    QVERIFY(!consumed.load());
+    owner.unlock();
+    cancelled.store(false);
+    QVERIFY2(acquire(), qPrintable(error));
+    QCOMPARE(received, bytes);
 }
 
 void TestCast::compatibleVideoCanStartBeforeFfmpegFinishes() {
@@ -358,5 +694,15 @@ void TestCast::vlcLeavesUnrelatedPlaybackAlone() {
 }
 #endif
 
-QTEST_GUILESS_MAIN(TestCast)
+int main(int argc, char* argv[]) {
+    if (qEnvironmentVariableIsSet("MIKAI_CAST_SETUP_FIXTURE")) {
+        QCoreApplication app(argc, argv);
+        return castSetupFixture();
+    }
+    QApplication app(argc, argv);
+    app.setAttribute(Qt::AA_Use96Dpi, true);
+    TestCast tests;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&tests, argc, argv);
+}
 #include "TestCast.moc"

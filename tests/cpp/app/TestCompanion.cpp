@@ -1,16 +1,19 @@
 #include "pages/CompanionSession.hpp"
 
 #include <backend/MikaiClient.hpp>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QLineEdit>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QProcess>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTcpSocket>
@@ -28,12 +31,13 @@ struct Response {
 };
 
 Response get(QNetworkAccessManager& manager, const QUrl& url, bool header = true,
-             bool post = false, const QByteArray& origin = {}) {
+             bool post = false, const QByteArray& origin = {}, const QByteArray& host = {}) {
     QNetworkRequest request(url);
     request.setTransferTimeout(10000);
     if (post) request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     if (header) request.setRawHeader("X-Mikai-Companion", "1");
     if (!origin.isEmpty()) request.setRawHeader("Origin", origin);
+    if (!host.isEmpty()) request.setRawHeader("Host", host);
     std::unique_ptr<QNetworkReply> reply(post ? manager.post(request, QByteArray{}) : manager.get(request));
     QSignalSpy done(reply.get(), &QNetworkReply::finished);
     if (!reply->isFinished() && !done.wait(11000)) return {};
@@ -102,6 +106,17 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
     });
 
     mikai::backend::MikaiClient client(QStringLiteral("fixture-private-key"), base);
+    // Destroy sharing first, then drain its retired Runner while both the
+    // borrowed client and the upstream fixture still exist. Heap callback state
+    // remains valid even if an unexpected drain timeout fails this assertion.
+    const auto drain = qScopeGuard([] {
+        const auto done = std::make_shared<bool>(false);
+        mikai::app::Runner::shutdownAll([done] { *done = true; });
+        QElapsedTimer deadline;
+        deadline.start();
+        while (!*done && deadline.elapsed() < 7000) QTest::qWait(5);
+        QVERIFY2(*done, "Companion workers must drain before the fixture client is destroyed");
+    });
     mikai::app::CompanionSession sharing(client, nullptr);
     auto* toggle = sharing.findChild<QPushButton*>(QStringLiteral("companionToggle"));
     QVERIFY(toggle);
@@ -122,6 +137,9 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
     const auto search = first.resolved(QUrl(QStringLiteral("api/search?q=%D0%B4%D0%B2%D0%B0%20%D1%81%D0%BB%D0%BE%D0%B2%D0%B0")));
     QCOMPARE(get(browser, search, false).status, 403);
     QCOMPARE(get(browser, search, true, false, "http://example.invalid").status, 403);
+    QCOMPARE(get(browser, search, true, false, {}, "example.invalid").status, 400);
+    for (const auto& invalidPage : {QStringLiteral("0"), QStringLiteral("101"), QStringLiteral("abc")})
+        QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/search?page=") + invalidPage))).status, 400);
     const auto found = get(browser, search);
     QCOMPARE(found.status, 200);
     QCOMPARE(receivedQuery, QStringLiteral("два слова"));
@@ -135,11 +153,58 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
     QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/play?ref=sample&release=release-1&episode=1&height=1080&model=invalid"))),
                 true, true).status, 400);
 
+    const auto play = first.resolved(QUrl(QStringLiteral("api/play?ref=sample&release=release-1&episode=1&height=1080")));
+    for (const auto& invalidId : {QString(), QStringLiteral("short"), QString(32, QLatin1Char('g'))}) {
+        auto invalid = play;
+        auto invalidQuery = QUrlQuery(invalid);
+        invalidQuery.addQueryItem(QStringLiteral("requestId"), invalidId);
+        invalid.setQuery(invalidQuery);
+        QCOMPARE(get(browser, invalid, true, true).status, 400);
+    }
+
+    // A Stop arriving before Play must prevent the delayed POST from starting
+    // work, and repeated Stop is successful even though no job was allocated.
+    const QString cancelledId = QStringLiteral("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    const auto earlyStop = first.resolved(QUrl(QStringLiteral("api/stop?id=") + cancelledId));
+    QCOMPARE(get(browser, earlyStop, true, true).status, 200);
+    QCOMPARE(get(browser, earlyStop, true, true).status, 200);
+    auto delayed = play;
+    auto delayedQuery = QUrlQuery(delayed);
+    delayedQuery.addQueryItem(QStringLiteral("requestId"), cancelledId);
+    delayed.setQuery(delayedQuery);
+    const auto rejectedLatePlay = get(browser, delayed, true, true);
+    QCOMPARE(rejectedLatePlay.status, 410);
+    QCOMPARE(rejectedLatePlay.object().value(QStringLiteral("error")).toString(), QStringLiteral("sessionEnded"));
+    QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/stop?id=old-legacy-id"))), true, true).status, 404);
+
     if (!clip.isEmpty()) {
-        const auto started = get(browser, first.resolved(QUrl(QStringLiteral("api/play?ref=sample&release=release-1&episode=1&height=1080"))), true, true);
+        qInfo("Companion playback/cancellation fixture is enabled with FFmpeg");
+        const QString requestId = QStringLiteral("0123456789abcdef0123456789abcdef");
+        auto idempotentPlay = play;
+        auto requested = QUrlQuery(idempotentPlay);
+        requested.addQueryItem(QStringLiteral("requestId"), requestId);
+        idempotentPlay.setQuery(requested);
+        const auto started = get(browser, idempotentPlay, true, true);
         QCOMPARE(started.status, 202);
         const auto id = started.object().value(QStringLiteral("id")).toString();
-        QVERIFY(!id.isEmpty());
+        QCOMPARE(id, requestId);
+        const auto replayed = get(browser, idempotentPlay, true, true);
+        QCOMPARE(replayed.status, 202);
+        QCOMPARE(replayed.object().value(QStringLiteral("id")).toString(), id);
+        auto conflicting = idempotentPlay;
+        auto changed = requested;
+        changed.removeAllQueryItems(QStringLiteral("height"));
+        changed.addQueryItem(QStringLiteral("height"), QStringLiteral("720"));
+        conflicting.setQuery(changed);
+        const auto conflict = get(browser, conflicting, true, true);
+        QCOMPARE(conflict.status, 409);
+        QCOMPARE(conflict.object().value(QStringLiteral("error")).toString(), QStringLiteral("requestConflict"));
+        auto contender = idempotentPlay;
+        changed = requested;
+        changed.removeAllQueryItems(QStringLiteral("requestId"));
+        changed.addQueryItem(QStringLiteral("requestId"), QStringLiteral("fedcba9876543210fedcba9876543210"));
+        contender.setQuery(changed);
+        QCOMPARE(get(browser, contender, true, true).status, 409);
         const auto state = first.resolved(QUrl(QStringLiteral("api/state?id=") + id));
         QJsonObject progress;
         QTRY_VERIFY_WITH_TIMEOUT(
@@ -149,11 +214,62 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
                  qPrintable(progress.value(QStringLiteral("error")).toString()));
         const QUrl playlist(progress.value(QStringLiteral("url")).toString());
         QVERIFY(get(browser, playlist, false).body.startsWith("#EXTM3U"));
+        QVERIFY(progress.contains(QStringLiteral("progress")));
+        const auto percentage = progress.value(QStringLiteral("progress"));
+        QVERIFY(percentage.isNull() || (percentage.toInt(-1) >= 0 && percentage.toInt(101) <= 100));
+        // Replaying a prepared request keeps the exact live media URL instead
+        // of restarting preparation under the same apparent receipt.
+        QCOMPARE(get(browser, idempotentPlay, true, true).status, 202);
+        QCOMPARE(get(browser, state).object().value(QStringLiteral("url")).toString(), playlist.toString());
+        const auto contenderStop = first.resolved(QUrl(QStringLiteral("api/stop?id=fedcba9876543210fedcba9876543210")));
+        QCOMPARE(get(browser, contenderStop, true, true).status, 200);
+        QCOMPARE(get(browser, contender, true, true).status, 410);
+        QCOMPARE(get(browser, state).object().value(QStringLiteral("url")).toString(), playlist.toString());
+        QCOMPARE(get(browser, play, true, true).status, 409);
         QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true).status, 200);
         QCOMPARE(get(browser, state).status, 404);
         QVERIFY(get(browser, playlist, false).status != 200);
+
+        // Encoding completion does not relinquish a browser's playing session.
+        // Another browser must not replace it after the file finishes growing.
+        QCOMPARE(get(browser, idempotentPlay, true, true).status, 410);
+        QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true).status, 200);
+        // An explicit retry uses a fresh request ID; canceled requests cannot
+        // resurrect a stopped stream if an old POST arrives after its Stop.
+        auto secondPlay = play;
+        auto secondQuery = QUrlQuery(secondPlay);
+        const QString secondRequest = QStringLiteral("11111111111111111111111111111111");
+        secondQuery.addQueryItem(QStringLiteral("requestId"), secondRequest);
+        secondPlay.setQuery(secondQuery);
+        const auto second = get(browser, secondPlay, true, true);
+        QCOMPARE(second.status, 202);
+        const auto secondId = second.object().value(QStringLiteral("id")).toString();
+        QCOMPARE(secondId, secondRequest);
+        const auto secondState = first.resolved(QUrl(QStringLiteral("api/state?id=") + secondId));
+        QTRY_VERIFY_WITH_TIMEOUT(
+            ((progress = get(browser, secondState).object()).value(QStringLiteral("finished")).toBool()), 14000);
+        QVERIFY2(progress.value(QStringLiteral("ready")).toBool(),
+                 qPrintable(progress.value(QStringLiteral("error")).toString()));
+        QCOMPARE(progress.value(QStringLiteral("progress")).toInt(), 100);
+        QCOMPARE(get(browser, play, true, true).status, 409);
+        auto replacement = play;
+        auto replacementQuery = QUrlQuery(replacement);
+        replacementQuery.addQueryItem(QStringLiteral("previous"), secondId);
+        replacement.setQuery(replacementQuery);
+        QCOMPARE(get(browser, replacement, true, true).status, 202);
+        QCOMPARE(get(browser, secondState).status, 404);
+        // Leave replacement work active so Stop/restart and the drain guard
+        // exercise cancellation before the first playable segment is published.
+    } else {
+        qInfo("Companion media fixture unavailable: FFmpeg with libx264 is required");
     }
 
+    if (!QStandardPaths::findExecutable(QStringLiteral("qrencode")).isEmpty()) {
+        auto* qr = sharing.findChild<QLabel*>(QStringLiteral("companionQr"));
+        QVERIFY(qr);
+        QTRY_VERIFY_WITH_TIMEOUT(!qr->pixmap().isNull(), 5000);
+        qInfo("Companion QR helper path is enabled");
+    }
     toggle->click();
     QVERIFY(link->text().isEmpty());
     toggle->click();

@@ -1,0 +1,345 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {chromium} = require("playwright-core");
+
+const [origin, output, executablePath, upstream] = process.argv.slice(2);
+const completed = [];
+const check = message => { completed.push(message); console.log("PASS: " + message); };
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+(async () => {
+  const browser = await chromium.launch({executablePath, headless: true,
+    args: ["--autoplay-policy=no-user-gesture-required"]});
+  const context = await browser.newContext({viewport: {width: 820, height: 1180}, locale: "en-US"});
+  const page = await context.newPage();
+  const errors = [];
+  const mediaResponses = [];
+  const requestFailures = [];
+  page.on("requestfailed", request => requestFailures.push({
+    path: new URL(request.url()).pathname.split("/").pop(), error: request.failure()?.errorText}));
+  let state;
+  const cards = () => page.locator("#results a.card");
+  const playing = async () => {
+    await page.waitForFunction(() => {
+      const video = document.querySelector("video");
+      return video.currentTime > 0.25 && !video.paused && video.videoWidth > 0;
+    }, null, {timeout: 45000});
+    const before = await page.locator("video").evaluate(video => video.currentTime);
+    await page.waitForFunction(position => {
+      const video = document.querySelector("video");
+      return video.currentTime > position + 0.25 && !video.paused && video.videoWidth > 0;
+    }, before, {timeout: 10000});
+  };
+  const revoked = async url => {
+    try { return (await context.request.get(url, {timeout: 5000})).status() >= 400; }
+    catch { return true; }
+  };
+  const api = (route, params = {}) => context.request.get(
+    new URL("api/" + route + "?" + new URLSearchParams(params), origin).href,
+    {headers: {"X-Mikai-Companion": "1"}, timeout: 5000});
+  await context.route("https://fixture.invalid/poster/**", route => {
+    const number = Number(new URL(route.request().url()).pathname.split("/").pop().split(".")[0]);
+    const hue = 205 + number * 28;
+    return route.fulfill({contentType: "image/svg+xml", body:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="480" viewBox="0 0 320 480">
+      <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${hue} 45% 32%)"/>
+      <stop offset="1" stop-color="hsl(${hue+65} 45% 14%)"/></linearGradient></defs>
+      <path fill="url(#g)" d="M0 0h320v480H0z"/><circle cx="220" cy="130" r="68" fill="#fff" opacity=".18"/>
+      <path d="m0 350 120-160 85 120 60-75 55 80v165H0" fill="#101222" opacity=".6"/>
+      <text x="26" y="430" fill="#fff" opacity=".7" font-family="sans-serif" font-size="20">OFFLINE FIXTURE ${number+1}</text></svg>`});
+  });
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("response", async response => {
+    const mediaPath = new URL(response.url()).pathname;
+    if (/\.(?:m3u8|ts|mp4)$/.test(mediaPath)) {
+      const record = {path: mediaPath.split("/").pop(), status: response.status()};
+      if (mediaPath.endsWith(".m3u8")) record.manifest = await response.text().catch(() => "unavailable");
+      mediaResponses.push(record);
+    }
+    if (response.url().includes("/api/state?") && response.ok()) {
+      try { state = await response.json(); } catch { /* Navigation can abort a retired poll. */ }
+    }
+  });
+  try {
+    await page.goto(origin);
+    await page.evaluate(() => {
+      window.__mediaErrors = [];
+      const watch = () => {
+        if (typeof hls !== "undefined" && hls && hls !== window.__watchedHls) {
+          window.__watchedHls = hls;
+          hls.on(Hls.Events.ERROR, (_event, error) => window.__mediaErrors.push({
+            type: error.type, details: error.details, fatal: error.fatal,
+            error: error.error?.message, reason: error.reason, status: error.response?.code}));
+        }
+      };
+      setInterval(watch, 50);
+    });
+    await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 5);
+    for (const [name, width, height] of [["desktop", 1440, 1000], ["tablet", 820, 1180], ["phone", 390, 844]]) {
+      await page.setViewportSize({width, height});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        "Catalogue overflows at " + width);
+      await page.screenshot({path: path.join(output, "catalogue-" + name + ".png"), fullPage: true});
+    }
+    check("Catalogue renders without horizontal overflow at desktop, tablet and phone widths");
+    await page.setViewportSize({width: 820, height: 1180});
+    await page.locator("#next").click();
+    await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 2);
+    assert.match(page.url(), /page=2/);
+    await page.locator("#previous").click();
+    await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 5);
+    check("Catalogue pagination updates route and restores the previous page");
+
+    await page.locator("#query").fill("Dawn at Sea");
+    await page.locator("#search-form button").click();
+    await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 1);
+    await cards().first().click();
+    await page.locator("#title-content").waitFor();
+    assert.equal(await page.locator("#title").innerText(), "Dawn at Sea");
+    await page.locator("#release").selectOption("alternative");
+    await page.locator("#episode").selectOption("2");
+    await page.locator("#language").click();
+    assert.equal(await page.locator("#play").innerText(), "Відтворити серію");
+    assert.equal(await page.locator("#episode").inputValue(), "2");
+    assert.equal(await page.locator("#release").inputValue(), "alternative");
+    await page.screenshot({path: path.join(output, "title-uk.png"), fullPage: true});
+    await page.locator("#language").click();
+    await page.locator("#release").selectOption("dub");
+    await page.locator("#episode").selectOption("1");
+    await page.locator("#episode-browser summary").click();
+    await page.locator("#episode-grid [data-episode='2']").click();
+    assert.equal(await page.locator("#episode").inputValue(), "2");
+    await page.locator("#episode-grid [data-episode='1']").click();
+    assert.equal(await page.locator("#autoplay-next").isChecked(), false);
+    check("Release, episode grid and language changes preserve selections; auto-next defaults off");
+
+    await page.locator("#play").click();
+    await playing();
+    assert.ok(state?.ready, "Backend must report ready media");
+    assert.equal(state.finished, false, "Opening playback must precede completed encoding");
+    const firstUrl = state.url;
+    const manifest = await (await context.request.get(firstUrl)).text();
+    assert.ok(!manifest.includes("#EXT-X-ENDLIST"), "First playback uses a growing HLS playlist");
+    await page.locator("#speed").selectOption("1.25");
+    assert.equal(await page.locator("video").evaluate(video => video.playbackRate), 1.25);
+    await page.screenshot({path: path.join(output, "player-tablet.png"), fullPage: true});
+    check("Actual HLS video starts while FFmpeg is still producing segments; playback speed works");
+
+    await page.locator(".back").click();
+    await cards().first().waitFor();
+    assert.equal(await page.locator("#query").inputValue(), "Dawn at Sea");
+    assert.equal(await page.locator("#watch-dock #screen").isVisible(), true);
+    await playing();
+    await cards().first().click();
+    await page.locator("#title-content").waitFor();
+    assert.equal(await page.locator("#screen").isVisible(), true);
+    check("Back navigation preserves the search and keeps the active player available");
+
+    await page.reload();
+    await page.locator("#title-content").waitFor();
+    // Restoring this tab must reconnect automatically, without submitting a
+    // replacement job merely because metadata has not loaded yet.
+    await playing();
+    check("Reload retains ownership and can continue its own playback");
+
+    const contender = await context.newPage();
+    await contender.goto(origin + "#title/sample-0");
+    await contender.locator("#title-content").waitFor();
+    await contender.locator("#play").click();
+    await contender.waitForFunction(() => document.querySelector("#player-status").dataset.error === "true");
+    assert.match(await contender.locator("#player-status").innerText(), /already active|busy/i);
+    await contender.close();
+    await playing();
+    check("Another tab cannot replace an active session without its ownership token");
+
+    const beforeNext = state.url;
+    await page.locator("#next-episode").click();
+    await page.waitForFunction(() => document.querySelector("#now-playing").textContent.includes("Episode 2"));
+    await playing();
+    assert.ok(await revoked(beforeNext), "Replacing the episode revokes its old media URL");
+    assert.equal(await page.locator("#previous-episode").isVisible(), true);
+    assert.equal(await page.locator("#next-episode").isVisible(), false);
+    await page.setViewportSize({width: 390, height: 844});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      "Player layout overflows on phone");
+    await page.screenshot({path: path.join(output, "player-phone.png"), fullPage: true});
+    await page.locator("#stop").click();
+    assert.equal(await page.locator("#screen").isVisible(), false);
+    check("Next/previous controls follow the active episode, revoke old media and fit a phone");
+
+    // A rapid cancel must not orphan a play response that has not arrived yet.
+    await page.locator("#play").click();
+    await page.locator("#stop").click();
+    await page.locator("#play").click();
+    await playing();
+    await page.locator("#stop").click();
+    check("Stop during preparation followed immediately by Play completes without a stale job");
+
+    // The PC accepts this job, but the browser never receives its receipt. A
+    // reload must recover that exact preparation rather than creating a new one
+    // or becoming locked out by the orphaned old job.
+    const playAttempts = [];
+    let resolveAccepted;
+    let rejectAccepted;
+    const accepted = new Promise((resolve, reject) => {
+      resolveAccepted = resolve;
+      rejectAccepted = reject;
+    });
+    const acceptanceTimeout = setTimeout(() => rejectAccepted(
+      new Error("The injected lost-response playback was not accepted in time")), 20000);
+    let dropAcceptedResponse = true;
+    await page.route("**/api/play?**", async route => {
+      try {
+        const token = new URL(route.request().url()).searchParams.get("requestId");
+        const response = await route.fetch();
+        const receipt = await response.json();
+        playAttempts.push({token, id: receipt.id, status: response.status()});
+        if (dropAcceptedResponse) {
+          dropAcceptedResponse = false;
+          await route.abort("failed");
+          clearTimeout(acceptanceTimeout);
+          resolveAccepted({token, id: receipt.id, status: response.status()});
+        } else await route.fulfill({response});
+      } catch (error) {
+        clearTimeout(acceptanceTimeout);
+        rejectAccepted(error);
+      }
+    });
+    let lostReceipt;
+    try {
+      [, lostReceipt] = await Promise.all([page.locator("#play").click(), accepted]);
+    } finally {
+      clearTimeout(acceptanceTimeout);
+    }
+    assert.equal(lostReceipt.status, 202, "The server accepted the lost-response request");
+    assert.match(lostReceipt.token || "", /^[a-f0-9]{32}$/, "Play declares a durable request ID before submission");
+    assert.ok(lostReceipt.id === lostReceipt.token, "The accepted job belongs to the predeclared request ID");
+    assert.equal((await api("state", {id: lostReceipt.id})).status(), 200,
+      "The job exists on the PC despite the dropped browser response");
+    await page.reload();
+    await page.locator("#title-content").waitFor();
+    await playing();
+    assert.ok(playAttempts.every(attempt => attempt.status === 202 &&
+      attempt.token === lostReceipt.token && attempt.id === lostReceipt.id),
+      "Recovery must keep the original job identity without a conflicting or replacement job");
+    const recoveredResponse = await api("state", {id: lostReceipt.id});
+    assert.equal(recoveredResponse.status(), 200);
+    const recovered = await recoveredResponse.json();
+    assert.equal(recovered.ready, true, "The original accepted job is now the playable job");
+    await page.unroute("**/api/play?**");
+    check("Reload recovers the same server job after its accepted Play response is lost");
+
+    // Fail the actual control request before it reaches the PC. A hidden player
+    // is not proof of cancellation: the job and media must still exist until a
+    // visible Retry stop succeeds against the real server.
+    await page.route("**/api/stop?**", route => route.abort("failed"));
+    await page.locator("#stop").click();
+    await page.locator("#player-status[data-key='stopFailed']").waitFor();
+    assert.equal(await page.locator("#player-session").isVisible(), true);
+    assert.equal(await page.locator("#screen").isVisible(), false);
+    assert.equal(await page.locator("#stop").isVisible(), true);
+    assert.equal(await page.locator("#stop").isEnabled(), true);
+    assert.match(await page.locator("#stop").innerText(), /retry stop/i);
+    assert.equal(await page.locator("#play").isDisabled(), true,
+      "A failed Stop must remain actionable before another job is started");
+    const stillActiveResponse = await api("state", {id: lostReceipt.id});
+    assert.equal(stillActiveResponse.status(), 200,
+      "The injected Stop failure really left the original server job active");
+    const stillActive = await stillActiveResponse.json();
+    assert.ok(stillActive.url === recovered.url, "The failed Stop did not revoke or replace the job");
+    assert.equal((await context.request.get(stillActive.url, {timeout: 5000})).status(), 200,
+      "Old media remains accessible until the server receives Stop");
+    await page.screenshot({path: path.join(output, "stop-retry-phone.png"), fullPage: true});
+    await page.unroute("**/api/stop?**");
+    const confirmedStop = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith("/api/stop") &&
+        url.searchParams.get("id") === lostReceipt.id && response.ok();
+    });
+    await page.locator("#stop").click();
+    await confirmedStop;
+    await page.locator("#player-session").waitFor({state: "hidden"});
+    assert.equal((await api("state", {id: lostReceipt.id})).status(), 404,
+      "Successful retry retires the actual server job");
+    assert.ok(await revoked(stillActive.url), "Successful Stop retry revokes the old media URL");
+    assert.equal(await page.locator("#play").isEnabled(), true);
+    check("Failed Stop remains visible and retryable; successful retry retires the real job and media");
+
+    await page.locator(".back").click();
+    await cards().first().waitFor();
+    await page.locator("#external summary").click();
+    await page.locator("#external-url").fill(upstream + "/fixture.mp4");
+    await page.locator("#link-form button").click();
+    await playing();
+    assert.equal(await page.locator("#stop").isVisible(), true);
+    assert.equal(await page.locator("#now-playing").innerText(), "Direct video");
+    await page.locator("#stop").click();
+    assert.equal(await page.locator("#screen").isVisible(), false);
+    check("Direct video links play inline and keep Stop reachable outside a title page");
+
+    let failTitle = true;
+    await page.route("**/api/title?**", async route => {
+      if (failTitle) {
+        failTitle = false;
+        await route.fulfill({status: 503, contentType: "application/json",
+          body: JSON.stringify({error: "catalogueFailed"})});
+      } else await route.continue();
+    });
+    await page.evaluate(() => { location.hash = "#title/sample-1"; });
+    await page.locator("#retry-title").waitFor();
+    await page.locator("#retry-title").click();
+    await page.locator("#title-content").waitFor();
+    assert.equal(await page.locator("#title").innerText(), "Circuit Garden");
+    await page.unroute("**/api/title?**");
+    check("A title request failure has a working retry");
+
+    await page.locator(".back").click();
+    await page.locator("#query").fill("no-such-fixture-title");
+    await page.locator("#search-form button").click();
+    await page.waitForFunction(() => document.querySelector("#catalogue-status").textContent.includes("No titles"));
+    assert.equal(await cards().count(), 0);
+    await page.locator("#query").fill("https://mikai.me/anime/sample-6");
+    await page.locator("#search-form button").click();
+    await page.locator("#title-content").waitFor();
+    assert.equal(await page.locator("#play-form").isVisible(), false);
+    assert.match(await page.locator("#availability").innerText(), /licensed/i);
+    check("Empty search, pasted title links and licensed/unavailable episodes have honest states");
+
+    const reportFile = path.join(output, "session.json");
+    const generation = JSON.parse(fs.readFileSync(reportFile)).generation;
+    fs.writeFileSync(path.join(output, "command"), "restart");
+    let next;
+    for (let tries = 0; tries < 100; ++tries) {
+      await delay(50);
+      next = JSON.parse(fs.readFileSync(reportFile));
+      if (next.generation > generation && next.url) break;
+    }
+    assert.ok(next.generation > generation);
+    assert.ok(await revoked(origin), "Old control route remains revoked");
+    await page.goto(next.url);
+    await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 5);
+    assert.deepEqual(errors, []);
+    check("Desktop stop/restart revokes the old origin and the new session works");
+    fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({checks: completed, pageErrors: errors}, null, 2));
+  } catch (error) {
+    await page.screenshot({path: path.join(output, "failure.png"), fullPage: true}).catch(() => {});
+    fs.writeFileSync(path.join(output, "failure.json"), JSON.stringify({
+      checks: completed, pageErrors: errors, message: String(error), mediaResponses, requestFailures,
+      media: await page.evaluate(() => {
+        const v = document.querySelector("video");
+        return {currentTime: v.currentTime, duration: v.duration, paused: v.paused, ended: v.ended,
+          readyState: v.readyState, networkState: v.networkState,
+          error: v.error && {code: v.error.code, message: v.error.message},
+          nativeHls: v.canPlayType("application/vnd.apple.mpegurl"),
+          buffered: Array.from({length: v.buffered.length}, (_,i) => [v.buffered.start(i),v.buffered.end(i)]),
+          hlsErrors: window.__mediaErrors};
+      }).catch(() => null),
+      statuses: await page.locator("[role=status]").allTextContents().catch(() => []),
+    }, null, 2));
+    throw error;
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

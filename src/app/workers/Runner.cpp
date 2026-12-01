@@ -330,8 +330,11 @@ Runner::~Runner() {
     {
         const std::lock_guard<std::mutex> guard(runnerRegistryMutex());
         auto& registry = runnerRegistry();
-        std::erase_if(registry, [this](const std::weak_ptr<Shared>& entry) {
-            return entry.expired() || entry.lock() == impl_->shared;
+        // A destroyed owner may still have a worker borrowing application
+        // services. Keep its weak entry until the shared work actually retires,
+        // so shutdownAll() can drain it before those services are destroyed.
+        std::erase_if(registry, [](const std::weak_ptr<Shared>& entry) {
+            return entry.expired();
         });
     }
     // Unwinds running waits and suppresses a completion queued behind this

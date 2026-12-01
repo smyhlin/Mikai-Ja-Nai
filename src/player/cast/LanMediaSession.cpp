@@ -73,6 +73,9 @@ public:
         connect(&timer_, &QTimer::timeout, socket_, &QTcpSocket::abort);
         connect(socket_, &QTcpSocket::readyRead, this, [this] { readRequest(); });
         connect(socket_, &QTcpSocket::bytesWritten, this, [this] { timer_.start(); pump(); });
+        // Revocation must release Windows file handles before the owner removes
+        // temporary media; deleteLater alone keeps them alive until the next turn.
+        connect(socket_, &QTcpSocket::disconnected, this, [this] { media_.close(); });
         connect(socket_, &QTcpSocket::disconnected, socket_, &QObject::deleteLater);
         timer_.start();
         readRequest();

@@ -19,6 +19,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -34,6 +35,7 @@
 #include <QWindow>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace mplayer::cast {
@@ -42,6 +44,13 @@ namespace {
 constexpr int kChromecast = 0;
 constexpr int kIpad = 1;
 constexpr int kAppleTv = 2;
+
+QHash<QThread*, std::function<void()>>& preparationJobs() {
+    // Only the GUI thread touches this registry. Each callback retains the
+    // cancellation state and temporary files until its worker really finishes.
+    static QHash<QThread*, std::function<void()>> jobs;
+    return jobs;
+}
 
 QString playbackTime(double seconds) {
     const int value = std::isfinite(seconds) ? int(std::clamp(seconds, 0.0, 86399.0)) : 0;
@@ -167,6 +176,11 @@ CastDialog::CastDialog(Source source, QWindow* owner)
     qrProcess_.setStandardErrorFile(QProcess::nullDevice());
     connect(&qrProcess_, &QProcess::finished, this, [this](int result, QProcess::ExitStatus exit) {
         const auto png = qrProcess_.readAllStandardOutput();
+        if (closing_) return;
+        if (qrUrl_ != page_->text()) {
+            if (!page_->text().isEmpty()) updateQr(page_->text());
+            return;
+        }
         if (result == 0 && exit == QProcess::NormalExit && !qrUrl_.isEmpty() &&
             qrUrl_ == page_->text() && png.size() < 64 * 1024) {
             QPixmap image;
@@ -250,6 +264,7 @@ void CastDialog::buildUi() {
     auto* television = new QPushButton(QStringLiteral("Chromecast"), this);
     auto* apple = new QPushButton(tr("Apple TV"), this);
     auto* ipad = new QPushButton(tr("iPad"), this);
+    ipad->setAccessibleName(tr("iPad"));
     for (auto* tab : {television, apple, ipad}) {
         tab->setObjectName(QStringLiteral("castTab"));
         tab->setCheckable(true);
@@ -275,6 +290,7 @@ void CastDialog::buildUi() {
     devices_->setMinimumContentsLength(14);
     scan_ = new QPushButton(tr("Find devices"), receiverPanel_);
     installSupport_ = new QPushButton(tr("Set up Chromecast"), receiverPanel_);
+    installSupport_->setObjectName(QStringLiteral("castInstallSupport"));
     deviceRow->addWidget(devices_, 1);
     deviceRow->addWidget(scan_);
     deviceRow->addWidget(installSupport_);
@@ -330,10 +346,12 @@ void CastDialog::buildUi() {
     auto* linkLayout = new QHBoxLayout(linkPanel_);
     linkLayout->setContentsMargins(0, 0, 0, 0);
     qr_ = new QLabel(linkPanel_);
+    qr_->setObjectName(QStringLiteral("castQrCode"));
     qr_->setAccessibleName(tr("Scan the playback link on iPad"));
     linkLayout->addWidget(qr_, 0, Qt::AlignVCenter);
     auto* linkFields = new QVBoxLayout;
     page_ = new QLineEdit(linkPanel_);
+    page_->setObjectName(QStringLiteral("castPlaybackLink"));
     page_->setReadOnly(true);
     page_->setAccessibleName(tr("iPad playback link"));
     copy_ = new QPushButton(tr("Copy link"), linkPanel_);
@@ -351,6 +369,7 @@ void CastDialog::buildUi() {
     form->setContentsMargins(0, 0, 0, 0);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     interfaces_ = new QComboBox(settings);
+    interfaces_->setObjectName(QStringLiteral("castNetwork"));
     for (const auto& interface : QNetworkInterface::allInterfaces()) {
         if (!interface.flags().testFlag(QNetworkInterface::IsUp) ||
             !interface.flags().testFlag(QNetworkInterface::IsRunning)) continue;
@@ -363,6 +382,7 @@ void CastDialog::buildUi() {
     }
     form->addRow(tr("Local network"), interfaces_);
     mode_ = new QComboBox(settings);
+    mode_->setObjectName(QStringLiteral("castVideoMode"));
     if (!localMp4(source_.url).isEmpty())
         mode_->addItem(tr("Original MP4"), int(VideoMode::OriginalMp4));
     mode_->addItem(tr("Compatible video · H.264 / AAC"), int(VideoMode::Compatible));
@@ -390,6 +410,7 @@ void CastDialog::buildUi() {
     auto* actions = new QHBoxLayout;
     auto* close = new QPushButton(tr("Close"), this);
     stop_ = new QPushButton(tr("Stop sharing"), this);
+    stop_->setObjectName(QStringLiteral("castStop"));
     prepare_ = new QPushButton(tr("Play on TV"), this);
     prepare_->setObjectName(QStringLiteral("castPrimary"));
     prepare_->setDefault(true);
@@ -431,6 +452,7 @@ void CastDialog::applyAppearance() {
 
 CastDialog::~CastDialog() {
     closing_ = true;
+    qrProcess_.disconnect(this);
     if (preparation_) preparation_->cancelled.store(true);
     stopSender();
     lan_.stop();
@@ -438,11 +460,21 @@ CastDialog::~CastDialog() {
         qrProcess_.kill();
         qrProcess_.waitForFinished(350);
     }
+    setup_.disconnect(this);
     if (setup_.state() != QProcess::NotRunning) {
         setup_.kill();
         setup_.waitForFinished(750);
     }
-    if (!partialEnvironment_.isEmpty()) QDir(partialEnvironment_).removeRecursively();
+    if (setup_.state() == QProcess::NotRunning && !partialEnvironment_.isEmpty())
+        QDir(partialEnvironment_).removeRecursively();
+}
+
+void CastDialog::cancelPendingPreparations() {
+    for (const auto& cancel : preparationJobs()) cancel();
+}
+
+bool CastDialog::hasPendingPreparations() {
+    return !preparationJobs().isEmpty();
 }
 
 void CastDialog::loadReceiver() {
@@ -511,6 +543,16 @@ void CastDialog::startShare() {
                 request->phase.store(phase);
             });
     });
+    // Closing the dialog never blocks on FFmpeg/GPU work. The application owns
+    // the thread as a final fallback, and its normal quit gate drains this list
+    // while queued completions can still run on the GUI thread.
+    worker->setParent(QCoreApplication::instance());
+    preparationJobs().insert(worker, [request] { request->cancelled.store(true); });
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, worker,
+            [request] { request->cancelled.store(true); });
+    connect(worker, &QThread::finished, QCoreApplication::instance(), [worker] {
+        preparationJobs().remove(worker);
+    });
     connect(worker, &QThread::finished, this, [this, request] {
         if (request != preparation_) return;
         if (!request->cancelled.load()) {
@@ -552,7 +594,7 @@ void CastDialog::publishMedia(const QString& path) {
 
 void CastDialog::updateQr(const QString& url) {
     const auto program = QStandardPaths::findExecutable(QStringLiteral("qrencode"));
-    if (program.isEmpty() || qrProcess_.state() != QProcess::NotRunning) return;
+    if (closing_ || url.isEmpty() || program.isEmpty() || qrProcess_.state() != QProcess::NotRunning) return;
     qrUrl_ = url;
     qrProcess_.start(program, {QStringLiteral("-t"), QStringLiteral("PNG"),
                                QStringLiteral("-s"), QStringLiteral("4"),
@@ -617,6 +659,28 @@ void CastDialog::installCastSupport() {
     partialEnvironment_ = target.path();
     settingUp_ = true;
     setup_.disconnect(this);
+    auto setupEnvironment = mikai::backend::hostToolEnvironment();
+    // Cancelled pip work must leave its temporary files in the same owned tree.
+    for (const auto* name : {"TMPDIR", "TMP", "TEMP"})
+        setupEnvironment.insert(QString::fromLatin1(name), partialEnvironment_);
+    // pip's isolated mode still reads system configuration. Disable that too:
+    // its default no-input keyring provider must not launch an external helper.
+#ifdef Q_OS_WIN
+    setupEnvironment.insert(QStringLiteral("PIP_CONFIG_FILE"), QStringLiteral("nul"));
+#else
+    setupEnvironment.insert(QStringLiteral("PIP_CONFIG_FILE"), QProcess::nullDevice());
+#endif
+    setup_.setProcessEnvironment(setupEnvironment);
+    // Even wheel-only pip may probe Linux distribution metadata through an
+    // external command. Optional probes handle OSError and use their fallback;
+    // anything requiring a child process must fail this supervised bootstrap.
+    const QString noChildProcesses = QStringLiteral(
+        "import sys\n"
+        "def _mikai_no_children(event, arguments):\n"
+        "    if event in ('subprocess.Popen', 'os.posix_spawn', 'os.system', "
+            "'os.fork', 'os.forkpty', 'os.exec', 'os.spawn', '_winapi.CreateProcess'):\n"
+        "        raise OSError('Chromecast setup requires wheels without external processes')\n"
+        "sys.addaudithook(_mikai_no_children)\n");
     auto finish = [this](bool ok) {
         setup_.disconnect(this);
         const auto temporary = std::exchange(partialEnvironment_, {});
@@ -641,14 +705,33 @@ void CastDialog::installCastSupport() {
     connect(&setup_, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) finish(false);
     });
-    connect(&setup_, &QProcess::finished, this, [this, finish, creating = true](int rc, QProcess::ExitStatus state) mutable {
+    connect(&setup_, &QProcess::finished, this, [this, finish, program, noChildProcesses, creating = true](int rc, QProcess::ExitStatus state) mutable {
         if (rc != 0 || state != QProcess::NormalExit) { finish(false); return; }
         if (!creating) { finish(true); return; }
         creating = false;
-        setup_.start(environmentPython(partialEnvironment_), {
-            QStringLiteral("-I"), QStringLiteral("-m"), QStringLiteral("pip"),
+        QFile location(QDir(partialEnvironment_).filePath(QStringLiteral("mikai-purelib")));
+        if (!location.open(QIODevice::ReadOnly) || location.size() > 16384) { finish(false); return; }
+        const QFileInfo purelib(QString::fromUtf8(location.readAll()));
+        location.close();
+        location.remove();
+        const auto target = purelib.canonicalFilePath();
+        const auto owned = QFileInfo(partialEnvironment_).canonicalFilePath();
+        const auto relative = QDir(owned).relativeFilePath(target);
+        if (target.isEmpty() || owned.isEmpty() || !purelib.isDir() || relative == QLatin1String(".") ||
+            relative == QLatin1String("..") || relative.startsWith(QLatin1String("../")) ||
+            QDir::isAbsolutePath(relative)) { finish(false); return; }
+        // The base interpreter installs wheels directly into the owned venv.
+        // No ensurepip, source build, bytecode compilation or venv redirector
+        // can spawn a Python descendant that outlives this supervised process.
+        const auto pip = noChildProcesses + QStringLiteral(
+            "import runpy\n"
+            "sys.argv = ['pip'] + sys.argv[1:]\n"
+            "runpy.run_module('pip', run_name='__main__')\n");
+        setup_.start(program, {
+            QStringLiteral("-I"), QStringLiteral("-c"), pip,
             QStringLiteral("--isolated"), QStringLiteral("install"), QStringLiteral("--no-input"),
             QStringLiteral("--disable-pip-version-check"), QStringLiteral("--only-binary=:all:"),
+            QStringLiteral("--no-compile"), QStringLiteral("--target"), target,
             QStringLiteral("--index-url"), QStringLiteral("https://pypi.org/simple"),
             QStringLiteral("PyChromecast==14.1.1")});
     });
@@ -656,8 +739,18 @@ void CastDialog::installCastSupport() {
         if (partialEnvironment_ == current && setup_.state() != QProcess::NotRunning) setup_.kill();
     });
     castStatus_->setText(tr("Setting up Chromecast support…"));
-    setup_.start(program, {QStringLiteral("-I"), QStringLiteral("-m"), QStringLiteral("venv"),
-                          partialEnvironment_});
+    // Python 3.11+ supplies the platform's venv scheme without executing the
+    // environment's interpreter (a redirector executable on Windows).
+    const QString bootstrap = noChildProcesses + QStringLiteral(
+        "import pathlib, sys, sysconfig, venv\n"
+        "if sys.version_info < (3, 11): raise RuntimeError('Python 3.11 or newer is required')\n"
+        "root = pathlib.Path(sys.argv[1]).resolve()\n"
+        "venv.EnvBuilder(with_pip=False).create(str(root))\n"
+        "purelib = pathlib.Path(sysconfig.get_path('purelib', scheme='venv', "
+            "vars={'base': str(root), 'platbase': str(root)})).resolve()\n"
+        "purelib.relative_to(root)\n"
+        "(root / 'mikai-purelib').write_text(str(purelib), encoding='utf-8')\n");
+    setup_.start(program, {QStringLiteral("-I"), QStringLiteral("-c"), bootstrap, partialEnvironment_});
     updateControls();
 }
 

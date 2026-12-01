@@ -776,6 +776,10 @@ if(MIKAI_BUILD_PROBES)
   set_target_properties(mikai_companion_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(mikai_companion_tests PRIVATE mikai_app Qt6::Test)
   add_dependencies(mikai_tests mikai_companion_tests)
+  # Optional offline end-to-end fixture, launched with the same runtime isolation.
+  qt_add_executable(companion_browser_fixture EXCLUDE_FROM_ALL
+    tests/fixtures/companion/CompanionBrowserFixture.cpp)
+  target_link_libraries(companion_browser_fixture PRIVATE mikai_app)
   # These standalone contracts need the same Qt/MinGW loader isolation as the
   # individual mikai_tests suites. Reuse their sandbox arguments without the
   # suite executable, then launch each target with its own QTest entry point.

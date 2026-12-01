@@ -3,7 +3,9 @@
 #include "workers/Runner.hpp"
 #include <player/cast/LanMediaSession.hpp>
 
+#include <QDeadlineTimer>
 #include <QDialog>
+#include <QHash>
 #include <QProcess>
 #include <QTimer>
 #include <memory>
@@ -41,6 +43,7 @@ private:
     void play(QTcpSocket* socket, const QUrlQuery& query);
     void publish(const QString& path);
     void stopPlayback();
+    void pruneStoppedRequests();
 
     backend::MikaiClient& client_;
     std::unique_ptr<Runner> runner_;
@@ -51,6 +54,7 @@ private:
     QString qrUrl_;
     QByteArray route_;
     std::shared_ptr<Playback> playback_;
+    QHash<QString, QDeadlineTimer> stoppedRequests_;
     int catalogueRequests_ = 0;
     int playbackRequests_ = 0;
     QComboBox* interfaces_ = nullptr;

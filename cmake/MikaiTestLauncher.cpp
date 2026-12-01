@@ -133,9 +133,29 @@ bool killAndReapAdoptedChildren(bool* foundChildren) {
             *foundChildren = found;
             return true;
         }
-        found = true;
-
+        bool madeProgress = false;
         for (const AdoptedChildIdentity& child : children) {
+            if (!stillOwnedAdoptedChild(child)) continue;
+            // An orphan that already exited is only awaiting its new parent's
+            // waitpid; it is not a live leak. Reap it before classifying survivors.
+            // There is deliberately no grace period for a still-running child.
+            int status = 0;
+            pid_t waited = -1;
+            do {
+                waited = ::waitpid(child.pid, &status, WNOHANG);
+            } while (waited < 0 && errno == EINTR);
+            if (waited == child.pid || (waited < 0 && errno == ECHILD)) {
+                madeProgress = true;
+                continue;
+            }
+            if (waited < 0) {
+                std::fprintf(stderr,
+                             "[mikai_test_launcher] cannot inspect adopted test descendant %ld: %d\n",
+                             static_cast<long>(child.pid), errno);
+                *foundChildren = found;
+                return false;
+            }
+            found = true;
             if (!stillOwnedAdoptedChild(child)) continue;
             if (::kill(child.pid, SIGKILL) != 0 && errno != ESRCH) {
                 std::fprintf(stderr,
@@ -144,7 +164,6 @@ bool killAndReapAdoptedChildren(bool* foundChildren) {
             }
         }
 
-        bool madeProgress = false;
         for (const AdoptedChildIdentity& child : children) {
             int status = 0;
             const pid_t waited = ::waitpid(child.pid, &status, WNOHANG);

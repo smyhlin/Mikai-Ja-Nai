@@ -1,98 +1,144 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#150f1a">
-<title>Mikai Web</title>
-<link rel="stylesheet" href="app.css">
-<script defer src="hls.js"></script>
-<script defer src="app.js"></script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#141217">
+  <title>Mikai Web</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="hls.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main" data-text="skip">Skip to content</a>
+<svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7M7 12h14"/></symbol>
+  <symbol id="icon-next" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7M19 5v14"/></symbol>
+  <symbol id="icon-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></symbol>
+  <symbol id="icon-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></symbol>
+</svg>
 <header class="top">
   <div class="shell bar">
-    <a class="brand" href="#"><span class="mark" aria-hidden="true">M</span>Mikai Web</a>
-    <button id="language" type="button" aria-label="Language">UA</button>
+    <a class="brand" href="#"><span class="mark" aria-hidden="true">M</span><span>Mikai <span class="brand-web">Web</span></span></a>
+    <div class="header-actions">
+      <span id="connection" class="connection" role="status"><span class="connection-dot" aria-hidden="true"></span><span id="connection-label" data-text="connecting">Connecting</span></span>
+      <button id="language" class="quiet language" type="button" aria-label="Change language">UA</button>
+    </div>
   </div>
 </header>
-<main class="shell">
-  <section id="catalogue">
-    <h1 data-text="catalogue">Browse anime</h1>
+<main class="shell" id="main">
+  <section id="watch-dock" class="watch-dock" hidden aria-label="Active player">
+        <div id="player-session" hidden>
+          <div id="screen" hidden>
+            <video id="video" controls playsinline preload="metadata" x-webkit-airplay="allow" aria-label="Episode player"></video>
+            <div class="now">
+              <div><p class="eyebrow" data-text="nowPlaying">Now playing</p><strong id="now-playing"></strong></div>
+              <div class="video-tools">
+                <label class="speed-label"><span class="sr-only" data-text="speed">Playback speed</span><select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+                <button id="airplay" type="button" hidden>AirPlay</button>
+                <button id="pip" type="button" hidden data-text="pip">Picture in picture</button>
+                <button id="fullscreen" class="icon-button" type="button" aria-label="Fullscreen"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg></button>
+              </div>
+            </div>
+            <div id="resume-actions" class="resume-actions" hidden>
+              <p id="resume-note"></p>
+              <div class="actions"><button id="resume" type="button"></button><button id="restart" class="quiet" type="button" data-text="startOver">Start over</button></div>
+            </div>
+          </div>
+          <div id="preparation" class="preparation" hidden><span class="spinner" aria-hidden="true"></span><div><p id="preparation-title"></p><p class="note" id="preparation-note"></p></div><progress id="preparation-progress" max="100" hidden aria-label="Video preparation"></progress></div>
+          <p id="player-status" role="status" aria-live="polite"></p>
+          <div class="actions session-actions">
+            <button id="previous-episode" type="button" data-text="previousEpisode" hidden>Previous episode</button>
+            <button id="next-episode" type="button" hidden><span data-text="nextEpisode">Next episode</span><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
+            <button id="retry-playback" type="button" data-text="retry" hidden>Try again</button>
+            <button id="stop" class="quiet stop-button" type="button" data-text="stop" hidden>Stop</button>
+          </div>
+        </div>
+  </section>
+  <section id="catalogue" aria-labelledby="catalogue-heading">
+    <div class="catalogue-intro">
+      <p class="eyebrow" data-text="yourScreen">Your next episode</p>
+      <h1 id="catalogue-heading" data-text="catalogue">Find something to get lost in.</h1>
+      <p class="intro-copy" data-text="catalogueNote">Explore Mikai, choose your release, and watch right here.</p>
+    </div>
     <form id="search-form" class="search" role="search">
-      <input id="query" type="search" maxlength="120" enterkeyhint="search" aria-label="Search titles"
-             placeholder="Search titles or paste a Mikai link" data-placeholder="searchPlaceholder">
+      <div class="search-input">
+        <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+        <input id="query" type="search" maxlength="120" enterkeyhint="search" aria-label="Search titles"
+               placeholder="Search titles or paste a Mikai link" data-placeholder="searchPlaceholder" autocomplete="off">
+      </div>
       <button class="primary" data-text="search">Search</button>
     </form>
-    <h2 id="results-heading" data-text="popular">Popular</h2>
-    <p id="catalogue-status" role="status"></p>
-    <div class="grid" id="results"></div>
-    <nav id="pages" class="pager" hidden aria-label="Pages">
-      <button id="previous" data-text="previous">Previous</button>
-      <span id="page"></span>
-      <button id="next" data-text="next">Next</button>
+    <section id="recent" class="recent" hidden aria-labelledby="recent-heading">
+      <div class="section-heading"><h2 id="recent-heading" data-text="continueWatching">Continue watching</h2><button id="clear-recent" class="text-button" type="button" data-text="clearHistory">Clear history</button></div>
+      <div id="recent-items" class="recent-grid"></div>
+    </section>
+    <div class="section-heading">
+      <div><p class="eyebrow" id="results-context" data-text="discover">Discover</p><h2 id="results-heading" data-text="popular">Popular now</h2></div>
+      <button id="clear-search" class="quiet" type="button" data-text="showPopular" hidden>Show popular</button>
+    </div>
+    <div id="catalogue-feedback" class="feedback">
+      <p id="catalogue-status" role="status" aria-live="polite"></p>
+      <button id="retry-catalogue" type="button" data-text="retry" hidden>Try again</button>
+    </div>
+    <div class="grid" id="results" aria-busy="false"></div>
+    <nav id="pages" class="pager" hidden aria-label="Catalogue pages">
+      <button id="previous" type="button" data-text="previous">Previous</button>
+      <span id="page" aria-live="polite"></span>
+      <button id="next" type="button" data-text="next">Next</button>
     </nav>
   </section>
-  <section id="title-view" hidden>
-    <a class="back" href="#" data-text="back">Back to catalogue</a>
-    <p id="title-status" role="status"></p>
+  <section id="title-view" hidden aria-labelledby="title">
+    <a class="back" id="back-catalogue" href="#"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span data-text="back">Back to catalogue</span></a>
+    <div class="feedback">
+      <p id="title-status" role="status" aria-live="polite"></p>
+      <button id="retry-title" type="button" data-text="retry" hidden>Try again</button>
+    </div>
     <div id="title-content" hidden>
       <div class="hero">
-        <img id="poster" alt="" hidden>
-        <div>
+        <div id="poster-frame" class="poster-frame"><span class="poster-placeholder" aria-hidden="true">M</span><img id="poster" alt="" hidden></div>
+        <div class="hero-copy">
           <p id="title-meta" class="meta"></p>
-          <h1 id="title"></h1>
+          <h1 id="title" tabindex="-1"></h1>
           <p id="original"></p>
-          <details id="synopsis">
+          <details id="synopsis" open>
             <summary data-text="synopsis">Synopsis</summary>
             <p id="description"></p>
           </details>
         </div>
       </div>
       <section id="playback" aria-label="Player">
-        <div id="screen" hidden>
-          <video id="video" controls playsinline preload="metadata" x-webkit-airplay="allow" aria-label="Episode player"></video>
-          <div class="now">
-            <strong id="now-playing"></strong>
-            <button id="airplay" type="button" hidden>AirPlay</button>
-            <button id="resume" type="button" hidden></button>
-          </div>
-        </div>
-        <p id="player-status" role="status"></p>
+        <div class="playback-heading"><div><p class="eyebrow" data-text="makeItYours">Set up your episode</p><h2 data-text="watch">Watch</h2></div><span id="episode-count" class="badge"></span></div>
+        <p id="availability" role="status"></p>
         <form id="play-form">
           <div class="selectors">
-            <label><span data-text="release">Release</span><select id="release" required></select></label>
+            <label class="release-selector"><span data-text="release">Release</span><select id="release" required></select></label>
             <label><span data-text="episode">Episode</span><select id="episode" required></select></label>
-            <label><span data-text="quality">Source quality</span>
-              <select id="height">
-                <option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option>
-              </select>
-            </label>
-            <label><span data-text="upscale">Upscaling</span>
-              <select id="model" aria-describedby="model-note">
-                <option value="" data-text="unprocessed">Off</option>
-                <option value="builtin1001" data-text="modelQuality">AnimeJaNai · Quality</option>
-                <option value="builtin1002" data-text="modelBalanced">AnimeJaNai · Balanced</option>
-                <option value="builtin1003" data-text="modelPerformance">AnimeJaNai · Performance</option>
-              </select>
-            </label>
+            <label><span data-text="quality">Source quality</span><select id="height"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
+            <label><span data-text="upscale">Upscaling</span><select id="model" aria-describedby="model-note"><option value="" data-text="unprocessed">Off · quick start</option><option value="builtin1001" data-text="modelQuality">AnimeJaNai · Quality</option><option value="builtin1002" data-text="modelBalanced">AnimeJaNai · Balanced</option><option value="builtin1003" data-text="modelPerformance">AnimeJaNai · Performance</option></select></label>
           </div>
-          <p id="model-note" class="note"></p>
-          <div class="actions">
-            <button class="primary" id="play" data-text="play">Play episode</button>
-            <button id="stop" type="button" data-text="stop" hidden>Stop</button>
-            <button id="next-episode" type="button" data-text="nextEpisode" hidden>Next episode</button>
+          <p id="model-note" class="note model-note"></p>
+          <div class="play-actions">
+            <button class="primary play-button" id="play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span data-text="play">Play episode</span></button>
+            <label class="check"><input id="autoplay-next" type="checkbox"><span data-text="autoNext">Play next episode automatically</span></label>
           </div>
+          <details id="episode-browser" class="episode-browser"><summary><span data-text="allEpisodes">All episodes</span><span id="selected-episode"></span></summary><div id="episode-grid" class="episode-grid"></div></details>
         </form>
       </section>
     </div>
   </section>
   <details class="external" id="external">
-    <summary data-text="external">Open a video link</summary>
+    <summary><span class="external-title"><svg class="icon" aria-hidden="true"><use href="#icon-screen"/></svg><span data-text="external">Have a video link?</span></span><span class="note" data-text="directFormats">MP4 · HLS</span></summary>
     <form id="link-form" class="search">
-      <input id="external-url" type="url" required maxlength="4096" placeholder="https://…"
-             aria-label="Direct video URL">
+      <input id="external-url" type="url" required maxlength="4096" placeholder="https://…" aria-label="Direct video URL">
       <button data-text="open">Open</button>
     </form>
     <p id="external-status" role="status"></p>
-    <p class="note" data-text="directNote">Open a direct MP4 or HLS link in this browser.</p>
+    <p class="note" data-text="directNote">Open a direct MP4 or HLS link. The source must allow playback in this browser.</p>
   </details>
+  <footer class="footer"><span>Mikai Web</span><p data-text="sessionNote">Keep Mikai running on your PC while you watch.</p></footer>
 </main>
+</body>
 </html>

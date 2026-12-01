@@ -12,6 +12,7 @@
 #include "workers/Runner.hpp"
 
 #include <ShellTheme.hpp>
+#include <cast/CastDialog.hpp>
 #include <VideoSession.hpp>
 #include <MpvHandle.hpp>
 
@@ -25,7 +26,6 @@
 
 #include <QApplication>
 #include <QDebug>
-#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
@@ -44,6 +44,7 @@
 #include <QVariantMap>
 
 #include <cstdio>
+#include <memory>
 
 #ifdef Q_OS_WIN
 #include <QtCore/qt_windows.h>
@@ -501,13 +502,16 @@ int main(int argc, char** argv) {
     QTimer storageQuitGate;
     storageQuitGate.setInterval(100);
     QObject::connect(&storageQuitGate, &QTimer::timeout, &app, [&] {
-        if (mplayer::native::animeJanaiRuntimeRelocationInProgress()) return;
+        if (mplayer::native::animeJanaiRuntimeRelocationInProgress() ||
+            mplayer::cast::CastDialog::hasPendingPreparations()) return;
         storageQuitGate.stop();
         app.quit();
     });
     QObject::connect(&app, &QGuiApplication::lastWindowClosed, &app, [&] {
+        mplayer::cast::CastDialog::cancelPendingPreparations();
         mikai::app::Runner::shutdownAll([&] {
-            if (mplayer::native::animeJanaiRuntimeRelocationInProgress())
+            if (mplayer::native::animeJanaiRuntimeRelocationInProgress() ||
+                mplayer::cast::CastDialog::hasPendingPreparations())
                 storageQuitGate.start();
             else
                 app.quit();
@@ -551,18 +555,16 @@ int main(int argc, char** argv) {
         // posted to the GUI thread, so a call made after this scope would both
         // answer a client that no longer exists and wait for a loop that has
         // already returned.
-        bool workerDrainDone = false;
-        mikai::app::Runner::shutdownAll([&workerDrainDone] { workerDrainDone = true; });
-        QElapsedTimer workerDrainClock;
-        workerDrainClock.start();
-        // The upstream store relink cannot be interrupted safely.
-        while ((!workerDrainDone && workerDrainClock.elapsed() < 5000) ||
+        mplayer::cast::CastDialog::cancelPendingPreparations();
+        const auto workerDrainDone = std::make_shared<bool>(false);
+        mikai::app::Runner::shutdownAll([workerDrainDone] { *workerDrainDone = true; });
+        // Runner bounds each worker drain itself. A shorter outer deadline
+        // would retire the borrowed client and callback state too early.
+        // Media children must also be reaped before QApplication is destroyed.
+        while (!*workerDrainDone || mplayer::cast::CastDialog::hasPendingPreparations() ||
                mplayer::native::animeJanaiRuntimeRelocationInProgress()) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
             QThread::msleep(5);
-        }
-        if (!workerDrainDone) {
-            qWarning("mikai: the runner drain did not finish before shutdown");
         }
         // Pending history writes belong to the same lifetime: they read state the
         // window owns, so they are flushed before that scope goes.
