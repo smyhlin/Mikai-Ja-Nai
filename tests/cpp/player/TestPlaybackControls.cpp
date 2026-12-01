@@ -155,11 +155,11 @@ QVector<QVariantMap> threeEpisodePlaylist() {
     return playlist;
 }
 
-QQuickItem* namedItem(QQuickItem* item, const QString& name) {
+QQuickItem* namedItem(QQuickItem* item, const QString& name, bool visibleOnly = false) {
     if (item == nullptr) return nullptr;
-    if (item->objectName() == name) return item;
+    if (item->objectName() == name && (!visibleOnly || item->isVisible())) return item;
     for (QQuickItem* child : item->childItems()) {
-        if (QQuickItem* match = namedItem(child, name)) return match;
+        if (QQuickItem* match = namedItem(child, name, visibleOnly)) return match;
     }
     return nullptr;
 }
@@ -840,18 +840,38 @@ void TestPlaybackControls::keyboardEpisodeAndFullscreenShortcutsReachScene() {
     QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY_WITH_TIMEOUT(controller.fullscreen(), 5000);
+    // Interacting with either volume rail must not leave keyboard focus in the
+    // controls that become hidden when the player changes presentation.
+    QQuickItem* playerSlider = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT((playerSlider = namedItem(window->contentItem(),
+        QStringLiteral("player.volume.slider"), true)) != nullptr, 5000);
+    playerSlider->forceActiveFocus(Qt::OtherFocusReason);
+    QVERIFY(playerSlider->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_P);
     QTRY_VERIFY_WITH_TIMEOUT(controller.isPipActive(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!playerSlider->hasActiveFocus(), 5000);
     QVERIFY(controller.fullscreen());
+    auto* pipVolume = namedItem(window->contentItem(), QStringLiteral("player.pip.volume"));
+    QVERIFY(pipVolume);
+    auto* pipSlider = namedItem(pipVolume, QStringLiteral("player.volume.slider"));
+    QVERIFY(pipSlider);
+    pipSlider->forceActiveFocus(Qt::OtherFocusReason);
+    QVERIFY(pipSlider->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(pipSlider->isVisible(), 1000);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY_WITH_TIMEOUT(!controller.isPipActive(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipSlider->hasActiveFocus(), 5000);
     QVERIFY(controller.fullscreen());
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
     QTest::keyClick(window, Qt::Key_P);
     QTRY_VERIFY_WITH_TIMEOUT(controller.isPipActive(), 5000);
+    pipSlider->forceActiveFocus(Qt::OtherFocusReason);
+    QVERIFY(pipSlider->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(pipSlider->isVisible(), 1000);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY_WITH_TIMEOUT(!controller.isPipActive(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipSlider->hasActiveFocus(), 5000);
     QVERIFY(!controller.fullscreen());
 }
 

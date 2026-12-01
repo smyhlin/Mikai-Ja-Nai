@@ -54,7 +54,12 @@ Item {
             pictureInput.clearHoldSpeed()
         }
     }
-    onPipModeChanged: controller.hideHoverPreview()
+    onPipModeChanged: {
+        controller.hideHoverPreview()
+        // Hidden items retain keyboard focus. Restore the full scene's key
+        // dispatch target when leaving the compact presentation.
+        if (!root.pipMode) root.forceActiveFocus()
+    }
 
     function openMenuAt(menuId, anchorRect) {
         if (!menuId || menuId.length === 0) return
@@ -751,6 +756,12 @@ Item {
         controller: root.controller
         anchors.fill: parent
         visible: root.pipMode
+        enabled: root.pipMode
+        // Take focus after enablement so the compact scene receives keys even
+        // when the full player's slider or button held focus before entering.
+        onEnabledChanged: {
+            if (enabled) forceActiveFocus()
+        }
         z: 10
         onMenuRequested: (menuId, anchorRect) => root.openMenuAt(menuId, anchorRect)
     }
