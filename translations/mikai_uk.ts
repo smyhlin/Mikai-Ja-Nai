@@ -886,18 +886,18 @@
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="783"/>
-        <source>The downloaded Aji binary does not match its pinned v0.32.0 identity: %1</source>
-        <translation>Завантажений бінарний файл Aji не відповідає закріпленій версії v0.32.0: %1</translation>
+        <source>The downloaded Aji binary does not match its pinned v0.33.0 identity: %1</source>
+        <translation>Завантажений бінарний файл Aji не відповідає закріпленій версії v0.33.0: %1</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="800"/>
-        <source>The imported AnimeJaNai dispatcher does not report ABI 9 and is not the pinned official v0.32.0 x64 backend pair.</source>
-        <translation>Імпортований диспетчер AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленій офіційній парі x64 v0.32.0.</translation>
+        <source>The imported AnimeJaNai dispatcher does not report ABI 9 and is not the pinned official v0.33.0 x64 backend pair.</source>
+        <translation>Імпортований диспетчер AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленій офіційній парі x64 v0.33.0.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="804"/>
-        <source>The imported AnimeJaNai backend does not report ABI 9 and is not the pinned official v0.32.0 backend.</source>
-        <translation>Імпортований бекенд AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленому офіційному бекенду v0.32.0.</translation>
+        <source>The imported AnimeJaNai backend does not report ABI 9 and is not the pinned official v0.33.0 backend.</source>
+        <translation>Імпортований бекенд AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленому офіційному бекенду v0.33.0.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="897"/>
@@ -1031,13 +1031,13 @@
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1047"/>
-        <source>An official Aji library does not match the pinned v0.32.0 release.</source>
-        <translation>Офіційна бібліотека Aji не відповідає закріпленому релізу v0.32.0.</translation>
+        <source>An official Aji library does not match the pinned v0.33.0 release.</source>
+        <translation>Офіційна бібліотека Aji не відповідає закріпленому релізу v0.33.0.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1059"/>
-        <source>Official Aji v0.32.0 does not map the heavy RIFE model.</source>
-        <translation>Офіційний Aji v0.32.0 не підтримує важку модель RIFE.</translation>
+        <source>The official Aji installation record is missing RIFE 4.26 Heavy support.</source>
+        <translation>У записі встановлення офіційного Aji бракує підтримки RIFE 4.26 Heavy.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1070"/>
@@ -1051,13 +1051,13 @@
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1083"/>
-        <source>The installed AnimeJaNai dispatcher does not report ABI 9 and does not match the pinned official v0.32.0 x64 backend pair.</source>
-        <translation>Встановлений диспетчер AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленій офіційній парі x64 v0.32.0.</translation>
+        <source>The installed AnimeJaNai dispatcher does not report ABI 9 and does not match the pinned official v0.33.0 x64 backend pair.</source>
+        <translation>Встановлений диспетчер AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленій офіційній парі x64 v0.33.0.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1085"/>
-        <source>The installed AnimeJaNai backend does not report ABI 9 and does not match the pinned official v0.32.0 backend.</source>
-        <translation>Встановлений бекенд AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленому офіційному бекенду v0.32.0.</translation>
+        <source>The installed AnimeJaNai backend does not report ABI 9 and does not match the pinned official v0.33.0 backend.</source>
+        <translation>Встановлений бекенд AnimeJaNai не повідомляє ABI 9 і не відповідає закріпленому офіційному бекенду v0.33.0.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1048"/>
@@ -1081,8 +1081,8 @@
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1088"/>
-        <source>The recorded AnimeJaNai capability does not match the dispatcher export.</source>
-        <translation>Записана можливість AnimeJaNai не відповідає експорту диспетчера.</translation>
+        <source>The recorded AnimeJaNai capability does not match the verified runtime.</source>
+        <translation>Записана можливість AnimeJaNai не відповідає перевіреному середовищу виконання.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiInstallation.cpp" line="1172"/>

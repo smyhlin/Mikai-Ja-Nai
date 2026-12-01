@@ -88,7 +88,11 @@ In a chain, **Enable ONNX upscale steps** toggles ONNX upscale steps only; it do
 
 **Enhanced scene detection (experimental)** is an independent per-chain RIFE option. It is off by default and catches some cuts missed by the standard threshold, at additional CPU cost. It is saved with the chain; it does not select another model or promise better interpolation on every scene.
 
-The RIFE list includes **RIFE 4.26 Heavy**, but the currently pinned v0.32.0 runtime maps model code `4262` to `rife_v4.26`, not to the heavy graph, and does not report heavy support. A chain selecting Heavy fails preparation explicitly instead of substituting another graph.
+**RIFE 4.26 Heavy** requires the exact pinned Heavy graph and a compatible
+runtime. The official libaji v0.33.0 mapping resolves code `4262` to
+`rife_v4.26_heavy`; Heavy + Ensemble remains unavailable. Imported custom
+runtimes need to advertise Heavy support, or match the pinned official
+dispatcher/backend pair. A missing graph or capability stops preparation.
 
 ### Shared TensorRT storage
 

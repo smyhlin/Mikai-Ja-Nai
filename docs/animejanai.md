@@ -31,7 +31,7 @@ directory the process loader searches, and the store is not on `LD_LIBRARY_PATH`
 
 `prepareAnimeJanaiPlan` records both verified shared runtime and GPU-builder folders in
 `AnimeJanaiPlan::backendLibDirs`; the player and Compare preload their `.so` files with
-`RTLD_NOW | RTLD_GLOBAL` before attachment. The v0.32.0 dispatcher also resolves its shared mapping
+`RTLD_NOW | RTLD_GLOBAL` before attachment. The v0.33.0 dispatcher also resolves its shared mapping
 and loads pack libraries by absolute path. Local flat imports retain the legacy bare-soname
 contract. `trtexec-libdir` configures the child build, not the filter's own loader.
 
@@ -51,13 +51,13 @@ stage one:
   in-process engine building, no `trtexec`/`trtexec-libdir`, `.trtrtx-<ver>.gpu-<gpu>.rtxengine` and
   `.jitcache` caches, and only the five RTX builder flags — cannot be exercised here.
 - On Windows, explicit installation stages only the dispatcher, backend-only RTX DLL and mapping
-  under `components/aji/v0.32.0/trtrtx`. The runtime-2 RTX pack and all CUDA/NVIDIA notices remain
+  under `components/aji/v0.33.0/trtrtx`. The runtime-2 RTX pack and all CUDA/NVIDIA notices remain
   in the shared store. A shim root containing `aji_trt.dll` is refused, preventing silent fallback.
   No runtime, helper or model store is bundled in the base distribution.
 
 ## 2. The engine build must receive a shell-safe path
 
-Managed v0.32.0 plans leave `trtexec-libdir` unset. The runtime resolves `aji-runtime.json`,
+Managed v0.33.0 plans leave `trtexec-libdir` unset. The runtime resolves `aji-runtime.json`,
 selects the shared `trtexec` and quotes a combined runtime/builder-resource `LD_LIBRARY_PATH`.
 Paths containing spaces therefore work without a mirror. Classic TensorRT requires SM 7.5+.
 
@@ -99,7 +99,7 @@ Run the fork against the same store, module and options the application passes:
 
 ```bash
 S="$HOME/.local/share/Mikai/Mikai Wrapper/native"
-ABI_RELEASE=v0.32.0
+ABI_RELEASE=v0.33.0
 M="$S/components/aji/$ABI_RELEASE/trt"
 TRT="$(jq -r '.trt' "$M/aji-runtime.json")"
 BUILDER="$(jq -r '.trt_builder[0]' "$M/aji-runtime.json")"
@@ -217,9 +217,32 @@ while the same run's model effects measure 1.17-1.51 levels.
 
 ## 7. Version Upgrade Checklist & Multi-Backend Store Caveats
 
-The current cohort is package **3.12.5**, inference **v0.32.0 / ABI 9**, runtime index
-**runtime-2** and store manager **v0.3.0**. Their pins and evidence boundaries are recorded in
-[`animejanai-release.json`](../native/manifest/animejanai-release.json).
+Standard AnimeJaNai uses **libaji v0.33.0 / ABI 9**, the **runtime-2** index
+and store manager **v0.3.0**. The app still acquires its RIFE graph pack from
+**mpv-AnimeJaNai 3.12.5**. The graph pack and the inference runtime have
+independent pins. See the [historical runtime inventory](../native/manifest/animejanai-release.json)
+and [measured v0.33.0 archive identities](../native/manifest/sources.json).
+
+Run **Components → Install selected** to install the new Standard shims under
+their own `v0.33.0` directory. Verified shared NVIDIA packs remain reusable.
+Earlier shim directories are left intact, and existing ONNX graphs retain
+their own identities. All 47 graphs extracted from the 3.12.6 Linux archive
+also matched the existing per-file pins byte for byte.
+
+### Upstream changes and Mikai compatibility
+
+| Upstream | Mikai adoption |
+|---|---|
+| [mpv-AnimeJaNai 3.11.0–3.11.1](https://github.com/the-database/mpv-AnimeJaNai/releases/tag/3.11.1) | Shared and portable runtime ownership and per-chain enhanced scene detection already have Mikai integration. The upstream fullscreen G-SYNC fix describes the standalone Windows player. |
+| [3.12.0–3.12.3](https://github.com/the-database/mpv-AnimeJaNai/releases/tag/3.12.3) | Mikai already exposes native-kernel preference and held-frame reuse. Its component actions and benchmark writer are separate implementations from the upstream Manager. |
+| [3.12.4–3.12.6](https://github.com/the-database/mpv-AnimeJaNai/releases/tag/3.12.6) and [libaji v0.33.0](https://github.com/the-database/animejanai-inference/releases/tag/v0.33.0) | Adopt the inference shims and RIFE Heavy mapping. Upstream documents lower VRAM usage and faster native HD and TemporalFix execution. Those measurements belong to upstream's workloads. |
+| [Linux mpv 41868e1](https://github.com/the-database/mpv/releases/tag/2026-11-15-41868e1) and [Windows build 43698509897](https://github.com/the-database/mpv-winbuild/releases/tag/2026-11-15-41868e1757-addons-43698509897) | These are Mikai's existing source/build pins, including the held-frame reuse filter change. Linux packages use the TLS-enabled rebuild. The Windows package uses the development archive for embedded libmpv. |
+
+Upstream's `aji_infer_rife_ids` is an additive inference API. The pinned mpv
+filter calls the existing scene-aware entry point. Its frame-ID cache requires
+filter changes and seek/reconfigure validation. The new FP8 option is also
+upstream-only in this integration. Mikai keeps the built-in profiles' FP16
+behavior and does not expose the experimental Vulkan backend.
 
 ### 7.1 Backend Separation & Store Layout
 

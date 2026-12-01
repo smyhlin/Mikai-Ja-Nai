@@ -49,7 +49,7 @@ namespace {
 
 QString fixtureRoot() {
     return QDir(nativeSubdirectory(QStringLiteral("components")))
-        .filePath(QStringLiteral("aji/v0.32.0"));
+        .filePath(QStringLiteral("aji/v0.33.0"));
 }
 
 QString runtimePath(Backend backend = Backend::TensorRT) {
@@ -260,7 +260,7 @@ bool writeRecord(Backend backend, const QString& recordedBackend = {},
     }
     QJsonObject record;
     record.insert(QStringLiteral("schema"), QStringLiteral("mikai.native.animejanai/3"));
-    record.insert(QStringLiteral("version"), QStringLiteral("v0.32.0"));
+    record.insert(QStringLiteral("version"), QStringLiteral("v0.33.0"));
     const QString backendToken = backend == Backend::TensorRT ? QStringLiteral("trt")
                                    : backend == Backend::TensorRTRTX ? QStringLiteral("trtrtx")
                                                                      : QStringLiteral("dml");
@@ -740,8 +740,7 @@ void TestAnimeJanaiRuntime::rtxRuntimeClosureAndPlatformContract() {
     QVERIFY(queued.contains(QStringLiteral("trtrtx-runtime")));
     QVERIFY(!queued.contains(QStringLiteral("trt-runtime")));
     QVERIFY(!queued.contains(QStringLiteral("directml-1.15.4")));
-    // v0.32.0 adds native GPU kernels + aji_vk.dll alongside the RTX backend
-    // (~80 MiB total), still well below the >200 MiB DirectML / classic TRT closures.
+    // The dispatcher and backend-only overlay reuse the pinned shared RTX pack.
     QVERIFY(queuedBytes < 128 * 1024 * 1024);
     QCOMPARE(animeJanaiMissingDownloadBytes(Backend::TensorRTRTX), queuedBytes);
 
@@ -1051,7 +1050,7 @@ void TestAnimeJanaiRuntime::unsupportedDispatcherIsNotReady() {
     const auto oldVersion = describeAnimeJanaiInstallation(fixtureBackend(), true);
     QVERIFY(!oldVersion.installed);
     QCOMPARE(oldVersion.reasonKey, QStringLiteral("animejanai.installation.recordInvalid"));
-    object.insert(QStringLiteral("version"), QStringLiteral("v0.32.0"));
+    object.insert(QStringLiteral("version"), QStringLiteral("v0.33.0"));
     object.insert(QStringLiteral("schema"), QStringLiteral("unknown"));
     QVERIFY(writeFile(record.fileName(), QJsonDocument(object).toJson(QJsonDocument::Compact)));
     const auto result = describeAnimeJanaiInstallation(fixtureBackend(), true);
