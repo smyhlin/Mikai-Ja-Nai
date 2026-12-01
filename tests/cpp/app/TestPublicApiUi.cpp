@@ -3376,8 +3376,8 @@ void TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters() {
   const auto hasLicenseRequest = [&] {
     for (const auto& target : api.requests) {
       const QUrlQuery query{QUrl(target)};
-      if (query.queryItemValue(QStringLiteral("licenseHolders")) == QStringLiteral("Fixture Licensor") &&
-          query.queryItemValue(QStringLiteral("licensed")) == QStringLiteral("true") &&
+      if (query.queryItemValue(QStringLiteral("licensedBy")) == QStringLiteral("Fixture Licensor") &&
+          query.queryItemValue(QStringLiteral("hasUaLicense")) == QStringLiteral("true") &&
           query.queryItemValue(QStringLiteral("search")).isEmpty()) return true;
     }
     return false;
@@ -3397,8 +3397,8 @@ void TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters() {
     const QUrl url(api.requests.at(i));
     if (!url.path().endsWith(QStringLiteral("/anime"))) continue;
     const QUrlQuery params(url);
-    removed = !params.hasQueryItem(QStringLiteral("licenseHolders")) &&
-              !params.hasQueryItem(QStringLiteral("licensed"));
+    removed = !params.hasQueryItem(QStringLiteral("licensedBy")) &&
+              !params.hasQueryItem(QStringLiteral("hasUaLicense"));
   }
   QVERIFY(removed);
 }
