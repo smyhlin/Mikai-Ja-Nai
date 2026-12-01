@@ -4,6 +4,10 @@
 #include "workers/Runner.hpp"
 #include <backend/MikaiClient.hpp>
 #include <player/cast/ProgressiveEncoder.hpp>
+#include <player/cast/CastDialog.hpp>
+#include <player/cast/CastPreparation.hpp>
+#include <player/core/VideoSession.hpp>
+#include <player/quick/PlayerController.hpp>
 #include <player/core/MpvHandle.hpp>
 #include <player/native/bundle/NativeRuntimeSelection.hpp>
 #include <player/native/components/AnimeJanaiConfig.hpp>
@@ -13,6 +17,8 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QComboBox>
+#include <QPointer>
 #include <QDebug>
 #include <QDir>
 #include <QEventLoop>
@@ -315,6 +321,115 @@ QVariant prepareColdCancellationCase() {
             {QStringLiteral("fpsFactorDenominator"), 1}}}});
 }
 
+// Local-only diagnostic controls for the real desktop -> direct iPad -> Web
+// transition. They are accepted only with the explicitly owned GPU proof store.
+// No production server route, user setting or installed model tree is involved.
+class NativeTransition final {
+public:
+    void command(const QByteArray& command, const QUrl& upstream) {
+        if (command == "native-desktop-start") {
+            if (desktop_) { error_ = QStringLiteral("The owned desktop player already exists."); return; }
+            error_.clear();
+            desktop_ = std::make_unique<mplayer::quick::PlayerController>(
+                QStringLiteral("Owned native transition fixture"),
+                upstream.resolved(QUrl(QStringLiteral("fixture.mp4?case=native-transition"))).toString());
+            desktop_->applyAnimeJanaiBackend(QStringLiteral("tensorrt"));
+            desktop_->showWindow();
+            desktop_->startPlayer();
+        } else if (command == "native-desktop-process") {
+            if (!desktop_ || !desktop_->session() || !desktop_->session()->hasVideo() ||
+                desktop_->session()->sourceEpoch() == 0) {
+                error_ = QStringLiteral("Open the owned source before selecting its native processing.");
+                return;
+            }
+            error_.clear();
+            desktop_->applyAnimeJanaiRequest(QStringLiteral("builtin1002"));
+        } else if (command == "native-desktop-pause") {
+            if (desktop_) desktop_->pauseIfPlaying();
+        } else if (command == "native-desktop-close") {
+            desktop_.reset();
+        } else if (command == "native-direct-start") {
+            error_.clear();
+            if (!desktop_ || !desktop_->session() || !desktop_->session()->animeJanaiProcessingObserved()) {
+                error_ = QStringLiteral("The actual desktop backend has not confirmed its selected configuration.");
+                return;
+            }
+            desktop_->openCastDialog();
+            for (auto* widget : QApplication::topLevelWidgets()) {
+                if (auto* dialog = qobject_cast<mplayer::cast::CastDialog*>(widget)) {
+                    direct_ = dialog;
+                    break;
+                }
+            }
+            if (!direct_) { error_ = QStringLiteral("The desktop did not open its real sharing dialog."); return; }
+            QPushButton* ipad = nullptr;
+            for (auto* button : direct_->findChildren<QPushButton*>())
+                if (button->accessibleName() == QLatin1String("iPad")) ipad = button;
+            auto* mode = direct_->findChild<QComboBox*>(QStringLiteral("castVideoMode"));
+            auto* start = direct_->findChild<QPushButton*>(QStringLiteral("castPrimary"));
+            if (!ipad || !mode || !start) { error_ = QStringLiteral("The sharing controls are unavailable."); return; }
+            ipad->click();
+            const int processed = mode->findData(int(mplayer::cast::VideoMode::AnimeJanai));
+            if (processed < 0) { error_ = QStringLiteral("The selected desktop plan is not admitted for progressive sharing."); return; }
+            mode->setCurrentIndex(processed);
+            if (!start->isEnabled()) { error_ = QStringLiteral("The owned direct producer is still retiring or cannot start."); return; }
+            start->click();
+        } else if (command == "native-direct-stop") {
+            if (direct_) if (auto* stop = direct_->findChild<QPushButton*>(QStringLiteral("castStop"))) stop->click();
+        } else if (command == "native-direct-close") {
+            if (direct_) direct_->close();
+        }
+    }
+
+    QJsonObject snapshot() const {
+        QJsonObject result{{QStringLiteral("error"), error_},
+            {QStringLiteral("desktopExists"), bool(desktop_)},
+            {QStringLiteral("directExists"), !direct_.isNull()},
+            {QStringLiteral("directPending"), mplayer::cast::CastDialog::hasPendingPreparations()}};
+        if (desktop_) {
+            auto* session = desktop_->session();
+            result.insert(QStringLiteral("desktopPlaying"), desktop_->playing());
+            result.insert(QStringLiteral("desktopPosition"), desktop_->position());
+            result.insert(QStringLiteral("desktopSourceEpoch"), session ? QString::number(session->sourceEpoch()) : QString());
+            result.insert(QStringLiteral("desktopSourceReady"), session && session->hasVideo() &&
+                session->sourceEpoch() != 0 && session->videoWidth() > 0 && session->videoHeight() > 0);
+            result.insert(QStringLiteral("desktopStatus"), desktop_->animeJanaiStatus());
+            result.insert(QStringLiteral("desktopPreset"), desktop_->animeJanaiPresetId());
+            result.insert(QStringLiteral("desktopBackend"), session && session->animeJanaiPlan().enabled
+                ? QJsonValue(mplayer::native::stableName(session->animeJanaiPlan().backend)) : QJsonValue(QJsonValue::Null));
+            result.insert(QStringLiteral("desktopBackendObserved"), session && session->animeJanaiProcessingObserved());
+            result.insert(QStringLiteral("desktopBuilding"), session && session->animeJanaiEngineBuildActive());
+            if (session && session->animeJanaiProcessingObserved() && !session->animeJanaiEngineBuildActive()) {
+                const auto property = [session](const QString& name) -> QJsonValue {
+                    const auto value = session->probeMpvProperty(name, mplayer::ProbePropertyKind::Number);
+                    return value && value->isNumeric() ? QJsonValue(value->asNumber()) : QJsonValue(QJsonValue::Null);
+                };
+                result.insert(QStringLiteral("desktopOutputWidth"), property(QStringLiteral("video-out-params/w")));
+                result.insert(QStringLiteral("desktopOutputHeight"), property(QStringLiteral("video-out-params/h")));
+                const auto decoder = session->probeMpvProperty(QStringLiteral("hwdec-current"), mplayer::ProbePropertyKind::Text);
+                result.insert(QStringLiteral("desktopDecoder"), decoder ? QJsonValue(decoder->text) : QJsonValue(QJsonValue::Null));
+            }
+        }
+        if (direct_) {
+            if (auto* link = direct_->findChild<QLineEdit*>(QStringLiteral("castPlaybackLink")))
+                result.insert(QStringLiteral("directUrl"), link->text());
+            if (auto* start = direct_->findChild<QPushButton*>(QStringLiteral("castPrimary")))
+                result.insert(QStringLiteral("directCanStart"), start->isEnabled());
+        }
+        return result;
+    }
+
+    void close() {
+        if (direct_) direct_->close();
+        desktop_.reset();
+        mplayer::cast::CastDialog::cancelPendingPreparations();
+    }
+private:
+    std::unique_ptr<mplayer::quick::PlayerController> desktop_;
+    QPointer<mplayer::cast::CastDialog> direct_;
+    QString error_;
+};
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -386,6 +501,7 @@ int main(int argc, char** argv) {
     bool coldPreparing = false;
     mikai::app::Runner fixtureWorker;
     int generation = 0;
+    NativeTransition transition;
     const auto report = [&] {
         QSaveFile file(reportPath);
         if (!file.open(QIODevice::WriteOnly)) return false;
@@ -393,7 +509,8 @@ int main(int argc, char** argv) {
             {QStringLiteral("generation"), ++generation}, {QStringLiteral("fixturePid"), QCoreApplication::applicationPid()},
             {QStringLiteral("processingMatrix"), processingMatrix},
             {QStringLiteral("coldCancellationCase"), coldCancellationCase},
-            {QStringLiteral("coldCancellationError"), coldCancellationError}}).toJson(QJsonDocument::Compact));
+            {QStringLiteral("coldCancellationError"), coldCancellationError},
+            {QStringLiteral("nativeTransition"), transition.snapshot()}}).toJson(QJsonDocument::Compact));
         return file.commit();
     };
     toggle->click();
@@ -405,7 +522,18 @@ int main(int argc, char** argv) {
         if (shuttingDown) return;
         shuttingDown = true;
         session.reset(); // Revoke routes and cancel before retiring the client.
-        mikai::app::Runner::shutdownAll([&app, exitCode] { app.exit(exitCode); });
+        transition.close();
+        mikai::app::Runner::shutdownAll([&app, exitCode] {
+            if (!mplayer::cast::CastDialog::hasPendingPreparations()) { app.exit(exitCode); return; }
+            auto* drain = new QTimer(&app);
+            QObject::connect(drain, &QTimer::timeout, &app, [&app, drain, exitCode] {
+                if (mplayer::cast::CastDialog::hasPendingPreparations()) return;
+                drain->stop();
+                drain->deleteLater();
+                app.exit(exitCode);
+            });
+            drain->start(20);
+        });
     };
     QTimer commands;
     QObject::connect(&commands, &QTimer::timeout, &app, [&] {
@@ -417,6 +545,9 @@ int main(int argc, char** argv) {
         QFile::remove(controlPath);
         if (command == "quit") {
             shutdown();
+        } else if (command.startsWith("native-") && gpu) {
+            transition.command(command, upstream);
+            if (!report()) shutdown(3);
         } else if (command == "prepare-cold-case" && gpu && !coldPreparing) {
             if (!coldCancellationCase.isEmpty()) { if (!report()) shutdown(3); return; }
             coldPreparing = true;

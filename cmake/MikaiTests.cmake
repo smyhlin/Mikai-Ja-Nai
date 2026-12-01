@@ -784,6 +784,8 @@ if(MIKAI_BUILD_PROBES)
   qt_add_executable(companion_browser_fixture EXCLUDE_FROM_ALL
     tests/fixtures/companion/CompanionBrowserFixture.cpp)
   target_link_libraries(companion_browser_fixture PRIVATE mikai_app)
+  # The optional native-transition proof hosts the same Quick player as the app.
+  mikai_add_player_app_module(companion_browser_fixture)
   # These standalone contracts need the same Qt/MinGW loader isolation as the
   # individual mikai_tests suites. Reuse their sandbox arguments without the
   # suite executable, then launch each target with its own QTest entry point.

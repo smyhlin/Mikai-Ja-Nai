@@ -12,6 +12,9 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QScopeGuard>
+#include <QRunnable>
+#include <QSemaphore>
+#include <QThreadPool>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QThread>
@@ -26,6 +29,7 @@
 #include <QVector>
 
 #include "MpvApi.hpp"
+#include "MpvHandle.hpp"
 #include "PlayerController.hpp"
 #include "shell/OpenSubtitlesClient.hpp"
 #include "DownloadedSubtitleStore.hpp"
@@ -33,6 +37,8 @@
 #include "PlayerMenuModel.hpp"
 #include "PlayerWindow.hpp"
 #include "VideoSession.hpp"
+#include "native/components/AnimeJanaiConfig.hpp"
+#include "native/components/AnimeJanaiRuntime.hpp"
 
 using mplayer::MpvApi;
 using mplayer::MpvBundle;
@@ -404,6 +410,203 @@ void TestPlaybackControls::enginePauseHoldRetainsExplicitPauseIntent() {
     QVERIFY(settleUntil([&] {
                  return controller.playing() && !session->playbackPauseIntent() && !coreIsPaused(session);
              }, 10000));
+}
+
+void TestPlaybackControls::processingSelectionDuringOpenTracksCurrentSource_data() {
+    QTest::addColumn<QString>("scenario");
+    for (const char* name : {"first-source", "newer-preset", "off", "close",
+                             "metadata-before-result", "metadata-after-result"}) {
+        QTest::newRow(name) << QString::fromLatin1(name);
+    }
+}
+
+void TestPlaybackControls::processingSelectionDuringOpenTracksCurrentSource() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window and GL context");
+    if (!requireRuntime()) return;
+    QFETCH(QString, scenario);
+    const bool metadataCase = scenario.startsWith(QStringLiteral("metadata-"));
+    const bool metadataAfterResult = scenario == QLatin1String("metadata-after-result");
+    const QString fixture = fixtureClip();
+    QVERIFY2(QFileInfo::exists(fixture), qPrintable(fixture));
+
+    // The real source opens through libmpv, but planning must stop at the
+    // isolated store's missing backend; this regression never starts inference.
+    const auto installation = mplayer::native::describeAnimeJanaiInstallation(
+        mplayer::native::Backend::TensorRT);
+    QVERIFY2(!installation.installed, "use the launcher's isolated native store");
+    QCOMPARE(installation.reasonKey, QStringLiteral("animejanai.installation.recordMissing"));
+    QSettings settings;
+    const QStringList keys{QStringLiteral("player/animejanai/preset"),
+                           QStringLiteral("player/animejanai/backend"),
+                           QStringLiteral("player/anime4k")};
+    QList<QVariant> previousSettings;
+    for (const auto& key : keys) previousSettings.append(settings.value(key));
+    const auto restoreSettings = qScopeGuard([&] {
+        for (qsizetype i = 0; i < keys.size(); ++i) {
+            if (previousSettings[i].isValid()) settings.setValue(keys[i], previousSettings[i]);
+            else settings.remove(keys[i]);
+        }
+        settings.sync();
+    });
+    settings.setValue(keys[0], QString());
+    settings.setValue(keys[1], QStringLiteral("tensorrt"));
+    settings.setValue(keys[2], QStringLiteral("off"));
+
+    const QString configPath = mplayer::native::AnimeJanaiConfigStore::configFilePath();
+    bool ownsConfig = false;
+    const auto removeConfig = qScopeGuard([&] {
+        if (ownsConfig) QFile::remove(configPath);
+    });
+    if (metadataCase) {
+        QVERIFY2(!QFileInfo::exists(configPath), "the metadata fixture must own its config");
+        mplayer::native::AnimeJanaiConfig config;
+        const auto defaults = mplayer::native::AnimeJanaiConfigStore::defaultProfiles(config);
+        QVERIFY(!defaults.isEmpty() && !defaults.first().chains.isEmpty());
+        mplayer::native::AnimeJanaiChain chain;
+        chain.minResolution = QStringLiteral("1x1");
+        chain.maxResolution = QStringLiteral("4096x4096");
+        chain.minFps = 1;
+        chain.maxFps = 120;
+        chain.steps = defaults.first().chains.first().steps;
+        QVERIFY(!chain.steps.isEmpty());
+        chain.steps.prepend({1, mplayer::native::AnimeJanaiStepKind::Anime4K,
+                             QStringLiteral("fast_a"), 0, 100, 1});
+        for (qsizetype i = 0; i < chain.steps.size(); ++i)
+            chain.steps[i].number = static_cast<int>(i) + 1;
+        mplayer::native::AnimeJanaiSlot slot;
+        slot.number = 10;
+        slot.profileName = QStringLiteral("Source metadata regression");
+        slot.chains.append(chain);
+        config.customSlots.append(slot);
+        QString error;
+        QVERIFY2(mplayer::native::AnimeJanaiConfigStore::save(config, &error), qPrintable(error));
+        ownsConfig = true;
+    }
+
+    // Queue the actual planner behind a bounded gate. No production hook or
+    // fabricated epoch is used, and all early assertions release the worker.
+    QThreadPool* const pool = QThreadPool::globalInstance();
+    QVERIFY(pool->waitForDone(10000));
+    const int previousMaximum = pool->maxThreadCount();
+    const auto entered = std::make_shared<QSemaphore>();
+    const auto release = std::make_shared<QSemaphore>();
+    const auto restorePool = qScopeGuard([&] {
+        release->release();
+        pool->setMaxThreadCount(previousMaximum);
+        pool->waitForDone(10000);
+    });
+    pool->setMaxThreadCount(1);
+    pool->start(QRunnable::create([entered, release] {
+        entered->release();
+        release->tryAcquire(1, 60000);
+    }));
+    QVERIFY(entered->tryAcquire(1, 5000));
+
+    PlayerController controller(QStringLiteral("Early processing selection"), fixture);
+    VideoSession* const session = controller.session();
+    QVERIFY(session != nullptr);
+    QVERIFY(!session->animeJanaiPlan().enabled);
+    // Create the idle core and expose its renderer before admitting a source.
+    // With the state pump held, exposing an already-open hidden source can
+    // legitimately reload it to reattach the presentation context.
+    session->open(QString());
+    const auto core = session->coreLease();
+    QVERIFY(core != nullptr);
+    core->setString("hwdec", "no");
+    QCOMPARE(QString::fromStdString(core->getString("hwdec")), QStringLiteral("no"));
+    controller.showWindow();
+    QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
+    QVERIFY(session->waitForContext(15000));
+    const uint64_t initialEpoch = session->sourceEpoch();
+    const QString requested = metadataCase ? QStringLiteral("builtin_slot:10")
+                                          : QStringLiteral("builtin1002");
+    if (metadataCase) {
+        session->setPumpSuspended(true);
+        controller.startPlayer();
+    } else {
+        controller.applyAnimeJanaiRequest(requested);
+        // Admit through the real session boundary without issuing another
+        // controller open, which deliberately cancels/reissues selections.
+        // This deterministically models the first deferred source admission
+        // whether this renderer creates its context immediately or later.
+        QVERIFY(session->open(fixture));
+    }
+    QVERIFY(settleUntil([&] { return session->sourceEpoch() != initialEpoch; }, 15000));
+    if (metadataCase) {
+        QCOMPARE(session->animeJanaiSourceContext().width, 0);
+        controller.applyAnimeJanaiRequest(requested);
+        if (!metadataAfterResult) session->setPumpSuspended(false);
+    }
+    if (!metadataAfterResult) {
+        QVERIFY(settleUntil([&] {
+            const auto source = session->animeJanaiSourceContext();
+            return source.width > 0 && source.height > 0 && source.fps > 0.0;
+        }, 15000));
+        QCOMPARE(coreText(session, "hwdec-current").value_or(QString()), QStringLiteral("no"));
+    }
+    const uint64_t loadedEpoch = session->sourceEpoch();
+    const QString loadedSource = session->sourceUrl();
+
+    release->release();
+    // Do not pump the GUI until the old result has actually been queued. The
+    // superseding action then exercises the completion's guards, not just a
+    // cancellation check before the worker starts.
+    QVERIFY(pool->waitForDone(10000));
+    QString expectedPreset = requested;
+    if (scenario == QLatin1String("newer-preset")) {
+        expectedPreset = QStringLiteral("builtin1003");
+        controller.applyAnimeJanaiRequest(expectedPreset);
+    } else if (scenario == QLatin1String("off")) {
+        expectedPreset.clear();
+        controller.applyAnimeJanaiRequest(expectedPreset);
+    } else if (scenario == QLatin1String("close")) {
+        QVERIFY(controller.requestClose());
+        QSignalSpy changes(&controller, &PlayerController::animeJanaiChanged);
+        QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
+        QVERIFY(settleUntil([&] { return !controller.isWindowVisible(); }, 5000));
+        QCOMPARE(changes.count(), 0);
+        QVERIFY(!session->animeJanaiPlan().enabled);
+        QVERIFY(session->sourceUrl().isEmpty());
+        return;
+    }
+    if (metadataAfterResult) {
+        QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
+        QCOMPARE(controller.animeJanaiStatus(), PlayerController::tr("Waiting for source metadata…"));
+        QCOMPARE(session->animeJanaiSourceContext().width, 0);
+        session->setPumpSuspended(false);
+    }
+    QVERIFY(settleUntil([&] {
+        const auto& plan = session->animeJanaiPlan();
+        return plan.presetId == expectedPreset &&
+               (expectedPreset.isEmpty()
+                    ? !plan.enabled && controller.animeJanaiStatus() == session->animeJanaiStatus()
+                    : plan.enabled && !plan.available && plan.reasonKey == installation.reasonKey);
+    }, 10000));
+    QVERIFY(pool->waitForDone(10000));
+    QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
+    QCOMPARE(controller.animeJanaiPresetId(), expectedPreset);
+    QCOMPARE(session->animeJanaiPlan().presetId, expectedPreset);
+    QCOMPARE(settings.value(keys[0]).toString(), expectedPreset);
+    QCOMPARE(coreText(session, "hwdec-current").value_or(QString()), QStringLiteral("no"));
+    if (metadataAfterResult) {
+        // Suspending the visible source's state pump also freezes idle-state
+        // observation, so the renderer may legitimately reattach during initial
+        // admission. Once the real plan has settled, require continued frames
+        // from that same source/epoch; a preparer restart loop must still fail.
+        const uint64_t settledEpoch = session->sourceEpoch();
+        const double settledPosition = session->position();
+        session->setPaused(false);
+        QVERIFY(settleUntil([&] {
+            return session->position() > settledPosition + 0.25 &&
+                   session->hasVisibleOutputFrame();
+        }, 5000));
+        QCOMPARE(session->sourceEpoch(), settledEpoch);
+        QCOMPARE(session->animeJanaiPlan().presetId, expectedPreset);
+        QCOMPARE(session->animeJanaiPlan().reasonKey, installation.reasonKey);
+    } else {
+        QCOMPARE(session->sourceEpoch(), loadedEpoch);
+    }
+    QCOMPARE(session->sourceUrl(), loadedSource);
 }
 
 void TestPlaybackControls::compactPipKeepsTheSameWindowAndSession() {

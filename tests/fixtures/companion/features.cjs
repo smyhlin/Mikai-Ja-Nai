@@ -40,7 +40,20 @@ const pageResult = (items, pages=1) => ({items,page:1,pages,total:items.length})
 const wrapped = result => ({result});
 const historyData = ref => ({recent:[{...summary(1),history:histories.get('anime-1')||{}}],entries:Array.from(histories,([ref,history])=>({...summary(ref==='anime-1'?1:'old'),ref,history})),page:1,pages:1,total:histories.size,...(ref?{history:histories.get(ref)||{current:'',watched:[],offsets:{},durations:{}}}:{})});
 const metadata = {version:'fixture',formats:['TV','Movie','OVA'],statuses:['airing','finished'],seasons:['winter','spring','summer','fall'],animeSortFields:['name','year','views'],sortOrders:['asc','desc'],matchModes:['all','any'],listStatuses:[],collectionIcons:['star','heart'],genres:[{name:'fantasy',ua:'Фентезі'},{name:'drama',ua:'Драма'}],tags:[{name:'journey',ua:'Подорож'}],studios:['Madhouse','Kyoto Animation']};
-const caps = {schema:'mikai.companion.capabilities/1',revision:'fixture-revision',families:[{id:'none',status:'selectable'},{id:'standard',status:'selectable'}],backends:[{id:'tensorrt',label:'TensorRT'}],selections:[{id:'1001',family:'standard',label:'Quality',category:'builtin',backends:[{id:'tensorrt',status:'selectable'}],stages:[]}],anime4k:[{id:'A',label:'A',status:'selectable'}],current:{family:'none',selectionId:'',backend:null,anime4kId:'',anime4kScale:2}};
+const balancedDefault = {family:'standard',selectionId:'builtin1002',selectionRevision:'fixture-revision',backend:'tensorrt',anime4kId:'',anime4kScale:1};
+const caps = {
+  schema:'mikai.companion.capabilities/1',revision:'fixture-revision',
+  families:[{id:'none',status:'selectable'},{id:'standard',status:'selectable'}],
+  backends:[{id:'tensorrt',label:'TensorRT'}],
+  selections:[
+    {id:'builtin1001',family:'standard',label:'Quality',category:'builtin',backends:[{id:'tensorrt',status:'selectable'}],stages:[]},
+    {id:'builtin1002',family:'standard',label:'Balanced',category:'builtin',backends:[{id:'tensorrt',status:'selectable'}],stages:[{kind:'onnx',label:'Balanced spatial',scale:2}]},
+    {id:'builtin_slot:1',family:'standard',label:'Saved interpolation profile',category:'custom',backends:[{id:'tensorrt',status:'selectable'}],stages:[{kind:'rife',label:'RIFE',factorNumerator:2,factorDenominator:1}]}
+  ],
+  anime4k:[{id:'A',label:'A',status:'selectable'}],
+  current:{family:'standard',selectionId:'builtin_slot:1',backend:'tensorrt',anime4kId:'A',anime4kScale:2},
+  defaultSelection:balancedDefault
+};
 function title(ref) { return {...summary(ref==='anime-1'?1:2),ref,description:'An evocative journey across distant landscapes. A deliberately long synopsis checks readable line lengths and wrapping on every screen.',original:'Sousou no Frieren',studio:'Madhouse',source:'Manga',country:'JP',ageRating:'PG-13',episodes:{total:28,aired:28,localized:28,durationMin:24},scores:{mikai:9.2,mal:9.1},genres:metadata.genres,tags:metadata.tags,relations:[{kind:'sequel',anime:summary(2)}],similar:[summary(3),summary(4)],history:histories.get(ref)||{},favourite:ref==='anime-1'?favorite:null,releases:[{id:ref==='anime-2'?'release-2':'release-1',name:ref==='anime-2'?'Second title release':'Ukrainian · Studio release',kind:'voice',teams:[{id:42,slug:'team-one',name:'Team One'}],providers:['ashdi'],episodes:Array.from({length:28},(_,i)=>({number:String(i+1),label:'Episode '+(i+1),kind:'episode'}))}]}; }
 function api(route, query, body) {
   if (route==='metadata') return metadata;
@@ -262,7 +275,7 @@ async function fullscreenContracts(page) {
   await page.locator('#encoding-settings .encoding-advanced > summary').click();
   const beforeDraft=playRequests().length;
   await page.locator('#processing-family').selectOption('standard');
-  await page.locator('#model').selectOption('1001');
+  await page.locator('#model').selectOption('builtin1001');
   await page.locator('#processing-backend').selectOption('tensorrt');
   await page.locator('#anime4k').selectOption('A');
   await page.locator('#anime4k-scale').selectOption('4');
@@ -292,12 +305,21 @@ async function fullscreenContracts(page) {
   const applied=await waitAccepted(beforeApply);
   assert.equal(applied.previous,beforeApply);
   assert.equal(applied.startSeconds,73.25);
-  assert.deepEqual(applied.processing,{family:'standard',selectionId:'1001',selectionRevision:caps.revision,backend:'tensorrt',anime4kId:'A',anime4kScale:4});
+  assert.deepEqual(applied.processing,{family:'standard',selectionId:'builtin1001',selectionRevision:caps.revision,backend:'tensorrt',anime4kId:'A',anime4kScale:4});
   assert.equal(applied.videoEncoder,'cpu');
   assert.deepEqual(applied.streamEncoding,expectedEncoding);
   assert.equal(await page.evaluate(()=>ownedReceipt.paused&&!desiredPlaying),true);
   assert.equal(await page.evaluate(()=>video===window.fixtureVideo&&el('processing-panel')===window.fixtureProcessingPanel&&document.fullscreenElement?.contains(video)),true);
   record('explicit in-player Apply owns a fresh generation at the absolute position with paused intent');
+  await openPanel('processing','#player-settings-toggle');
+  const beforePictureReset=playRequests().length;
+  await page.locator('#reset-processing').click();
+  assert.deepEqual(await page.evaluate(()=>processingSnapshot()),balancedDefault);
+  assert.equal(playRequests().length,beforePictureReset);
+  assert.equal(await page.locator('#player-settings-state').getAttribute('data-pending'),'true');
+  assert.deepEqual(await page.evaluate(()=>ownedReceipt.payload.processing),applied.processing);
+  await page.locator('#player-drawer-close').click();
+  record('Reset to Balanced changes only the draft of an active paused stream');
 
   await openPanel('processing','#player-settings-toggle');
   await openDisclosure('encoding-settings');
@@ -420,7 +442,23 @@ async function fullscreenContracts(page) {
       });
       assert(bounds.left>=-1&&bounds.top>=-1&&bounds.right<=bounds.width+1&&bounds.bottom<=bounds.height+1,name+'/'+panel+' drawer exceeds viewport');
       assert(bounds.scroll<=bounds.width+1,name+'/'+panel+' horizontal overflow');
+      if(panel==='processing'){
+        await openDisclosure('picture-settings');await openDisclosure('encoding-settings');
+        const advanced=page.locator('#encoding-settings .encoding-advanced');
+        if(await advanced.getAttribute('open')===null)await advanced.locator('summary').click();
+        await page.locator('#reset-encoding').focus();
+        const pictureBounds=await page.evaluate(()=>{
+          const rect=id=>{const r=el(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};};
+          const slot=el('player-processing-slot'),footer=el('player-apply-settings').closest('.player-apply-settings').getBoundingClientRect();
+          return {scroll:rect('player-processing-slot'),last:rect('reset-encoding'),apply:rect('player-apply-settings'),footerTop:footer.top,footerBottom:footer.bottom,scrollTop:slot.scrollTop,scrollHeight:slot.scrollHeight,clientHeight:slot.clientHeight};
+        });
+        assert(pictureBounds.scroll.bottom<=pictureBounds.footerTop+1,name+' Apply footer must not cover settings');
+        assert(pictureBounds.last.top>=pictureBounds.scroll.top-1&&pictureBounds.last.bottom<=pictureBounds.scroll.bottom+1,name+' last advanced action must remain reachable');
+        assert(pictureBounds.apply.bottom<=bounds.bottom+1&&pictureBounds.apply.top>=bounds.top-1,name+' Apply must stay inside the drawer');
+        bounds.picture=pictureBounds;
+      }
       if(panel==='source'){
+        assert.equal(await page.locator('#player-source-caption').textContent(),await page.evaluate(()=>playbackLabel()));
         const overflowingRows=await page.locator('#player-episode-list').evaluate(list=>Array.from(list.querySelectorAll('button')).flatMap(button=>{
           const row=button.getBoundingClientRect(),parts=Array.from(button.querySelectorAll('.player-episode-number,.player-episode-name,.player-episode-state')).map(node=>({text:node.textContent,rect:node.getBoundingClientRect()}));
           const outside=parts.some(({rect:r})=>r.left<row.left-1||r.right>row.right+1||r.top<row.top-1||r.bottom>row.bottom+1);
@@ -480,6 +518,11 @@ async function run(){
   const assertVisible=async selector=>assert.equal(await page.locator(selector).isVisible(),true,selector+' should be visible');
   try{
     await navigate('#');await page.locator('#results .card').first().waitFor();await assertVisible('#recent');assert.equal(await page.locator('#nav-home').getAttribute('aria-current'),'page');record('home and real asset initialization');
+    await page.waitForFunction(()=>capabilities&&!capabilitiesLoading);
+    assert.deepEqual(await page.evaluate(()=>processingSnapshot()),balancedDefault);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('mikai-web-processing')),null);
+    assert.notDeepEqual(caps.current,caps.defaultSelection);
+    record('fresh Web defaults to spatial Balanced without inheriting desktop RIFE or Anime4K');
     await page.locator('#recent-items a').first().focus();const focusedHref=await page.locator('#recent-items a').first().getAttribute('href');
     await page.evaluate(()=>refreshHistory());assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),focusedHref);record('background history refresh retains Home keyboard focus');
     await page.locator('#nav-browse').click();await page.waitForURL('**/#browse?');await page.locator('#catalogue-filters > summary').click();
@@ -489,7 +532,19 @@ async function run(){
     await page.waitForTimeout(120);assert(requests.some(r=>r.route==='search'&&r.query.genres==='fantasy'));assert.equal(await page.locator('#results .card').count(),3);record('filter UI passes canonical genre and URL state');
     await page.locator('#results .card').first().click();await page.locator('#title-content:not([hidden])').waitFor();await assertVisible('#title-extras');
     assert.equal(await page.locator('#picture-settings').getAttribute('open'),null);await page.locator('#picture-settings > summary').click();await assertVisible('#processing-family');
-    await page.locator('#processing-family').selectOption('standard');assert.equal(await page.locator('#model').inputValue(),'1001');record('native processing selection remains functional in disclosure');
+    await page.locator('#processing-family').selectOption('standard');assert.equal(await page.locator('#model').inputValue(),'builtin1002');record('switching to AnimeJaNai selects Balanced in the processing disclosure');
+    await page.locator('#model').selectOption('builtin1001');
+    await page.locator('#anime4k').selectOption('A');
+    await page.reload();await page.waitForFunction(()=>capabilities&&!capabilitiesLoading&&details?.ref==='anime-1');
+    assert.equal(await page.locator('#model').inputValue(),'builtin1001');
+    assert.equal(await page.locator('#anime4k').inputValue(),'A');
+    record('explicit saved Web profile and Anime4K survive reload despite the new default');
+    await page.locator('#picture-settings > summary').click();
+    await page.locator('#reset-processing').click();
+    assert.deepEqual(await page.evaluate(()=>processingSnapshot()),balancedDefault);
+    await page.reload();await page.waitForFunction(()=>capabilities&&!capabilitiesLoading&&details?.ref==='anime-1');
+    assert.deepEqual(await page.evaluate(()=>processingSnapshot()),balancedDefault);
+    record('Reset to Balanced removes finishing effects and persists the explicit default');
     await page.getByRole('button',{name:'Mark as watched',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[data-episode="7"]')?.dataset.watched==='true');
     assert.equal(requests.findLast(r=>r.route==='history-action').body.watched,true);record('inactive selected episode watched writes shared JSON history');
     await page.getByRole('button',{name:'Mark as unwatched',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[data-episode="7"]')?.dataset.watched==='false');

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {chromium} = require("playwright-core");
 const verifyPlaybackRestarts = require("./playback.cjs");
+const verifyPlaybackRecovery = require("./recovery.cjs");
 const {verifyServedAssets, clickPlayer, openPlayerPanel, closePlayerDrawer, setPlaybackRate, verifyIntegratedPlayer} = require("./player.cjs");
 
 const [origin, output, executablePath, upstream] = process.argv.slice(2);
@@ -206,7 +207,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await chooseCompatible(contender);
     await contender.locator("#play").click();
     await contender.waitForFunction(() => document.querySelector("#player-status").dataset.error === "true");
-    assert.match(await contender.locator("#player-status").innerText(), /already active|busy/i);
+    assert.match(await contender.locator("#player-status").innerText(), /already active|stream is active|busy/i);
     await contender.close();
     await playing();
     check("Another tab cannot replace an active session without its ownership token");
@@ -336,6 +337,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.ok(await revoked(stillActive.url), "Successful Stop retry revokes the old media URL");
     assert.equal(await page.locator("#play").isEnabled(), true);
     check("Failed Stop remains visible and retryable; successful retry retires the real job and media");
+
+    await verifyPlaybackRecovery({context,origin,output,upstream,chooseCompatible,check,revoked});
 
     await page.locator(".back").click();
     await cards().first().waitFor();

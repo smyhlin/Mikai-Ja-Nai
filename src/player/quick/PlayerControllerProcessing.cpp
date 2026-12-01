@@ -635,6 +635,13 @@ void PlayerController::applyAnimeJanaiRequest(const QString& id) {
                     }
                     if (controller->session_ != nullptr &&
                         controller->session_->sourceEpoch() != sourceEpoch) {
+                        // The first source can enter its epoch while this explicit
+                        // request is preparing. Retire the stale plan (and its
+                        // leases) before retrying the still-current choice. The
+                        // guards above keep newer requests, Off and Close final.
+                        plan = {};
+                        controller->animeJanaiPendingPreparationSourceEpoch_ = 0;
+                        controller->applyAnimeJanaiRequest(controller->animeJanaiPresetId_);
                         return;
                     }
                     controller->animeJanaiPreparationSourceEpoch_ = sourceEpoch;
@@ -647,6 +654,10 @@ void PlayerController::applyAnimeJanaiRequest(const QString& id) {
                         controller->animeJanaiStatus_ = PlayerController::tr(
                             "Waiting for source metadata…");
                         controller->publishAnimeJanai();
+                        // Metadata can arrive before this result sets the waiting
+                        // flag; consume that already-published context as well.
+                        if (!cancelled->load() && controller->animeJanaiSequence_ == sequence)
+                            controller->onAnimeJanaiSourceContextChanged();
                         return;
                     }
                     if (controller->lastProcessingReasonKey_.startsWith(
@@ -661,7 +672,7 @@ void PlayerController::applyAnimeJanaiRequest(const QString& id) {
                         controller->session_->setAnimeJanaiPlan(plan);
                     }
                     controller->animeJanaiStatus_ =
-                        !plan.available
+                        plan.enabled && !plan.available
                             ? PlayerController::tr("Unavailable · %1").arg(plan.reason)
                             : (controller->session_ != nullptr
                                    ? controller->session_->animeJanaiStatus()

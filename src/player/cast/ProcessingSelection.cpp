@@ -543,6 +543,40 @@ static QJsonObject capabilitiesForConfig(const ProcessingRuntime& runtime,
     }
     current.selectionRevision = current.family != ProcessingFamily::None || !current.anime4kId.isEmpty() ? revision : QString();
     result.insert(QStringLiteral("current"), processingSelectionToJson(current));
+
+    // A fresh Web session has its own processing default; it must not inherit
+    // a saved desktop RIFE/custom chain or finishing shader. The built-in
+    // Balanced profile is spatial-only, including its source-dependent SD/HD
+    // alternatives. Explicit saved Web choices and "Use PC settings" remain
+    // separate consumers of this catalogue and `current` respectively.
+    ProcessingSelection defaultSelection;
+    defaultSelection.family = ProcessingFamily::Standard;
+    defaultSelection.selectionId = QStringLiteral("builtin1002");
+    defaultSelection.selectionRevision = revision;
+    const auto savedBackend = native::backendFromName(
+        settings.value(QStringLiteral("player/animejanai/backend")).toString());
+    const auto eligibleBackend = [](native::Backend backend) {
+        return platformBackend(backend) && validateProcessingStreamBackend(backend, true);
+    };
+    native::Backend defaultBackend = savedBackend && eligibleBackend(*savedBackend)
+        ? *savedBackend : native::Backend::TensorRT;
+    const auto backendChoices = native::allBackends();
+    const auto isInstalled = [&](native::Backend backend) {
+        const auto index = backendChoices.indexOf(backend);
+        return index >= 0 && installations.at(index).installed;
+    };
+    if (!isInstalled(defaultBackend)) {
+        for (const auto backend : backendChoices) {
+            if (eligibleBackend(backend) && isInstalled(backend)) {
+                defaultBackend = backend;
+                break;
+            }
+        }
+    }
+    // Absence of a suitable installed backend leaves a named unavailable
+    // Balanced request. It never turns processing off or rewrites preferences.
+    defaultSelection.backend = defaultBackend;
+    result.insert(QStringLiteral("defaultSelection"), processingSelectionToJson(defaultSelection));
     return result;
 }
 

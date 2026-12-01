@@ -8,7 +8,12 @@ const en = {
   synopsis: "Synopsis", previous: "Previous", next: "Next", loading: "Loading…", empty: "No titles found. Try another name.",
   catalogueFailed: "The Mikai catalogue is unavailable. Try again in a moment.",
   invalidRequest: "The selection could not be opened.", busy: "Mikai is busy. Try again in a moment.",
-  playbackBusy: "Another playback is already active. Stop it on its page, or restart Mikai Web on the PC.",
+  playbackBusy: "Another stream is active on the PC. You can stop it and start your selection here.",
+  playbackRecoveryHeading: "Another stream is active",
+  playbackRecoveryNote: "Stopping the previous stream also stops it on the other screen. Your selection will start here.",
+  playbackRecoveryAction: "Stop it and play here",
+  playbackAvailable: "The previous stream has ended. Try again to start your selection.",
+  recoveryChanged: "Playback changed on the PC. Review the current stream before continuing here.",
   requestConflict: "This playback request no longer matches its saved selection. Stop it, then choose the episode again.",
   storageUnavailable: "This browser cannot save the playback session. Allow site storage, then try again.",
   secureRandomUnavailable: "This browser cannot create a secure playback session. Try an up-to-date browser.",
@@ -77,7 +82,12 @@ const uk = {
   synopsis: "Опис", previous: "Назад", next: "Далі", loading: "Завантаження…", empty: "Тайтлів не знайдено. Спробуйте іншу назву.",
   catalogueFailed: "Каталог Mikai недоступний. Спробуйте ще раз за хвилину.",
   invalidRequest: "Не вдалося відкрити вибране.", busy: "Mikai зайнятий. Спробуйте ще раз за хвилину.",
-  playbackBusy: "Інше відтворення вже активне. Зупиніть його на відповідній сторінці або перезапустіть Mikai Web на ПК.",
+  playbackBusy: "На ПК уже запущено інший потік. Можна зупинити його й запустити вибране тут.",
+  playbackRecoveryHeading: "Інший потік ще активний",
+  playbackRecoveryNote: "Зупинка попереднього потоку завершить його відтворення й на іншому екрані. Вибране відео запуститься тут.",
+  playbackRecoveryAction: "Зупинити його й дивитися тут",
+  playbackAvailable: "Попередній потік уже завершено. Спробуйте ще раз запустити вибране відео.",
+  recoveryChanged: "Відтворення на ПК змінилося. Перевірте поточний потік перед переходом сюди.",
   requestConflict: "Цей запит більше не відповідає збереженому вибору. Зупиніть його й виберіть серію знову.",
   storageUnavailable: "Браузер не може зберегти сеанс відтворення. Дозвольте сховище сайту й спробуйте ще раз.",
   secureRandomUnavailable: "Браузер не може створити захищений сеанс відтворення. Спробуйте сучасний браузер.",
@@ -178,6 +188,7 @@ Object.assign(en, {
   appliedStages: "Configured native stages", selectedProcessing: "Selected native plan", sourceRule: "Source rule",
   processing: "Picture processing", processingIntro: "Choose what your PC applies before sending the video.",
   processingFamily: "Processing mode", processingSelection: "Profile, model or recipe", processingBackend: "Backend",
+  processingReset: "Reset to Balanced",
   anime4kScale: "Anime4K output scale", anime4kFinish: "Anime4K finish", refreshProcessing: "Refresh from PC", configureProcessing: "Configure picture processing",
   processingDetails: "Stages and source conditions", processingOriginal: "Original · compatible stream",
   processingStandard: "AnimeJaNai · profiles and models", processingNative: "Prepared Native · recipes",
@@ -243,6 +254,7 @@ Object.assign(uk, {
   appliedStages: "Налаштовані нативні етапи", selectedProcessing: "Вибраний нативний план", sourceRule: "Правило джерела",
   processing: "Обробка зображення", processingIntro: "Виберіть обробку на ПК перед передаванням відео.",
   processingFamily: "Режим обробки", processingSelection: "Профіль, модель або рецепт", processingBackend: "Рушій",
+  processingReset: "Скинути до Balanced",
   anime4kScale: "Вихідний масштаб Anime4K", anime4kFinish: "Фінальна обробка Anime4K", refreshProcessing: "Оновити з ПК", configureProcessing: "Налаштувати обробку зображення",
   processingDetails: "Етапи й умови джерела", processingOriginal: "Оригінал · сумісний потік",
   processingStandard: "AnimeJaNai · профілі й моделі", processingNative: "Prepared Native · рецепти",
@@ -361,6 +373,7 @@ let capabilitiesLoading = false;
 let capabilitiesVersion = 0;
 let processingChoice = null;
 let producerState = null;
+let playbackRecovery = null;
 let effectiveProcessing = null;
 let timelineScrubbing = false;
 let queuedSeek = null;
@@ -468,6 +481,8 @@ function restorePlayback() {
     forgetReceipt();
     return;
   }
+  if (receipt.recoveryToken != null && (typeof receipt.recoveryToken !== "string" ||
+      !/^[a-f0-9]{32}$/.test(receipt.recoveryToken))) delete receipt.recoveryToken;
   ownedReceipt = receipt;
   playbackId = receipt.id;
   playing = selection;
@@ -511,6 +526,7 @@ async function acceptReceipt(receipt) {
 }
 
 function recoverPlayback(receipt) {
+  clearPlaybackRecovery();
   const version = ++playbackVersion;
   pollController?.abort();
   pollController = new AbortController();
@@ -528,8 +544,18 @@ function recoverPlayback(receipt) {
   }
   setPreparing(true);
   placeSession();
+  if (receipt.recoveryToken) { phase = "retiring"; updatePreparation(); }
   queueCommand(async () => {
     if (version !== playbackVersion) return;
+    // Consent is saved before cancellation. A lost response/reload repeats only
+    // this exact generation token, never a newly discovered playback.
+    if (receipt.recoveryToken) {
+      const stopped = await request("stop-active", {recoveryToken: receipt.recoveryToken}, "POST", signal);
+      if (stopped.stopped !== true) throw new Error("invalidRequest");
+      if (version !== playbackVersion || ownedReceipt?.id !== receipt.id || receipt.stopping) return;
+      delete receipt.recoveryToken;
+      rememberReceipt(receipt, true);
+    }
     await acceptReceipt(receipt);
     if (version !== playbackVersion) return;
     if (queuedSeek !== null) {
@@ -541,6 +567,10 @@ function recoverPlayback(receipt) {
     watchReceipt(receipt, version, signal);
   }).catch(error => {
     if (version !== playbackVersion) return;
+    if (error.message === "recoveryChanged") {
+      delete receipt.recoveryToken;
+      if (ownedReceipt?.id === receipt.id) rememberReceipt(receipt);
+    }
     if (error.message === "sessionEnded") forgetReceipt(receipt.id);
     playbackFailure(error.message);
   });
@@ -620,7 +650,7 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, route === "metadata" ? 45000 : 15000);
   try {
     const jsonRequest = method === "POST" && (params.schema === "mikai.companion.play/2" ||
-      ["history-action","url-history-action","desktop-action","account-action","favourite-action"].includes(route));
+      ["history-action","url-history-action","desktop-action","account-action","favourite-action","stop-active"].includes(route));
     const search = jsonRequest ? "" : "?" + new URLSearchParams(params);
     const response = await fetch("api/" + route + search, {
       method, cache: "no-store", credentials: "omit",
@@ -817,6 +847,40 @@ function familyLabel(id) {
   return t({none: "processingOriginal", standard: "processingStandard", "prepared-native": "processingNative"}[id] || "processing");
 }
 
+function normalizedProcessingChoice(value) {
+  if (!value || !["none", "standard", "prepared-native"].includes(value.family)) return null;
+  const shader = typeof value.anime4kId === "string" && value.anime4kId !== "off" ? value.anime4kId : "";
+  return {
+    family: value.family,
+    selectionId: value.family === "none" ? "" : String(value.selectionId || ""),
+    backend: value.family !== "none" && typeof value.backend === "string" ? value.backend : null,
+    anime4kId: shader,
+    anime4kScale: [1, 2, 4].includes(Number(value.anime4kScale)) ? Number(value.anime4kScale) : shader ? 2 : 1
+  };
+}
+
+function defaultProcessingChoice(inventory = capabilities) {
+  const declared = normalizedProcessingChoice(inventory?.defaultSelection);
+  if (declared) return declared;
+  // Older capability responses have no explicit default. Balanced is still the
+  // requested default; a missing model stays visible instead of becoming Original.
+  const balanced = inventory?.selections?.find(item => item.family === "standard" && item.id === "builtin1002");
+  const offered = balanced?.backends || [];
+  const current = offered.find(item => item.id === inventory?.current?.backend && item.status === "selectable");
+  return {
+    family: "standard", selectionId: "builtin1002",
+    backend: current?.id || offered.find(item => item.status === "selectable")?.id || offered[0]?.id || null,
+    anime4kId: "", anime4kScale: 1
+  };
+}
+
+function resetProcessingChoice() {
+  if (!capabilities || capabilitiesLoading) return;
+  processingChoice = defaultProcessingChoice();
+  storage.write("mikai-web-processing", JSON.stringify(processingChoice));
+  renderProcessing();
+}
+
 function originalProcessing(value = processingChoice) {
   return (!value || value.family === "none") && !value?.anime4kId;
 }
@@ -912,6 +976,7 @@ function renderProcessing() {
       {error: !capabilitiesLoading});
     el("processing-details").hidden = true;
     el("refresh-processing").disabled = capabilitiesLoading;
+    if (el("reset-processing")) el("reset-processing").disabled = true;
     modelNote();
     return;
   }
@@ -926,7 +991,8 @@ function renderProcessing() {
   family.disabled = capabilitiesLoading;
   const selections = capabilities.selections.filter(item => item.family === choice.family);
   if (choice.family !== "none" && !choice.selectionId) {
-    const first = selections.find(item => item.backends.some(backend => backend.status === "selectable")) || selections[0];
+    const balanced = choice.family === "standard" ? selections.find(item => item.id === "builtin1002") : null;
+    const first = balanced || selections.find(item => item.backends.some(backend => backend.status === "selectable")) || selections[0];
     choice.selectionId = first?.id || "";
   }
   model.replaceChildren();
@@ -981,6 +1047,7 @@ function renderProcessing() {
   el("anime4k-scale").disabled = capabilitiesLoading;
   el("anime4k-scale-field").hidden = !choice.anime4kId;
   el("refresh-processing").disabled = capabilitiesLoading;
+  if (el("reset-processing")) el("reset-processing").disabled = capabilitiesLoading;
   renderProcessingStages(selection);
   modelNote();
 }
@@ -1142,14 +1209,8 @@ async function loadCapabilities() {
     capabilities = found;
     if (!processingChoice) {
       let saved;
-      try { saved = JSON.parse(storage.read("mikai-web-processing") || "null"); } catch { /* Use the PC selection. */ }
-      const initial = saved && typeof saved.family === "string" ? saved : found.current;
-      processingChoice = initial && ["none", "standard", "prepared-native"].includes(initial.family) ? {
-        family: initial.family, selectionId: String(initial.selectionId || ""),
-        backend: typeof initial.backend === "string" ? initial.backend : null,
-        anime4kId: initial.anime4kId === "off" ? "" : String(initial.anime4kId || ""),
-        anime4kScale: [1, 2, 4].includes(Number(initial.anime4kScale)) ? Number(initial.anime4kScale) : 2
-      } : {family: "none", selectionId: "", backend: null, anime4kId: ""};
+      try { saved = JSON.parse(storage.read("mikai-web-processing") || "null"); } catch { /* Use the declared Web default. */ }
+      processingChoice = normalizedProcessingChoice(saved) || defaultProcessingChoice(found);
     }
   } catch {
     if (version !== capabilitiesVersion) return;
@@ -1453,6 +1514,7 @@ function finishStop(version, id) {
 
 function stopPlayback() {
   if (stopInFlight) return stopPromise;
+  clearPlaybackRecovery();
   saveProgress();
   clearExternalSubtitles();
   const version = ++playbackVersion;
@@ -1570,7 +1632,64 @@ function startEpisode(selection = selectedPlayback()) {
   recoverPlayback(receipt);
 }
 
+function clearPlaybackRecovery() {
+  playbackRecovery = null;
+  if (el("playback-recovery")) el("playback-recovery").hidden = true;
+  if (el("playback-recovery-title")) el("playback-recovery-title").textContent = "";
+  updateLivePlayerStatus();
+}
+
+async function offerPlaybackRecovery(receipt, version) {
+  if (!receipt?.pending || receipt.stopping || stopping) return;
+  setPlayerSize(false);
+  closePlayerPanel(false);
+  const focusOrigin = document.activeElement;
+  try {
+    const state = await request("active-playback", {}, "GET", pollController?.signal);
+    if (version !== playbackVersion || ownedReceipt?.id !== receipt.id ||
+        !ownedReceipt.pending || ownedReceipt.stopping || stopping) return;
+    if (state.schema !== "mikai.companion.active-playback/1" || typeof state.active !== "boolean") return;
+    if (!state.active) {
+      status("player-status", "playbackAvailable");
+      el("retry-playback").hidden = false;
+      return;
+    }
+    if (typeof state.recoveryToken !== "string" || !/^[a-f0-9]{32}$/.test(state.recoveryToken)) return;
+    playbackRecovery = {receiptId: receipt.id, version, token: state.recoveryToken};
+    el("playback-recovery-title").textContent = typeof state.title === "string" ? state.title.slice(0, 300) : "";
+    const focus = document.activeElement;
+    const reveal = focus === focusOrigin || focus === el("retry-playback") || focus === document.body;
+    el("playback-recovery").hidden = false;
+    el("retry-playback").hidden = true;
+    updateLivePlayerStatus();
+    if (reveal) {
+      // Announce the choice, never focus or trigger the destructive action.
+      // A user who moved elsewhere while discovery was pending keeps their focus.
+      const heading = el("playback-recovery-heading");
+      heading.tabIndex = -1;
+      heading.focus({preventScroll: true});
+      heading.scrollIntoView({block: "nearest", inline: "nearest"});
+    }
+    showPlayerChrome();
+  } catch { /* Keep ordinary retry available if discovery is interrupted. */ }
+}
+
+function continuePlaybackHere() {
+  const receipt = ownedReceipt, recovery = playbackRecovery;
+  if (!receipt?.pending || receipt.stopping || stopping || !recovery ||
+      recovery.receiptId !== receipt.id || recovery.version !== playbackVersion) return;
+  receipt.recoveryToken = recovery.token;
+  try { rememberReceipt(receipt, true); }
+  catch (error) {
+    delete receipt.recoveryToken;
+    playbackFailure(error.message);
+    return;
+  }
+  recoverPlayback(receipt);
+}
+
 function playbackFailure(message, raw = false, detail = "") {
+  clearPlaybackRecovery();
   seekTarget = queuedSeek = null;
   setPreparing(false);
   status("player-status", message || "videoFailed", {raw, error: true});
@@ -1580,6 +1699,8 @@ function playbackFailure(message, raw = false, detail = "") {
   }
   el("retry-playback").hidden = !playing || stopping || message === "selectionChanged";
   updateTransport();
+  if (["playbackBusy", "recoveryChanged"].includes(message))
+    offerPlaybackRecovery(ownedReceipt, playbackVersion);
 }
 
 async function monitor(id, version, signal) {
@@ -3318,8 +3439,9 @@ function renderPreferences(target) {
   for(const [label,section] of [["desktopSettings","customization/general"],["manageModels","processing"],["manageComponents","components"]]) actions.append(actionButton(t(label),event=>runAction(event.currentTarget,()=>desktopAction("settings",{section}),"")));
   actions.append(actionButton(t("usePcSettings"),event=>runAction(event.currentTarget,async()=>{
     const fresh=await request("capabilities");
-    if(fresh.schema!=="mikai.companion.capabilities/1"||!fresh.current)throw new Error("capabilitiesFailed");
-    capabilities=fresh;processingChoice={...fresh.current,anime4kId:fresh.current.anime4kId==="off"?"":fresh.current.anime4kId};
+    const choice=normalizedProcessingChoice(fresh.current);
+    if(fresh.schema!=="mikai.companion.capabilities/1"||!choice)throw new Error("capabilitiesFailed");
+    capabilities=fresh;processingChoice=choice;
     storage.write("mikai-web-processing",JSON.stringify(processingChoice));renderProcessing();
   },"pcSettingsApplied")));native.append(actions);
   const version=desktopInfo?.build&&typeof desktopInfo.build==="object"?[desktopInfo.build.version,desktopInfo.build.revision].filter(Boolean).join(" · "):textOf(desktopInfo?.build);
@@ -3544,7 +3666,7 @@ function playerPanelIsOpen(name = "") {
 }
 function updateLivePlayerStatus() {
   const button=el("player-progress-toggle"),label=el("player-live-status");if(!button||!label)return;
-  button.hidden=!playing||!ownedReceipt||producerState?.processingComplete===true;
+  button.hidden=!playing||!ownedReceipt||!!playbackRecovery||producerState?.processingComplete===true;
   button.dataset.state=producerState?.failed?"failed":mediaUrl?"processing":"preparing";
   label.textContent=producerState?.failed?t("stageFailed"):stopping?t("stopping"):
     mediaUrl&&Number.isFinite(producerState?.producedUntilSeconds)?t("processedReady")+" "+clock(producerState.producedUntilSeconds):
@@ -3610,7 +3732,7 @@ function setPlayerPanel(name, focusTab = false) {
   }
   for (const pane of frame.querySelectorAll("[data-player-pane]")) pane.hidden = pane.dataset.playerPane !== playerPanel;
   if (el("player-drawer-title")) el("player-drawer-title").textContent = t(playerPanelLabels[playerPanel]);
-  if (playerPanel === "source") ensurePlayerSource();
+  if (playerPanel === "source") { updatePlayerSourceCaption(); ensurePlayerSource(); }
   else if (playerPanel === "processing") {
     placeProcessing(); updatePlayerSettingsState();
     el("picture-settings").open = true; el("encoding-settings").open = true;
@@ -3652,7 +3774,12 @@ function placePlayerAutoplay(inPlayer) {
 function activePlayerSourceKey() {
   return playing ? JSON.stringify(playing.source || {kind:"catalogue",ref:playing.ref,release:playing.release,episode:playing.episode,height:Number(playing.height)||1080}) : "";
 }
+function updatePlayerSourceCaption() {
+  const caption = el("player-source-caption");
+  if (caption) caption.textContent = playing ? playbackLabel() : "";
+}
 function syncPlayerContext() {
+  updatePlayerSourceCaption();
   const key = activePlayerSourceKey();
   if (key === playerSourceKey) return;
   playerSourceKey = key; ++playerSourceVersion; playerSourceController?.abort(); playerSourceController = null;
@@ -3930,6 +4057,7 @@ el("processing-backend").addEventListener("change", event => changeProcessing("b
 el("anime4k").addEventListener("change", event => changeProcessing("anime4kId", event.target.value));
 el("anime4k-scale").addEventListener("change", event => changeProcessing("anime4kScale", Number(event.target.value)));
 el("refresh-processing").addEventListener("click", loadCapabilities);
+el("reset-processing")?.addEventListener("click", resetProcessingChoice);
 el("direct-original").addEventListener("change", updateTransport);
 el("configure-processing").addEventListener("click", () => {
   if(playing){openPlayerPanel("processing",el("configure-processing"));return;}
@@ -3942,6 +4070,7 @@ el("height").addEventListener("change", () => storage.write("mikai-web-quality",
 el("play-form").addEventListener("submit", event => { event.preventDefault(); startEpisode(); });
 el("link-form").addEventListener("submit", openExternal);
 el("stop").addEventListener("click", stopPlayback);
+el("takeover-playback")?.addEventListener("click", continuePlaybackHere);
 el("previous-episode").addEventListener("click", () => adjacentEpisode(-1));
 el("next-episode").addEventListener("click", () => adjacentEpisode(1));
 el("retry-playback").addEventListener("click", () => {

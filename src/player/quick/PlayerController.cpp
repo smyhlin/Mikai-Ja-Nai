@@ -407,6 +407,12 @@ void PlayerController::connectSession() {
     });
 
     // Processing-owned reactions.
+    connect(session_, &VideoSession::sourceEpochChanged, this,
+            &PlayerController::onAnimeJanaiSourceContextChanged);
+    connect(session_, &VideoSession::videoSizeChanged, this,
+            &PlayerController::onAnimeJanaiSourceContextChanged);
+    connect(session_, &VideoSession::streamStatsChanged, this,
+            &PlayerController::onAnimeJanaiSourceContextChanged);
     connect(session_, &VideoSession::animeJanaiStatusChanged, this,
             &PlayerController::onAnimeJanaiStatusChanged);
     connect(session_, &VideoSession::animeJanaiFailure, this,

@@ -18,6 +18,8 @@ private slots:
     void qualityMenuSortsAvailableHeightsDescendingAndMaintainsSelection();
     void keyboardStepsAreResolvedByTheSessionCore();
     void enginePauseHoldRetainsExplicitPauseIntent();
+    void processingSelectionDuringOpenTracksCurrentSource_data();
+    void processingSelectionDuringOpenTracksCurrentSource();
     void compactPipKeepsTheSameWindowAndSession();
     void quickTimelinePointerSeeksAndTimeLabelsFormat();
     void variantTransitionPreservesPositionPauseRateAndFirstReport();

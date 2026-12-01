@@ -8,14 +8,19 @@
 
 #include <backend/MikaiClient.hpp>
 #include <player/cast/ProcessingSelection.hpp>
+#include <player/cast/CastDialog.hpp>
+#include <player/cast/CastPreparation.hpp>
+#include <player/cast/LanMediaSession.hpp>
 #include <player/native/components/AnimeJanaiConfig.hpp>
 #include <player/native/components/AnimeJanaiRuntime.hpp>
 #include <player/native/models/NativeProfiles.hpp>
 #include <player/shaders/Anime4K.hpp>
+#include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QHostAddress>
 #include <QJsonDocument>
@@ -25,8 +30,10 @@
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+#include <QPointer>
 #include <QProcess>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -36,6 +43,7 @@
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QTest>
 #include <QUrlQuery>
 
@@ -69,10 +77,13 @@ class TestCompanion final : public QObject {
     Q_OBJECT
 private slots:
     void processingSelectionsRetainNativeIdentity();
+    void defaultProcessingIsBalancedWithoutChangingSavedSelections();
     void qrDialogLayout_data();
     void qrDialogLayout();
     void inactiveHistoryUsesTheSharedDesktopStore();
     void fixedApiAdaptersValidateAndForward();
+    void directSharingAndWebRetireIndependently();
+    void activePlaybackRecoveryIsExplicitAndGenerationSafe();
     void cataloguePlaybackAndRevocation();
 };
 
@@ -343,6 +354,136 @@ void TestCompanion::processingSelectionsRetainNativeIdentity() {
     }
 }
 
+void TestCompanion::defaultProcessingIsBalancedWithoutChangingSavedSelections() {
+    namespace cast = mplayer::cast;
+    namespace native = mplayer::native;
+    QSettings settings;
+    const QString presetKey = QStringLiteral("player/animejanai/preset");
+    const QString shaderKey = QStringLiteral("player/anime4k");
+    const QString backendKey = QStringLiteral("player/animejanai/backend");
+    const QStringList keys{presetKey, shaderKey, backendKey,
+        QStringLiteral("player/native/schema"), QStringLiteral("player/native/enabled"),
+        QStringLiteral("player/native/backend"), QStringLiteral("player/native/recipe"),
+        QStringLiteral("player/native/customModelsDir")};
+    QVariantList previousValues;
+    for (const auto& key : keys) previousValues.append(settings.value(key));
+    const auto restoreSettings = qScopeGuard([&] {
+        for (qsizetype i = 0; i < keys.size(); ++i) {
+            if (previousValues.at(i).isValid()) settings.setValue(keys.at(i), previousValues.at(i));
+            else settings.remove(keys.at(i));
+        }
+    });
+    for (const auto& key : keys) settings.remove(key);
+
+    const auto configRoot = QDir(native::nativeRoot()).filePath(QStringLiteral("animejanai"));
+    QVERIFY2(!QFileInfo::exists(configRoot), "The default-selection fixture requires an empty isolated native store");
+    const auto cleanup = qScopeGuard([&] { QDir(configRoot).removeRecursively(); });
+    cast::ProcessingRuntime runtime;
+    runtime.loaded = true;
+    runtime.standardAji = true;
+    runtime.shaderFilterAvailable = true;
+    const auto checkDefault = [](const QJsonObject& caps) {
+        cast::ProcessingSelection selected;
+        QVERIFY(cast::parseProcessingSelection(caps.value(QStringLiteral("defaultSelection")).toObject(), &selected));
+        QCOMPARE(selected.family, cast::ProcessingFamily::Standard);
+        QCOMPARE(selected.selectionId, QStringLiteral("builtin1002"));
+        QCOMPARE(selected.selectionRevision, caps.value(QStringLiteral("revision")).toString());
+        QCOMPARE(selected.backend.value_or(native::Backend::TensorRTRTX), native::Backend::TensorRT);
+        QVERIFY(selected.anime4kId.isEmpty());
+        QCOMPARE(selected.anime4kScale, 1);
+        QJsonObject balanced;
+        for (const auto& value : caps.value(QStringLiteral("selections")).toArray()) {
+            const auto row = value.toObject();
+            if (row.value(QStringLiteral("family")) == QLatin1String("standard") &&
+                row.value(QStringLiteral("id")) == QLatin1String("builtin1002")) balanced = row;
+        }
+        QVERIFY(!balanced.isEmpty());
+        const auto chains = balanced.value(QStringLiteral("chains")).toArray();
+        QVERIFY(!chains.isEmpty());
+        for (const auto& value : chains) {
+            const auto chain = value.toObject();
+            QVERIFY(!chain.value(QStringLiteral("rife")).toObject().value(QStringLiteral("enabled")).toBool());
+            QVERIFY(!chain.value(QStringLiteral("usesAnime4k")).toBool());
+            const auto stages = chain.value(QStringLiteral("stages")).toArray();
+            QVERIFY(!stages.isEmpty());
+            for (const auto& stage : stages)
+                QCOMPARE(stage.toObject().value(QStringLiteral("kind")).toString(), QStringLiteral("onnx"));
+        }
+    };
+
+    // A clean Web default is a real Balanced request even without an installed
+    // backend. It never silently becomes Original and it writes no preferences.
+    const auto clean = cast::processingCapabilities(runtime);
+    checkDefault(clean);
+    QCOMPARE(clean.value(QStringLiteral("current")).toObject().value(QStringLiteral("family")).toString(), QStringLiteral("none"));
+    for (const auto& key : keys) QVERIFY(!settings.contains(key));
+    cast::ProcessingSelection unavailable;
+    QVERIFY(cast::parseProcessingSelection(clean.value(QStringLiteral("defaultSelection")).toObject(), &unavailable));
+    QString reasonKey, reason;
+    QVERIFY(!cast::validateProcessingSelection(unavailable, runtime, &reasonKey, &reason));
+    QVERIFY(!reasonKey.isEmpty() && !reason.isEmpty());
+    QCOMPARE(unavailable.family, cast::ProcessingFamily::Standard);
+    QCOMPARE(unavailable.selectionId, QStringLiteral("builtin1002"));
+
+    // Saved custom RIFE/shader chains are still offered and are reflected in
+    // current, but neither their stages nor a finishing shader leak into default.
+    native::AnimeJanaiConfig config;
+    config.balancedSharp = true;
+    native::AnimeJanaiSlot custom;
+    custom.number = 1;
+    custom.profileName = QStringLiteral("Saved RIFE and Anime4K");
+    native::AnimeJanaiChain chain;
+    chain.maxResolution = QStringLiteral("1920x1080");
+    chain.rifeEnabled = true;
+    chain.steps.append({1, native::AnimeJanaiStepKind::Anime4K, QStringLiteral("fast_a"), 0, 100, 2});
+    chain.steps.append({2, native::AnimeJanaiStepKind::OnnxModel, QStringLiteral("Saved_Custom_Model"), 0, 100, 2});
+    custom.chains = {chain};
+    config.customSlots = {custom};
+    QString error;
+    QVERIFY2(native::AnimeJanaiConfigStore::save(config, &error), qPrintable(error));
+    QFile manager(native::AnimeJanaiConfigStore::configFilePath());
+    QVERIFY(manager.open(QIODevice::ReadOnly));
+    const auto savedConfig = manager.readAll();
+    manager.close();
+    settings.setValue(presetKey, QStringLiteral("builtin_slot:1"));
+    settings.setValue(shaderKey, QStringLiteral("hq_a"));
+    settings.setValue(backendKey, QStringLiteral("tensorrt"));
+    const auto saved = cast::processingCapabilities(runtime);
+    checkDefault(saved);
+    const auto current = saved.value(QStringLiteral("current")).toObject();
+    QCOMPARE(current.value(QStringLiteral("family")).toString(), QStringLiteral("standard"));
+    QCOMPARE(current.value(QStringLiteral("selectionId")).toString(), QStringLiteral("builtin_slot:1"));
+    QCOMPARE(current.value(QStringLiteral("anime4kId")).toString(), QStringLiteral("hq_a"));
+    QCOMPARE(settings.value(presetKey).toString(), QStringLiteral("builtin_slot:1"));
+    QCOMPARE(settings.value(shaderKey).toString(), QStringLiteral("hq_a"));
+
+    settings.setValue(presetKey, QStringLiteral("rife:rife_v4.25.onnx"));
+    const auto rife = cast::processingCapabilities(runtime);
+    checkDefault(rife);
+    QCOMPARE(rife.value(QStringLiteral("current")).toObject().value(QStringLiteral("selectionId")).toString(), QStringLiteral("rife:rife_v4.25.onnx"));
+
+    // TensorRT-RTX remains an explicit desktop choice, but it cannot be the
+    // fresh Web backend because its pinned runtime lacks streaming admission.
+    settings.setValue(backendKey, QStringLiteral("tensorrt-rtx"));
+    const auto rtx = cast::processingCapabilities(runtime);
+    checkDefault(rtx);
+    QCOMPARE(rtx.value(QStringLiteral("current")).toObject().value(QStringLiteral("backend")).toString(), QStringLiteral("tensorrt-rtx"));
+    QCOMPARE(settings.value(backendKey).toString(), QStringLiteral("tensorrt-rtx"));
+
+    // An explicitly saved Off remains Off, including its empty stored value.
+    settings.setValue(presetKey, QString());
+    settings.setValue(shaderKey, QStringLiteral("off"));
+    const auto off = cast::processingCapabilities(runtime);
+    checkDefault(off);
+    QCOMPARE(off.value(QStringLiteral("current")).toObject().value(QStringLiteral("family")).toString(), QStringLiteral("none"));
+    QVERIFY(off.value(QStringLiteral("current")).toObject().value(QStringLiteral("anime4kId")).toString().isEmpty());
+    QVERIFY(settings.contains(presetKey));
+    QVERIFY(settings.value(presetKey).toString().isEmpty());
+    QCOMPARE(settings.value(shaderKey).toString(), QStringLiteral("off"));
+    QVERIFY(manager.open(QIODevice::ReadOnly));
+    QCOMPARE(manager.readAll(), savedConfig);
+}
+
 void TestCompanion::qrDialogLayout_data() {
     QTest::addColumn<bool>("ukrainian");
     QTest::addColumn<bool>("largeFont");
@@ -606,6 +747,437 @@ void TestCompanion::fixedApiAdaptersValidateAndForward() {
     QCOMPARE(get(browser, base.resolved(QUrl(QStringLiteral("api/search?target=https://unrelated.invalid")))).status, 400);
     QCOMPARE(forwarded.size(), acceptedCount);
     toggle->click();
+}
+
+void TestCompanion::directSharingAndWebRetireIndependently() {
+    namespace cast = mplayer::cast;
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg is unavailable.");
+    QVERIFY(!cast::CastDialog::hasPendingPreparations());
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const auto input = files.filePath(QStringLiteral("handoff.mp4"));
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("testsrc2=size=160x96:rate=24"), QStringLiteral("-t"), QStringLiteral("30"),
+        QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-preset"),
+        QStringLiteral("ultrafast"), QStringLiteral("-threads"), QStringLiteral("1"),
+        QStringLiteral("-g"), QStringLiteral("48"), QStringLiteral("-pix_fmt"),
+        QStringLiteral("yuv420p"), QStringLiteral("-movflags"), QStringLiteral("+faststart"), input});
+    QVERIFY(generate.waitForFinished(12000));
+    QCOMPARE(generate.exitCode(), 0);
+
+    // These are real independent delivery paths. The local HTTP source avoids
+    // accounts, remote providers, signed URLs and an installed neural runtime.
+    // CPU encoding keeps both producers alive for cancellation/retirement; this
+    // contract is not evidence about neural concurrency or GPU capacity.
+    cast::LanMediaSession upstream;
+    QVERIFY(upstream.start(QHostAddress::LocalHost, input, nullptr));
+    mikai::backend::MikaiClient client(QStringLiteral("fixture-private-key"),
+        QStringLiteral("http://127.0.0.1:9"));
+    std::unique_ptr<cast::CastDialog> direct;
+    std::unique_ptr<mikai::app::CompanionSession> web;
+    const auto cleanup = qScopeGuard([&] {
+        direct.reset();
+        web.reset();
+        cast::CastDialog::cancelPendingPreparations();
+        const auto drained = std::make_shared<bool>(false);
+        mikai::app::Runner::shutdownAll([drained] { *drained = true; });
+        QElapsedTimer clock;
+        clock.start();
+        while ((!*drained || cast::CastDialog::hasPendingPreparations()) && clock.elapsed() < 7000)
+            QTest::qWait(5);
+        QVERIFY2(*drained && !cast::CastDialog::hasPendingPreparations(),
+            "Both delivery paths must retire before their source and client are destroyed");
+    });
+    cast::Source source{upstream.mediaUrl().toString(), QStringLiteral("Owned handoff fixture"), 30.0};
+    source.videoEncoder = cast::VideoEncoder::Cpu;
+    source.streamEncoding.cpuThreads = 1;
+    direct = std::make_unique<cast::CastDialog>(source, nullptr);
+    auto* network = direct->findChild<QComboBox*>(QStringLiteral("castNetwork"));
+    QVERIFY(network);
+    if (!network->count()) QSKIP("No eligible private IPv4 interface is available.");
+    QPushButton* ipad = nullptr;
+    for (auto* button : direct->findChildren<QPushButton*>())
+        if (button->accessibleName() == QLatin1String("iPad")) ipad = button;
+    QVERIFY(ipad);
+    ipad->click();
+    auto* mode = direct->findChild<QComboBox*>(QStringLiteral("castVideoMode"));
+    QVERIFY(mode);
+    const int compatible = mode->findData(int(cast::VideoMode::Compatible));
+    QVERIFY(compatible >= 0);
+    mode->setCurrentIndex(compatible);
+    auto* directStart = direct->findChild<QPushButton*>(QStringLiteral("castPrimary"));
+    auto* directStop = direct->findChild<QPushButton*>(QStringLiteral("castStop"));
+    auto* directLink = direct->findChild<QLineEdit*>(QStringLiteral("castPlaybackLink"));
+    QVERIFY(directStart && directStop && directLink);
+    QVERIFY(directStart->isEnabled());
+    QNetworkAccessManager browser;
+    browser.setProxy(QNetworkProxy::NoProxy);
+
+    web = std::make_unique<mikai::app::CompanionSession>(client, nullptr);
+    auto* toggle = web->findChild<QPushButton*>(QStringLiteral("companionToggle"));
+    auto* webLink = web->findChild<QLineEdit*>(QStringLiteral("companionLink"));
+    QVERIFY(toggle && webLink && toggle->isEnabled());
+    toggle->click();
+    QUrl origin(webLink->text());
+    QVERIFY(!origin.isEmpty());
+    const auto play = [&](const QString& id, const QString& previous = QString()) {
+        QJsonObject payload{{QStringLiteral("schema"), QStringLiteral("mikai.companion.play/2")},
+            {QStringLiteral("requestId"), id}, {QStringLiteral("previous"), previous},
+            {QStringLiteral("source"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("direct")},
+                {QStringLiteral("url"), upstream.mediaUrl().toString()}}},
+            {QStringLiteral("processing"), cast::processingSelectionToJson({})},
+            {QStringLiteral("videoEncoder"), QStringLiteral("cpu")},
+            {QStringLiteral("streamEncoding"), cast::streamEncodingToJson(source.streamEncoding)}};
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/play"))), true, true, {}, {},
+            QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    };
+    const auto state = [&](const QString& id) {
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/state?id=") + id)));
+    };
+    const auto stop = [&](const QString& id) {
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true);
+    };
+    // Start Web while direct preparation has not published its first segment.
+    directStart->click();
+    QVERIFY(cast::CastDialog::hasPendingPreparations());
+    QVERIFY(directLink->text().isEmpty());
+    const QString firstId = QStringLiteral("c1111111111111111111111111111111");
+    const auto first = play(firstId);
+    QCOMPARE(first.status, 202);
+    QTRY_VERIFY_WITH_TIMEOUT(!directLink->text().isEmpty(), 9000);
+    QVERIFY(cast::CastDialog::hasPendingPreparations());
+    const QUrl firstDirect(directLink->text());
+    const auto directManifest = get(browser, firstDirect.resolved(QUrl(QStringLiteral("media.m3u8"))), false);
+    QCOMPARE(directManifest.status, 200);
+    QVERIFY(directManifest.body.startsWith("#EXTM3U"));
+    QVERIFY(!directManifest.body.contains("#EXT-X-ENDLIST"));
+    QJsonObject progress;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        ((progress = state(firstId).object()).value(QStringLiteral("ready")).toBool() ||
+        !progress.value(QStringLiteral("error")).toString().isEmpty()), 10000);
+    QVERIFY2(progress.value(QStringLiteral("ready")).toBool(),
+        qPrintable(progress.value(QStringLiteral("error")).toString()));
+    const QUrl firstWeb(progress.value(QStringLiteral("url")).toString());
+    QVERIFY(get(browser, firstWeb, false).body.startsWith("#EXTM3U"));
+    QCOMPARE(get(browser, firstDirect, false).status, 200);
+
+    // A direct source opened through Web still belongs to its original tab.
+    // Missing ownership is an explicit rejection, not a global native lock.
+    const QString replacementId = QStringLiteral("c2222222222222222222222222222222");
+    const auto contender = play(replacementId);
+    QCOMPARE(contender.status, 409);
+    QCOMPARE(contender.object().value(QStringLiteral("error")).toString(), QStringLiteral("busy"));
+    QCOMPARE(state(firstId).object().value(QStringLiteral("url")).toString(), firstWeb.toString());
+    QCOMPARE(play(replacementId, firstId).status, 202);
+    QCOMPARE(state(firstId).status, 404);
+    QVERIFY(get(browser, firstWeb, false).status != 200);
+    QCOMPARE(stop(replacementId).status, 200);
+    QCOMPARE(play(replacementId, firstId).status, 410);
+    QCOMPARE(get(browser, firstDirect, false).status, 200);
+
+    directStop->click();
+    QVERIFY(get(browser, firstDirect, false).status != 200);
+    QTRY_VERIFY_WITH_TIMEOUT(!cast::CastDialog::hasPendingPreparations(), 5000);
+    QTRY_VERIFY(directStart->isEnabled());
+    directStart->click();
+    QTRY_VERIFY_WITH_TIMEOUT(!directLink->text().isEmpty(), 9000);
+    const QUrl secondDirect(directLink->text());
+    QVERIFY(secondDirect != firstDirect);
+    QVERIFY(cast::CastDialog::hasPendingPreparations());
+
+    // Retiring callbacks from canceled work must not poison a restarted Web
+    // listener's request count, owner, or later successful publication.
+    const QString pendingId = QStringLiteral("c3333333333333333333333333333333");
+    QCOMPARE(play(pendingId).status, 202);
+    const QUrl oldOrigin = origin;
+    toggle->click();
+    toggle->click();
+    origin = QUrl(webLink->text());
+    QVERIFY(origin != oldOrigin);
+    QVERIFY(get(browser, oldOrigin, false).status != 200);
+    const QString finalId = QStringLiteral("c4444444444444444444444444444444");
+    QCOMPARE(play(finalId).status, 202);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        ((progress = state(finalId).object()).value(QStringLiteral("ready")).toBool() ||
+        !progress.value(QStringLiteral("error")).toString().isEmpty()), 10000);
+    QVERIFY2(progress.value(QStringLiteral("ready")).toBool(),
+        qPrintable(progress.value(QStringLiteral("error")).toString()));
+    QCOMPARE(state(pendingId).status, 404);
+    QCOMPARE(get(browser, secondDirect, false).status, 200);
+    const QUrl finalWeb(progress.value(QStringLiteral("url")).toString());
+    direct.reset();
+    QTRY_VERIFY_WITH_TIMEOUT(!cast::CastDialog::hasPendingPreparations(), 5000);
+    QVERIFY(get(browser, secondDirect, false).status != 200);
+    QCOMPARE(get(browser, finalWeb, false).status, 200);
+    QCOMPARE(state(finalId).object().value(QStringLiteral("ready")).toBool(), true);
+    QCOMPARE(stop(finalId).status, 200);
+    QCOMPARE(state(finalId).status, 404);
+    QVERIFY(get(browser, finalWeb, false).status != 200);
+}
+
+void TestCompanion::activePlaybackRecoveryIsExplicitAndGenerationSafe() {
+    // Keep the catalogue response pending so this contract has a healthy,
+    // cancelable producer without starting an encoder or requiring a GPU.
+    QTcpServer upstream;
+    QVERIFY(upstream.listen(QHostAddress::LocalHost));
+    int received = 0;
+    connect(&upstream, &QTcpServer::newConnection, this, [&] {
+        while (upstream.hasPendingConnections()) {
+            auto* socket = upstream.nextPendingConnection();
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+                if (socket->property("recorded").toBool() ||
+                    !socket->peek(8192).contains("\r\n\r\n")) return;
+                socket->setProperty("recorded", true);
+                socket->readAll();
+                ++received;
+            });
+        }
+    });
+    const auto upstreamUrl = QStringLiteral("http://127.0.0.1:%1").arg(upstream.serverPort());
+    mikai::backend::MikaiClient client(QStringLiteral("fixture-private-key"), upstreamUrl);
+    const auto drain = qScopeGuard([] {
+        const auto done = std::make_shared<bool>(false);
+        mikai::app::Runner::shutdownAll([done] { *done = true; });
+        QElapsedTimer deadline;
+        deadline.start();
+        while (!*done && deadline.elapsed() < 7000) QTest::qWait(5);
+        QVERIFY2(*done, "Recovery workers must drain before their borrowed client is destroyed");
+    });
+    mikai::app::CompanionSession sharing(client, nullptr);
+    auto* toggle = sharing.findChild<QPushButton*>(QStringLiteral("companionToggle"));
+    auto* link = sharing.findChild<QLineEdit*>(QStringLiteral("companionLink"));
+    QVERIFY(toggle && link);
+    if (!toggle->isEnabled()) QSKIP("No private IPv4 interface for the recovery fixture.");
+    toggle->click();
+    QUrl origin(link->text());
+    QVERIFY(origin.isValid() && !origin.isEmpty());
+    const auto endpoint = [&](const QString& name) { return origin.resolved(QUrl(QStringLiteral("api/") + name)); };
+    const auto playUrl = [&](const QString& id, const QString& previous = QString()) {
+        QUrl url = endpoint(QStringLiteral("play"));
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("ref"), QStringLiteral("sample"));
+        query.addQueryItem(QStringLiteral("release"), QStringLiteral("release-1"));
+        query.addQueryItem(QStringLiteral("episode"), QStringLiteral("1"));
+        query.addQueryItem(QStringLiteral("height"), QStringLiteral("720"));
+        query.addQueryItem(QStringLiteral("requestId"), id);
+        if (!previous.isEmpty()) query.addQueryItem(QStringLiteral("previous"), previous);
+        url.setQuery(query);
+        return url;
+    };
+    const auto play = [&](QNetworkAccessManager& browser, const QString& id, const QString& previous = QString()) {
+        return get(browser, playUrl(id, previous), true, true);
+    };
+    auto owner = std::make_unique<QNetworkAccessManager>();
+    owner->setProxy(QNetworkProxy::NoProxy);
+    const auto inactive = get(*owner, endpoint(QStringLiteral("active-playback")));
+    QCOMPARE(inactive.status, 200);
+    QCOMPARE(inactive.object().value(QStringLiteral("schema")).toString(), QStringLiteral("mikai.companion.active-playback/1"));
+    QCOMPARE(inactive.object().value(QStringLiteral("active")).toBool(), false);
+    QCOMPARE(inactive.object().size(), 2);
+    const QString firstId = QStringLiteral("d1111111111111111111111111111111");
+    QCOMPARE(play(*owner, firstId).status, 202);
+    QTRY_COMPARE_WITH_TIMEOUT(received, 1, 5000);
+    owner.reset(); // The original client has gone away without issuing Stop.
+
+    QNetworkAccessManager reopened;
+    reopened.setProxy(QNetworkProxy::NoProxy);
+    const auto active = [&] { return get(reopened, endpoint(QStringLiteral("active-playback"))); };
+    const auto state = [&](const QString& id) { return get(reopened, endpoint(QStringLiteral("state?id=") + id)); };
+    const auto bodyFor = [](const QString& token) {
+        return QJsonDocument(QJsonObject{{QStringLiteral("recoveryToken"), token}}).toJson(QJsonDocument::Compact);
+    };
+    const auto cancel = [&](const QString& token) {
+        return get(reopened, endpoint(QStringLiteral("stop-active")), true, true, {}, {}, bodyFor(token));
+    };
+    const auto first = active();
+    QCOMPARE(first.status, 200);
+    const auto firstSnapshot = first.object();
+    QCOMPARE(firstSnapshot.size(), 6);
+    QCOMPARE(firstSnapshot.value(QStringLiteral("active")).toBool(), true);
+    QCOMPARE(firstSnapshot.value(QStringLiteral("ready")).toBool(), false);
+    QCOMPARE(firstSnapshot.value(QStringLiteral("finished")).toBool(), false);
+    QVERIFY(firstSnapshot.value(QStringLiteral("title")).isString());
+    QVERIFY(firstSnapshot.value(QStringLiteral("title")).toString().size() <= 300);
+    const auto firstToken = firstSnapshot.value(QStringLiteral("recoveryToken")).toString();
+    QVERIFY(QRegularExpression(QStringLiteral("\\A[0-9a-f]{32}\\z")).match(firstToken).hasMatch());
+    QVERIFY(firstToken != firstId);
+    QVERIFY(!first.body.contains(firstId.toUtf8()));
+    QVERIFY(!first.body.contains(upstreamUrl.toUtf8()));
+    QVERIFY(!first.body.contains("fixture-private-key"));
+    QVERIFY(!first.body.contains("source") && !first.body.contains("url") && !first.body.contains("path"));
+
+    const QString nextId = QStringLiteral("d2222222222222222222222222222222");
+    const auto contender = play(reopened, nextId);
+    QCOMPARE(contender.status, 409);
+    QCOMPARE(contender.object().value(QStringLiteral("error")).toString(), QStringLiteral("busy"));
+    QCOMPARE(state(firstId).status, 200);
+    // Knowing the recovery token does not confer normal replacement ownership.
+    QCOMPARE(play(reopened, nextId, firstToken).status, 409);
+
+    const auto activeUrl = endpoint(QStringLiteral("active-playback"));
+    const auto stopUrl = endpoint(QStringLiteral("stop-active"));
+    QCOMPARE(get(reopened, activeUrl, false).status, 403);
+    QCOMPARE(get(reopened, activeUrl, true, false, "http://example.invalid").status, 403);
+    QCOMPARE(get(reopened, activeUrl, true, false, {}, "example.invalid").status, 400);
+    QCOMPARE(get(reopened, activeUrl, true, true).status, 404);
+    QCOMPARE(get(reopened, endpoint(QStringLiteral("active-playback?unexpected=1"))).status, 400);
+    QCOMPARE(get(reopened, stopUrl).status, 404);
+    QCOMPARE(get(reopened, stopUrl, false, true, {}, {}, bodyFor(firstToken)).status, 403);
+    QCOMPARE(get(reopened, stopUrl, true, true, "http://example.invalid", {}, bodyFor(firstToken)).status, 403);
+    QCOMPARE(get(reopened, stopUrl, true, true, {}, "example.invalid", bodyFor(firstToken)).status, 400);
+    QCOMPARE(get(reopened, endpoint(QStringLiteral("stop-active?unexpected=1")), true, true, {}, {}, bodyFor(firstToken)).status, 400);
+    for (const QByteArray& bad : {QByteArray(), QByteArray("{}"), QByteArray("[]"),
+            QByteArray("{\"recoveryToken\":null}"), QByteArray("{\"recoveryToken\":\"bad\"}"),
+            QByteArray("{\"recoveryToken\":\"") + firstToken.toUtf8() + "\",\"force\":true}"}) {
+        QCOMPARE(get(reopened, stopUrl, true, true, {}, {}, bad).status, 400);
+    }
+    const auto unknown = cancel(QString(32, QLatin1Char('f')));
+    QCOMPARE(unknown.status, 409);
+    QCOMPARE(unknown.object().value(QStringLiteral("error")).toString(), QStringLiteral("recoveryChanged"));
+    QCOMPARE(active().object().value(QStringLiteral("recoveryToken")).toString(), firstToken);
+    QCOMPARE(state(firstId).status, 200);
+
+    // A page may inspect A just before its actual owner replaces it with B.
+    // Its old confirmation must never stop B.
+    QCOMPARE(play(reopened, nextId, firstId).status, 202);
+    QTRY_COMPARE_WITH_TIMEOUT(received, 2, 5000);
+    const auto nextToken = active().object().value(QStringLiteral("recoveryToken")).toString();
+    QVERIFY(!nextToken.isEmpty() && nextToken != firstToken);
+    const auto stale = cancel(firstToken);
+    QCOMPARE(stale.status, 409);
+    QCOMPARE(stale.object().value(QStringLiteral("error")).toString(), QStringLiteral("recoveryChanged"));
+    QCOMPARE(state(nextId).status, 200);
+
+    const auto stopped = cancel(nextToken);
+    QCOMPARE(stopped.status, 200);
+    QCOMPARE(stopped.object(), (QJsonObject{{QStringLiteral("stopped"), true}}));
+    QCOMPARE(state(nextId).status, 404);
+    QCOMPARE(active().object().value(QStringLiteral("active")).toBool(), false);
+    QCOMPARE(cancel(nextToken).status, 200);
+    QCOMPARE(play(reopened, nextId).status, 410); // Delayed original POST stays canceled.
+
+    const QString finalId = QStringLiteral("d3333333333333333333333333333333");
+    QCOMPARE(play(reopened, finalId).status, 202);
+    QTRY_COMPARE_WITH_TIMEOUT(received, 3, 5000);
+    const auto finalToken = active().object().value(QStringLiteral("recoveryToken")).toString();
+    QVERIFY(finalToken != nextToken && finalToken != firstToken);
+    const auto repeated = cancel(nextToken); // Lost response retry while C is active.
+    QCOMPARE(repeated.status, 200);
+    QCOMPARE(repeated.object().value(QStringLiteral("stopped")).toBool(), true);
+    QCOMPARE(state(finalId).status, 200);
+    QCOMPARE(active().object().value(QStringLiteral("recoveryToken")).toString(), finalToken);
+    QCOMPARE(cancel(firstToken).status, 409);
+    QCOMPARE(state(finalId).status, 200);
+    // Hold completion delivery while a real replacement and recovery are in
+    // flight. This reproduces pending retirement deterministically, without
+    // sleeps, a production hook, or assuming a network cancellation duration.
+    class CompletionHold final : public QObject {
+    public:
+        bool holding = true;
+        QList<QEventLoop*> loops;
+        void release() {
+            holding = false;
+            for (auto* loop : loops) loop->quit();
+        }
+        bool eventFilter(QObject* receiver, QEvent* event) override {
+            if (!holding || event->type() != QEvent::MetaCall ||
+                !QString::fromLatin1(receiver->metaObject()->className()).endsWith(
+                    QLatin1String("Runner::Dispatcher"))) return false;
+            QEventLoop loop;
+            loops.append(&loop);
+            loop.exec();
+            loops.removeOne(&loop);
+            return false;
+        }
+    } hold;
+    QEventLoop sequence;
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    bool timedOut = false;
+    QList<QPointer<QNetworkReply>> replies;
+    const auto release = [&] {
+        hold.release();
+        sequence.quit();
+    };
+    connect(&watchdog, &QTimer::timeout, &sequence, [&] {
+        timedOut = true;
+        release();
+    });
+    qApp->installEventFilter(&hold);
+    const auto releaseHold = qScopeGuard([&] {
+        hold.release();
+        qApp->removeEventFilter(&hold);
+        for (const auto& reply : replies) if (reply) {
+            QObject::disconnect(reply, nullptr, &sequence, nullptr);
+            if (!reply->isFinished()) reply->abort();
+            reply->deleteLater();
+        }
+    });
+    const auto send = [&](const QUrl& url, bool post, const QByteArray& body,
+                          std::function<void(Response)> completed) {
+        QNetworkRequest request(url);
+        request.setTransferTimeout(4000);
+        request.setRawHeader("X-Mikai-Companion", "1");
+        if (post) request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        auto* reply = post ? reopened.post(request, body) : reopened.get(request);
+        replies.append(reply);
+        connect(reply, &QNetworkReply::finished, &sequence, [reply, completed = std::move(completed)] {
+            const Response response{reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), reply->readAll()};
+            reply->deleteLater();
+            completed(response);
+        });
+    };
+    const QString heldId = QStringLiteral("d4444444444444444444444444444444");
+    const QString retryId = QStringLiteral("d5555555555555555555555555555555");
+    Response replacement, foreign, recovery, retiring;
+    send(playUrl(heldId, finalId), true, {}, [&](Response result) {
+        replacement = std::move(result);
+        if (replacement.status != 202) { release(); return; }
+        send(endpoint(QStringLiteral("active-playback")), false, {}, [&](Response snapshot) {
+            const auto token = snapshot.object().value(QStringLiteral("recoveryToken")).toString();
+            if (snapshot.status != 200 || token.isEmpty()) { release(); return; }
+            send(playUrl(retryId), true, {}, [&, token](Response contenderResult) {
+                foreign = std::move(contenderResult);
+                send(endpoint(QStringLiteral("stop-active")), true, bodyFor(token), [&](Response stopResult) {
+                    recovery = std::move(stopResult);
+                    send(playUrl(retryId), true, {}, [&](Response retryResult) {
+                        retiring = std::move(retryResult);
+                        release();
+                    });
+                });
+            });
+        });
+    });
+    watchdog.start(6500);
+    sequence.exec();
+    watchdog.stop();
+    hold.release();
+    qApp->removeEventFilter(&hold);
+    QVERIFY2(!timedOut, "The held-retirement HTTP sequence must finish inside its watchdog");
+    QCOMPARE(replacement.status, 202);
+    QCOMPARE(foreign.status, 409);
+    QCOMPARE(foreign.object().value(QStringLiteral("error")).toString(), QStringLiteral("busy"));
+    QCOMPARE(recovery.status, 200);
+    QCOMPARE(recovery.object().value(QStringLiteral("stopped")).toBool(), true);
+    QCOMPARE(retiring.status, 409);
+    QCOMPARE(retiring.object().value(QStringLiteral("error")).toString(), QStringLiteral("retiring"));
+    QCOMPARE(active().object().value(QStringLiteral("active")).toBool(), false);
+    Response retried;
+    QTRY_VERIFY_WITH_TIMEOUT(((retried = play(reopened, retryId)).status == 202), 5000);
+    QCOMPARE(retried.object().value(QStringLiteral("id")).toString(), retryId);
+    QCOMPARE(state(retryId).status, 200);
+    QCOMPARE(cancel(active().object().value(QStringLiteral("recoveryToken")).toString()).status, 200);
+    QCOMPARE(state(retryId).status, 404);
+
+    toggle->click();
+    toggle->click();
+    origin = QUrl(link->text());
+    QCOMPARE(active().object().value(QStringLiteral("active")).toBool(), false);
+    QCOMPARE(cancel(nextToken).status, 409); // A new listener does not inherit recovery tokens.
 }
 
 void TestCompanion::cataloguePlaybackAndRevocation() {

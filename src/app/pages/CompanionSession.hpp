@@ -67,6 +67,8 @@ private:
     void play(QTcpSocket* socket, const QUrlQuery& query, const QByteArray& body);
     void publish(const QString& path);
     void stopPlayback();
+    QJsonObject activePlaybackSnapshot() const;
+    void stopActivePlayback(QTcpSocket* socket, const QByteArray& body);
     void pruneStoppedRequests();
 
     std::function<QJsonObject()> desktopSnapshot_;
@@ -82,6 +84,7 @@ private:
     std::shared_ptr<Playback> playback_;
     std::shared_ptr<std::mutex> producerGate_ = std::make_shared<std::mutex>();
     QHash<QString, QDeadlineTimer> stoppedRequests_;
+    QHash<QString, QDeadlineTimer> stoppedRecoveries_;
     int catalogueRequests_ = 0;
     int playbackRequests_ = 0;
     QComboBox* interfaces_ = nullptr;

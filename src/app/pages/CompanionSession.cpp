@@ -387,12 +387,14 @@ struct CompanionSession::Playback {
     explicit Playback(const PlayRequest& request)
         : id(request.requestId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces)
                                         : request.requestId),
+          recoveryToken(QUuid::createUuid().toString(QUuid::Id128)),
           selection(request.canonical), processing(request.processing), videoEncoder(request.videoEncoder), streamEncoding(request.streamEncoding), startSeconds(request.startSeconds),
           ref(request.ref), episode(request.episode),
           processed(!request.legacyPreset.isEmpty() || request.processing.family != cast::ProcessingFamily::None ||
                     !request.processing.anime4kId.isEmpty()) {}
 
     const QString id;
+    const QString recoveryToken;
     const QByteArray selection;
     const cast::ProcessingSelection processing;
     const cast::VideoEncoder videoEncoder;
@@ -635,6 +637,7 @@ void CompanionSession::stop() {
         socket->abort();
     stopPlayback();
     stoppedRequests_.clear();
+    stoppedRecoveries_.clear();
     runner_.reset();
     catalogueRequests_ = 0;
     playbackRequests_ = 0;
@@ -665,9 +668,59 @@ void CompanionSession::stopPlayback() {
     playback_.reset();
 }
 
+QJsonObject CompanionSession::activePlaybackSnapshot() const {
+    QJsonObject result{{QStringLiteral("schema"), QStringLiteral("mikai.companion.active-playback/1")},
+        {QStringLiteral("active"), bool(playback_)}};
+    if (playback_) {
+        // Discovery does not disclose the owner's replacement id or its source.
+        // This separate token can only authorize an explicit compare-and-stop.
+        result.insert(QStringLiteral("title"), backend::redactDiagnostic(playback_->title).left(300));
+        result.insert(QStringLiteral("ready"), !media_.mediaUrl().isEmpty());
+        result.insert(QStringLiteral("finished"), playback_->finished);
+        result.insert(QStringLiteral("recoveryToken"), playback_->recoveryToken);
+    }
+    return result;
+}
+
+void CompanionSession::stopActivePlayback(QTcpSocket* socket, const QByteArray& body) {
+    QJsonObject request;
+    if (!parseObject(body, &request) || !exactKeys(request, {QStringLiteral("recoveryToken")}) ||
+        !request.value(QStringLiteral("recoveryToken")).isString() ||
+        !isClientRequestId(request.value(QStringLiteral("recoveryToken")).toString())) {
+        failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request");
+        return;
+    }
+    const auto token = request.value(QStringLiteral("recoveryToken")).toString().toLower();
+    pruneStoppedRequests();
+    if (stoppedRecoveries_.contains(token)) {
+        // A lost acknowledgement remains recoverable even after somebody has
+        // started a different job. Repeating this stop never touches that job.
+        json(socket, {{QStringLiteral("stopped"), true}});
+        return;
+    }
+    if (!playback_ || playback_->recoveryToken != token) {
+        failure(socket, QStringLiteral("recoveryChanged"), "409 Conflict");
+        return;
+    }
+    if (stoppedRecoveries_.size() >= kStoppedRequestLimit) {
+        failure(socket, QStringLiteral("busy"), "503 Service Unavailable");
+        return;
+    }
+    // The comparison, tombstone and route revocation all happen on the GUI
+    // thread without yielding. The producer retires asynchronously through its
+    // existing cancellation/process-tree gate before a replacement can run.
+    stoppedRecoveries_.insert(token, QDeadlineTimer(kStoppedRequestWindowMs));
+    stopPlayback();
+    json(socket, {{QStringLiteral("stopped"), true}});
+}
+
 void CompanionSession::pruneStoppedRequests() {
     for (auto it = stoppedRequests_.begin(); it != stoppedRequests_.end();) {
         if (it.value().hasExpired()) it = stoppedRequests_.erase(it);
+        else ++it;
+    }
+    for (auto it = stoppedRecoveries_.begin(); it != stoppedRecoveries_.end();) {
+        if (it.value().hasExpired()) it = stoppedRecoveries_.erase(it);
         else ++it;
     }
 }
@@ -735,7 +788,7 @@ void CompanionSession::readRequest(QTcpSocket* socket) {
     const auto name = path.mid(route_.size());
     const bool staticAsset = first[0] == "GET" && (name.isEmpty() || name == "app.js" ||
         name == "app.css" || name == "hls.js" || name == "hls.LICENSE");
-    const bool write = name == "api/play" || name == "api/stop" || name == "api/progress" ||
+    const bool write = name == "api/play" || name == "api/stop" || name == "api/stop-active" || name == "api/progress" ||
         name == "api/history-action" || name == "api/url-history-action" || name == "api/favourite-action" ||
         name == "api/desktop-action" || name == "api/account-action";
     if (!staticAsset && (!name.startsWith("api/") || first[0] != (write ? "POST" : "GET"))) {
@@ -771,6 +824,8 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         browse(socket, name, query, body);
         return;
     }
+    if (name == "api/active-playback" && query.isEmpty()) { json(socket, activePlaybackSnapshot()); return; }
+    if (name == "api/stop-active" && query.isEmpty()) { stopActivePlayback(socket, body); return; }
     if (name == "api/history-action" && query.isEmpty()) { historyAction(socket, body); return; }
     if (name == "api/url-history-action" && query.isEmpty()) { urlHistoryAction(socket, body); return; }
     if (name == "api/favourite-action" && query.isEmpty()) { favouriteAction(socket, body); return; }
@@ -1118,9 +1173,9 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
         return;
     }
     if (playbackRequests_ >= 2) {
-        // Only the current owner may retry while a canceled producer retires.
-        failure(socket, playback_ && request.previous == playback_->id ?
-            QStringLiteral("retiring") : QStringLiteral("busy"), "409 Conflict");
+        // Foreign owners were rejected above. A stopped or failed job can also
+        // leave retiring workers here; let the new owner retry until they drain.
+        failure(socket, QStringLiteral("retiring"), "409 Conflict");
         return;
     }
     if (request.startSeconds > 0 && playback_ && request.previous == playback_->id) {

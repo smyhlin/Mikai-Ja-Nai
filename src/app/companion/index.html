@@ -77,6 +77,12 @@
 
         <div id="player-feedback" class="player-feedback">
           <div id="resume-actions" class="resume-actions" hidden><p id="resume-note"></p><div class="actions"><button id="resume" type="button"></button><button id="restart" class="quiet" type="button" data-text="startOver">Start over</button></div></div>
+          <section id="playback-recovery" class="playback-recovery" aria-labelledby="playback-recovery-heading" hidden>
+            <h3 id="playback-recovery-heading" data-text="playbackRecoveryHeading">Another stream is active</h3>
+            <p id="playback-recovery-title"></p>
+            <p id="playback-recovery-note" class="note" data-text="playbackRecoveryNote">Stopping it also stops playback on the other screen.</p>
+            <button id="takeover-playback" class="primary" type="button" data-text="playbackRecoveryAction" aria-describedby="playback-recovery-note">Stop it and play here</button>
+          </section>
           <p id="player-status" role="status" aria-live="polite"></p>
           <button id="retry-playback" type="button" data-text="retry" hidden>Try again</button>
           <details id="player-error-details" class="processing-details" hidden><summary data-text="technicalDetails">Technical details</summary><p id="player-error-detail"></p></details>
@@ -121,11 +127,12 @@
               <button id="player-tab-desktop" type="button" role="tab" data-player-panel="desktop" aria-controls="player-panel-desktop" aria-selected="false" tabindex="-1"><span data-text="playerPanelDesktop">PC</span></button>
             </div>
             <section id="player-panel-source" class="player-pane" data-player-pane="source" role="tabpanel" aria-labelledby="player-tab-source" tabindex="0">
+              <p id="player-source-caption" class="player-context-note"></p>
               <div id="player-source-content"></div>
               <div id="player-autoplay-slot"><label class="check"><input id="autoplay-next" type="checkbox"><span data-text="autoNext">Play next episode automatically</span></label></div>
             </section>
-            <section id="player-panel-processing" class="player-pane" data-player-pane="processing" role="tabpanel" aria-labelledby="player-tab-processing" tabindex="0" hidden>
-              <div id="player-processing-slot"></div>
+            <section id="player-panel-processing" class="player-pane" data-player-pane="processing" role="tabpanel" aria-labelledby="player-tab-processing" hidden>
+              <div id="player-processing-slot" role="group" aria-labelledby="player-tab-processing" tabindex="0"></div>
               <div class="player-apply-settings"><p id="player-settings-state" class="note" role="status"></p><button id="player-apply-settings" class="primary" type="button" data-text="playerApplySettings">Apply at current position</button></div>
             </section>
             <section id="player-panel-tracks" class="player-pane" data-player-pane="tracks" role="tabpanel" aria-labelledby="player-tab-tracks" tabindex="0" hidden>
@@ -224,7 +231,7 @@
           <details id="picture-settings" class="settings-disclosure picture-settings">
             <summary class="setting-summary"><span class="setting-label"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg><span data-text="pictureSettings">Picture processing</span></span><strong id="picture-summary"></strong></summary>
             <div class="settings-body">
-              <div class="processing-heading"><p class="note" data-text="processingIntro">Choose what your PC applies before sending the video.</p><button id="refresh-processing" class="text-button" type="button" data-text="refreshProcessing">Refresh from PC</button></div>
+              <div class="processing-heading"><p class="note" data-text="processingIntro">Choose what your PC applies before sending the video.</p><div class="processing-actions"><button id="refresh-processing" class="text-button" type="button" data-text="refreshProcessing">Refresh from PC</button><button id="reset-processing" class="text-button" type="button" data-text="processingReset">Reset to Balanced</button></div></div>
               <div class="processing-selectors">
                 <label><span data-text="processingFamily">Processing mode</span><select id="processing-family" aria-describedby="processing-availability" disabled><option data-text="loading">Loading…</option></select></label>
                 <label id="processing-selection-field"><span data-text="processingSelection">Profile, model or recipe</span><select id="model" aria-describedby="model-note processing-availability" disabled></select></label>

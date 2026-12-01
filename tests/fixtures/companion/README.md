@@ -64,6 +64,16 @@ control reply tests ownership recovery; no media or producer response is fabrica
 
 `browser.cjs` also runs `player.cjs` against the same real C++ server and media. It enters actual element fullscreen, accesses each integrated pane, retains the video element and media attachment, and applies an encoding change through the in-player controls. The check requires one new accepted request, preservation of absolute paused position and revocation of the previous stream. It also checks the pending replacement's visible Stop control, Escape focus restoration, outside-picture dismissal and Chrome touch-input reveal without pausing. Presentation-only actions must not create another playback request. Evidence is written to `integrated-player.json` and the `player-*.png` screenshots.
 
+`browser.cjs` also runs `recovery.cjs` against the real server and HLS producer.
+It closes the tab that owns a direct-link stream, opens a fresh tab, and requires
+an explicit transfer before that tab can start playback. The checks retain the
+ordinary second-tab ownership refusal, lose an accepted recovery Stop reply and
+reload to retry its persisted token, and reject stale tokens after the active
+generation changes. Phone, iPad-sized and actual element-fullscreen layouts must
+keep the recovery decision and cancel controls usable. No recovery request is
+sent merely by opening another tab, and no media response is mocked. Evidence is
+written to `playback-recovery.json` and the recovery screenshots.
+
 Screenshots, `results.json`, `playback-restarts.json` (or failure diagnostics),
 `runner.json`, and `fixture.log` remain in the selected output directory. Poster
 images are synthesized in the browser test; no image service is contacted.
@@ -269,3 +279,75 @@ retirement, unchanged-selection retry and processed-prefix assertions. Both
 the full matrix and this targeted smoke require the actual builder to be
 observed, stopped and successfully retried; unavailable or unobserved evidence
 is recorded and causes failure.
+
+## Native desktop → direct sharing → Web transition (Linux)
+
+`native_transition.py` checks the independent native playback contexts involved
+when a desktop video is shared directly to an iPad route and Mikai Web starts
+another stream. It uses the same explicitly selected, marked proof store described
+above. It never launches the installed application or adopts the user's desktop
+settings, history, account or model store. The test-only command file is enabled
+only by the fixture's explicit `--gpu-store` mode; it is not a production HTTP
+control endpoint.
+
+In addition to the GPU prerequisites above, this driver needs Linux `/proc` and
+pidfds, `xvfb-run`, `dbus-run-session`, Openbox, and a Chrome/Chromium executable.
+Install the pinned Playwright dependency under `build/browser-driver` as shown in
+the synthetic UI section. Build the optional fixture explicitly after changing
+C++ or embedded web assets; it is excluded from the default build target.
+
+```bash
+cmake --build build/linux-release --target companion_browser_fixture mikai_test_launcher --parallel 4
+env -u LD_PRELOAD -u LD_LIBRARY_PATH \
+  python3 tests/fixtures/companion/native_transition.py \
+  --build-dir build/linux-release \
+  --output build/companion-native-transition-check \
+  --gpu-store /absolute/path/to/isolated-proof-store \
+  --chrome /absolute/path/to/chrome
+```
+
+The output directory must be new. `--media` can supply the same 45-second,
+640×480, 24 fps H.264/AAC source used by other native checks; otherwise the driver
+generates it. `--openbox` selects an Openbox executable outside `PATH`.
+`--openbox-library-path` and `--openbox-data-path` are optional dependency paths
+applied only to that window-manager process, never to Mikai or its native helpers.
+Run one native proof at a time against a proof store.
+
+The fixture opens an actual desktop `PlayerController`, waits for its observed
+source and advancing clock, then selects Balanced (`builtin1002`) with the TensorRT backend.
+It requires the desktop's actual backend observation, `nvdec` decoder and
+1280×960 output. It opens the real `CastDialog`, chooses its iPad sharing route
+and processed mode, and checks actual H.264/AAC segments before ENDLIST. It then
+starts the fresh Web session's actual `capabilities.defaultSelection`, requiring
+Balanced, the installed TensorRT backend and no finishing Anime4K shader. It does
+not overwrite the UI's default to make the assertion pass. The actual request,
+native runtime receipt, rendered Chromium frames and growing HLS must agree. At
+that point all three contexts must be active while independent HTTP byte
+accounting still shows incomplete source acquisition.
+
+The test stops direct sharing while Web remains playable, restarts direct
+sharing, stops Web while the direct producer remains live, and starts a fresh
+Web generation. It records owned process identities and GPU memory at each
+checkpoint. The final stop must retire every encoder before closing the desktop
+and fixture. This checks lifecycle and resource ownership for this one native
+selection and source; it does not replace the model matrix, cold-builder
+cancellation, fractional-RIFE completion or high-resolution stress tests.
+
+`steps.json`, measured segment probes, `source-trace.json`, `result.json` and the
+fixture/driver logs preserve the media observations. `provenance.json` records the
+fixture binary and relevant source hashes, and the browser independently compares
+the three served web assets with the repository. `verification.json` records
+process retirement and confirms the source files and fixture binary did not
+change during the run. Success requires both the assertions and final wrapper
+exit to be zero, with no surviving owned process. The wrapper may send SIGTERM
+to an identity-verified private desktop-service daemon after application exit;
+that action remains visible in the evidence. An application, browser or encoder
+survivor, a required SIGKILL, or incomplete retirement fails the run.
+
+The display, window manager, configuration and temporary media directories are
+private to the proof. Only Chromium uses a fresh short temporary path under
+`/tmp`, avoiding its Unix socket pathname limit; that directory is removed after
+owned processes retire. Actual neural processing still requires the selected
+GPU. The direct iPad route is checked through its actual produced media, while
+Web playback is rendered in Chromium. Physical iPad Safari, AirPlay and receiver
+behavior remain separate tests.
