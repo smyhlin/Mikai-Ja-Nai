@@ -43,9 +43,11 @@
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QTest>
 #include <QUrlQuery>
+#include <cstdio>
 
 namespace {
 
@@ -358,6 +360,7 @@ void TestCompanion::defaultProcessingIsBalancedWithoutChangingSavedSelections() 
     namespace cast = mplayer::cast;
     namespace native = mplayer::native;
     QSettings settings;
+    QCOMPARE(settings.status(), QSettings::NoError);
     const QString presetKey = QStringLiteral("player/animejanai/preset");
     const QString shaderKey = QStringLiteral("player/anime4k");
     const QString backendKey = QStringLiteral("player/animejanai/backend");
@@ -448,6 +451,8 @@ void TestCompanion::defaultProcessingIsBalancedWithoutChangingSavedSelections() 
     settings.setValue(presetKey, QStringLiteral("builtin_slot:1"));
     settings.setValue(shaderKey, QStringLiteral("hq_a"));
     settings.setValue(backendKey, QStringLiteral("tensorrt"));
+    settings.sync();
+    QCOMPARE(settings.status(), QSettings::NoError);
     const auto saved = cast::processingCapabilities(runtime);
     checkDefault(saved);
     const auto current = saved.value(QStringLiteral("current")).toObject();
@@ -1497,5 +1502,54 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
     QCOMPARE(get(browser, stale, false).status, 404);
 }
 
-QTEST_MAIN(TestCompanion)
+int main(int argc, char* argv[]) {
+    QApplication app(argc, argv);
+    app.setAttribute(Qt::AA_Use96Dpi, true);
+    QApplication::setApplicationName(QStringLiteral("mikai_companion_tests"));
+    QApplication::setOrganizationName(QStringLiteral("Mikai"));
+    // Default QSettings needs an organization on Windows. Keep all preference
+    // writes in an owned INI directory, matching the main suite's isolation.
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir settingsDirectory;
+    if (!settingsDirectory.isValid()) {
+        std::fprintf(stderr, "[mikai_companion_tests] cannot create isolated settings directory\n");
+        std::fflush(stderr);
+        return 2;
+    }
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, settingsDirectory.path());
+    const auto arguments = QCoreApplication::arguments();
+    TestCompanion tests;
+    QTEST_SET_MAIN_SOURCE_PATH
+    // Detached Windows tests do not reliably forward QTest's default output.
+    // Use the main suite's report capture without overriding an explicit -o.
+    QStringList suiteArguments = arguments;
+    QTemporaryFile report;
+    const bool captureReport = !arguments.contains(QStringLiteral("-o"));
+    if (captureReport) {
+        if (!report.open()) {
+            std::fprintf(stderr, "[mikai_companion_tests] cannot create QTest report\n");
+            std::fprintf(stderr, "[mikai_companion_tests] TestCompanion: FAIL (rc=2)\n");
+            std::fflush(stderr);
+            return 2;
+        }
+        report.close();
+        suiteArguments << QStringLiteral("-o") << report.fileName() + QStringLiteral(",txt");
+    }
+    const int rc = QTest::qExec(&tests, suiteArguments);
+    if (captureReport && rc != 0) {
+        QFile output(report.fileName());
+        if (output.open(QIODevice::ReadOnly)) {
+            const QByteArray text = output.readAll();
+            std::fwrite(text.constData(), 1, static_cast<size_t>(text.size()), stderr);
+        } else {
+            std::fprintf(stderr, "[mikai_companion_tests] cannot read QTest report\n");
+        }
+    }
+    std::fprintf(stderr, "[mikai_companion_tests] TestCompanion: %s (rc=%d)\n",
+                 rc == 0 ? "PASS" : "FAIL", rc);
+    std::fflush(stderr);
+    return rc;
+}
 #include "TestCompanion.moc"
