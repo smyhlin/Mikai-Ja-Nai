@@ -772,14 +772,19 @@ if(MIKAI_BUILD_PROBES)
   set_target_properties(mikai_cast_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(mikai_cast_tests PRIVATE mikai_player_quick Qt6::Test)
   add_dependencies(mikai_tests mikai_cast_tests)
-  add_test(NAME CastContracts COMMAND mikai_cast_tests)
-  set_tests_properties(CastContracts PROPERTIES TIMEOUT 60)
   qt_add_executable(mikai_companion_tests tests/cpp/app/TestCompanion.cpp)
   set_target_properties(mikai_companion_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(mikai_companion_tests PRIVATE mikai_app Qt6::Test)
   add_dependencies(mikai_tests mikai_companion_tests)
-  add_test(NAME CompanionContracts COMMAND mikai_companion_tests)
-  set_tests_properties(CompanionContracts PROPERTIES TIMEOUT 60
+  # These standalone contracts need the same Qt/MinGW loader isolation as the
+  # individual mikai_tests suites. Reuse their sandbox arguments without the
+  # suite executable, then launch each target with its own QTest entry point.
+  list(SUBLIST _mikai_tests_launcher_args 1 -1 _mikai_contracts_launcher_args)
+  add_test(NAME CastContracts COMMAND mikai_test_launcher
+    "$<TARGET_FILE:mikai_cast_tests>" ${_mikai_contracts_launcher_args})
+  add_test(NAME CompanionContracts COMMAND mikai_test_launcher
+    "$<TARGET_FILE:mikai_companion_tests>" ${_mikai_contracts_launcher_args})
+  set_tests_properties(CastContracts CompanionContracts PROPERTIES TIMEOUT 90
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
   if(MIKAI_PYTHON3_EXECUTABLE)
