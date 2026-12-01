@@ -7,13 +7,21 @@ const path = require("node:path");
 const {spawnSync} = require("node:child_process");
 const {chromium} = require("playwright-core");
 
-const [origin, output, executablePath, upstream, reportPath] = process.argv.slice(2);
+const [origin, output, executablePath, upstream, reportPath, selectedCase] = process.argv.slice(2);
 const report = JSON.parse(fs.readFileSync(reportPath));
 const matrix = report.processingMatrix;
 assert.equal(process.platform, "linux", "The per-job descendant proof uses Linux /proc");
 assert.ok(Number.isInteger(report.fixturePid) && report.fixturePid > 1);
 assert.ok(Array.isArray(matrix) && matrix.length >= 14, "The native fixture must publish its complete matrix");
 fs.mkdirSync(output, {recursive: true});
+const selectedMatrix = selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
+assert.ok(!selectedCase || selectedMatrix.length === 1, "Unknown native smoke case: " + selectedCase);
+const scope = {mode: selectedCase ? "single-case-smoke" : "full-matrix", selectedCase: selectedCase || null,
+  omittedMatrixCases: selectedCase ? matrix.filter(row => row.name !== selectedCase).map(row => row.name) : [],
+  omittedChecks: selectedCase ? ["fractional-rife-completion-and-av-sync", "cold-builder-cancellation-and-retry"] : []};
+fs.writeFileSync(path.join(output, "scope.json"), JSON.stringify(scope, null, 2));
+if (selectedCase) console.log("SKIP GPU: single-case smoke omits " +
+  scope.omittedMatrixCases.join(", ") + "; " + scope.omittedChecks.join(", "));
 const results = [], pageErrors = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let current = null, activeId = "", lastState = null, coldCancellation = null;
@@ -329,6 +337,8 @@ function timing(metadata, streamIndex) {
     assert.equal(firstMedia.width, outputExpected.width);
     assert.equal(firstMedia.height, outputExpected.height);
     assert.equal(state.ready, true);
+    assert.equal(await page.evaluate(() => typeof hls !== "undefined" && hls?.config.startPosition), 0,
+      "Every owned PC EVENT stream starts from its beginning, including a direct input");
     assert.equal(state.effectiveProcessing?.nativeProcessingConfirmed, true,
       "Native processing must be confirmed by the actual full-chain output gate");
     assert.ok(["selected-plan", "source-rule", "fixed-plan"].includes(state.effectiveProcessing.stageIdentity));
@@ -510,19 +520,21 @@ function timing(metadata, streamIndex) {
       window.__fixtureAudio = audio;
       window.__audioAnalyser = analyser;
     });
-    for (const row of matrix) await runCase(row);
-    const fractional = matrix.find(row => row.name === "fractional-rife-5-to-2");
-    assert.ok(fractional, "The completion proof requires the exact 5:2 RIFE recipe");
-    await runCase(fractional, true);
-    await runColdCancellation();
+    for (const row of selectedMatrix) await runCase(row);
+    if (!selectedCase) {
+      const fractional = matrix.find(row => row.name === "fractional-rife-5-to-2");
+      assert.ok(fractional, "The completion proof requires the exact 5:2 RIFE recipe");
+      await runCase(fractional, true);
+      await runColdCancellation();
+    }
     assert.deepEqual(pageErrors, []);
-    fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({cases: results, pageErrors, coldCancellation,
+    fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({scope, cases: results, pageErrors, coldCancellation,
       fixturePid: report.fixturePid,
       stageEvidence: "Configured immutable stage order plus actual native output confirmation and measured geometry/FPS; chain identity is not independently attested unless the native receipt says so."}, null, 2));
   } catch (error) {
     if (current) current.error = String(error);
     await page.screenshot({path: path.join(output, "failure.png"), fullPage: true}).catch(() => {});
-    fs.writeFileSync(path.join(output, "failure.json"), JSON.stringify({message: String(error), cases: results, coldCancellation,
+    fs.writeFileSync(path.join(output, "failure.json"), JSON.stringify({scope, message: String(error), cases: results, coldCancellation,
       pageErrors, lastState, media: await mediaSnapshot().catch(() => null),
       source: await sourceStats().catch(() => null), processes: nativeProcesses(),
       statuses: await page.locator("[role=status]").allTextContents().catch(() => [])}, null, 2));

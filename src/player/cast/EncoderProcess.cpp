@@ -8,7 +8,6 @@
 #include <QThread>
 
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <thread>
 #include <limits>
@@ -289,12 +288,29 @@ EncoderProcessResult runEncoderProcess(
 bool readEncoderRequest(QByteArray* message) {
     if (!message) return false;
     message->clear();
+    // The parent monitor can remain blocked here when main returns normally.
+    // stdio input holds the FILE lock across its blocking read, which makes
+    // process-exit stdio cleanup deadlock while the parent keeps its lease open.
+    // Read the raw pipe instead; this also avoids Windows CRT text translation.
+#ifdef Q_OS_WIN
+    const HANDLE input = ::GetStdHandle(STD_INPUT_HANDLE);
+    if (!input || input == INVALID_HANDLE_VALUE) return false;
+#endif
     for (;;) {
-        const int ch = std::fgetc(stdin);
-        if (ch == EOF) return false;
+        char ch = 0;
+#ifdef Q_OS_WIN
+        DWORD received = 0;
+        if (!::ReadFile(input, &ch, 1, &received, nullptr) || received != 1) return false;
+#else
+        ssize_t received;
+        do {
+            received = ::read(STDIN_FILENO, &ch, 1);
+        } while (received < 0 && errno == EINTR);
+        if (received != 1) return false;
+#endif
         if (ch == '\n') return !message->isEmpty();
         if (message->size() == kMessageLimit || ch == '\0') return false;
-        message->append(char(ch));
+        message->append(ch);
     }
 }
 

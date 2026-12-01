@@ -5,9 +5,22 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {spawnSync} = require("node:child_process");
 const {chromium} = require("playwright-core");
 const [root, output, executablePath, media] = process.argv.slice(2);
 fs.mkdirSync(output, {recursive: true});
+const hlsDirectory = path.join(output, "hls-input");
+fs.mkdirSync(hlsDirectory, {recursive: true});
+const hlsManifest = path.join(hlsDirectory, "index.m3u8");
+const mux = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", media,
+  "-t", "12", "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", "-hls_time", "2",
+  "-hls_playlist_type", "event", "-hls_segment_filename", path.join(hlsDirectory, "segment-%03d.ts"),
+  hlsManifest], {encoding: "utf8", timeout: 20000});
+assert.equal(mux.error, undefined);
+assert.equal(mux.status, 0, "The HLS playback fixture must mux successfully: " + mux.stderr);
+// Keep this real encoded prefix open, so a live-edge start would visibly skip
+// its opening frames. API replies remain deliberate UI fixtures, not AI proof.
+fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EXT-X-ENDLIST\r?\n?/m, ""));
 (async () => {
   const browser = await chromium.launch({executablePath, headless: true,
     args: ["--autoplay-policy=no-user-gesture-required"]});
@@ -16,7 +29,7 @@ fs.mkdirSync(output, {recursive: true});
   const errors = [], checks = [], attempts = [];
   page.on("pageerror", error => errors.push(error.message));
   let revision = "fixture-r1", installed = false, active = null, losePlay = false, failStop = false;
-  let backendId = "tensorrt";
+  let backendId = "tensorrt", hlsMedia = false;
   const backend = (requiresAji = true) => ({
     id: backendId, installed, requiresAji, validationRequired: true,
     status: !requiresAji || installed ? "selectable" : "unavailable",
@@ -63,6 +76,10 @@ fs.mkdirSync(output, {recursive: true});
   });
   await page.route("http://mikai.test/**", async route => {
     const url = new URL(route.request().url()), name = url.pathname.split("/").pop();
+    if (url.pathname.startsWith("/media/hls/") && /^(?:index\.m3u8|segment-\d+\.ts)$/.test(name)) {
+      return route.fulfill({contentType: name.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t",
+        body: fs.readFileSync(path.join(hlsDirectory, name))});
+    }
     if (name === "fixture.mp4") return route.fulfill({
       contentType: "video/mp4", body: fs.readFileSync(media)
     });
@@ -104,7 +121,8 @@ fs.mkdirSync(output, {recursive: true});
         producer: {stage: "preparing", progress: null, processingComplete: false}
       }});
       return route.fulfill({json: {
-        ready: active.polls > 1, finished: false, url: "http://mikai.test/media/fixture.mp4",
+        ready: active.polls > 1, finished: false, url: hlsMedia ?
+          "http://mikai.test/media/hls/index.m3u8" : "http://mikai.test/media/fixture.mp4",
         producer: {stage: "processing", progress: 41, sourceDurationSeconds: 45, producedUntilSeconds: 12,
           sourceFetchComplete: false, processingComplete: false},
         effectiveProcessing: {...active.request.processing, label: "Accepted pipeline",
@@ -241,19 +259,33 @@ fs.mkdirSync(output, {recursive: true});
     assert.equal(await page.locator("#processing-panel").isVisible(), true);
     await page.locator("#external-url").fill("http://mikai.test/media/fixture.mp4");
     assert.equal(await page.locator("#direct-original").isDisabled(), true);
+    hlsMedia = true;
+    await page.evaluate(() => {
+      window.__firstDirectFrame = null;
+      document.querySelector("video").requestVideoFrameCallback((_time, frame) => {
+        window.__firstDirectFrame = frame.mediaTime;
+      });
+    });
     await page.locator("#link-form button").click();
     await waitPlaying();
+    assert.equal(await page.evaluate(() => hls.config.startPosition), 0);
+    const firstDirectFrame = await page.evaluate(() => window.__firstDirectFrame);
+    assert.ok(firstDirectFrame !== null && firstDirectFrame < 0.5,
+      "A PC-processed direct EVENT stream must render its opening frames instead of skipping to the live edge");
     assert.equal(active.request.source.kind, "direct");
     assert.equal(active.request.processing.family, "standard");
     await stop();
     await page.locator("#processing-family").selectOption("none");
     await page.locator("#direct-original").check();
+    await page.locator("#external-url").fill("http://mikai.test/media/hls/index.m3u8");
     const beforeOriginal = attempts.length;
     await page.locator("#link-form button").click();
     await waitPlaying();
     assert.equal(attempts.length, beforeOriginal);
+    assert.equal(await page.evaluate(() => hls.config.startPosition), -1,
+      "An explicit browser-original live link retains live-edge selection");
     await stop();
-    check("Direct inputs use PC processing; browser-original playback requires an explicit off-mode choice");
+    check("Direct PC HLS starts with its opening frames; explicit browser-original live HLS keeps live-edge selection");
     await page.locator("#processing-family").selectOption("standard");
     assert.equal(await page.locator("#processing-backend").inputValue(), "tensorrt");
     backendId = "directml";

@@ -1427,7 +1427,10 @@ function attachVideo(url, version) {
   // MSE player there, with native HLS as the fallback on native-only browsers.
   const nativeAirPlay = nativeHls && typeof video.webkitShowPlaybackTargetPicker === "function";
   if (isHls && !nativeAirPlay && window.Hls?.isSupported()) {
-    const controller = new Hls({startPosition: playing?.ref ? 0 : -1, maxBufferLength: 24, maxMaxBufferLength: 45});
+    // Every owned PC job is an episode-like EVENT stream, including direct
+    // inputs. Only an explicit browser-original live link starts at its edge.
+    const startPosition = ownedReceipt || playing?.ref ? 0 : -1;
+    const controller = new Hls({startPosition, maxBufferLength: 24, maxMaxBufferLength: 45});
     hls = controller;
     let recovered = false;
     controller.on(Hls.Events.ERROR, (_name, error) => {

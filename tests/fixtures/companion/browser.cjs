@@ -317,6 +317,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator("#link-form button").click();
     await playing();
     assert.equal(playRequests.at(-1).source.kind, "direct");
+    assert.equal(await page.evaluate(() => typeof hls !== "undefined" && hls?.config.startPosition), 0,
+      "A PC-processed direct EVENT stream must start from its beginning");
     assert.equal(playRequests.at(-1).source.url, upstream + "/fixture.mp4");
     assert.equal(await page.locator("#stop").isVisible(), true);
     assert.equal(await page.locator("#now-playing").innerText(), "Direct video");

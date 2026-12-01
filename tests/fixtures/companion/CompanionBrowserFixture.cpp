@@ -84,9 +84,20 @@ QVariant prepareProofStore(const QString& root) {
             return fail(QStringLiteral("runtime-shims"),
                 QStringLiteral("The isolated proof store is missing its exact pinned runtime member: ") + name);
     }
-    const auto registration = native::provisionAnimeJanaiRuntime(native::Backend::TensorRT, {}, {});
-    if (!registration.ok) return fail(QStringLiteral("runtime-registration"), registration.reason);
-    const auto installed = native::describeAnimeJanaiInstallation(native::Backend::TensorRT, true);
+    // The isolated launcher assigns a new executable path each run. Retain its
+    // pack reference before canonical validation/recovery, otherwise the valid
+    // installed tree fails solely because this new application ID is unknown.
+    // An empty dispatcher path updates only the reference, never an existing
+    // mapping or the install record that authenticates it.
+    const auto reference = native::provisionAnimeJanaiSharedRuntime(
+        native::Backend::TensorRT, QString(), {}, {});
+    if (!reference.ok) return fail(QStringLiteral("runtime-reference"), reference.reason);
+    auto installed = native::describeAnimeJanaiInstallation(native::Backend::TensorRT, true);
+    if (!installed.installed) {
+        const auto registration = native::provisionAnimeJanaiRuntime(native::Backend::TensorRT, {}, {});
+        if (!registration.ok) return fail(QStringLiteral("runtime-registration"), registration.reason);
+        installed = native::describeAnimeJanaiInstallation(native::Backend::TensorRT, true);
+    }
     if (!installed.installed) return fail(QStringLiteral("runtime-verification"), installed.reason);
     const QString fileName = QStringLiteral("2xHFA2kCompact-fp32-opset17.onnx");
     native::CustomAnimeJanaiModel custom;

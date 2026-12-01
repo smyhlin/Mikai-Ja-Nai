@@ -235,9 +235,12 @@ def main():
                         help="Explicit marker-guarded isolated native store prepared for the GPU matrix")
     parser.add_argument("--gpu-only", action="store_true",
                         help="Debug the GPU matrix only; explicitly skip the ordinary browser journeys")
+    parser.add_argument("--gpu-case", help="Run one exact native matrix case as an explicitly partial smoke proof")
     args = parser.parse_args()
     if args.gpu_only and not args.gpu_store:
         parser.error("--gpu-only requires --gpu-store")
+    if args.gpu_case and not args.gpu_store:
+        parser.error("--gpu-case requires --gpu-store")
     build = args.build_dir.resolve()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -335,6 +338,8 @@ def main():
                 "--launcher-timeout-ms", "3000000", str(Path(__file__).with_name("gpu.cjs").resolve()),
                 state["url"], str(gpu_output), str(Path(args.chrome).resolve()), upstream, str(report),
             ])
+            if args.gpu_case:
+                gpu_command.append(args.gpu_case)
             gpu_result = subprocess.run(gpu_command, env=environment)
     finally:
         if trace is not None:
@@ -355,7 +360,9 @@ def main():
                         "exit": getattr(browser_result, "returncode", None)},
         "gpu": {"status": "not-requested" if not args.gpu_store else
                 "passed" if gpu_result and gpu_result.returncode == 0 else "failed",
-                "exit": getattr(gpu_result, "returncode", None)},
+                "exit": getattr(gpu_result, "returncode", None),
+                "scope": "single-case-smoke" if args.gpu_case else "full-matrix",
+                "selectedCase": args.gpu_case},
         "fixtureExit": fixture_result,
     }
     (output / "runner.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -364,7 +371,8 @@ def main():
         raise RuntimeError(f"Browser exit={getattr(browser_result, 'returncode', None)}, "
                            f"GPU exit={getattr(gpu_result, 'returncode', None)}, "
                            f"isolated fixture exit={fixture_result}; see {output}")
-    print("PASS: " + ("GPU matrix" if args.gpu_only else "browser journeys") +
+    print("PASS: " + (("GPU single-case smoke" if args.gpu_case else "GPU matrix")
+                     if args.gpu_only else "browser journeys") +
           " and isolated fixture teardown (no surviving descendants)")
     if args.processing_ui:
         processing_output = output / "processing-ui"

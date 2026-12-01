@@ -154,3 +154,10 @@ For a bounded debugging rerun after the ordinary journeys are already green,
 `--gpu-only` requires `--gpu-store` and skips those ordinary journeys explicitly.
 The console and `runner.json` record that skip; it is never counted as a pass.
 The final integrated proof should use the complete default flow.
+
+For a single native producer smoke run, add `--gpu-case builtin1001` (or another
+exact name from the fixture matrix) with `--gpu-store`. The selected case uses
+the same playback, output, source-byte and Stop assertions as the full matrix.
+`gpu/scope.json`, results and console output explicitly record the omitted
+matrix cases, completion/audio-sync proof and cold-cancellation proof. This
+partial smoke run is never presented as full-matrix acceptance.

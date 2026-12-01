@@ -121,7 +121,9 @@ int fixture(const QStringList& arguments) {
     send({{QStringLiteral("kind"), QStringLiteral("ready")},
           {QStringLiteral("parent"), identity(QCoreApplication::applicationPid())},
           {QStringLiteral("descendant"), child}});
-    if (mode == QLatin1String("exit")) std::_Exit(0);
+    // Exercise normal C/C++ and Qt teardown while the parent pipe remains open.
+    // _Exit would hide a monitor that holds a stdio lock during its blocking read.
+    if (mode == QLatin1String("exit")) return 0;
     if (mode == QLatin1String("oversized")) {
         const QByteArray oversized(9000, 'x');
         std::fwrite(oversized.constData(), 1, static_cast<size_t>(oversized.size()), stdout);
