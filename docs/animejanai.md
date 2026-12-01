@@ -244,6 +244,18 @@ filter changes and seek/reconfigure validation. The new FP8 option is also
 upstream-only in this integration. Mikai keeps the built-in profiles' FP16
 behavior and does not expose the experimental Vulkan backend.
 
+### Linux playback verification
+
+The real Quick player acquired v0.33.0 in a disposable component store on an
+RTX 5090 and reused the pinned TensorRT 11.4 shared packs. With a moving
+640×480 at 24 fps BT.709 source, Quality produced 1280×960 post-filter
+frames. RIFE 4.26 Heavy produced 640×480 output at a reported 48 fps. The
+live filter statistics identified model code 4262 and the probe verified the
+exact Heavy graph digest. The framebuffer changed in both runs. These are
+playback checks, so the cadence measurement does not replace a throughput
+benchmark. Windows DirectML and TensorRT for RTX still need GPU execution
+verification.
+
 ### 7.1 Backend Separation & Store Layout
 
 Each backend runtime is an independent closure stored in its own versioned directory under `<nativeRoot>/components/aji/<version>/<backend>`:

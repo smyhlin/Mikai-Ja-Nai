@@ -3696,6 +3696,9 @@ int main(int argc, char** argv) {
                 }
 
                 bool slotSwitchTested = false;
+                // Only the shipped spatial presets share the builtins INI and
+                // can exercise the retained-filter slot change in this probe.
+                const bool builtinSpatialPlan = plan.presetId.startsWith(QLatin1String("builtin100"));
                 std::fprintf(stderr,
                              "[AnimeJanaiProbe] post-effect checkpoint before builtin slot candidates "
                              "selected=%s slot=%d require-build=%d capture-processed-raw=%d\n",
@@ -3707,9 +3710,10 @@ int main(int argc, char** argv) {
                                  "[AnimeJanaiProbe] builtin candidate id=%s slot=%d supported=%d rife=%d\n",
                                  qPrintable(candidate.id), candidate.slot,
                                  candidate.supported ? 1 : 0, candidate.rife ? 1 : 0);
-                    if (parser.isSet(requireBuildOption) ||
+                    if (!builtinSpatialPlan || parser.isSet(requireBuildOption) ||
                         parser.isSet(captureProcessedRawOption)) break;
-                    if (!candidate.supported || candidate.slot == plan.slot || candidate.rife) continue;
+                    if (!candidate.supported || candidate.slot == plan.slot ||
+                        !candidate.id.startsWith(QLatin1String("builtin100"))) continue;
                     native::AnimeJanaiPlan alternate;
                     if (parser.isSet(naturalOption)) {
                         alternate.available = candidate.supported;
@@ -3777,7 +3781,9 @@ int main(int argc, char** argv) {
                     break;
                 }
                 if (!slotSwitchTested) {
-                    std::fprintf(stderr, parser.isSet(captureProcessedRawOption)
+                    std::fprintf(stderr, !builtinSpatialPlan
+                        ? "SKIP builtin slot switch: the active plan does not use the built-in spatial configuration\n"
+                        : parser.isSet(captureProcessedRawOption)
                         ? "SKIP builtin slot switch: omitted for --capture-processed-raw so the captured filter chain, engine and decoder stay exactly as the diagnostic read them\n"
                         : parser.isSet(requireBuildOption)
                             ? "SKIP builtin slot switch: omitted from required-build proof to avoid a second expensive engine build\n"
