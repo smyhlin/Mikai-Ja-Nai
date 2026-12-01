@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QScopeGuard>
 #include <QThread>
 #include <QtTest>
@@ -289,7 +290,35 @@ int main(int argc, char* argv[]) {
         arguments.contains(QStringLiteral("--encoder-child"))) return fixture(arguments);
     TestEncoderProcess tests;
     QTEST_SET_MAIN_SOURCE_PATH
-    return QTest::qExec(&tests, argc, argv);
+    // Detached Windows tests do not reliably forward QTest's default output.
+    // Use the main suite's report capture without overriding an explicit -o.
+    QStringList suiteArguments = arguments;
+    QTemporaryFile report;
+    const bool captureReport = !arguments.contains(QStringLiteral("-o"));
+    if (captureReport) {
+        if (!report.open()) {
+            std::fprintf(stderr, "[mikai_encoder_process_tests] cannot create QTest report\n");
+            std::fprintf(stderr, "[mikai_encoder_process_tests] TestEncoderProcess: FAIL (rc=2)\n");
+            std::fflush(stderr);
+            return 2;
+        }
+        report.close();
+        suiteArguments << QStringLiteral("-o") << report.fileName() + QStringLiteral(",txt");
+    }
+    const int rc = QTest::qExec(&tests, suiteArguments);
+    if (captureReport && rc != 0) {
+        QFile output(report.fileName());
+        if (output.open(QIODevice::ReadOnly)) {
+            const QByteArray text = output.readAll();
+            std::fwrite(text.constData(), 1, static_cast<size_t>(text.size()), stderr);
+        } else {
+            std::fprintf(stderr, "[mikai_encoder_process_tests] cannot read QTest report\n");
+        }
+    }
+    std::fprintf(stderr, "[mikai_encoder_process_tests] TestEncoderProcess: %s (rc=%d)\n",
+                 rc == 0 ? "PASS" : "FAIL", rc);
+    std::fflush(stderr);
+    return rc;
 }
 
 #include "TestEncoderProcess.moc"

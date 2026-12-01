@@ -87,7 +87,7 @@ chosen directory must be an owned, nonredirected directory containing:
   `mikai.companion.processing-proof/1`.
 - `native/` and `shared/` stores containing the exact pinned Standard TensorRT
   runtime packs and verified model graphs.
-- The verified RIFE 4.14 Lite graph in that isolated store, and the
+- The verified RIFE 4.14 Lite and RIFE 4.25 Full graphs in that isolated store, and the
   `2xHFA2kCompact-fp32-opset17.onnx` model in `incoming/` unless already registered
   there.
 
@@ -107,10 +107,10 @@ python3 tests/fixtures/companion/run.py \
   --processing-ui
 ```
 
-This runs the ordinary browser journeys first, then drives the 14 native
+This runs the ordinary browser journeys first, then drives the 15 native
 selections published by the fixture through the actual web controls. The matrix
 includes all three built-in profiles, a registered custom spatial model, RIFE
-alone, spatial/RIFE combinations, fractional 5:2 RIFE, both Anime4K/AI orders,
+4.14 Lite and RIFE 4.25 Full, spatial/RIFE combinations, fractional 5:2 RIFE, both Anime4K/AI orders,
 a shader-only slot, standalone Anime4K, a finishing shader, and refusal of a
 missing graph. One built-in case reads a generated HLS input; other prefix cases
 read the generated 45-second MP4.
@@ -160,4 +160,8 @@ exact name from the fixture matrix) with `--gpu-store`. The selected case uses
 the same playback, output, source-byte and Stop assertions as the full matrix.
 `gpu/scope.json`, results and console output explicitly record the omitted
 matrix cases, completion/audio-sync proof and cold-cancellation proof. This
-partial smoke run is never presented as full-matrix acceptance.
+partial smoke run is never presented as full-matrix acceptance. To isolate the
+short completed-stream proof, use
+`--gpu-case fractional-rife-5-to-2-completion`. It retains the full RIFE cadence,
+browser-ended, decoded-audio, duration and packet-timing assertions, and records
+the omitted prefix matrix and cold-cancellation proof explicitly.

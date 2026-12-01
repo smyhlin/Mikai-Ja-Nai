@@ -41,6 +41,24 @@ PreparedMedia prepareProgressiveMedia(
 int runProgressiveEncoderHelper();
 
 namespace detail {
+// A missing property can precede the queued clean EOF event. Keep actual
+// decoder proof, but withhold new media until the decoder returns or EOF is
+// confirmed. A live software/wrong-backend decoder is a permanent failure.
+enum class DecoderReadiness { Pending, Ready, Failed };
+class ProgressiveDecoderObservation {
+public:
+    explicit ProgressiveDecoderObservation(native::Backend backend) : backend_(backend) {}
+    void observe(const std::optional<QString>& actualDecoder);
+    DecoderReadiness readiness(bool cleanEof) const;
+    const QString& verifiedDecoder() const { return verifiedDecoder_; }
+
+private:
+    native::Backend backend_;
+    QString verifiedDecoder_;
+    bool unavailable_ = true;
+    bool invalid_ = false;
+};
+
 // Compile already-admitted canonical stages for the private helper. The same
 // transport boundaries are used during engine preparation and final encoding.
 QString progressiveEncoderFilters(const QJsonArray& stages, int preparing = -1);

@@ -195,6 +195,18 @@ QString string(MpvHandle& handle, const char* property) {
     return result;
 }
 
+std::optional<QString> decoderObservation(MpvHandle& handle) {
+    const auto api = MpvApi::instance().functions();
+    char* value = nullptr;
+    const int result = api.getProperty(handle.get(), "hwdec-current", MPV_FORMAT_STRING, &value);
+    const QString decoder = result >= 0 && value ? QString::fromUtf8(value) : QString();
+    if (value) api.free(value);
+    if (result == MPV_ERROR_PROPERTY_UNAVAILABLE) return std::nullopt;
+    // Only PROPERTY_UNAVAILABLE represents normal decoder retirement. An
+    // unexpected API failure or a successful empty/live "no" value fails closed.
+    return decoder;
+}
+
 bool load(MpvHandle& handle, const QString& input) {
     const auto bytes = input.toUtf8();
     const char* args[] = {"loadfile", bytes.constData(), "replace", nullptr};
@@ -401,6 +413,24 @@ void setPreparedProcessingResolver(PreparedProcessingResolver resolver) {
 }
 
 namespace detail {
+
+void ProgressiveDecoderObservation::observe(const std::optional<QString>& actualDecoder) {
+    unavailable_ = !actualDecoder.has_value();
+    if (unavailable_) return;
+    if (!native::decoderFeedsNativeBackend(*actualDecoder, backend_)) {
+        invalid_ = true;
+        return;
+    }
+    verifiedDecoder_ = *actualDecoder;
+}
+
+DecoderReadiness ProgressiveDecoderObservation::readiness(bool cleanEof) const {
+    if (invalid_) return DecoderReadiness::Failed;
+    if (verifiedDecoder_.isEmpty())
+        return cleanEof ? DecoderReadiness::Failed : DecoderReadiness::Pending;
+    if (unavailable_ && !cleanEof) return DecoderReadiness::Pending;
+    return DecoderReadiness::Ready;
+}
 
 QString progressiveEncoderFilters(const QJsonArray& stages, int preparing) {
     QStringList filters;
@@ -880,29 +910,56 @@ bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
     for (int i = 0; i <= index; ++i)
         expected += plan.stages.at(i).toObject().value(QStringLiteral("aji")).toBool() ? 1 : 0;
     NativeSignals observations;
+    detail::ProgressiveDecoderObservation decoder(plan.backend);
+    bool ended = false, sourceFailed = false;
+    const auto eventReceived = [&](const mpv_event* event) {
+        if (!event) return;
+        if (event->event_id == MPV_EVENT_LOG_MESSAGE && event->data)
+            observeLog(*static_cast<const mpv_event_log_message*>(event->data), &observations, plan.backend);
+        else if (event->event_id == MPV_EVENT_QUEUE_OVERFLOW)
+            observations.failed = true;
+        else if ((event->event_id == MPV_EVENT_VIDEO_RECONFIG ||
+                  event->event_id == MPV_EVENT_PLAYBACK_RESTART) &&
+                 number(handle, "video-out-params/w", 0) > 0)
+            decoder.observe(decoderObservation(handle));
+        else if (event->event_id == MPV_EVENT_END_FILE && event->data) {
+            const auto& end = *static_cast<const mpv_event_end_file*>(event->data);
+            sourceFailed |= end.reason != MPV_END_FILE_REASON_EOF || end.error < 0;
+            ended = true;
+        }
+    };
+    const auto bad = [&] {
+        return observations.failed || observations.backendSubstituted ||
+               observations.encoderFailed || sourceFailed;
+    };
     QElapsedTimer elapsed, poll;
     elapsed.start();
     poll.start();
     while (elapsed.elapsed() < kPreparationTimeout) {
-        const auto* event = api.waitEvent(handle.get(), 0.05);
-        if (event && event->event_id == MPV_EVENT_LOG_MESSAGE && event->data)
-            observeLog(*static_cast<const mpv_event_log_message*>(event->data), &observations, plan.backend);
-        if (event && event->event_id == MPV_EVENT_QUEUE_OVERFLOW) observations.failed = true;
-        if (observations.failed || observations.backendSubstituted || observations.encoderFailed) {
-            *failure = QStringLiteral("preparation");
-            return false;
-        }
+        eventReceived(api.waitEvent(handle.get(), 0.05));
+        if (bad()) { *failure = QStringLiteral("preparation"); return false; }
         if (observations.active >= expected) {
-            if (!native::decoderFeedsNativeBackend(string(handle, "hwdec-current"), plan.backend)) {
+            decoder.observe(decoderObservation(handle));
+            // A property read may race decoder retirement before END_FILE is
+            // delivered. Resolve already-queued errors/EOF before admitting.
+            for (;;) {
+                const auto* event = api.waitEvent(handle.get(), 0);
+                if (!event || event->event_id == MPV_EVENT_NONE) break;
+                eventReceived(event);
+            }
+            if (bad()) { *failure = QStringLiteral("preparation"); return false; }
+            const auto readiness = decoder.readiness(ended && !sourceFailed);
+            if (readiness == detail::DecoderReadiness::Ready) return true;
+            if (readiness == detail::DecoderReadiness::Failed) {
                 *failure = QStringLiteral("decoder");
                 return false;
             }
-            return true;
         }
-        if (event && event->event_id == MPV_EVENT_END_FILE) {
-            *failure = QStringLiteral("preparation");
+        if (decoder.readiness(false) == detail::DecoderReadiness::Failed) {
+            *failure = QStringLiteral("decoder");
             return false;
         }
+        if (ended) { *failure = QStringLiteral("preparation"); return false; }
         if (observations.building && poll.elapsed() > 100) {
             poll.restart();
             const auto bytes = label.toUtf8();
@@ -938,8 +995,8 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
     api.requestLogMessages(handle.get(), "v");
     if (!load(handle, plan.input)) { *failure = QStringLiteral("source"); return Attempt::Failed; }
     NativeSignals observations;
+    detail::ProgressiveDecoderObservation decoder(plan.backend);
     bool confirmed = false, ended = false, shutdown = false, sourceFailed = false;
-    QString observedDecoder;
     double duration = -1;
     QJsonObject effective = plan.effective;
     effective.insert(QStringLiteral("videoEncoder"), encoder);
@@ -947,6 +1004,23 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
     reporting.start();
     QSet<QString> checkedSegments;
     QByteArray lastOffered;
+    const auto observeOutput = [&] {
+        const auto output = observedOutput(handle, observations.fps);
+        if (output.value(QStringLiteral("width")).toInt() > 0) {
+            effective.insert(QStringLiteral("output"), output);
+            if (plan.requiresAji) {
+                decoder.observe(decoderObservation(handle));
+                if (!decoder.verifiedDecoder().isEmpty())
+                    effective.insert(QStringLiteral("decoder"), decoder.verifiedDecoder());
+            } else {
+                const auto actualDecoder = string(handle, "hwdec-current");
+                if (!actualDecoder.isEmpty())
+                    effective.insert(QStringLiteral("decoder"), actualDecoder);
+            }
+        }
+        const double currentDuration = number(handle, "duration");
+        if (currentDuration > plan.position) duration = currentDuration - plan.position;
+    };
     const auto eventReceived = [&](const mpv_event* event) {
         if (!event) return;
         if (event->event_id == MPV_EVENT_LOG_MESSAGE && event->data)
@@ -954,16 +1028,9 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
         else if (event->event_id == MPV_EVENT_QUEUE_OVERFLOW)
             observations.failed = true;
         else if (event->event_id == MPV_EVENT_VIDEO_RECONFIG ||
-                 event->event_id == MPV_EVENT_PLAYBACK_RESTART) {
-            const auto output = observedOutput(handle, observations.fps);
-            if (output.value(QStringLiteral("width")).toInt() > 0) {
-                effective.insert(QStringLiteral("output"), output);
-                observedDecoder = string(handle, "hwdec-current");
-                effective.insert(QStringLiteral("decoder"), observedDecoder);
-            }
-            const double currentDuration = number(handle, "duration");
-            if (currentDuration > plan.position) duration = currentDuration - plan.position;
-        } else if (event->event_id == MPV_EVENT_END_FILE && event->data) {
+                 event->event_id == MPV_EVENT_PLAYBACK_RESTART)
+            observeOutput();
+        else if (event->event_id == MPV_EVENT_END_FILE && event->data) {
             const auto& end = *static_cast<const mpv_event_end_file*>(event->data);
             sourceFailed |= end.reason != MPV_END_FILE_REASON_EOF || end.error < 0;
             ended = true;
@@ -980,11 +1047,16 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
     };
     const auto bad = [&] {
         return observations.failed || observations.backendSubstituted ||
-               observations.encoderFailed || sourceFailed;
+               observations.encoderFailed || sourceFailed ||
+               (plan.requiresAji && decoder.readiness(false) == detail::DecoderReadiness::Failed);
     };
     const auto failedAttempt = [&] {
         if (observations.failed || observations.backendSubstituted) {
             *failure = QStringLiteral("processing");
+            return Attempt::Failed;
+        }
+        if (plan.requiresAji && decoder.readiness(false) == detail::DecoderReadiness::Failed) {
+            *failure = QStringLiteral("decoder");
             return Attempt::Failed;
         }
         if (observations.encoderFailed) {
@@ -994,6 +1066,7 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
         *failure = QStringLiteral("source");
         return Attempt::Failed;
     };
+    enum class Approval { Published, Deferred, Failed };
     const auto approve = [&](const Manifest& snapshot, bool complete) {
         // Snapshot bytes/closed segments are observed BEFORE the log drain.
         // The pinned filter emits bypass/failure synchronously before enqueueing
@@ -1003,25 +1076,34 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
             if (checkedSegments.contains(segment)) continue;
             if (!detail::segmentHasH264Video(QDir(plan.directory).filePath(segment))) {
                 *failure = QStringLiteral("output");
-                return false;
+                return Approval::Failed;
             }
             checkedSegments.insert(segment);
         }
         drain();
-        if (bad() || (plan.requiresAji && observations.active == 0)) return false;
-        if (plan.requiresAji && !native::decoderFeedsNativeBackend(observedDecoder, plan.backend)) {
-            *failure = QStringLiteral("decoder");
-            return false;
+        if (bad() || (plan.requiresAji && observations.active == 0)) return Approval::Failed;
+        if (plan.requiresAji) {
+            const auto readiness = decoder.readiness(ended && !sourceFailed);
+            if (readiness == detail::DecoderReadiness::Pending) {
+                // Decoder teardown can be visible before the clean EOF event.
+                // Keep the last verified identity, but expose no new segment
+                // while that lifetime transition is unresolved.
+                return Approval::Deferred;
+            }
+            if (readiness == detail::DecoderReadiness::Failed) {
+                *failure = QStringLiteral("decoder");
+                return Approval::Failed;
+            }
         }
         effective.insert(QStringLiteral("nativeProcessingConfirmed"), true);
         effective.insert(QStringLiteral("nativeObservations"), observations.receipts);
         if (!approval->offer(plan.directory, snapshot, effective, duration, complete)) {
             *failure = QStringLiteral("output");
-            return false;
+            return Approval::Failed;
         }
         confirmed = true;
         lastOffered = snapshot.bytes;
-        return true;
+        return Approval::Published;
     };
     emitMessage({{QStringLiteral("kind"), QStringLiteral("progress")},
                  {QStringLiteral("stage"), QStringLiteral("processing")},
@@ -1031,19 +1113,13 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
         if (bad()) return failedAttempt();
         if (reporting.elapsed() < 250 && !ended) continue;
         reporting.restart();
-        const auto output = observedOutput(handle, observations.fps);
-        if (output.value(QStringLiteral("width")).toInt() > 0) {
-            effective.insert(QStringLiteral("output"), output);
-            observedDecoder = string(handle, "hwdec-current");
-            effective.insert(QStringLiteral("decoder"), observedDecoder);
-        }
-        const double currentDuration = number(handle, "duration");
-        if (currentDuration > plan.position) duration = currentDuration - plan.position;
+        observeOutput();
+        if (bad()) return failedAttempt();
         Manifest snapshot;
         if (approval->available() &&
             readManifest(plan.directory, QString::fromLatin1(kPrivatePlaylist), &snapshot) &&
             snapshot.bytes != lastOffered) {
-            if (!approve(snapshot, false))
+            if (approve(snapshot, false) == Approval::Failed)
                 return bad() ? failedAttempt() : Attempt::Failed;
         }
         if (!emitMessage({{QStringLiteral("kind"), QStringLiteral("progress")},
@@ -1079,7 +1155,8 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
         *failure = QStringLiteral("source");
         return Attempt::Failed;
     }
-    if (!approve(finalManifest, true)) return bad() ? failedAttempt() : Attempt::Failed;
+    if (approve(finalManifest, true) != Approval::Published)
+        return bad() ? failedAttempt() : Attempt::Failed;
     if (!approval->waitForAck()) {
         *failure = QStringLiteral("timeout");
         return Attempt::Failed;

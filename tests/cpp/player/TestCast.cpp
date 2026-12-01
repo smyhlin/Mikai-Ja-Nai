@@ -55,6 +55,7 @@ private slots:
     void compatibleHlsUsesPlaybackHeaders();
     void cachedArchivesAreVerifiedReusableAndCancellable();
     void progressiveUploadPreservesStageBoundaries();
+    void decoderRetirementRequiresObservedCleanEof();
     void processedPublicationRequiresConfirmedH264();
     void unsupportedProcessingRefusesBeforeSourceAccess();
     void compatibleVideoCanStartBeforeFfmpegFinishes();
@@ -539,6 +540,56 @@ void TestCast::progressiveUploadPreservesStageBoundaries() {
     QVERIFY(preparing.contains(firstFilter + QStringLiteral(":stream-mode=required")));
     QVERIFY(preparing.endsWith(secondFilter + QStringLiteral(":stream-mode=prepare")));
     QVERIFY(!preparing.contains(QStringLiteral("format=fmt=yuv420p")));
+}
+
+void TestCast::decoderRetirementRequiresObservedCleanEof() {
+    using mplayer::cast::detail::DecoderReadiness;
+    using mplayer::cast::detail::ProgressiveDecoderObservation;
+    using mplayer::native::Backend;
+
+    // A requested backend or clean EOF cannot replace a real core observation.
+    ProgressiveDecoderObservation unseen(Backend::TensorRT);
+    QVERIFY(unseen.verifiedDecoder().isEmpty());
+    QCOMPARE(unseen.readiness(false), DecoderReadiness::Pending);
+    unseen.observe(std::nullopt);
+    QCOMPARE(unseen.readiness(false), DecoderReadiness::Pending);
+    QCOMPARE(unseen.readiness(true), DecoderReadiness::Failed);
+
+    // Reproduce the six-second RIFE trace: actual nvdec output, then property
+    // unavailable while output width remains valid, then a queued clean EOF.
+    ProgressiveDecoderObservation observed(Backend::TensorRT);
+    observed.observe(QStringLiteral("nvdec"));
+    QCOMPARE(observed.readiness(false), DecoderReadiness::Ready);
+    observed.observe(std::nullopt);
+    QCOMPARE(observed.verifiedDecoder(), QStringLiteral("nvdec"));
+    QCOMPARE(observed.readiness(false), DecoderReadiness::Pending);
+    QCOMPARE(observed.readiness(true), DecoderReadiness::Ready);
+    observed.observe(QStringLiteral("nvdec"));
+    QCOMPARE(observed.readiness(false), DecoderReadiness::Ready);
+
+    // Successful empty values, live software decoding, copied frames and
+    // another backend must fail even after clean EOF or a later valid sample.
+    for (const QString& invalid : {QString(), QStringLiteral("no"),
+                                  QStringLiteral("nvdec-copy"), QStringLiteral("d3d11va")}) {
+        ProgressiveDecoderObservation changed(Backend::TensorRT);
+        changed.observe(QStringLiteral("nvdec"));
+        changed.observe(invalid);
+        QCOMPARE(changed.readiness(false), DecoderReadiness::Failed);
+        changed.observe(std::nullopt);
+        QCOMPARE(changed.readiness(true), DecoderReadiness::Failed);
+        changed.observe(QStringLiteral("nvdec"));
+        QCOMPARE(changed.readiness(true), DecoderReadiness::Failed);
+    }
+
+    // The same lifetime contract applies to the Windows hardware decoder.
+    ProgressiveDecoderObservation directMl(Backend::DirectML);
+    directMl.observe(QStringLiteral("d3d11va"));
+    QCOMPARE(directMl.readiness(false), DecoderReadiness::Ready);
+    directMl.observe(std::nullopt);
+    QCOMPARE(directMl.readiness(false), DecoderReadiness::Pending);
+    QCOMPARE(directMl.readiness(true), DecoderReadiness::Ready);
+    directMl.observe(QStringLiteral("nvdec"));
+    QCOMPARE(directMl.readiness(true), DecoderReadiness::Failed);
 }
 
 void TestCast::processedPublicationRequiresConfirmedH264() {

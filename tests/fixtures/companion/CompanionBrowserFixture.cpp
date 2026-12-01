@@ -111,6 +111,10 @@ QVariant prepareProofStore(const QString& root) {
     if (!rife || !native::verifyRifeGraph(native::rifeArchiveStore(), *rife).installed)
         return fail(QStringLiteral("rife-model"), QStringLiteral("The isolated proof store is missing its exact RIFE 4.14 Lite graph."));
 
+    const auto* rife425 = native::rifeModelPin(native::RifeVersion::V4_25, native::RifeVariant::Full, false);
+    if (!rife425 || !native::verifyRifeGraph(native::rifeArchiveStore(), *rife425).installed)
+        return fail(QStringLiteral("rife-model"), QStringLiteral("The isolated proof store is missing its exact RIFE 4.25 Full graph."));
+
     native::AnimeJanaiConfig config;
     const native::AnimeJanaiChainStep onnx{1, native::AnimeJanaiStepKind::OnnxModel, custom.id, 0, 100, 2};
     const native::AnimeJanaiChainStep shader{1, native::AnimeJanaiStepKind::Anime4K, QStringLiteral("fast_a"), 0, 100, 1};
@@ -163,6 +167,7 @@ QVariant prepareProofStore(const QString& root) {
     for (const auto& id : {QStringLiteral("builtin1001"), QStringLiteral("builtin1002"), QStringLiteral("builtin1003")}) addCase(id, id);
     addCase(QStringLiteral("registered-custom-spatial"), QStringLiteral("spatial:custom:") + custom.id);
     addCase(QStringLiteral("rife-only"), QStringLiteral("rife:") + rife->fileName);
+    addCase(QStringLiteral("rife-4.25-full"), QStringLiteral("rife:") + rife425->fileName);
     addCase(QStringLiteral("spatial-plus-rife"), QStringLiteral("builtin_slot:1"));
     addCase(QStringLiteral("spatial-rife-plus-anime4k"), QStringLiteral("builtin_slot:1"), QStringLiteral("fast_a"), 1);
     addCase(QStringLiteral("fractional-rife-5-to-2"), QStringLiteral("builtin_slot:6"));
@@ -188,6 +193,9 @@ QVariant prepareProofStore(const QString& root) {
             for (const auto& profile : defaults) if (profile.number == number)
                 for (const auto& chain : profile.chains) if (chain.number == 2)
                     for (const auto& step : chain.steps) stages.append(stage(QStringLiteral("onnx"), step.id, step.scaleFactor));
+        } else if (name == QLatin1String("rife-4.25-full")) {
+            scale = 1; fpsNumerator = 2;
+            stages.append(stage(QStringLiteral("rife"), rife425->fileName));
         } else if (name == QLatin1String("rife-only") || name == QLatin1String("fractional-rife-5-to-2")) {
             scale = 1; fpsNumerator = name == QLatin1String("rife-only") ? 2 : 5;
             fpsDenominator = name == QLatin1String("rife-only") ? 1 : 2;

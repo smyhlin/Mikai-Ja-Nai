@@ -12,15 +12,19 @@ const report = JSON.parse(fs.readFileSync(reportPath));
 const matrix = report.processingMatrix;
 assert.equal(process.platform, "linux", "The per-job descendant proof uses Linux /proc");
 assert.ok(Number.isInteger(report.fixturePid) && report.fixturePid > 1);
-assert.ok(Array.isArray(matrix) && matrix.length >= 14, "The native fixture must publish its complete matrix");
+assert.ok(Array.isArray(matrix) && matrix.length >= 15, "The native fixture must publish its complete matrix");
+assert.ok(matrix.some(row => row.name === "rife-4.25-full"), "The matrix must include the installed RIFE 4.25 Full selection");
 fs.mkdirSync(output, {recursive: true});
-const selectedMatrix = selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
-assert.ok(!selectedCase || selectedMatrix.length === 1, "Unknown native smoke case: " + selectedCase);
-const scope = {mode: selectedCase ? "single-case-smoke" : "full-matrix", selectedCase: selectedCase || null,
+const completionOnly = selectedCase === "fractional-rife-5-to-2-completion";
+const selectedMatrix = completionOnly ? [] : selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
+assert.ok(!selectedCase || completionOnly || selectedMatrix.length === 1, "Unknown native smoke case: " + selectedCase);
+const scope = {mode: completionOnly ? "single-completion-smoke" : selectedCase ? "single-case-smoke" : "full-matrix",
+  selectedCase: selectedCase || null,
   omittedMatrixCases: selectedCase ? matrix.filter(row => row.name !== selectedCase).map(row => row.name) : [],
-  omittedChecks: selectedCase ? ["fractional-rife-completion-and-av-sync", "cold-builder-cancellation-and-retry"] : []};
+  omittedChecks: selectedCase ? [...(completionOnly ? [] : ["fractional-rife-completion-and-av-sync"]),
+    "cold-builder-cancellation-and-retry"] : []};
 fs.writeFileSync(path.join(output, "scope.json"), JSON.stringify(scope, null, 2));
-if (selectedCase) console.log("SKIP GPU: single-case smoke omits " +
+if (selectedCase) console.log("SKIP GPU: " + scope.mode + " omits " +
   scope.omittedMatrixCases.join(", ") + "; " + scope.omittedChecks.join(", "));
 const results = [], pageErrors = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -521,12 +525,12 @@ function timing(metadata, streamIndex) {
       window.__audioAnalyser = analyser;
     });
     for (const row of selectedMatrix) await runCase(row);
-    if (!selectedCase) {
+    if (!selectedCase || completionOnly) {
       const fractional = matrix.find(row => row.name === "fractional-rife-5-to-2");
       assert.ok(fractional, "The completion proof requires the exact 5:2 RIFE recipe");
       await runCase(fractional, true);
-      await runColdCancellation();
     }
+    if (!selectedCase) await runColdCancellation();
     assert.deepEqual(pageErrors, []);
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({scope, cases: results, pageErrors, coldCancellation,
       fixturePid: report.fixturePid,
