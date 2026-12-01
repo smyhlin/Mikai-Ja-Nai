@@ -4,11 +4,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {clickPlayer, openPlayerPanel, closePlayerDrawer, setPlaybackRate} = require("./player.cjs");
 
 async function importLocalSubtitles(page, text, name = "fixture.vtt") {
-  const options = page.locator("#player-more");
-  if (!await options.evaluate(element => element.open))
-    await options.locator(":scope > summary").click();
+  await openPlayerPanel(page, "tracks");
   await page.locator("#player-more-content input[type=file]").setInputFiles({
     name, mimeType: name.endsWith(".srt") ? "application/x-subrip" : "text/vtt",
     buffer: Buffer.from(text, "utf8")
@@ -16,7 +15,7 @@ async function importLocalSubtitles(page, text, name = "fixture.vtt") {
   await page.waitForFunction(() => Array.from(document.querySelector("video").textTracks)
     .some(track => track.mode === "showing" && Array.from(track.cues || [])
       .some(cue => cue.text.startsWith("fixture-subtitle-"))));
-  await options.locator(":scope > summary").click();
+  await closePlayerDrawer(page);
 }
 
 module.exports = async function verifyPlaybackRestarts({
@@ -60,7 +59,7 @@ module.exports = async function verifyPlaybackRestarts({
   assert.ok(oldState.body.producer.producedUntilSeconds < firstTarget,
     "The first seek must reach source content the current producer has not produced");
   evidence.before = oldState.body.producer;
-  await page.locator("#speed").selectOption("1");
+  await setPlaybackRate(page, 1);
 
   // Preserve an actively playing intent across a replacement before testing
   // the separate paused/reload path. A stale pause event from detachVideo must
@@ -89,7 +88,7 @@ module.exports = async function verifyPlaybackRestarts({
     producer: oldState.body.producer, paused: oldReceipt.paused};
   check("An actively playing seek starts its replacement without inheriting a stale pause from the retired media");
   if (!await page.locator("video").evaluate(video => video.paused))
-    await page.locator("#toggle-play").click();
+    await clickPlayer(page, "#toggle-play");
   assert.equal(await page.locator("video").evaluate(video => video.paused), true);
 
   const timestamp = seconds => "00:" + String(Math.floor(seconds / 60)).padStart(2, "0") +
@@ -184,10 +183,10 @@ module.exports = async function verifyPlaybackRestarts({
 
   // Produce an actual playback sample at the new absolute position, then pause
   // so the confirmed progress write can be compared with the desktop store.
-  await page.locator("#toggle-play").click();
+  await clickPlayer(page, "#toggle-play");
   await page.waitForFunction(() => document.querySelector("video").currentTime > .35 &&
     !document.querySelector("video").paused, null, {timeout: 10000});
-  await page.locator("#toggle-play").click();
+  await clickPlayer(page, "#toggle-play");
   assert.equal(await page.locator("video").evaluate(video => Array.from(video.textTracks)
     .some(track => track.mode === "showing" && Array.from(track.activeCues || [])
       .some(cue => cue.text.trim() === "fixture-subtitle-after"))), true,
@@ -211,7 +210,7 @@ module.exports = async function verifyPlaybackRestarts({
   assert.ok(Number(await page.locator("#timeline").inputValue()) >= finalTarget - .1);
   check("Paused seek intent survives reload and source-relative progress is synchronized with the PC");
 
-  await page.locator("#toggle-play").click();
+  await clickPlayer(page, "#toggle-play");
   await page.waitForFunction(() => document.querySelector("video").ended, null, {timeout: 20000});
   for (let attempt = 0; attempt < 40; ++attempt) {
     const history = await api("history", {ref: oldReceipt.selection.ref});
@@ -237,7 +236,7 @@ module.exports = async function verifyPlaybackRestarts({
       document.querySelector("video").readyState >= 2;
   }, null, {timeout: 30000});
   if (await page.locator("video").evaluate(video => video.paused))
-    await page.locator("#toggle-play").click();
+    await clickPlayer(page, "#toggle-play");
   fs.writeFileSync(path.join(output, "playback-restarts.json"), JSON.stringify(evidence, null, 2));
 };
 module.exports.importLocalSubtitles = importLocalSubtitles;

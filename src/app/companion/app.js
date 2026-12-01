@@ -608,6 +608,7 @@ function applyLocale() {
   if (details) renderTitleExtras();
   renderTrackControls(); updatePlayerLink();
   setPlayerSize(el("watch-dock").dataset.playerSize === "compact");
+  updateIntegratedPlayerLabels();
 }
 
 async function request(route, params = {}, method = "GET", signal = undefined) {
@@ -1075,12 +1076,22 @@ function renderProcessingStages(selection) {
 }
 
 function placeProcessing() {
-  const inTitle = !!details?.releases.length && !el("title-view").hidden;
-  const target = el(inTitle ? "processing-title-slot" : "processing-direct-slot");
+  const inTitle = !!details?.releases?.length && !el("title-view").hidden;
+  const inPlayer = !!playing && !!el("player-processing-slot");
+  const target = el(inPlayer ? "player-processing-slot" : inTitle ? "processing-title-slot" : "processing-direct-slot");
   const panel = el("processing-panel");
   if (panel.parentElement !== target) target.append(panel);
-  el("configure-processing").hidden = !inTitle;
-  el("direct-processing-summary").hidden = !inTitle;
+  for (const id of ["processing-title-slot", "processing-direct-slot"]) {
+    const slot = el(id), link = slot.querySelector("[data-player-settings-link]");
+    if (inPlayer && !link) {
+      const button = actionButton(t("playerSettingsInside"), () => openPlayerPanel("processing"), "text-button");
+      button.dataset.playerSettingsLink = "true";
+      slot.append(button);
+    } else if (!inPlayer) link?.remove();
+  }
+  placePlayerAutoplay(inPlayer);
+  el("configure-processing").hidden = !inTitle && !inPlayer;
+  el("direct-processing-summary").hidden = !inTitle && !inPlayer;
 }
 
 function renderSettingsSummary() {
@@ -1088,6 +1099,7 @@ function renderSettingsSummary() {
   const budget = el("delivery-budget").selectedOptions[0]?.textContent || "";
   el("stream-summary").textContent = [encoderLabel(videoEncoderChoice()), preset, budget].filter(Boolean).join(" · ");
   el("picture-summary").textContent = processingChoice ? processingLabel() : "";
+  updatePlayerSettingsState();
 }
 function modelNote() {
   const verdict = processingAdmission();
@@ -1211,7 +1223,9 @@ function placeSession() {
   session.hidden = !active;
   el("watch-dock").hidden = !active;
   updatePlayerLink();
-  if (!active) { setPlayerSize(false); el("main").removeAttribute("data-theater"); el("player-focus")?.setAttribute("aria-pressed","false"); }
+  syncPlayerContext();
+  placeProcessing();
+  if (!active) { closePlayerPanel(false); leavePlayerImmersive(); setPlayerSize(false); el("main").removeAttribute("data-theater"); el("player-focus")?.setAttribute("aria-pressed","false"); }
 }
 
 function playbackLabel() {
@@ -1226,11 +1240,15 @@ function updateTransport() {
   el("stop").hidden = !playing && !preparing && !stopping;
   el("stop").disabled = stopInFlight;
   el("stop").textContent = t(stopInFlight ? "stopping" : stopping ? "retryStop" : preparing ? "cancel" : "stop");
+  el("stop").title = el("stop").textContent;
+  el("stop").setAttribute("aria-label", el("stop").textContent);
   const allowed = processingAdmission().ok;
   el("play").disabled = preparing || stopping || !!ownedReceipt?.pending || !currentEpisodes().length || !allowed;
   el("link-form").querySelector("button").disabled = stopping || stopInFlight ||
     (!!ownedReceipt?.pending && preparing) || !(allowed || (el("direct-original").checked && originalProcessing()));
   selectEpisode(false);
+  updatePlayerSettingsState();
+  updatePlayerSourceAction();
 }
 
 
@@ -1328,8 +1346,9 @@ function renderActiveProcessing() {
 
 function updatePreparation() {
   const panel = el("preparation");
+  const stage = el("player-stage-status");
   panel.hidden = !playing || stopping || (!preparing && !producerState);
-  if (panel.hidden) { updatePlayerChrome(); return; }
+  if (panel.hidden) { if(stage)stage.hidden=true; updatePlayerChrome(); return; }
   const complete = producerState?.processingComplete === true;
   const failed = producerState?.failed === true;
   panel.dataset.playing = String(!!mediaUrl);
@@ -1343,6 +1362,11 @@ function updatePreparation() {
     complete || failed ? "" : elapsed + " " + t("elapsed"),
     !complete && !failed && mediaUrl ? t("seekProducedNote") : ""
   ].filter(Boolean).join(" · ");
+  if(stage){
+    stage.hidden=!preparing||!!mediaUrl||seekTarget!==null||failed;
+    el("player-stage-title").textContent=el("preparation-title").textContent;
+    el("player-stage-note").textContent=el("preparation-note").textContent;
+  }
   const percent = producerState?.progress;
   const determinate = Number.isFinite(percent) && percent >= 0 && !failed;
   const progress = el("preparation-progress");
@@ -1912,6 +1936,8 @@ function updatePlayerChrome() {
   el("mute").querySelector("use").setAttribute("href", muted ? "#icon-muted" : "#icon-volume");
   el("volume").setAttribute("aria-label", t("transportVolume"));
   el("volume").value = String(video.volume);
+  updateFullscreenLabel();
+  updateLivePlayerStatus();
 }
 function restartAt(offset) {
   if (!ownedReceipt || !playing || stopping || stopInFlight) return false;
@@ -2295,6 +2321,8 @@ function sectionBlock(title, content, extra = null) {
 function showToast(message, error = false) {
   let toast = el("web-toast");
   if (!toast) { toast = make("div", "", "web-toast"); toast.id = "web-toast"; toast.setAttribute("role", "status"); document.body.append(toast); }
+  const host = playerIsFullscreen() ? el("player-frame") : document.body;
+  if (toast.parentElement !== host) host.append(toast);
   clearTimeout(toastTimer); toast.textContent = message; toast.dataset.error = String(error); toast.hidden = false;
   toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 7000 : 4000);
 }
@@ -3264,6 +3292,7 @@ function setPlayerSize(compact, reveal = false) {
     button.querySelector("use")?.setAttribute("href",compact ? "#icon-expand" : "#icon-minimize");
   }
   if (compact) {
+    leavePlayerImmersive();
     el("main").removeAttribute("data-theater"); el("player-focus")?.setAttribute("aria-pressed","false");
     if (el("player-more")) el("player-more").open = false;
   } else if (reveal) dock.scrollIntoView({block:"start",behavior:motionAllowed()?"smooth":"auto"});
@@ -3312,12 +3341,19 @@ function remoteCommand(command,value=undefined){
     .finally(()=>{remoteCommandPending=false;});
 }
 async function refreshDesktopPlayer(){
-  if(currentView!=="library"||libraryTab!=="desktop"||document.hidden)return;
-  try{desktopInfo=resultOf(await request("desktop"));remoteSnapshot=desktopInfo.player||null;paintDesktopPlayer();}
+  if((!(currentView==="library"&&libraryTab==="desktop")&&!playerPanelIsOpen("desktop"))||document.hidden)return;
+  const version=++desktopRefreshVersion;
+  try{const fresh=resultOf(await request("desktop"));if(version!==desktopRefreshVersion)return;desktopInfo=fresh;remoteSnapshot=desktopInfo.player||null;paintDesktopPlayer();}
   catch{const node=el("desktop-remote-status");if(node)node.textContent=t("offline");}
   clearTimeout(remotePollTimer);remotePollTimer=setTimeout(refreshDesktopPlayer,2000);
 }
 function renderDesktopPlayer(target){
+  if(playerPanelIsOpen("desktop")&&target!==el("player-desktop-content")){
+    target.replaceChildren(actionButton(t("playerControlsInside"),()=>openPlayerPanel("desktop"),"text-button"));
+    target=el("player-desktop-content");
+  }
+  const existing=el("desktop-player-panel");
+  if(existing){if(existing.parentElement!==target)target.replaceChildren(existing);refreshDesktopPlayer();return;}
   const panel=make("section","","desktop-player-panel");panel.id="desktop-player-panel";
   const heading=make("div","","content-heading");heading.append(make("h2",t("desktopPlayer")),actionButton(t("desktopShow"),event=>runAction(event.currentTarget,()=>desktopAction("show"),"")));
   panel.append(heading,make("p",t("controlDesktop"),"note"));
@@ -3326,7 +3362,7 @@ function renderDesktopPlayer(target){
 }
 function paintDesktopPlayer(){
   const body=el("desktop-remote-body"),status=el("desktop-remote-status");if(!body)return;
-  if(!remoteSnapshot){body.replaceChildren(emptyState("desktopIdle","desktopIdleNote"));if(status)status.textContent="";return;}
+  if(!remoteSnapshot?.sourceToken||remoteSnapshot.hasVideo===false){delete body.dataset.source;body.replaceChildren(emptyState("desktopIdle","desktopIdleNote"));if(status)status.textContent="";return;}
   const p=remoteSnapshot;
   if(body.dataset.source!==p.sourceToken){
     body.dataset.source=p.sourceToken;remoteScrubbing=false;body.replaceChildren();
@@ -3338,7 +3374,7 @@ function paintDesktopPlayer(){
     position.addEventListener("pointercancel",()=>{remoteScrubbing=false;paintDesktopPlayer();});body.append(position,clockNode);
     const actions=make("div","","actions remote-transport");
     for(const [id,label,command] of [["remote-previous","previousEpisode","previous"],["remote-play","transportPlay","toggle"],["remote-next","nextEpisode","next"],["remote-mute","transportMute","mute"]]){
-      const button=actionButton(t(label),()=>remoteCommand(command==="toggle"?(remoteSnapshot.playing?"pause":"play"):command,command==="mute"?(remoteSnapshot.muted?0:1):undefined));button.id=id;actions.append(button);
+      const button=actionButton(t(label),()=>remoteCommand(command==="toggle"?(remoteSnapshot.playing?"pause":"play"):command));button.id=id;actions.append(button);
     }
     const volume=textInput("volume","100","range");volume.id="remote-volume";volume.min="0";volume.max="100";volume.step="1";volume.setAttribute("aria-label",t("transportVolume"));volume.addEventListener("change",()=>remoteCommand("volume",Number(volume.value)));
     const rate=selectControl("rate",[0.5,0.75,1,1.25,1.5,1.75,2].map(value=>({value,label:value+"×"})),1);rate.id="remote-rate";rate.setAttribute("aria-label",t("speed"));rate.addEventListener("change",()=>remoteCommand("rate",Number(rate.value)));
@@ -3408,7 +3444,9 @@ function renderTrackControls(){
   subtitles.addEventListener("change",()=>{for(const track of video.textTracks)track.mode="disabled";if(hls)hls.subtitleTrack=-1;const value=subtitles.value;if(value==="external"&&externalSubtitleTrack)externalSubtitleTrack.mode="showing";else if(value.startsWith("hls:")&&hls){hls.subtitleTrack=Number(value.slice(4));hls.subtitleDisplay=true;}else if(value.startsWith("native:")&&video.textTracks[Number(value.slice(7))])video.textTracks[Number(value.slice(7))].mode="showing";});
   const file=make("input");file.type="file";file.accept=".vtt,.srt,text/vtt,application/x-subrip";file.setAttribute("aria-label",t("externalCaptions"));
   file.addEventListener("change",()=>importSubtitles(file.files[0]).catch(error=>showToast(t(error.message),true)));
-  const grid=make("div","","filter-grid");grid.append(field(t("audioTrack"),audioSelect),field(t("captions"),subtitles),field(t("externalCaptions"),file,t("subtitleNote")));target.replaceChildren(grid);
+  const grid=make("div","","filter-grid");grid.append(field(t("audioTrack"),audioSelect),field(t("captions"),subtitles),field(t("externalCaptions"),file,t("subtitleNote")));
+  target.replaceChildren(make("p",t("playerTrackNotice"),"note"),grid);
+  if(externalSubtitleCues.length)target.append(actionButton(t("playerSubtitleClear"),()=>{clearExternalSubtitles();renderTrackControls();},"text-button"));
 }
 function updateMediaInfo(){
   const target=el("player-media-info");if(!target)return;
@@ -3423,7 +3461,10 @@ function updatePlayerLink(){const link=el("player-title-link");if(!link)return;l
 function updatePresentationControls(){
   // Re-evaluate media-specific presentation support when each source is ready.
   el("pip").hidden=!document.pictureInPictureEnabled&&!video.webkitSupportsPresentationMode?.("picture-in-picture");
-  el("fullscreen").hidden=!el("player-frame").requestFullscreen&&!video.webkitEnterFullscreen;
+  // A viewport-sized shell preserves our controls on browsers without element
+  // fullscreen. Video-only iOS fullscreen would discard the entire drawer.
+  el("fullscreen").hidden=false;
+  updateFullscreenLabel();
 }
 function rememberPlaybackIntent(paused){
   // Retired-source pause events must not change the replacement job's intent.
@@ -3448,29 +3489,406 @@ function releaseScreenWakeLock(){
   ++screenWakeVersion;const lock=screenWakeLock;screenWakeLock=null;
   if(lock)lock.release().catch(()=>{});
 }
+
+Object.assign(en, {
+  playerSettingsInside: "Picture and stream settings in the player", playerControlsInside: "Open the player controls",
+  playerSource: "Episodes & source", playerProcessing: "Picture & stream", playerTracks: "Audio & subtitles",
+  playerInformation: "Stream information", playerDesktop: "On your PC", closePlayerControls: "Close player controls",
+  applyPlayerSettings: "Apply from this position", playerSettingsPending: "Changes are ready. Applying restarts the stream here and keeps your play or pause state.",
+  playerSettingsCurrent: "These settings are active in the current stream.", playerSettingsPreparing: "Preparing the stream. Further changes can be applied once it is ready.",
+  processingApply: "Use Apply from this position to update the current stream.", playerSettingsApplied: "Preparing the new settings from your current position…",
+  playerApplySource: "Apply source", playerSourceCurrent: "Current source", playerSourceChanged: "Source changes apply when you press Apply source.",
+  playerSourceLoading: "Loading this video's releases and episodes…", playerSourceUnavailable: "Other releases could not be loaded. The current episode list is still available.",
+  playerEpisodeCount: "episodes", playerDirectSource: "Video link", playerOpenLink: "Open another video link", playerOpenOnPc: "Continue on PC from here",
+  exitFullscreen: "Exit fullscreen", playerBack: "Back to browsing", playerLiveControls: "Playback controls", playerPcSettings: "PC tools",
+  playerTrackNotice: "Only tracks included in this stream are listed. Change the release under Episodes & source for another dub.",
+  playerSubtitleClear: "Remove imported subtitles", playerCurrentEpisode: "Playing", playerSourceQuality: "Source resolution",
+  playerLoadingPosition: "Preparing your position", playerStageSummary: "Picture processing", playerControlsHint: "Tap to show controls",
+  playerEpisodes:"Episodes",playerPanelSource:"Source",playerPanelProcessing:"Picture",playerPanelTracks:"Audio",playerPanelInformation:"Info",playerPanelDesktop:"PC",playerApplySettings:"Apply from this position"
+});
+Object.assign(uk, {
+  playerSettingsInside: "Налаштування зображення й потоку в плеєрі", playerControlsInside: "Відкрити керування в плеєрі",
+  playerSource: "Серії та джерело", playerProcessing: "Зображення й потік", playerTracks: "Звук і субтитри",
+  playerInformation: "Відомості про потік", playerDesktop: "На вашому ПК", closePlayerControls: "Закрити керування плеєром",
+  applyPlayerSettings: "Застосувати з поточної позиції", playerSettingsPending: "Зміни готові. Застосування перезапустить потік із цього місця та збереже стан паузи.",
+  playerSettingsCurrent: "Ці налаштування вже діють у поточному потоці.", playerSettingsPreparing: "Потік готується. Наступні зміни можна буде застосувати після його запуску.",
+  processingApply: "Натисніть «Застосувати з поточної позиції», щоб оновити цей потік.", playerSettingsApplied: "Готуємо потік із новими налаштуваннями з поточної позиції…",
+  playerApplySource: "Застосувати джерело", playerSourceCurrent: "Поточне джерело", playerSourceChanged: "Зміни джерела застосуються після натискання кнопки.",
+  playerSourceLoading: "Завантажуємо релізи та серії цього відео…", playerSourceUnavailable: "Інші релізи не завантажилися. Список серій поточного релізу залишається доступним.",
+  playerEpisodeCount: "серій", playerDirectSource: "Посилання на відео", playerOpenLink: "Відкрити інше відеопосилання", playerOpenOnPc: "Продовжити на ПК із цього місця",
+  exitFullscreen: "Вийти з повного екрана", playerBack: "Повернутися до каталогу", playerLiveControls: "Керування відтворенням", playerPcSettings: "Інструменти ПК",
+  playerTrackNotice: "Тут показано доріжки цього потоку. Інше озвучення можна вибрати в розділі «Серії та джерело».",
+  playerSubtitleClear: "Прибрати імпортовані субтитри", playerCurrentEpisode: "Відтворюється", playerSourceQuality: "Роздільність джерела",
+  playerLoadingPosition: "Готуємо вашу позицію", playerStageSummary: "Обробка зображення", playerControlsHint: "Торкніться, щоб показати керування",
+  playerEpisodes:"Серії",playerPanelSource:"Серії",playerPanelProcessing:"Обробка",playerPanelTracks:"Звук",playerPanelInformation:"Дані",playerPanelDesktop:"ПК",playerApplySettings:"Застосувати з поточної позиції"
+});
+
+let playerPanel = "processing";
+let playerPanelOpener = null;
+let playerControlsTimer = 0;
+let playerPointerType = "mouse";
+let playerDismissedPointer = false;
+let playerSourceKey = "";
+let playerSourceData = null;
+let playerSourceDraft = null;
+let playerSourceController = null;
+let playerSourceVersion = 0;
+let playerAutoplayHome = null;
+let playerAutoplayLabel = null;
+let playerImmersiveScroll = 0;
+let desktopRefreshVersion = 0;
+const playerPanelLabels = {source:"playerSource",processing:"playerProcessing",tracks:"playerTracks",information:"playerInformation",desktop:"playerDesktop"};
+
+function playerPanelIsOpen(name = "") {
+  return !!el("player-more")?.open && !!playing && (!name || playerPanel === name);
+}
+function updateLivePlayerStatus() {
+  const button=el("player-progress-toggle"),label=el("player-live-status");if(!button||!label)return;
+  button.hidden=!playing||!ownedReceipt||producerState?.processingComplete===true;
+  button.dataset.state=producerState?.failed?"failed":mediaUrl?"processing":"preparing";
+  label.textContent=producerState?.failed?t("stageFailed"):stopping?t("stopping"):
+    mediaUrl&&Number.isFinite(producerState?.producedUntilSeconds)?t("processedReady")+" "+clock(producerState.producedUntilSeconds):
+    producerStageLabel(producerState?.stage||phase);
+  button.title=t("playerInformation");button.setAttribute("aria-label",label.textContent+" · "+t("playerInformation"));
+}
+function playerIsFullscreen() {
+  const frame = el("player-frame");
+  return document.fullscreenElement === frame || document.webkitFullscreenElement === frame || frame?.classList.contains("is-immersive");
+}
+function updateFullscreenLabel() {
+  const button = el("fullscreen"); if (!button) return;
+  const active = playerIsFullscreen(), label = t(active ? "exitFullscreen" : "fullscreen");
+  button.title = label; button.setAttribute("aria-label", label); button.setAttribute("aria-pressed", String(active));
+  button.querySelector("use")?.setAttribute("href", active ? "#icon-minimize" : "#icon-expand");
+}
+function leavePlayerImmersive() {
+  const frame = el("player-frame");
+  if (frame?.classList.contains("is-immersive")) {
+    frame.classList.remove("is-immersive"); delete document.body.dataset.playerImmersive;
+    window.scrollTo({top:playerImmersiveScroll,behavior:"auto"});
+  }
+  if (document.fullscreenElement === frame) document.exitFullscreen?.().catch(()=>{});
+  else if (document.webkitFullscreenElement === frame) document.webkitExitFullscreen?.();
+  updateFullscreenLabel();
+}
+async function togglePlayerFullscreen() {
+  const frame = el("player-frame");
+  if (playerIsFullscreen()) { leavePlayerImmersive(); showPlayerChrome(); return; }
+  setPlayerSize(false); showPlayerChrome();
+  const enter = frame.requestFullscreen || frame.webkitRequestFullscreen;
+  if (enter) {
+    try { await enter.call(frame); updateFullscreenLabel(); return; }
+    catch { /* Keep the integrated shell usable when element fullscreen is denied. */ }
+  }
+  playerImmersiveScroll = window.scrollY;
+  frame.classList.add("is-immersive"); document.body.dataset.playerImmersive = "true";
+  updateFullscreenLabel();
+}
+function playerChromeCanHide() {
+  const frame = el("player-frame");
+  return !!playing && !!mediaUrl && !video.paused && !video.ended && video.readyState >= 2 &&
+    !preparing && !stopping && !pendingResume && seekTarget === null && !timelineScrubbing && !playerPanelIsOpen() &&
+    el("watch-dock").dataset.playerSize !== "compact" && el("player-status").dataset.error !== "true" &&
+    !frame.querySelector(":focus-visible") && !(matchMedia("(hover:hover)").matches && frame.querySelector(".player-controls:hover,.player-topbar:hover"));
+}
+function showPlayerChrome() {
+  const frame = el("player-frame"); if (!frame) return;
+  clearTimeout(playerControlsTimer); frame.dataset.controlsVisible = "true";
+  if (playerChromeCanHide()) playerControlsTimer = setTimeout(() => {
+    if (playerChromeCanHide()) frame.dataset.controlsVisible = "false";
+  }, 2800);
+}
+function setPlayerPanel(name, focusTab = false) {
+  playerPanel = Object.hasOwn(playerPanelLabels, name) ? name : "source";
+  const frame = el("player-frame"); frame.dataset.panel = playerPanel;
+  for (const tab of frame.querySelectorAll("[data-player-panel]")) {
+    const selected = tab.dataset.playerPanel === playerPanel;
+    tab.setAttribute("aria-selected", String(selected)); tab.tabIndex = selected ? 0 : -1;
+    const tabName=tab.dataset.playerPanel,key="playerPanel"+tabName[0].toUpperCase()+tabName.slice(1),label=tab.querySelector("[data-text]")||tab;
+    label.textContent=t(key);tab.setAttribute("aria-label",t(playerPanelLabels[tabName]||"playerOptions"));
+    if (selected && focusTab) tab.focus({preventScroll:true});
+  }
+  for (const pane of frame.querySelectorAll("[data-player-pane]")) pane.hidden = pane.dataset.playerPane !== playerPanel;
+  if (el("player-drawer-title")) el("player-drawer-title").textContent = t(playerPanelLabels[playerPanel]);
+  if (playerPanel === "source") ensurePlayerSource();
+  else if (playerPanel === "processing") {
+    placeProcessing(); updatePlayerSettingsState();
+    el("picture-settings").open = true; el("encoding-settings").open = true;
+  } else if (playerPanel === "tracks") renderTrackControls();
+  else if (playerPanel === "information") { updateMediaInfo(); renderActiveProcessing(); }
+  else if (playerPanel === "desktop") renderPlayerDesktop();
+  showPlayerChrome();
+}
+function openPlayerPanel(name = playerPanel, opener = null) {
+  if (!playing) return;
+  const menu = el("player-more");
+  playerPanelOpener = opener || (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : menu.querySelector("summary"));
+  setPlayerSize(false); menu.open = true; setPlayerPanel(name);
+  // Focus after making the details content available, before another keyboard
+  // interaction can move focus. A deferred callback could steal it from a tab.
+  el("player-drawer-close")?.focus({preventScroll:true});
+}
+function closePlayerPanel(restoreFocus = true) {
+  const menu = el("player-more"); if (!menu) return;
+  const wasOpen = menu.open; menu.open = false;
+  if (wasOpen && restoreFocus) {
+    const target = playerPanelOpener?.isConnected ? playerPanelOpener : menu.querySelector("summary");
+    target?.focus({preventScroll:true});
+  }
+  if (currentView === "library" && libraryTab === "desktop" && el("library-section") && el("desktop-player-panel")?.closest("#player-desktop-content"))
+    renderDesktopPlayer(el("library-section"));
+  showPlayerChrome();
+}
+function placePlayerAutoplay(inPlayer) {
+  const checkbox = el("autoplay-next"), slot = el("player-autoplay-slot");
+  if (!checkbox || !slot) return;
+  if (!playerAutoplayLabel) {
+    playerAutoplayLabel = checkbox.closest("label"); playerAutoplayHome = document.createComment("autoplay preference home");
+    playerAutoplayLabel.before(playerAutoplayHome);
+  }
+  if (inPlayer && playerAutoplayLabel.parentElement !== slot) slot.append(playerAutoplayLabel);
+  else if (!inPlayer && playerAutoplayHome.parentNode && playerAutoplayLabel.previousSibling !== playerAutoplayHome) playerAutoplayHome.after(playerAutoplayLabel);
+}
+function activePlayerSourceKey() {
+  return playing ? JSON.stringify(playing.source || {kind:"catalogue",ref:playing.ref,release:playing.release,episode:playing.episode,height:Number(playing.height)||1080}) : "";
+}
+function syncPlayerContext() {
+  const key = activePlayerSourceKey();
+  if (key === playerSourceKey) return;
+  playerSourceKey = key; ++playerSourceVersion; playerSourceController?.abort(); playerSourceController = null;
+  playerSourceData = playerSourceDraft = null;
+  el("player-source-content")?.replaceChildren();
+  if (playing) el("now-playing").textContent = playbackLabel();
+  if (playerPanelIsOpen("source")) ensurePlayerSource();
+  showPlayerChrome();
+}
+function normalizedPlayerReleases(value) {
+  return (Array.isArray(value?.releases) ? value.releases : []).filter(row => row && typeof row.id === "string" && Array.isArray(row.episodes))
+    .map(row => ({...row,episodes:row.episodes.filter(ep=>ep&&ep.number!=null).map(ep=>({...ep,number:String(ep.number)}))}));
+}
+async function ensurePlayerSource(force = false) {
+  const target = el("player-source-content"); if (!target || !playing) return;
+  if (playerSourceData && !force) { if (!target.childElementCount) renderPlayerSource(); return; }
+  if (!playing.ref) { playerSourceData = {releases:[]}; renderPlayerSource(); return; }
+  if (playerSourceController && !force) return;
+  playerSourceController?.abort();
+  const controller = new AbortController(), version = ++playerSourceVersion, key = playerSourceKey;
+  playerSourceController = controller;
+  target.replaceChildren(make("p", t("playerSourceLoading"), "note"));
+  try {
+    const source = !force && details?.ref === playing.ref ? details : await request("title", {ref:playing.ref}, "GET", controller.signal);
+    if (key !== playerSourceKey || version !== playerSourceVersion || !playing) return;
+    playerSourceData = {releases:normalizedPlayerReleases(source)};
+    if (!playerSourceData.releases.some(row=>row.id===playing.release)) {
+      playerSourceData.releases.unshift({id:playing.release,name:playing.release,episodes:playing.episodes||[]});
+    }
+    renderPlayerSource();
+  } catch (error) {
+    if (error.name === "AbortError" || version !== playerSourceVersion || key !== playerSourceKey || !playing) return;
+    playerSourceData = {releases:[{id:playing.release,name:playing.release,episodes:playing.episodes||[]}],unavailable:true};
+    renderPlayerSource();
+  } finally { if (version === playerSourceVersion) playerSourceController = null; }
+}
+function playerDraftRelease() { return playerSourceData?.releases.find(row=>row.id===playerSourceDraft?.release); }
+function renderPlayerEpisodeList() {
+  const list = el("player-episode-list"); if (!list || !playing) return;
+  const episodes = playerDraftRelease()?.episodes || [], watched = histories.get(playing.ref)?.watched || [];
+  list.replaceChildren(...episodes.map(item => {
+    const button = make("button", "", "player-episode"); button.type = "button"; button.dataset.episode = item.number;
+    const active = item.number === playing.episode && playerSourceDraft.release === playing.release;
+    button.setAttribute("aria-current", String(active)); button.dataset.watched = String(watched.includes(item.number));
+    button.append(make("span", item.number, "player-episode-number"), make("span", item.label && item.label !== item.number ? item.label : t("episodeLabel")+" "+item.number, "player-episode-name"));
+    if (active || watched.includes(item.number)) button.append(make("span", t(active?"playerCurrentEpisode":"watched"), "player-episode-state"));
+    button.setAttribute("aria-label", t("episodeLabel")+" "+item.number+(item.label&&item.label!==item.number?" · "+item.label:"")+(active?" · "+t("playerCurrentEpisode"):watched.includes(item.number)?" · "+t("watched"):""));
+    button.disabled = preparing || stopping || !!ownedReceipt?.pending;
+    button.addEventListener("click", () => startPlayerEpisode(item.number));
+    return button;
+  }));
+}
+function renderPlayerSource() {
+  const target = el("player-source-content"); if (!target || !playing || !playerSourceData) return;
+  const context = playing;
+  playerSourceDraft ||= {release:context.release||"",height:String(context.source?.height||context.height||1080)};
+  target.replaceChildren();
+  if (context.ref) {
+    if (playerSourceData.unavailable) {
+      const warning = make("div", "", "player-source-notice"); warning.append(make("p",t("playerSourceUnavailable"),"note"), actionButton(t("retry"),()=>ensurePlayerSource(true),"text-button")); target.append(warning);
+    }
+    const grid = make("div", "", "player-source-selectors");
+    const releases = selectControl("player-release", playerSourceData.releases.map(row=>({value:row.id,label:row.name||row.kind||row.id})), playerSourceDraft.release);
+    releases.id = "player-release"; releases.setAttribute("aria-label", t("release"));
+    releases.addEventListener("change",()=>{playerSourceDraft.release=releases.value;renderPlayerEpisodeList();updatePlayerSourceAction();});
+    const heights = [...new Set([1080,720,480,Number(playerSourceDraft.height)])].filter(value=>value>=144&&value<=4320).sort((a,b)=>b-a);
+    const quality = selectControl("player-source-quality", heights.map(value=>({value,label:value+"p"})), playerSourceDraft.height);
+    quality.id = "player-source-quality"; quality.setAttribute("aria-label", t("playerSourceQuality"));
+    quality.addEventListener("change",()=>{playerSourceDraft.height=quality.value;updatePlayerSourceAction();});
+    grid.append(field(t("release"),releases),field(t("playerSourceQuality"),quality)); target.append(grid);
+    const apply = actionButton(t("playerApplySource"),applyPlayerSource,"primary"); apply.id="player-apply-source";
+    const note = make("p","","note"); note.id="player-source-state";
+    const row=make("div","","player-source-actions");row.append(apply,note);target.append(row);
+    const list=make("div","","player-episode-list");list.id="player-episode-list";target.append(list);renderPlayerEpisodeList();updatePlayerSourceAction();
+  } else {
+    let host="";try{host=new URL(context.source?.url||"").hostname;}catch{}
+    target.append(detailRows([[t("source"),t("directVideo")],[t("playerDirectSource"),host]]));
+  }
+  const linkDetails=make("details","","player-link-disclosure");linkDetails.append(make("summary",t("playerOpenLink")));
+  const form=make("form","","player-link-form"),input=make("input"); input.type="url"; input.required=true; input.maxLength=4096; input.placeholder="https://…";input.id="player-source-url";input.setAttribute("aria-label",t("directLabel"));
+  const open=make("button",t("open"),"primary");open.id="player-source-open";open.type="submit";open.disabled=preparing||stopping||!!ownedReceipt?.pending;form.append(input,open);linkDetails.append(form);target.append(linkDetails);
+  form.addEventListener("submit",event=>{
+    event.preventDefault();const source={kind:"direct",url:input.value.trim()};
+    if(!validPlaybackSource(source)){showToast(t("invalidLink"),true);return;}
+    if(stopping||preparing||ownedReceipt?.pending)return;
+    const selection={direct:true,source,episodes:[],processing:context.processing||processingSnapshot(),videoEncoder:context.videoEncoder||videoEncoderChoice(),streamEncoding:context.streamEncoding||streamEncodingChoice(),processingLabel:context.processingLabel,playAfterSeek:true};
+    closePlayerPanel(false);startEpisode(selection);
+  });
+}
+function updatePlayerSourceAction() {
+  const open=el("player-source-open");if(open)open.disabled=preparing||stopping||!!ownedReceipt?.pending;
+  const button=el("player-apply-source"); if(!button||!playing||!playerSourceDraft)return;
+  const changed=playerSourceDraft.release!==playing.release||Number(playerSourceDraft.height)!==Number(playing.source?.height||playing.height||1080);
+  button.disabled=!changed||!playerDraftRelease()?.episodes.length||preparing||stopping||!!ownedReceipt?.pending;
+  el("player-source-state").textContent=t(changed?"playerSourceChanged":"playerSourceCurrent");
+  for(const item of el("player-episode-list")?.querySelectorAll("button")||[])item.disabled=preparing||stopping||!!ownedReceipt?.pending;
+}
+function sourceSelectionForEpisode(number) {
+  const release=playerDraftRelease(); if(!playing?.ref||!release?.episodes.some(item=>item.number===number))return null;
+  return {...playing,release:release.id,episode:number,height:playerSourceDraft.height,source:{kind:"catalogue",ref:playing.ref,release:release.id,episode:number,height:Number(playerSourceDraft.height)},episodes:release.episodes.map(item=>({number:item.number,label:item.label||""}))};
+}
+function startPlayerEpisode(number) {
+  if(preparing||stopping||ownedReceipt?.pending)return;
+  const selection=sourceSelectionForEpisode(number);if(!selection)return;
+  el("height").value=String(selection.height);storage.write("mikai-web-quality",selection.height);
+  closePlayerPanel(false);startEpisode({...selection,startSeconds:0,durationHint:0,explicitSeek:false,playAfterSeek:true});
+}
+function applyPlayerSource() {
+  if(preparing||stopping||ownedReceipt?.pending||!playing)return;
+  const available=playerDraftRelease()?.episodes||[],sameEpisode=available.some(item=>item.number===playing.episode);
+  const selection=sourceSelectionForEpisode(sameEpisode?playing.episode:available[0]?.number);if(!selection)return;
+  el("height").value=String(selection.height);storage.write("mikai-web-quality",selection.height);
+  const sameRelease=selection.release===playing.release;
+  const offset=sameEpisode?absolutePosition():0,paused=mediaUrl?video.paused:!desiredPlaying;
+  closePlayerPanel(false);
+  startEpisode({...selection,startSeconds:offset,durationHint:sameRelease?timelineExtent().total:0,explicitSeek:sameRelease,playAfterSeek:sameEpisode?!paused:true});
+}
+function playerSettingsChanged() {
+  if(!playing)return false;
+  let next;try{next=processingSnapshot();}catch{return false;}
+  const before=playing.processing||{};
+  return Object.keys(next).some(key=>next[key]!==before[key])||videoEncoderChoice()!==(playing.videoEncoder||"auto")||
+    Object.entries(streamEncodingChoice()).some(([key,value])=>value!==playing.streamEncoding?.[key]);
+}
+function updatePlayerSettingsState() {
+  const button=el("player-apply-settings"),note=el("player-settings-state");if(!button||!note)return;
+  const busy=preparing||stopping||!!ownedReceipt?.pending,changed=playerSettingsChanged();
+  button.textContent=t("applyPlayerSettings");button.disabled=!playing||busy||!processingAdmission().ok||!changed;
+  note.textContent=t(busy?"playerSettingsPreparing":changed?"playerSettingsPending":"playerSettingsCurrent");note.dataset.pending=String(changed);
+}
+function applyPlayerSettings() {
+  if(!playing||preparing||stopping||ownedReceipt?.pending||!processingAdmission().ok||!playerSettingsChanged())return;
+  const processing=processingSnapshot(),offset=absolutePosition(),paused=mediaUrl?video.paused:!desiredPlaying;
+  const selection={...playing,processing,processingLabel:processingLabel(processing),model:processing.selectionId,videoEncoder:videoEncoderChoice(),streamEncoding:streamEncodingChoice(),startSeconds:offset,durationHint:timelineExtent().total,explicitSeek:true,playAfterSeek:!paused};
+  closePlayerPanel(false);startEpisode(selection);showPlayerChrome();
+}
+function renderPlayerDesktop() {
+  const target=el("player-desktop-content");if(!target||!playing)return;
+  renderDesktopPlayer(target);
+  let tools=el("player-desktop-tools");if(tools)tools.remove();tools=make("div","","player-desktop-tools");tools.id="player-desktop-tools";
+  tools.append(actionButton(t(playing.ref?"playerOpenOnPc":"openOnDesktop"),event=>runAction(event.currentTarget,()=>{
+    const current=playing;if(!current)return;
+    const release=playerSourceData?.releases.find(row=>row.id===current.release)||(details?.ref===current.ref?details.releases.find(row=>row.id===current.release):null);
+    const provider=release?.providers?.[0],team=release?.teams?.[0]?.slug;
+    return current.ref?desktopAction("title",{ref:current.ref,episode:current.episode,timeSeconds:Math.min(86400,Math.trunc(absolutePosition())),...(typeof provider==="string"?{provider}:{}),...(typeof team==="string"?{team}:{})}):desktopAction("media",{url:current.source?.url});
+  },""),"primary"));
+  const actions=make("div","","actions native-tools");
+  for(const [label,section] of [["desktopSettings","customization/general"],["manageModels","processing"],["manageComponents","components"]])actions.append(actionButton(t(label),event=>runAction(event.currentTarget,()=>desktopAction("settings",{section}),""),"text-button"));
+  tools.append(make("h3",t("playerPcSettings")),actions);target.append(tools);
+}
+function installIntegratedPlayer() {
+  const frame=el("player-frame"),menu=el("player-more");if(!frame||!menu)return;
+  for(const [id,panel,key] of [["player-episodes-toggle","source","playerSource"],["player-tracks-toggle","tracks","playerTracks"],["player-settings-toggle","processing","playerProcessing"]]){
+    const button=el(id);if(!button)continue;button.title=t(key);button.setAttribute("aria-label",t(key));button.addEventListener("click",()=>openPlayerPanel(panel,button));
+  }
+  el("player-drawer-close")?.addEventListener("click",()=>closePlayerPanel());
+  el("player-progress-toggle")?.addEventListener("click",()=>openPlayerPanel("information",el("player-progress-toggle")));
+  el("player-drawer-backdrop")?.addEventListener("click",()=>closePlayerPanel());
+  el("player-apply-settings")?.addEventListener("click",applyPlayerSettings);
+  el("player-back")?.addEventListener("click",()=>{closePlayerPanel(false);if(playerIsFullscreen())leavePlayerImmersive();else{setPlayerSize(true);el("query")?.focus({preventScroll:true});}});
+  el("player-title-link")?.addEventListener("click",()=>{closePlayerPanel(false);if(playerIsFullscreen())leavePlayerImmersive();});
+  for(const tab of frame.querySelectorAll("[data-player-panel]")){
+    tab.addEventListener("click",()=>setPlayerPanel(tab.dataset.playerPanel));
+    tab.addEventListener("keydown",event=>{
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+      event.preventDefault();const tabs=Array.from(frame.querySelectorAll("[data-player-panel]")),index=tabs.indexOf(tab);
+      const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:(index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;
+      setPlayerPanel(tabs[next].dataset.playerPanel,true);
+    });
+  }
+  menu.addEventListener("toggle",()=>{
+    menu.querySelector("summary")?.setAttribute("aria-expanded",String(menu.open));
+    if(menu.open){if(!playerPanelOpener?.isConnected)playerPanelOpener=menu.querySelector("summary");setPlayerPanel(playerPanel);}
+    else if(currentView==="library"&&libraryTab==="desktop"&&el("library-section")&&el("desktop-player-panel")?.closest("#player-desktop-content"))renderDesktopPlayer(el("library-section"));
+    showPlayerChrome();
+  });
+  menu.querySelector("summary")?.addEventListener("click",()=>{playerPanelOpener=menu.querySelector("summary");});
+  frame.addEventListener("pointermove",event=>{if(event.pointerType!=="touch")showPlayerChrome();});
+  frame.addEventListener("pointerdown",event=>{playerPointerType=event.pointerType||"mouse";playerDismissedPointer=false;showPlayerChrome();});
+  frame.addEventListener("pointerleave",showPlayerChrome);
+  frame.addEventListener("focusin",showPlayerChrome);
+  frame.addEventListener("focusout",()=>setTimeout(showPlayerChrome,0));
+  for(const name of ["play","pause","playing","waiting","seeking","seeked","ended"])video.addEventListener(name,showPlayerChrome);
+  for(const name of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(name,()=>{updateFullscreenLabel();showPlayerChrome();});
+  if(typeof ResizeObserver==="function")new ResizeObserver(placeResponsivePlayerControls).observe(frame);
+  placeResponsivePlayerControls();
+  document.addEventListener("pointerdown",event=>{
+    if(menu.open&&!menu.contains(event.target)&&!event.target.closest("#player-episodes-toggle,#player-tracks-toggle,#player-settings-toggle")){
+      playerDismissedPointer=event.target===video;closePlayerPanel(false);
+    }
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape"||document.querySelector("dialog[open]"))return;
+    if(menu.open){event.preventDefault();event.stopPropagation();closePlayerPanel();}
+    else if(frame.classList.contains("is-immersive")){event.preventDefault();leavePlayerImmersive();}
+  });
+  showPlayerChrome();
+}
+
+function placeResponsivePlayerControls() {
+  const frame=el("player-frame"),inline=el("player-inline-tools"),tracks=el("player-track-adjustments");
+  if(!frame||!inline||!tracks)return;
+  const bounds=frame.getBoundingClientRect(),target=bounds.width>=900&&bounds.height>=360?inline:tracks;
+  for(const id of ["player-volume-control","player-speed-control"]){const node=el(id);if(node&&node.parentElement!==target)target.append(node);}
+}
+function updateIntegratedPlayerLabels() {
+  for(const [id,key] of [["player-episodes-toggle","playerSource"],["player-tracks-toggle","playerTracks"],["player-settings-toggle","playerProcessing"],["player-back","playerBack"],["player-drawer-close","closePlayerControls"]]){
+    const button=el(id);if(button){button.title=t(key);button.setAttribute("aria-label",t(key));}
+  }
+  if(playerPanelIsOpen())setPlayerPanel(playerPanel);
+  if(playerPanelIsOpen("source")&&playerSourceData)renderPlayerSource();
+  updatePlayerSettingsState();updateFullscreenLabel();
+}
+
 function installFeatureEvents(){
+  installIntegratedPlayer();
   el("nav-open-link")?.addEventListener("click",openVideoLinkPanel);
   el("player-minimize")?.addEventListener("click",()=>{const compact=el("watch-dock").dataset.playerSize!=="compact";setPlayerSize(compact,!compact);});
   el("player-focus")?.addEventListener("click",()=>{setPlayerSize(false);const active=el("main").dataset.theater!=="true";el("main").dataset.theater=String(active);el("player-focus").setAttribute("aria-pressed",String(active));if(active)el("watch-dock").scrollIntoView({block:"start",behavior:motionAllowed()?"smooth":"auto"});});
-  el("player-more")?.addEventListener("toggle",()=>{if(el("player-more").open){renderTrackControls();updateMediaInfo();}});
   video.addEventListener("loadedmetadata",()=>{applyExternalSubtitles();renderTrackControls();updateMediaInfo();updatePlayerLink();updatePresentationControls();});
   video.addEventListener("play",()=>{rememberPlaybackIntent(false);holdScreenAwake();});
   video.addEventListener("pause",()=>{rememberPlaybackIntent(true);releaseScreenWakeLock();});
   video.addEventListener("dblclick",()=>{if(!matchMedia("(pointer: coarse)").matches)el("fullscreen").click();});
-  document.addEventListener("pointerdown",event=>{const menu=el("player-more");if(menu?.open&&!menu.contains(event.target))menu.open=false;});
-  document.addEventListener("keydown",event=>{const menu=el("player-more");if(event.key==="Escape"&&menu?.open&&!document.querySelector("dialog[open]")){menu.open=false;menu.querySelector("summary").focus({preventScroll:true});}});
-  video.textTracks?.addEventListener("addtrack",()=>{if(el("player-more")?.open)renderTrackControls();});
-  video.addEventListener("timeupdate",()=>{if(el("player-more")?.open)updateMediaInfo();});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseScreenWakeLock();else{holdScreenAwake();if(currentView==="library"&&libraryTab==="desktop")refreshDesktopPlayer();}});
+  video.textTracks?.addEventListener("addtrack",()=>{if(playerPanelIsOpen("tracks"))renderTrackControls();});
+  video.addEventListener("timeupdate",()=>{if(playerPanelIsOpen("information"))updateMediaInfo();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseScreenWakeLock();else{holdScreenAwake();refreshDesktopPlayer();}});
   document.addEventListener("keydown",event=>{
-    if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest("input,select,textarea,button,a,summary,[contenteditable]")||document.querySelector("dialog[open]"))return;
+    if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest("input,select,textarea,button,a,summary,[contenteditable],.player-menu")||document.querySelector("dialog[open]"))return;
     if(event.key==="/"&&!playing){event.preventDefault();if(currentView!=="home"&&currentView!=="browse")go("#browse?");setTimeout(()=>el("query").focus(),0);return;}
     if(!playing)return;const key=event.key.toLowerCase();
     if(key==="f"){event.preventDefault();el("fullscreen").click();}
     else if(key==="m"){event.preventDefault();el("mute").click();}
     else if(key==="j"||key==="l"){event.preventDefault();seekFromChrome((queuedSeek??absolutePosition())+(key==="j"?-10:10));}
     else if(/^[0-9]$/.test(key)&&timelineExtent().known){event.preventDefault();seekFromChrome(timelineExtent().total*Number(key)/10);}
-    else if(key==="?"){event.preventDefault();if(el("player-more")){el("player-more").open=true;el("player-more").scrollIntoView({block:"nearest"});}}
+    else if(key==="arrowup"||key==="arrowdown"){event.preventDefault();video.volume=Math.max(0,Math.min(1,video.volume+(key==="arrowup" ? 0.05 : -0.05)));video.muted=video.volume===0;showPlayerChrome();}
+    else if(key==="?"){event.preventDefault();openPlayerPanel("information");el("keyboard-help").open=true;}
   });
   applyTheme();renderTrackControls();
   request("desktop").then(data=>{
@@ -3514,6 +3932,7 @@ el("anime4k-scale").addEventListener("change", event => changeProcessing("anime4
 el("refresh-processing").addEventListener("click", loadCapabilities);
 el("direct-original").addEventListener("change", updateTransport);
 el("configure-processing").addEventListener("click", () => {
+  if(playing){openPlayerPanel("processing",el("configure-processing"));return;}
   if (el("picture-settings")) el("picture-settings").open = true;
   el("external").open = true;
   el("processing-panel").scrollIntoView({behavior: motionAllowed() ? "smooth" : "auto", block: "center"});
@@ -3549,14 +3968,7 @@ el("pip").addEventListener("click", async () => {
     else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode(video.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
   } catch { status("player-status", "presentationFailed", {error: true}); }
 });
-el("fullscreen").addEventListener("click", async () => {
-  setPlayerSize(false);
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (el("player-frame").requestFullscreen) await el("player-frame").requestFullscreen();
-    else video.webkitEnterFullscreen?.();
-  } catch { status("player-status", "presentationFailed", {error: true}); }
-});
+el("fullscreen").addEventListener("click", togglePlayerFullscreen);
 // Keep the native media element (AirPlay, PiP and HLS remain intact), but use
 // one responsive transport for the page and desktop fullscreen.
 video.controls = false;
@@ -3591,7 +4003,13 @@ el("toggle-play").addEventListener("click", () => {
   }
   if (video.paused || video.ended) tryPlay(); else video.pause();
 });
-video.addEventListener("click", () => { if (video.paused) tryPlay(); else video.pause(); });
+video.addEventListener("click", () => {
+  if(playerDismissedPointer){playerDismissedPointer=false;showPlayerChrome();return;}
+  if(playerPanelIsOpen()){closePlayerPanel(false);return;}
+  // A touch on the picture reveals the controls; it never unexpectedly pauses.
+  if(playerPointerType==="touch"||matchMedia("(pointer:coarse)").matches){showPlayerChrome();return;}
+  if(video.paused)tryPlay();else video.pause();
+});
 el("seek-back").addEventListener("click", () => seekFromChrome((queuedSeek ?? absolutePosition()) - 10));
 el("seek-forward").addEventListener("click", () => seekFromChrome((queuedSeek ?? absolutePosition()) + 10));
 el("mute").addEventListener("click", () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 1; });
@@ -3649,7 +4067,7 @@ document.querySelector(".skip-link").addEventListener("click", event => {
   el("main").focus();
 });
 document.addEventListener("keydown", event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, button, a, summary, [contenteditable]") || document.querySelector("dialog[open]") || !playing) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, button, a, summary, [contenteditable], .player-menu") || document.querySelector("dialog[open]") || !playing) return;
   if (event.code === "Space" || event.key.toLowerCase() === "k") {
     event.preventDefault();
     el("toggle-play").click();

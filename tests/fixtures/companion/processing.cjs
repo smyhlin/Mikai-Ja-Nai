@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {spawnSync} = require("node:child_process");
 const {chromium} = require("playwright-core");
+const {clickPlayer, openPlayerPanel} = require("./player.cjs");
 const [root, output, executablePath, media] = process.argv.slice(2);
 fs.mkdirSync(output, {recursive: true});
 const hlsDirectory = path.join(output, "hls-input");
@@ -164,14 +165,16 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     return video.videoWidth > 0 && video.currentTime > 0.2 && !video.paused;
   }, null, {timeout: 20000});
   const openPicture = async () => {
-    if (!await page.locator("#processing-panel").isVisible())
+    if (await page.locator("#processing-panel").evaluate(node => !!node.closest("#player-frame")))
+      await openPlayerPanel(page, "processing");
+    else if (!await page.locator("#processing-panel").isVisible())
       await page.locator("#external > summary").click();
     const disclosure = page.locator("#picture-settings");
     if (await disclosure.count() && !await disclosure.evaluate(node => node.open))
       await disclosure.locator(":scope > summary").click();
   };
   const stop = async () => {
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await page.locator("#watch-dock").waitFor({state: "hidden"});
   };
   try {
@@ -213,6 +216,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     await waitPlaying();
     assert.equal(active.request.processing.anime4kScale, 4);
     assert.equal(active.request.source.kind, "catalogue");
+    await openPlayerPanel(page, "information");
     assert.equal(await page.locator("#preparation").isVisible(), true);
     assert.equal(await page.locator("#preparation-progress").evaluate(node => node.value), 41);
     assert.match(await page.locator("#producer-metrics").innerText(), /Ready through 0:12 \/ 0:45/);
@@ -223,6 +227,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     await page.screenshot({path: path.join(output, "processing-player-phone.png"), fullPage: true});
     check("Immutable v2 request carries native selection, explicit finishing scale and live producer status");
     const acceptedId = active.id, acceptedPayload = JSON.stringify(active.request), count = attempts.length;
+    await openPicture();
     await page.locator("#processing-family").selectOption("none");
     await page.locator("#anime4k").selectOption("");
     await page.reload();
@@ -255,7 +260,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     assert.equal(active.request.processing.selectionRevision, "fixture-r2");
     check("Lost-response recovery replays the exact definition revision despite a changed catalogue");
     failStop = true;
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await page.locator("#player-status[data-key='stopFailed']").waitFor();
     assert.equal(await page.locator("#stop").isEnabled(), true);
     assert.equal(await page.locator("#play").isDisabled(), true);

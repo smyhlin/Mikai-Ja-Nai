@@ -62,12 +62,14 @@ restart and clearing on another episode. Compact/full player DOM identity is
 checked separately by the synthetic feature driver below. Delaying one accepted
 control reply tests ownership recovery; no media or producer response is fabricated.
 
+`browser.cjs` also runs `player.cjs` against the same real C++ server and media. It enters actual element fullscreen, accesses each integrated pane, retains the video element and media attachment, and applies an encoding change through the in-player controls. The check requires one new accepted request, preservation of absolute paused position and revocation of the previous stream. It also checks the pending replacement's visible Stop control, Escape focus restoration, outside-picture dismissal and Chrome touch-input reveal without pausing. Presentation-only actions must not create another playback request. Evidence is written to `integrated-player.json` and the `player-*.png` screenshots.
+
 Screenshots, `results.json`, `playback-restarts.json` (or failure diagnostics),
 `runner.json`, and `fixture.log` remain in the selected output directory. Poster
 images are synthesized in the browser test; no image service is contacted.
 Phone, 12.9-inch-iPad-sized portrait/landscape and split-view cases are Chromium
 viewport tests. They demonstrate layout and actual Chromium playback, not physical
-iPad Safari, AirPlay, tvOS firmware, touch input or hardware-decoder behavior.
+iPad Safari, AirPlay, tvOS firmware or hardware-decoder behavior. The player helper uses Chromium DevTools touch emulation; it is not a physical touchscreen check.
 
 Node and Chromium also run through their own isolated launcher invocation, with a
 four-minute process-tree deadline. The Qt fixture has a five-minute deadline. The
@@ -102,7 +104,7 @@ shapes, related titles and credits, article sanitization, shared-history and
 favourite actions, account list/subscription/collection/notification requests,
 desktop source-token controls and handoffs, preferences, compact-player DOM
 identity, focus retention, delayed subtitle imports and screen-wake lifecycle.
-It records 20 combinations of viewport and page, plus the Ukrainian phone dialog.
+It records 20 combinations of viewport and page, plus the Ukrainian phone dialog. Integrated-player contracts additionally cover fullscreen pane containment, explicit settings/source Apply, active-source identity while browsing another title, late metadata rejection, exact desktop mute serialization, preference reset/reload and a forced-unavailable element-fullscreen fallback. Their preparation-only API fixture does not claim decoded media. The fullscreen layout captures remain Chromium geometry checks.
 
 Run it separately from the repository root with an installed Chrome/Chromium:
 

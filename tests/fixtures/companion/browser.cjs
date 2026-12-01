@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {chromium} = require("playwright-core");
 const verifyPlaybackRestarts = require("./playback.cjs");
+const {verifyServedAssets, clickPlayer, openPlayerPanel, closePlayerDrawer, setPlaybackRate, verifyIntegratedPlayer} = require("./player.cjs");
 
 const [origin, output, executablePath, upstream] = process.argv.slice(2);
 const completed = [];
@@ -84,6 +85,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     }
   });
   try {
+    await verifyServedAssets(context, origin, output);
+    check("Actual served HTML, JavaScript and CSS match the current source before browser interaction");
     await page.goto(origin);
     await page.evaluate(() => {
       window.__mediaErrors = [];
@@ -157,44 +160,28 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(state.finished, false, "Opening playback must precede completed encoding");
     assert.equal(state.producer?.processingComplete, false,
       "The producer remains active after the first playable segment");
+    await openPlayerPanel(page, "information");
     assert.equal(await page.locator("#preparation").isVisible(), true,
-      "Ongoing processing stays visible while the video plays");
+      "Ongoing producer details remain available inside the playing frame");
+    await closePlayerDrawer(page);
+    assert.equal(await page.locator("#player-progress-toggle").isVisible(), true);
+    assert.equal(await page.locator("#player-progress-toggle").getAttribute("data-state"), "processing",
+      "Live processing remains discoverable in the player chrome with the details drawer closed");
+    assert.ok((await page.locator("#player-live-status").innerText()).trim());
     assert.equal(playRequests[0].schema, "mikai.companion.play/2");
     assert.deepEqual(playRequests[0].processing, {family: "none", selectionId: "",
       selectionRevision: "", backend: null, anime4kId: "", anime4kScale: 1});
     const firstUrl = state.url;
     const manifest = await (await context.request.get(firstUrl)).text();
     assert.ok(!manifest.includes("#EXT-X-ENDLIST"), "First playback uses a growing HLS playlist");
-    await page.locator("#speed").selectOption("1.25");
+    await setPlaybackRate(page, 1.25);
     assert.equal(await page.locator("video").evaluate(video => video.playbackRate), 1.25);
     await page.screenshot({path: path.join(output, "player-tablet.png"), fullPage: true});
     check("Actual HLS video starts while FFmpeg is still producing segments; playback speed works");
 
     await verifyPlaybackRestarts({page, context, origin, output, playRequests, check});
     await playing();
-    for (const [name, width, height] of [["ipad-12-9-portrait", 1024, 1366],
-      ["ipad-12-9-landscape", 1366, 1024], ["ipad-split", 694, 1024], ["phone", 390, 844]]) {
-      await page.setViewportSize({width, height});
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
-        "Active video layout overflows in " + name);
-      const geometry = await page.locator("#screen").boundingBox();
-      assert.ok(geometry && geometry.width <= width + 1, "The video is contained in " + name);
-      for (const id of ["toggle-play", "seek-back", "seek-forward", "mute", "fullscreen"]) {
-        const control = page.locator("#" + id);
-        if (!await control.isVisible()) continue;
-        assert.ok(await control.getAttribute("aria-label"), "Transport control needs an accessible name: " + id);
-        const box = await control.boundingBox();
-        assert.ok(box.width >= 44 && box.height >= 44, "Touch target is smaller than 44 CSS pixels: " + id);
-      }
-      await page.screenshot({path: path.join(output, "player-" + name + ".png"), fullPage: true});
-    }
-    await page.setViewportSize({width: 1024, height: 1366});
-    await page.evaluate(() => document.activeElement?.blur());
-    await page.keyboard.press("k");
-    assert.equal(await page.locator("video").evaluate(video => video.paused), true);
-    await page.keyboard.press("Space");
-    await playing();
-    check("Real playback fits phone/iPad orientations and split view, with named touch controls and keyboard play/pause");
+    await verifyIntegratedPlayer({page, context, origin, output, playRequests, check});
 
     await page.locator(".back").click();
     await cards().first().waitFor();
@@ -228,7 +215,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       "1\n00:00:00,000 --> 00:00:45,000\nfixture-subtitle-episode-one\n", "episode-one.srt");
     const beforeNext = state.url;
     assert.equal(await page.locator("video").evaluate(video => video.paused), false);
-    await page.locator("#next-episode").click();
+    await clickPlayer(page, "#next-episode");
     await page.waitForFunction(() => document.querySelector("#now-playing").textContent.includes("Episode 2"));
     await playing();
     assert.ok(await revoked(beforeNext), "Replacing the episode revokes its old media URL");
@@ -243,16 +230,16 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       "Player layout overflows on phone");
     await page.screenshot({path: path.join(output, "player-phone.png"), fullPage: true});
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     assert.equal(await page.locator("#screen").isVisible(), false);
     check("Next/previous controls follow the active episode, revoke old media and fit a phone");
 
     // A rapid cancel must not orphan a play response that has not arrived yet.
     await page.locator("#play").click();
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await page.locator("#play").click();
     await playing();
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     check("Stop during preparation followed immediately by Play completes without a stale job");
 
     // The PC accepts this job, but the browser never receives its receipt. A
@@ -318,7 +305,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     // is not proof of cancellation: the job and media must still exist until a
     // visible Retry stop succeeds against the real server.
     await page.route("**/api/stop?**", route => route.abort("failed"));
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await page.locator("#player-status[data-key='stopFailed']").waitFor();
     assert.equal(await page.locator("#player-session").isVisible(), true);
     assert.equal(await page.locator("#screen").isVisible(), false);
@@ -341,7 +328,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       return url.pathname.endsWith("/api/stop") &&
         url.searchParams.get("id") === lostReceipt.id && response.ok();
     });
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await confirmedStop;
     await page.locator("#player-session").waitFor({state: "hidden"});
     assert.equal((await api("state", {id: lostReceipt.id})).status(), 404,
@@ -364,8 +351,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(playRequests.at(-1).source.url, upstream + "/fixture.mp4");
     assert.equal(await page.locator("#stop").isVisible(), true);
     assert.equal(await page.locator("#now-playing").innerText(), "Direct video");
+    await openPlayerPanel(page, "information");
     assert.equal(await page.locator("#preparation").isVisible(), true);
-    await page.locator("#stop").click();
+    await closePlayerDrawer(page);
+    await clickPlayer(page, "#stop");
     await page.locator("#player-session").waitFor({state: "hidden"});
     assert.equal(await page.locator("#screen").isVisible(), false);
     check("Direct links use the same PC pipeline and keep progress and Stop visible outside a title");
@@ -377,7 +366,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(playRequests.length, beforeOriginal,
       "Explicit browser-original playback does not start a PC job");
     assert.equal(await page.locator("#preparation").isVisible(), false);
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await page.locator("#player-session").waitFor({state: "hidden"});
     check("Browser-original direct playback requires an explicit choice with picture processing off");
 
@@ -426,7 +415,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     check("Desktop stop/restart revokes the old origin and the new session works");
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({checks: completed, pageErrors: errors}, null, 2));
   } catch (error) {
-    await page.screenshot({path: path.join(output, "failure.png"), fullPage: true}).catch(() => {});
+    const fullscreen = await page.evaluate(() => !!document.fullscreenElement ||
+      document.querySelector("#player-frame")?.classList.contains("is-immersive")).catch(() => false);
+    await page.screenshot({path: path.join(output, "failure.png"), fullPage: !fullscreen}).catch(() => {});
     fs.writeFileSync(path.join(output, "failure.json"), JSON.stringify({
       checks: completed, pageErrors: errors, message: String(error), mediaResponses, requestFailures,
       media: await page.evaluate(() => {
@@ -437,6 +428,14 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
           nativeHls: v.canPlayType("application/vnd.apple.mpegurl"),
           buffered: Array.from({length: v.buffered.length}, (_,i) => [v.buffered.start(i),v.buffered.end(i)]),
           hlsErrors: window.__mediaErrors};
+      }).catch(() => null),
+      presentation: await page.evaluate(() => {
+        const frame = document.querySelector("#player-frame"), menu = document.querySelector(".player-menu");
+        return {fullscreen: document.fullscreenElement?.id, immersive: frame?.classList.contains("is-immersive"),
+          viewport: {width: innerWidth, height: innerHeight}, frame: frame?.getBoundingClientRect().toJSON(),
+          client: frame && {width: frame.clientWidth, height: frame.clientHeight},
+          drawer: menu?.getBoundingClientRect().toJSON(), panel: frame?.dataset.panel,
+          controls: frame?.dataset.controlsVisible, focus: document.activeElement?.id};
       }).catch(() => null),
       statuses: await page.locator("[role=status]").allTextContents().catch(() => []),
     }, null, 2));

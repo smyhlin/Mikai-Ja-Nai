@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const {createHash} = require('node:crypto');
 const assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../../..');
 const {chromium} = require(path.join(repo, 'build/browser-driver/node_modules/playwright-core'));
@@ -17,12 +18,16 @@ const assets = path.join(repo, 'src/app/companion');
 const base = '/fixture/';
 const names = ['Frieren: Beyond Journey’s End', 'The Apothecary Diaries', 'A Place Further Than the Universe', 'Violet Evergarden', 'Delicious in Dungeon', 'Mushishi', 'A Silent Voice', 'Оповідь про пригоди, які не закінчуються'];
 const requests = [], results = [], errors = [];
+const servedAssets = new Map();
 let origin;
 const histories = new Map([['anime-1', {current:'7',watched:['1','2','3'],offsets:{'7':384},durations:{'7':1422}}], ['anime-old',{current:'2',watched:['1'],offsets:{'2':78},durations:{'2':1200}}]]);
 let favorite = null;
 let favouriteDelay = 0;
 let accountEntryStatus = 200;
 let notificationsRead = false;
+let webPlayback = null;
+const retiredWebRequests = new Set();
+const titleResponseGates = new Map();
 let native = {sourceToken:'fixture-native-1',caption:'Frieren · Episode 7',episode:'7',playing:true,position:384,duration:1422,volume:72,muted:false,rate:1,hasVideo:true,hasPreviousEpisode:true,hasNextEpisode:true,processing:{presetId:'1001',backend:'tensorrt',anime4kId:''}};
 const summary = (id = 1) => ({ref:'anime-'+id,title:names[(Number(id)-1)%names.length] || 'Earlier title',titles:{english:names[(Number(id)-1)%names.length] || 'Earlier title',ua:'Тайтл '+id,original:'Original title '+id},year:2023,format:'TV',status:'finished',episodes:id===3?null:28,poster:origin+'/art/'+id+'.svg'});
 // Raw shapes below mirror the service's public OpenAPI and anonymous examples.
@@ -36,10 +41,44 @@ const wrapped = result => ({result});
 const historyData = ref => ({recent:[{...summary(1),history:histories.get('anime-1')||{}}],entries:Array.from(histories,([ref,history])=>({...summary(ref==='anime-1'?1:'old'),ref,history})),page:1,pages:1,total:histories.size,...(ref?{history:histories.get(ref)||{current:'',watched:[],offsets:{},durations:{}}}:{})});
 const metadata = {version:'fixture',formats:['TV','Movie','OVA'],statuses:['airing','finished'],seasons:['winter','spring','summer','fall'],animeSortFields:['name','year','views'],sortOrders:['asc','desc'],matchModes:['all','any'],listStatuses:[],collectionIcons:['star','heart'],genres:[{name:'fantasy',ua:'Фентезі'},{name:'drama',ua:'Драма'}],tags:[{name:'journey',ua:'Подорож'}],studios:['Madhouse','Kyoto Animation']};
 const caps = {schema:'mikai.companion.capabilities/1',revision:'fixture-revision',families:[{id:'none',status:'selectable'},{id:'standard',status:'selectable'}],backends:[{id:'tensorrt',label:'TensorRT'}],selections:[{id:'1001',family:'standard',label:'Quality',category:'builtin',backends:[{id:'tensorrt',status:'selectable'}],stages:[]}],anime4k:[{id:'A',label:'A',status:'selectable'}],current:{family:'none',selectionId:'',backend:null,anime4kId:'',anime4kScale:2}};
-function title(ref) { return {...summary(ref==='anime-1'?1:2),ref,description:'An evocative journey across distant landscapes. A deliberately long synopsis checks readable line lengths and wrapping on every screen.',original:'Sousou no Frieren',studio:'Madhouse',source:'Manga',country:'JP',ageRating:'PG-13',episodes:{total:28,aired:28,localized:28,durationMin:24},scores:{mikai:9.2,mal:9.1},genres:metadata.genres,tags:metadata.tags,relations:[{kind:'sequel',anime:summary(2)}],similar:[summary(3),summary(4)],history:histories.get(ref)||{},favourite:ref==='anime-1'?favorite:null,releases:[{id:'release-1',name:'Ukrainian · Studio release',kind:'voice',teams:[{id:42,slug:'team-one',name:'Team One'}],providers:['ashdi'],episodes:Array.from({length:28},(_,i)=>({number:String(i+1),label:'Episode '+(i+1),kind:'episode'}))}]}; }
+function title(ref) { return {...summary(ref==='anime-1'?1:2),ref,description:'An evocative journey across distant landscapes. A deliberately long synopsis checks readable line lengths and wrapping on every screen.',original:'Sousou no Frieren',studio:'Madhouse',source:'Manga',country:'JP',ageRating:'PG-13',episodes:{total:28,aired:28,localized:28,durationMin:24},scores:{mikai:9.2,mal:9.1},genres:metadata.genres,tags:metadata.tags,relations:[{kind:'sequel',anime:summary(2)}],similar:[summary(3),summary(4)],history:histories.get(ref)||{},favourite:ref==='anime-1'?favorite:null,releases:[{id:ref==='anime-2'?'release-2':'release-1',name:ref==='anime-2'?'Second title release':'Ukrainian · Studio release',kind:'voice',teams:[{id:42,slug:'team-one',name:'Team One'}],providers:['ashdi'],episodes:Array.from({length:28},(_,i)=>({number:String(i+1),label:'Episode '+(i+1),kind:'episode'}))}]}; }
 function api(route, query, body) {
   if (route==='metadata') return metadata;
   if (route==='capabilities') return caps;
+  if (route==='play') {
+    assert.equal(body.schema,'mikai.companion.play/2');
+    assert.match(body.requestId,/^[a-f0-9]{32}$/);
+    assert(!retiredWebRequests.has(body.requestId),'A retired request must not be reused');
+    if (webPlayback?.requestId===body.requestId) {
+      assert.deepEqual(body,webPlayback,'Replay must preserve the accepted snapshot');
+      return {id:body.requestId};
+    }
+    if (webPlayback) {
+      assert.equal(body.previous,webPlayback.requestId,'Replacement must name its owned stream');
+      retiredWebRequests.add(webPlayback.requestId);
+    }
+    assert(['catalogue','direct'].includes(body.source?.kind));
+    assert(Number.isFinite(body.startSeconds)&&body.startSeconds>=0);
+    webPlayback=structuredClone(body);
+    return {id:body.requestId};
+  }
+  if (route==='state') {
+    assert.equal(query.get('id'),webPlayback?.requestId);
+    // A control fixture must not pretend to encode media or provide a playable URL.
+    return {id:webPlayback.requestId,ready:false,finished:false,phase:0,progress:null,
+      producer:{stage:'preparing',progress:null,sourceDurationSeconds:1422,
+        streamStartSeconds:webPlayback.startSeconds,producedUntilSeconds:webPlayback.startSeconds,
+        sourceFetchComplete:false,processingComplete:false}};
+  }
+  if (route==='stop') {
+    // The production stop route carries its owner in the query, not JSON.
+    const id=query.get('id');
+    assert.equal(body,null,'Stop must use the production query-based request');
+    assert.match(id,/^[a-f0-9]{32}$/);
+    retiredWebRequests.add(id);
+    if (webPlayback?.requestId===id) webPlayback=null;
+    return {stopped:true};
+  }
   if (route==='search'||route==='popular'||route==='ongoing') return pageResult(Array.from({length:query.get('genres')?3:12},(_,i)=>summary(i+1)),2);
   if (route==='title') return title(query.get('ref'));
   if (route==='history') return historyData(query.get('ref'));
@@ -54,7 +93,18 @@ function api(route, query, body) {
   if(route==='favourite-action'){favorite=body.action==='clear'?null:{provider:body.provider,teamSlug:body.teamSlug,releaseId:body.releaseId};return {favourite:favorite};}
   if(route==='desktop')return {available:true,accountAvailable:true,build:{version:'0.2.4.2',revision:'web-overhaul-fixture',stamp:'2026-12-01T16:00:00Z'},defaults:{language:'en',theme:'dark'},player:native,settingsSections:['processing','components','customization/general']};
   if(route==='desktop-action'){
-    if(body.action==='player'){assert.equal(body.sourceToken,native.sourceToken);if(body.command==='pause')native.playing=false;if(body.command==='play')native.playing=true;if(body.command==='seek')native.position=body.value;if(body.command==='volume')native.volume=body.value;if(body.command==='rate')native.rate=body.value;}
+    if(body.action==='player'){
+      assert.equal(body.sourceToken,native.sourceToken);
+      const numeric=['seek','volume','rate'].includes(body.command);
+      assert.equal(Object.hasOwn(body,'value'),numeric,'Only numeric native commands accept value');
+      if(numeric)assert(Number.isFinite(body.value));
+      if(body.command==='pause')native.playing=false;
+      if(body.command==='play')native.playing=true;
+      if(body.command==='mute')native.muted=!native.muted;
+      if(body.command==='seek')native.position=body.value;
+      if(body.command==='volume')native.volume=body.value;
+      if(body.command==='rate')native.rate=body.value;
+    }
     return {accepted:true};
   }
   if(route==='url-history')return {items:['https://example.invalid/long-video-title-with-lots-of-detail.m3u8']};
@@ -109,7 +159,12 @@ const server=http.createServer(async(req,res)=>{
       const body=raw?JSON.parse(raw):null,route=url.pathname.slice((base+'api/').length);
       requests.push({route,method:req.method,query:Object.fromEntries(url.searchParams),body});
       if(route==='account'&&url.searchParams.get('section')==='entry'&&accountEntryStatus!==200){res.writeHead(accountEntryStatus,{'Content-Type':'application/json'});res.end(JSON.stringify({error:accountEntryStatus===404?'notFound':'scopeDenied'}));return;}
+      if(route==='state'&&url.searchParams.get('id')!==webPlayback?.requestId){res.writeHead(410,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'sessionEnded'}));return;}
       const value=api(route,url.searchParams,body);
+      if(route==='title'){
+        const gate=titleResponseGates.get(url.searchParams.get('ref'));
+        if(gate){gate.requested();await gate.reply;}
+      }
       if(route==='favourite-action'&&favouriteDelay)await new Promise(resolve=>setTimeout(resolve,favouriteDelay));
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));return;
     }
@@ -121,10 +176,301 @@ const server=http.createServer(async(req,res)=>{
     }
     const relative=url.pathname===base?'index.html':url.pathname.slice(base.length);
     if(!['index.html','app.js','app.css','hls.js'].includes(relative)){res.writeHead(404);res.end();return;}
-    res.writeHead(200,{'Content-Type':relative.endsWith('.js')?'text/javascript':relative.endsWith('.css')?'text/css':'text/html','Cache-Control':'no-store'});fs.createReadStream(path.join(assets,relative)).pipe(res);
+    const bytes=fs.readFileSync(path.join(assets,relative)),digest=createHash('sha256').update(bytes).digest('hex');
+    if(!servedAssets.has(relative))servedAssets.set(relative,new Set());
+    servedAssets.get(relative).add(digest);
+    res.writeHead(200,{'Content-Type':relative.endsWith('.js')?'text/javascript':relative.endsWith('.css')?'text/css':'text/html','Cache-Control':'no-store'});res.end(bytes);
   }catch(error){errors.push('server: '+error.message);res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'invalidRequest'}));}
 });
 function record(name,data={}){results.push({name,pass:true,...data});console.log('PASS '+name);}
+async function fullscreenContracts(page) {
+  const playRequests=()=>requests.filter(row=>row.route==='play');
+  const enterFullscreen=async()=>{
+    if(!await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
+    await page.waitForFunction(()=>document.fullscreenElement?.id==='player-frame');
+    const bounds=await page.locator('#player-frame').evaluate(node=>{
+      const r=node.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight};
+    });
+    assert(Math.abs(bounds.left)<=1&&Math.abs(bounds.top)<=1&&Math.abs(bounds.right-bounds.width)<=1&&Math.abs(bounds.bottom-bounds.height)<=1,'Native fullscreen must fill the viewport: '+JSON.stringify(bounds));
+  };
+  const openPanel=async(name,opener)=>{
+    if(await page.locator('#player-more').getAttribute('open')===null)
+      await page.locator(opener||'#player-more > summary').click();
+    await page.locator('[data-player-panel="'+name+'"]').click();
+    await page.locator('#player-panel-'+name).waitFor({state:'visible'});
+    assert.equal(await page.locator('#player-panel-'+name).evaluate(node=>document.fullscreenElement?.contains(node)),true);
+  };
+  const openDisclosure=async id=>{
+    if(await page.locator('#'+id).getAttribute('open')===null) await page.locator('#'+id+' > summary').click();
+  };
+  const pausedPosition=async()=>{
+    await page.evaluate(()=>{
+      // This fixture checks ownership and controls, not decoding or GPU output.
+      // A pending seek supplies an absolute clock without faking a playable URL.
+      pollController?.abort();setPreparing(false);
+      seekTarget=73.25;desiredPlaying=false;
+      ownedReceipt.paused=true;rememberReceipt(ownedReceipt);
+      screen.hidden=false;el('now-playing').textContent=playbackLabel();
+      updateTransport();
+    });
+  };
+  const waitAccepted=async previous=>{
+    await page.waitForFunction(old=>ownedReceipt?.id&&ownedReceipt.id!==old&&!ownedReceipt.pending,previous);
+    await page.evaluate(()=>{
+      // Advance only the UI contract state; no response claims a playable frame.
+      pollController?.abort();setPreparing(false);screen.hidden=false;updateTransport();
+    });
+    return playRequests().at(-1).body;
+  };
+  const expectedEncoding={preset:'quality',quality:18,maxBitrateKbps:12000,segmentSeconds:4,cpuThreads:8,delivery:'1080p60'};
+  const defaults={preset:'balanced',quality:-1,maxBitrateKbps:0,segmentSeconds:2,cpuThreads:0,delivery:'native'};
+  await page.setViewportSize({width:1366,height:1024});
+  await pausedPosition();
+  await page.evaluate(()=>{window.fixtureVideo=video;window.fixtureProcessingPanel=el('processing-panel');window.fixturePlayForm=el('play-form');});
+  await enterFullscreen();
+  for(const name of ['source','processing','tracks','information','desktop']) await openPanel(name);
+  assert.equal(await page.evaluate(()=>['stop','previous-episode','next-episode','player-more','player-media-info','player-more-content','processing-panel'].every(id=>document.fullscreenElement.contains(document.getElementById(id)))),true);
+  assert.equal(await page.locator('#processing-panel').count(),1);
+  assert.equal(await page.evaluate(()=>video===window.fixtureVideo&&el('processing-panel')===window.fixtureProcessingPanel&&el('play-form')===window.fixturePlayForm),true);
+  record('all five real player panels and session controls remain inside actual Chromium fullscreen');
+
+  await page.keyboard.press('Escape');
+  await enterFullscreen();
+  await page.locator('#player-settings-toggle').click();
+  await page.locator('[data-player-panel="processing"]').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('[data-player-panel="tracks"]').getAttribute('aria-selected'),'true');
+  assert.equal(await page.evaluate(()=>document.activeElement?.dataset.playerPanel),'tracks');
+  await page.keyboard.press('Home');
+  assert.equal(await page.locator('[data-player-panel="source"]').getAttribute('aria-selected'),'true');
+  await page.keyboard.press('End');
+  assert.equal(await page.locator('[data-player-panel="desktop"]').getAttribute('aria-selected'),'true');
+  assert.equal(await page.locator('[data-player-panel][tabindex="0"]').count(),1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#player-more').getAttribute('open'),null);
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'player-settings-toggle');
+  await enterFullscreen();
+  await page.locator('#player-tracks-toggle').click();
+  await page.locator('#player-drawer-backdrop').click({position:{x:20,y:100}});
+  assert.equal(await page.locator('#player-more').getAttribute('open'),null);
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'player-tracks-toggle');
+  record('fullscreen drawer supports roving tabs and keyboard/backdrop dismissal with opener focus restoration');
+
+  await openPanel('processing','#player-settings-toggle');
+  await openDisclosure('picture-settings');
+  await openDisclosure('encoding-settings');
+  await page.locator('#encoding-settings .encoding-advanced > summary').click();
+  const beforeDraft=playRequests().length;
+  await page.locator('#processing-family').selectOption('standard');
+  await page.locator('#model').selectOption('1001');
+  await page.locator('#processing-backend').selectOption('tensorrt');
+  await page.locator('#anime4k').selectOption('A');
+  await page.locator('#anime4k-scale').selectOption('4');
+  await page.locator('#video-encoder').selectOption('cpu');
+  for(const [id,value] of [['encoding-preset','quality'],['delivery-budget','1080p60'],['encoding-quality','18'],['encoding-bitrate','12000'],['encoding-segment','4'],['encoding-threads','8']])
+    await page.locator('#'+id).selectOption(value);
+  await page.waitForTimeout(80);
+  assert.equal(playRequests().length,beforeDraft,'Editing settings must not replace a stream');
+  assert.equal(await page.evaluate(()=>document.fullscreenElement?.contains(el('player-apply-settings'))),true);
+  assert.equal(await page.locator('#player-settings-state').isVisible(),true);
+  await page.reload();
+  await page.locator('#connection[data-state="ready"]').waitFor();
+  await page.waitForFunction(()=>ownedReceipt&&!ownedReceipt.pending&&capabilities&&!capabilitiesLoading);
+  assert.equal(playRequests().length,beforeDraft,'Reload must recover ownership without applying the draft');
+  assert.equal(await page.locator('#anime4k').inputValue(),'A');
+  assert.equal(await page.locator('#anime4k-scale').inputValue(),'4');
+  assert.equal(await page.locator('#video-encoder').inputValue(),'cpu');
+  assert.deepEqual(await page.evaluate(()=>streamEncodingChoice()),expectedEncoding);
+  record('fullscreen processing and encoding drafts persist through reload without implicit application');
+
+  await pausedPosition();
+  await page.evaluate(()=>{window.fixtureVideo=video;window.fixtureProcessingPanel=el('processing-panel');});
+  await enterFullscreen();
+  await openPanel('processing','#player-settings-toggle');
+  const beforeApply=await page.evaluate(()=>ownedReceipt.id);
+  await page.locator('#player-apply-settings').click();
+  const applied=await waitAccepted(beforeApply);
+  assert.equal(applied.previous,beforeApply);
+  assert.equal(applied.startSeconds,73.25);
+  assert.deepEqual(applied.processing,{family:'standard',selectionId:'1001',selectionRevision:caps.revision,backend:'tensorrt',anime4kId:'A',anime4kScale:4});
+  assert.equal(applied.videoEncoder,'cpu');
+  assert.deepEqual(applied.streamEncoding,expectedEncoding);
+  assert.equal(await page.evaluate(()=>ownedReceipt.paused&&!desiredPlaying),true);
+  assert.equal(await page.evaluate(()=>video===window.fixtureVideo&&el('processing-panel')===window.fixtureProcessingPanel&&document.fullscreenElement?.contains(video)),true);
+  record('explicit in-player Apply owns a fresh generation at the absolute position with paused intent');
+
+  await openPanel('processing','#player-settings-toggle');
+  await openDisclosure('encoding-settings');
+  if(await page.locator('#encoding-settings .encoding-advanced').getAttribute('open')===null)
+    await page.locator('#encoding-settings .encoding-advanced > summary').click();
+  const beforeReset=playRequests().length;
+  await page.locator('#reset-encoding').click();
+  assert.equal(await page.locator('#video-encoder').inputValue(),'auto');
+  assert.deepEqual(await page.evaluate(()=>streamEncodingChoice()),defaults);
+  assert.equal(await page.evaluate(()=>Object.keys(encodingControls).every(key=>localStorage.getItem('mikai-web-encoding-'+key)===null)&&localStorage.getItem('mikai-web-video-encoder')===null),true);
+  assert.equal(playRequests().length,beforeReset);
+  record('encoding Reset clears persisted overrides and remains a draft until Apply');
+
+  await page.keyboard.press('Escape');
+  if(await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
+  await page.evaluate(()=>go('#title/anime-2'));
+  await page.waitForFunction(()=>details?.ref==='anime-2'&&!el('title-content').hidden);
+  assert.equal(await page.evaluate(()=>playing.ref),'anime-1');
+  assert.equal(await page.evaluate(()=>video===window.fixtureVideo&&el('processing-panel')===window.fixtureProcessingPanel),true);
+  await pausedPosition();
+  await enterFullscreen();
+  await openPanel('source','#player-episodes-toggle');
+  assert.equal(await page.locator('#player-release').inputValue(),'release-1');
+  assert.equal(await page.locator('#player-episode-list [data-episode="7"]').getAttribute('aria-current'),'true');
+  await openPanel('tracks');
+  await page.locator('#player-more-content input[type="file"]').setInputFiles({name:'fullscreen.vtt',mimeType:'text/vtt',buffer:Buffer.from('WEBVTT\n\n00:01:10.000 --> 00:01:20.000\nFullscreen local caption\n')});
+  await page.waitForFunction(()=>externalSubtitleName==='fullscreen.vtt'&&externalSubtitleCues.length===1);
+  await openPanel('source');
+  await page.locator('#player-source-quality').selectOption('720');
+  const previousSource=await page.evaluate(()=>ownedReceipt.id);
+  const beforeSource=playRequests().length;
+  await page.waitForTimeout(60);
+  assert.equal(playRequests().length,beforeSource);
+  await page.locator('#player-apply-source').click();
+  const qualityChanged=await waitAccepted(previousSource);
+  assert.deepEqual(qualityChanged.source,{kind:'catalogue',ref:'anime-1',release:'release-1',episode:'7',height:720});
+  assert.deepEqual(qualityChanged.processing,applied.processing);
+  assert.equal(qualityChanged.videoEncoder,applied.videoEncoder);
+  assert.deepEqual(qualityChanged.streamEncoding,applied.streamEncoding);
+  assert.equal(qualityChanged.startSeconds,73.25);
+  assert.equal(await page.evaluate(()=>ownedReceipt.paused&&!desiredPlaying),true);
+  assert.equal(await page.evaluate(()=>externalSubtitleCues.length),1);
+  record('fullscreen source quality uses active ownership and applied processing despite another browsed title and reset draft');
+
+  await openPanel('source','#player-episodes-toggle');
+  const previousEpisode=await page.evaluate(()=>ownedReceipt.id);
+  await page.locator('#player-episode-list [data-episode="8"]').click();
+  const episodeChanged=await waitAccepted(previousEpisode);
+  assert.equal(episodeChanged.source.ref,'anime-1');
+  assert.equal(episodeChanged.source.episode,'8');
+  assert.equal(episodeChanged.source.height,720);
+  assert.equal(episodeChanged.startSeconds,0);
+  assert.deepEqual(episodeChanged.processing,applied.processing);
+  assert.deepEqual(episodeChanged.streamEncoding,applied.streamEncoding);
+  assert.equal(await page.evaluate(()=>externalSubtitleCues.length===0&&externalSubtitleName===''),true);
+  assert.equal(await page.evaluate(()=>video===window.fixtureVideo&&document.fullscreenElement?.contains(video)),true);
+  record('in-player episode replacement preserves the media element and applied plan while clearing prior local subtitles');
+
+  await openPanel('desktop');
+  await page.locator('#player-desktop-content #remote-mute').waitFor();
+  const muteBefore=native.muted;
+  await page.locator('#player-desktop-content #remote-mute').click();
+  await page.waitForFunction(before=>remoteSnapshot?.muted!==before,muteBefore);
+  const muteRequest=requests.findLast(row=>row.route==='desktop-action'&&row.body?.command==='mute');
+  assert.equal(Object.hasOwn(muteRequest.body,'value'),false);
+  assert.equal(muteRequest.body.sourceToken,native.sourceToken);
+  assert.equal(native.muted,!muteBefore);
+  record('fullscreen PC controls refresh native state and send source-bound mute without an invalid value');
+
+  await page.keyboard.press('Escape');
+  if(await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
+  let signalRequested,releaseTitle;
+  const titleRequested=new Promise(resolve=>{signalRequested=resolve;});
+  const titleReply=new Promise(resolve=>{releaseTitle=resolve;});
+  titleResponseGates.set('anime-1',{requested:signalRequested,reply:titleReply});
+  try {
+    await page.reload();
+    await page.locator('#connection[data-state="ready"]').waitFor();
+    await page.waitForFunction(()=>details?.ref==='anime-2'&&ownedReceipt&&!ownedReceipt.pending);
+    await pausedPosition();
+    await page.evaluate(()=>{window.fixtureVideo=video;});
+    await enterFullscreen();
+    await openPanel('source','#player-episodes-toggle');
+    let requestDeadline;
+    try {
+      await Promise.race([titleRequested,new Promise((_,reject)=>{
+        requestDeadline=setTimeout(()=>reject(new Error('Active-source metadata was not requested')),5000);
+      })]);
+    } finally {clearTimeout(requestDeadline);}
+    await page.locator('#player-drawer-close').click();
+    if(await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
+    const previousTitle=await page.evaluate(()=>ownedReceipt.id);
+    await page.locator('#play').click();
+    const replacedTitle=await waitAccepted(previousTitle);
+    assert.equal(replacedTitle.source.ref,'anime-2');
+    assert.equal(replacedTitle.source.release,'release-2');
+    await enterFullscreen();
+    await openPanel('source','#player-episodes-toggle');
+    await page.waitForFunction(()=>el('player-release')?.value==='release-2');
+    releaseTitle();
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator('#player-release').inputValue(),'release-2');
+    assert.equal(await page.locator('#player-release option[value="release-1"]').count(),0);
+    assert.equal(await page.evaluate(()=>playing.ref==='anime-2'&&video===window.fixtureVideo),true);
+    record('delayed metadata for a retired title cannot overwrite the new active source panel');
+  } finally {
+    releaseTitle();
+    titleResponseGates.delete('anime-1');
+  }
+
+  const layouts=[];
+  for(const [name,width,height] of [['phone',390,844],['split',694,1024],['portrait',1024,1366],['landscape',1366,1024]]) {
+    await page.setViewportSize({width,height});
+    await enterFullscreen();
+    for(const panel of ['processing','source','tracks']) {
+      await openPanel(panel);
+      const bounds=await page.locator('#player-more .player-menu').evaluate(node=>{
+        const r=node.getBoundingClientRect();
+        return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth};
+      });
+      assert(bounds.left>=-1&&bounds.top>=-1&&bounds.right<=bounds.width+1&&bounds.bottom<=bounds.height+1,name+'/'+panel+' drawer exceeds viewport');
+      assert(bounds.scroll<=bounds.width+1,name+'/'+panel+' horizontal overflow');
+      if(panel==='source'){
+        const overflowingRows=await page.locator('#player-episode-list').evaluate(list=>Array.from(list.querySelectorAll('button')).flatMap(button=>{
+          const row=button.getBoundingClientRect(),parts=Array.from(button.querySelectorAll('.player-episode-number,.player-episode-name,.player-episode-state')).map(node=>({text:node.textContent,rect:node.getBoundingClientRect()}));
+          const outside=parts.some(({rect:r})=>r.left<row.left-1||r.right>row.right+1||r.top<row.top-1||r.bottom>row.bottom+1);
+          const overlap=parts.some(({rect:r},index)=>parts.slice(index+1).some(({rect:s})=>Math.min(r.right,s.right)-Math.max(r.left,s.left)>.5&&Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)>.5));
+          return outside||overlap?[{episode:button.dataset.episode,outside,overlap,texts:parts.map(part=>part.text)}]:[];
+        }));
+        assert.deepEqual(overflowingRows,[],name+' source episode text must fit without overlap');
+      }
+      assert.equal(await page.evaluate(()=>video===window.fixtureVideo),true);
+      layouts.push({name,panel,...bounds});
+      await page.screenshot({path:path.join(output,'fullscreen-'+name+'-'+panel+'.png')});
+    }
+  }
+  await page.keyboard.press('Escape');
+  if(await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
+  fs.writeFileSync(path.join(output,'fullscreen-layouts.json'),JSON.stringify(layouts,null,2));
+  const normalBodyOverflow=await page.evaluate(()=>document.body.style.overflow);
+  await page.evaluate(()=>{
+    const frame=el('player-frame');
+    window.fixtureFullscreenDescriptors=['requestFullscreen','webkitRequestFullscreen'].map(key=>[key,Object.getOwnPropertyDescriptor(frame,key)]);
+    for(const [key] of window.fixtureFullscreenDescriptors)Object.defineProperty(frame,key,{configurable:true,value:undefined});
+  });
+  try {
+    await page.locator('#fullscreen').click();
+    await page.waitForFunction(()=>el('player-frame').classList.contains('is-immersive')&&document.body.dataset.playerImmersive==='true');
+    assert.equal(await page.evaluate(()=>document.fullscreenElement===null),true);
+    const immersiveBounds=await page.locator('#player-frame').evaluate(node=>{
+      const r=node.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight};
+    });
+    assert(Math.abs(immersiveBounds.left)<=1&&Math.abs(immersiveBounds.top)<=1&&Math.abs(immersiveBounds.right-immersiveBounds.width)<=1&&Math.abs(immersiveBounds.bottom-immersiveBounds.height)<=1,'Immersive fallback must fill the viewport: '+JSON.stringify(immersiveBounds));
+    await page.locator('#player-settings-toggle').click();
+    await page.locator('#player-panel-processing').waitFor({state:'visible'});
+    assert.equal(await page.evaluate(()=>el('player-frame').contains(el('processing-family'))&&video===window.fixtureVideo),true);
+    await page.locator('#player-drawer-close').click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!el('player-frame').classList.contains('is-immersive')&&document.body.dataset.playerImmersive!=='true');
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),normalBodyOverflow);
+    record('forced unavailable Fullscreen API uses an operable immersive fallback and Escape restores the page');
+  } finally {
+    await page.evaluate(()=>{
+      const frame=el('player-frame');
+      for(const [key,descriptor] of window.fixtureFullscreenDescriptors){if(descriptor)Object.defineProperty(frame,key,descriptor);else delete frame[key];}
+      delete window.fixtureFullscreenDescriptors;
+    });
+  }
+  record('12 actual Chromium fullscreen panel layouts retain one video across phone, split, portrait and landscape',{count:layouts.length});
+  await page.keyboard.press('Escape');
+  if(await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
+}
+
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({executablePath:chrome,headless:true,args:['--no-sandbox']});
@@ -165,6 +511,7 @@ async function run(){
     await navigate('#library?tab=links');await page.locator('.link-history-row').waitFor();await page.getByRole('button',{name:'Open on PC',exact:true}).click();await page.waitForTimeout(80);assert.equal(requests.findLast(r=>r.route==='desktop-action').body.action,'media');record('desktop URL history and handoff');
     await navigate('#library?tab=desktop');await page.locator('#remote-play').waitFor();await page.locator('#remote-play').click();await page.waitForTimeout(120);assert.equal(requests.findLast(r=>r.route==='desktop-action').body.command,'pause');
     await page.locator('#remote-position').evaluate(node=>{node.value='712';node.dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForTimeout(120);const seek=requests.findLast(r=>r.route==='desktop-action'&&r.body.command==='seek');assert.equal(seek.body.sourceToken,'fixture-native-1');assert.equal(seek.body.value,712);record('desktop transport binds command to active source token');
+    await page.waitForFunction(()=>!remoteCommandPending);await page.locator('#remote-mute').click();await page.waitForFunction(()=>remoteSnapshot?.muted===true);const nativeMute=requests.findLast(r=>r.route==='desktop-action'&&r.body.command==='mute');assert.equal(Object.hasOwn(nativeMute.body,'value'),false);record('desktop mute obeys the native command schema');
     for(const view of ['ongoing','updates','schedule','teams','characters','people','collections','blog','licenses','posters']){await navigate('#explore/'+view);await page.locator('.explore-results:not([aria-busy])').waitFor();assert(!(await page.locator('.explore-results').innerText()).includes('could not be loaded'),view);}
     record('all ten discovery routes render data or a supported query entry point');
     await navigate('#explore/licenses');await page.getByText('Licensed Studio',{exact:true}).waitFor();assert.equal(await page.locator('.explore-results a[href="#title/1001"]').count(),1);
@@ -183,16 +530,22 @@ async function run(){
     await navigate('#library?tab=notifications');await page.getByRole('button',{name:'Mark all as read',exact:true}).waitFor();await page.getByRole('button',{name:'Mark all as read',exact:true}).click();await page.waitForTimeout(100);assert.deepEqual(requests.findLast(r=>r.route==='account-action'&&r.body.action==='notifications.read').body.payload,{all:true});assert((await page.locator('.notification-list').innerText()).includes('Your library is ready.'));assert((await page.locator('.notification-list').innerText()).toLowerCase().includes('episodes: 8'));assert.equal(await page.locator('.notification-card a[href="#entity/collection/41?section=comments"]').count(),1);record('notification typed content and mark-read payload');
     await navigate('#library?tab=preferences');await page.locator('select[name="theme"]').waitFor();await page.locator('select[name="theme"]').selectOption('light');assert.equal(await page.locator('html').getAttribute('data-theme'),'light');await page.reload();await page.locator('select[name="theme"]').waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');record('theme preference survives reload');
     await page.locator('select[name="theme"]').selectOption('dark');
-    await navigate('#title/anime-1');await page.locator('#title-content:not([hidden])').waitFor();await page.evaluate(()=>{playing={ref:'anime-1',title:'Fixture video',episode:'7',episodes:[]};placeSession();updateTransport();screen.hidden=false;el("now-playing").textContent=playbackLabel();window.fixtureVideo=video;});
+    await navigate('#title/anime-1');await page.locator('#title-content:not([hidden])').waitFor();await page.locator('#play').click();await page.waitForFunction(()=>ownedReceipt&&!ownedReceipt.pending);
+    await page.evaluate(()=>{pollController?.abort();setPreparing(false);seekTarget=73.25;desiredPlaying=false;ownedReceipt.paused=true;rememberReceipt(ownedReceipt);placeSession();screen.hidden=false;el('now-playing').textContent=playbackLabel();window.fixtureVideo=video;updateTransport();});
     await page.locator('#player-more > summary').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#player-more').getAttribute('open'),null);assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#player-more > summary')),true);
-    await page.locator('#player-more > summary').click();await page.locator('#now-playing').click();assert.equal(await page.locator('#player-more').getAttribute('open'),null);record('player options dismiss with Escape and outside click');
+    await page.locator('#player-more > summary').click();await page.locator('#player-drawer-backdrop').click({position:{x:20,y:100}});assert.equal(await page.locator('#player-more').getAttribute('open'),null);record('player options dismiss with Escape and the outside backdrop');
     for(const width of [390,694,1024,1366]){await page.setViewportSize({width,height:1024});await page.locator('#player-minimize').click();assert.equal(await page.locator('#watch-dock').getAttribute('data-player-size'),'compact');assert.equal(await page.evaluate(()=>document.querySelector('#video')===window.fixtureVideo),true);const r=await page.locator('#watch-dock').boundingBox();assert(r.x>=0&&r.x+r.width<=width+1);await page.locator('#player-minimize').click();assert.equal(await page.locator('#watch-dock').getAttribute('data-player-size'),'full');}
     record('compact player event integration preserves the same video at four screen widths');
     await page.evaluate(()=>{const descriptor=Object.getOwnPropertyDescriptor(document,'pictureInPictureEnabled'),webkit=video.webkitSupportsPresentationMode;let ready=false;Object.defineProperty(document,'pictureInPictureEnabled',{configurable:true,value:false});video.webkitSupportsPresentationMode=()=>ready;try{updatePresentationControls();if(!el('pip').hidden)throw new Error('Unsupported PiP shown');ready=true;video.dispatchEvent(new Event('loadedmetadata'));if(el('pip').hidden)throw new Error('PiP support was not refreshed for new source');}finally{if(descriptor)Object.defineProperty(document,'pictureInPictureEnabled',descriptor);else delete document.pictureInPictureEnabled;if(webkit)video.webkitSupportsPresentationMode=webkit;else delete video.webkitSupportsPresentationMode;updatePresentationControls();}});record('media-specific WebKit presentation capability refreshes after metadata');
     await page.evaluate(async()=>{let release;const importing=importSubtitles({name:'old-source.vtt',size:100,text:()=>new Promise(resolve=>{release=resolve;})});clearExternalSubtitles();release('WEBVTT\n\n00:00.000 --> 00:05.000\nOld source');await importing;if(externalSubtitleCues.length||externalSubtitleName)throw new Error('Stale subtitle import crossed source boundary');});record('delayed subtitle import cannot cross a cleared source boundary');
     await page.evaluate(async()=>{const descriptor=Object.getOwnPropertyDescriptor(navigator,'wakeLock');let finish,count=0,releases=0,paused=false;Object.defineProperty(video,'paused',{configurable:true,get:()=>paused});Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:()=>{count++;return new Promise(resolve=>{finish=resolve;});}}});try{const pending=holdScreenAwake();await holdScreenAwake();if(count!==1)throw new Error('Duplicate wake request');paused=true;releaseScreenWakeLock();finish({release:async()=>{releases++;},addEventListener(){}});await pending;if(releases!==1||screenWakeLock)throw new Error('Stale screen wake lock survived pause');}finally{delete video.paused;if(descriptor)Object.defineProperty(navigator,'wakeLock',descriptor);else delete navigator.wakeLock;}});record('pending screen-wake request is unique and released after pause');
 
+    await fullscreenContracts(page);
+    const stoppedOwner=await page.evaluate(()=>ownedReceipt.id);
     await page.locator('#stop').click();await page.locator('#watch-dock').waitFor({state:'hidden'});
+    assert(requests.some(row=>row.route==='stop'&&row.method==='POST'&&row.query.id===stoppedOwner&&row.body===null));
+    assert.equal(webPlayback,null);assert(retiredWebRequests.has(stoppedOwner));
+    record('Stop uses the production query-based owner request and retires the synthetic stream');
     const layouts=[];
     for(const [name,width,height]of [['phone',390,844],['phone-wide',430,932],['split',694,1024],['ipad-portrait',1024,1366],['ipad-landscape',1366,1024]]){
       await page.setViewportSize({width,height});
@@ -206,8 +559,25 @@ async function run(){
     fs.writeFileSync(path.join(output,'layouts.json'),JSON.stringify(layouts,null,2));record('20 phone/split-view/iPad functional page layouts',{count:layouts.length});
     await page.setViewportSize({width:390,height:844});await navigate('#title/anime-1');await page.locator('#title-content:not([hidden])').waitFor();await page.locator('#language').click();await page.waitForTimeout(60);assert.equal(await page.locator('html').getAttribute('lang'),'uk');await page.screenshot({path:path.join(output,'phone-uk-title.png'),fullPage:true});
     await page.getByRole('button',{name:'До мого списку',exact:true}).click();await page.locator('dialog select[name="status"]').waitFor();const dialogGeometry=await page.locator('dialog').evaluate(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,scroll:node.scrollHeight,window:innerHeight}));assert(dialogGeometry.width<=390);assert(dialogGeometry.height<=844);await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'detached'});record('Ukrainian phone dialog fits viewport and closes by keyboard');
-    assert.deepEqual(errors,[]);record('no browser errors or unexpected fixture routes');
-  }catch(error){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});fs.writeFileSync(path.join(output,'failure.txt'),error.stack);throw error;}
-  finally{fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({type:'synthetic-ui-contracts',results,errors,requests},null,2));await browser.close();await new Promise(resolve=>server.close(resolve));}
+    assert.deepEqual(errors,[]);
+    for(const [name,digests] of servedAssets)assert.equal(digests.size,1,'Asset changed during fixture: '+name);
+    record('no browser errors, unexpected fixture routes or mixed asset revisions');
+  }catch(error){
+    const playerFullscreen=await page.evaluate(()=>!!document.fullscreenElement||document.body.dataset.playerImmersive==='true').catch(()=>false);
+    await page.screenshot({path:path.join(output,'failure.png'),fullPage:!playerFullscreen}).catch(()=>{});
+    const state=await page.evaluate(()=>({
+      activeElement:{id:document.activeElement?.id,tag:document.activeElement?.tagName,panel:document.activeElement?.dataset?.playerPanel},
+      fullscreen:document.fullscreenElement?.id||null,immersive:document.body.dataset.playerImmersive,
+      drawerOpen:document.getElementById('player-more')?.open,
+      tabs:Array.from(document.querySelectorAll('[data-player-panel]')).map(node=>({id:node.id,panel:node.dataset.playerPanel,selected:node.getAttribute('aria-selected'),tabindex:node.tabIndex})),
+      playing:typeof playing==='undefined'?null:playing,
+      preparing:typeof preparing==='undefined'?null:preparing,
+      pending:typeof ownedReceipt==='undefined'?null:ownedReceipt?.pending
+    })).catch(()=>null);
+    fs.writeFileSync(path.join(output,'failure-state.json'),JSON.stringify(state,null,2));
+    fs.writeFileSync(path.join(output,'failure.txt'),error.stack);
+    throw error;
+  }
+  finally{fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({type:'synthetic-ui-contracts',assets:Object.fromEntries(Array.from(servedAssets,([name,digests])=>[name,Array.from(digests)])),results,errors,requests},null,2));await browser.close();await new Promise(resolve=>server.close(resolve));}
 }
 run().catch(error=>{console.error(error.stack);process.exitCode=1;server.close();});

@@ -7,6 +7,7 @@ const path = require("node:path");
 const {spawnSync} = require("node:child_process");
 const {chromium} = require("playwright-core");
 const verifyPlaybackRestarts = require("./playback.cjs");
+const {verifyServedAssets, clickPlayer, openPlayerPanel, closePlayerDrawer} = require("./player.cjs");
 
 const [origin, output, executablePath, upstream, reportPath, selectedCase] = process.argv.slice(2);
 const report = JSON.parse(fs.readFileSync(reportPath));
@@ -243,7 +244,7 @@ function timing(metadata, streamIndex) {
     fs.writeFileSync(file, Buffer.concat(pieces));
   };
   const stop = async (id, url, known = nativeProcesses()) => {
-    await page.locator("#stop").click();
+    await clickPlayer(page, "#stop");
     await page.locator("#player-session").waitFor({state: "hidden", timeout: 25000});
     assert.equal((await api("state", {id})).status(), 404, "Stop revokes the server job");
     if (url) {
@@ -397,10 +398,16 @@ function timing(metadata, streamIndex) {
     const openingFile = path.join(directory, "opening.ts");
     await downloadSegments(state.url, openingManifest.segments.slice(0, 2), openingFile);
     current.openingStreams = verifyStreams(probe(openingFile), outputExpected);
+    await openPlayerPanel(page, "information");
     assert.equal(await page.locator("#preparation").isVisible(), true);
     assert.equal(await page.locator("#active-processing").getAttribute("data-effective"), "true");
     await page.locator("#active-processing-details").evaluate(node => { node.open = true; });
     await page.screenshot({path: path.join(directory, "playing.png"), fullPage: true});
+    await closePlayerDrawer(page);
+    if (!completion) {
+      assert.equal(await page.locator("#player-progress-toggle").isVisible(), true);
+      assert.equal(await page.locator("#player-progress-toggle").getAttribute("data-state"), "processing");
+    }
 
     if ((seekOnly || !selectedCase) && row.name === "builtin1001") {
       // The initial prefix above proved incomplete acquisition. Release the
@@ -563,6 +570,7 @@ function timing(metadata, streamIndex) {
   }
 
   try {
+    await verifyServedAssets(context, origin, output);
     await page.goto(origin + "#title/sample-0");
     await page.locator("#title-content").waitFor();
     await page.waitForFunction(() => !document.querySelector("#processing-family").disabled);

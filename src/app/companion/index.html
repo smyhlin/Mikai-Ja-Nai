@@ -34,6 +34,10 @@
   <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M9 4v6m4 4v6"/></symbol>
   <symbol id="icon-minimize" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m8 9 4 4 4-4M8 17h8"/></symbol>
   <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="icon-episodes" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M3 4l4 2-4 2zm0 6 4 2-4 2zm0 6 4 2-4 2z"/></symbol>
+  <symbol id="icon-captions" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M10 9H7a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3m8-6h-3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="m9 3-.5 2-2 1-2-.5L2 10l1.5 1.5v2L2 15l2.5 4.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5L22 15l-1.5-1.5v-2L22 10l-2.5-4.5-2 .5-2-1-.5-2Z"/><circle cx="12" cy="12.5" r="3"/></symbol>
 </svg>
 <header class="top">
   <div class="shell bar">
@@ -53,70 +57,101 @@
 <main class="shell app-main" id="main">
   <section id="watch-dock" class="watch-dock" hidden aria-label="Active player">
     <div id="player-session" hidden>
-      <div id="screen" hidden>
-        <div class="player-frame" id="player-frame">
-          <div class="video-stage">
-            <video id="video" controls playsinline preload="metadata" x-webkit-airplay="allow" aria-label="Episode player"></video>
-            <div id="seek-overlay" class="seek-overlay" hidden role="status"><span class="spinner" aria-hidden="true"></span><strong id="seek-overlay-label"></strong></div>
-          </div>
-          <div id="player-controls" class="player-controls" hidden>
-            <div class="timeline">
-              <div class="timeline-track" aria-hidden="true"><div id="timeline-produced"></div><div id="timeline-seekable"></div><div id="timeline-buffered"></div><div id="timeline-played"></div></div>
-              <output id="seek-hint" class="seek-hint" hidden></output>
-              <input type="range" id="timeline" min="0" max="1" step="0.1" value="0" aria-label="Playback position" disabled>
-            </div>
-            <div class="player-control-row">
-              <div class="transport-controls">
-                <button id="toggle-play" type="button" class="player-icon" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
-                <button id="seek-back" type="button" class="player-icon skip-seconds" aria-label="Back 10 seconds">−10</button>
-                <button id="seek-forward" type="button" class="player-icon skip-seconds" aria-label="Forward 10 seconds">+10</button>
-                <div class="player-clock"><span id="timeline-current">0:00</span><span class="clock-divider" aria-hidden="true"> / </span><span id="timeline-total">—</span></div>
-              </div>
-              <div class="video-tools">
-                <button id="mute" type="button" class="player-icon" aria-label="Mute"><svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg></button>
-                <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
-                <label class="speed-label"><span class="sr-only" data-text="speed">Playback speed</span><select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-                <button id="airplay" type="button" hidden>AirPlay</button>
-                <button id="pip" class="player-icon" type="button" hidden aria-label="Picture in picture"><svg class="icon" aria-hidden="true"><use href="#icon-pip"/></svg></button>
-                <button id="fullscreen" class="player-icon" type="button" aria-label="Fullscreen"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg></button>
-              </div>
-            </div>
-            <div id="timeline-legend" class="timeline-legend" hidden><span><i class="legend-produced"></i><span data-text="timelineProduced">Processed</span></span><span><i class="legend-buffered"></i><span data-text="timelineBuffered">Buffered</span></span><span><i class="legend-remaining"></i><span data-text="timelineRemaining">On demand</span></span></div>
-            <p id="timeline-message" role="status" aria-live="polite" hidden></p>
-          </div>
+      <div class="player-frame" id="player-frame" data-controls-visible="true">
+        <div class="video-stage" id="screen" hidden>
+          <video id="video" controls playsinline preload="metadata" x-webkit-airplay="allow" aria-label="Episode player"></video>
         </div>
-        <div class="now">
-          <div class="now-copy"><p class="eyebrow" data-text="nowPlaying">Now playing</p><a id="player-title-link" href="#"><strong id="now-playing"></strong></a></div>
-          <div class="now-actions">
-            <button id="player-minimize" class="quiet icon-button" type="button" aria-label="Minimize player" aria-pressed="false" aria-controls="watch-dock"><svg class="icon" aria-hidden="true"><use href="#icon-minimize"/></svg><span class="sr-only" data-text="minimizePlayer">Minimize player</span></button>
-            <button id="player-focus" class="quiet icon-button" type="button" aria-label="Focus on player" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-screen"/></svg><span class="sr-only" data-text="playerFocus">Focus on player</span></button>
-            <details id="player-more" class="player-more">
-              <summary class="icon-button" aria-label="Player options"><svg class="icon" aria-hidden="true"><use href="#icon-more"/></svg><span class="sr-only" data-text="playerOptions">Player options</span></summary>
-              <div class="player-menu">
-                <p class="menu-title" data-text="playerOptions">Player options</p>
-                <div id="player-media-info" class="detail-list"></div>
-                <div id="player-more-content"></div>
-                <details id="keyboard-help" class="keyboard-help"><summary data-text="keyboardHelp">Keyboard shortcuts</summary><dl class="shortcut-list"><div><dt><kbd>Space</kbd><span aria-hidden="true"> / </span><kbd>K</kbd></dt><dd data-text="shortcutPlay">Play or pause</dd></div><div><dt><kbd>←</kbd><span aria-hidden="true"> / </span><kbd>→</kbd></dt><dd data-text="shortcutSeek">Back or forward 10 seconds</dd></div></dl></details>
-              </div>
-            </details>
-          </div>
+        <div id="seek-overlay" class="seek-overlay" hidden role="status"><span class="spinner" aria-hidden="true"></span><strong id="seek-overlay-label"></strong></div>
+        <div id="player-stage-status" class="player-stage-status" hidden role="status">
+          <span class="spinner" aria-hidden="true"></span><strong id="player-stage-title"></strong><p id="player-stage-note"></p>
         </div>
-        <div id="resume-actions" class="resume-actions" hidden><p id="resume-note"></p><div class="actions"><button id="resume" type="button"></button><button id="restart" class="quiet" type="button" data-text="startOver">Start over</button></div></div>
-      </div>
-      <div class="actions session-actions">
-        <button id="previous-episode" type="button" data-text="previousEpisode" hidden>Previous episode</button>
-        <button id="next-episode" type="button" hidden><span data-text="nextEpisode">Next episode</span><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
-        <button id="retry-playback" type="button" data-text="retry" hidden>Try again</button>
-        <button id="stop" class="quiet stop-button" type="button" data-text="stop" hidden>Stop</button>
-      </div>
-      <div class="processing-monitor">
-        <div id="preparation" class="preparation" hidden><span class="spinner" aria-hidden="true"></span><div><p id="preparation-title"></p><p class="note" id="preparation-note"></p><p class="note producer-metrics" id="producer-metrics"></p></div><progress id="preparation-progress" max="100" hidden aria-label="Video preparation"></progress></div>
-        <p id="active-processing" class="note active-processing" hidden></p>
-        <details id="active-processing-details" class="processing-details active-processing-details" hidden><summary data-text="appliedStages">Configured native stages</summary><ol id="active-processing-stages"></ol></details>
-      </div>
-      <p id="player-status" role="status" aria-live="polite"></p>
-      <details id="player-error-details" class="processing-details" hidden><summary data-text="technicalDetails">Technical details</summary><p id="player-error-detail"></p></details>
 
+        <div class="player-topbar now">
+          <button id="player-back" class="player-icon" type="button" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span class="sr-only" data-text="back">Back</span></button>
+          <div class="now-copy"><p class="sr-only" data-text="nowPlaying">Now playing</p><a id="player-title-link" href="#"><strong id="now-playing"></strong></a><button id="player-progress-toggle" class="player-processing-state" type="button" aria-controls="player-panel-information" hidden><span class="player-state-dot" aria-hidden="true"></span><span id="player-live-status"></span></button></div>
+          <div class="now-actions">
+            <button id="player-minimize" class="player-icon icon-button" type="button" aria-label="Minimize player" aria-expanded="true" aria-controls="watch-dock"><svg class="icon" aria-hidden="true"><use href="#icon-minimize"/></svg><span class="sr-only" data-text="minimizePlayer">Minimize player</span></button>
+            <button id="stop" class="player-icon stop-button" type="button" data-text="stop" hidden>Stop</button>
+          </div>
+        </div>
+
+        <div id="player-feedback" class="player-feedback">
+          <div id="resume-actions" class="resume-actions" hidden><p id="resume-note"></p><div class="actions"><button id="resume" type="button"></button><button id="restart" class="quiet" type="button" data-text="startOver">Start over</button></div></div>
+          <p id="player-status" role="status" aria-live="polite"></p>
+          <button id="retry-playback" type="button" data-text="retry" hidden>Try again</button>
+          <details id="player-error-details" class="processing-details" hidden><summary data-text="technicalDetails">Technical details</summary><p id="player-error-detail"></p></details>
+        </div>
+
+        <div id="player-controls" class="player-controls" hidden>
+          <div class="timeline">
+            <div class="timeline-track" aria-hidden="true"><div id="timeline-produced"></div><div id="timeline-seekable"></div><div id="timeline-buffered"></div><div id="timeline-played"></div></div>
+            <output id="seek-hint" class="seek-hint" hidden></output>
+            <input type="range" id="timeline" min="0" max="1" step="0.1" value="0" aria-label="Playback position" disabled>
+          </div>
+          <div class="player-control-row">
+            <div class="transport-controls">
+              <button id="previous-episode" class="player-icon episode-skip" type="button" aria-label="Previous episode" hidden><svg class="icon icon-reverse" aria-hidden="true"><use href="#icon-next"/></svg><span class="sr-only" data-text="previousEpisode">Previous episode</span></button>
+              <button id="toggle-play" type="button" class="player-icon" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+              <button id="next-episode" class="player-icon episode-skip" type="button" aria-label="Next episode" hidden><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg><span class="sr-only" data-text="nextEpisode">Next episode</span></button>
+              <button id="seek-back" type="button" class="player-icon skip-seconds" aria-label="Back 10 seconds">−10</button>
+              <button id="seek-forward" type="button" class="player-icon skip-seconds" aria-label="Forward 10 seconds">+10</button>
+              <div class="player-clock"><span id="timeline-current">0:00</span><span class="clock-divider" aria-hidden="true"> / </span><span id="timeline-total">—</span></div>
+            </div>
+            <div class="video-tools">
+              <button id="player-episodes-toggle" class="player-icon player-quick" type="button" aria-label="Episodes and source" aria-controls="player-panel-source"><svg class="icon" aria-hidden="true"><use href="#icon-episodes"/></svg><span class="sr-only" data-text="playerEpisodes">Episodes and source</span></button>
+              <button id="player-tracks-toggle" class="player-icon player-quick" type="button" aria-label="Audio and subtitles" aria-controls="player-panel-tracks"><svg class="icon" aria-hidden="true"><use href="#icon-captions"/></svg><span class="sr-only" data-text="playerTracks">Audio and subtitles</span></button>
+              <button id="player-settings-toggle" class="player-icon player-quick" type="button" aria-label="Picture processing" aria-controls="player-panel-processing"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg><span class="sr-only" data-text="pictureSettings">Picture processing</span></button>
+              <button id="mute" type="button" class="player-icon" aria-label="Mute"><svg class="icon" aria-hidden="true"><use href="#icon-volume"/></svg></button>
+              <div id="player-inline-tools" class="player-inline-tools"></div>
+              <button id="fullscreen" class="player-icon" type="button" aria-label="Fullscreen"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <details id="player-more" class="player-more">
+          <summary class="player-icon icon-button" aria-label="Player options"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg><span class="sr-only" data-text="playerOptions">Player options</span></summary>
+          <div id="player-drawer-backdrop" class="player-drawer-backdrop" aria-hidden="true"></div>
+          <div class="player-menu" role="dialog" aria-labelledby="player-drawer-title">
+            <div class="player-drawer-heading"><h2 id="player-drawer-title" data-text="playerOptions">Player options</h2><button id="player-drawer-close" class="player-icon" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg><span class="sr-only" data-text="close">Close</span></button></div>
+            <div id="player-panel-tabs" class="player-panel-tabs" role="tablist" aria-label="Player options">
+              <button id="player-tab-source" type="button" role="tab" data-player-panel="source" aria-controls="player-panel-source" aria-selected="true"><span data-text="playerPanelSource">Source</span></button>
+              <button id="player-tab-processing" type="button" role="tab" data-player-panel="processing" aria-controls="player-panel-processing" aria-selected="false" tabindex="-1"><span data-text="playerPanelProcessing">Picture</span></button>
+              <button id="player-tab-tracks" type="button" role="tab" data-player-panel="tracks" aria-controls="player-panel-tracks" aria-selected="false" tabindex="-1"><span data-text="playerPanelTracks">Audio</span></button>
+              <button id="player-tab-information" type="button" role="tab" data-player-panel="information" aria-controls="player-panel-information" aria-selected="false" tabindex="-1"><span data-text="playerPanelInformation">Info</span></button>
+              <button id="player-tab-desktop" type="button" role="tab" data-player-panel="desktop" aria-controls="player-panel-desktop" aria-selected="false" tabindex="-1"><span data-text="playerPanelDesktop">PC</span></button>
+            </div>
+            <section id="player-panel-source" class="player-pane" data-player-pane="source" role="tabpanel" aria-labelledby="player-tab-source" tabindex="0">
+              <div id="player-source-content"></div>
+              <div id="player-autoplay-slot"><label class="check"><input id="autoplay-next" type="checkbox"><span data-text="autoNext">Play next episode automatically</span></label></div>
+            </section>
+            <section id="player-panel-processing" class="player-pane" data-player-pane="processing" role="tabpanel" aria-labelledby="player-tab-processing" tabindex="0" hidden>
+              <div id="player-processing-slot"></div>
+              <div class="player-apply-settings"><p id="player-settings-state" class="note" role="status"></p><button id="player-apply-settings" class="primary" type="button" data-text="playerApplySettings">Apply at current position</button></div>
+            </section>
+            <section id="player-panel-tracks" class="player-pane" data-player-pane="tracks" role="tabpanel" aria-labelledby="player-tab-tracks" tabindex="0" hidden>
+              <div id="player-track-adjustments" class="player-track-adjustments">
+                <label id="player-volume-control"><span data-text="transportVolume">Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></label>
+                <label id="player-speed-control" class="speed-label"><span data-text="speed">Playback speed</span><select id="speed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+              </div>
+              <div id="player-more-content"></div>
+              <div class="player-output-tools actions"><button id="airplay" type="button" hidden>AirPlay</button><button id="pip" type="button" hidden aria-label="Picture in picture"><svg class="icon" aria-hidden="true"><use href="#icon-pip"/></svg><span data-text="pip">Picture in picture</span></button></div>
+            </section>
+            <section id="player-panel-information" class="player-pane" data-player-pane="information" role="tabpanel" aria-labelledby="player-tab-information" tabindex="0" hidden>
+              <div id="player-media-info" class="detail-list"></div>
+              <div class="processing-monitor">
+                <div id="preparation" class="preparation" hidden><span class="spinner" aria-hidden="true"></span><div><p id="preparation-title"></p><p class="note" id="preparation-note"></p><p class="note producer-metrics" id="producer-metrics"></p></div><progress id="preparation-progress" max="100" hidden aria-label="Video preparation"></progress></div>
+                <p id="active-processing" class="note active-processing" hidden></p>
+                <details id="active-processing-details" class="processing-details active-processing-details" hidden><summary data-text="appliedStages">Configured native stages</summary><ol id="active-processing-stages"></ol></details>
+              </div>
+              <div id="timeline-legend" class="timeline-legend" hidden><span><i class="legend-produced"></i><span data-text="timelineProduced">Processed</span></span><span><i class="legend-buffered"></i><span data-text="timelineBuffered">Buffered</span></span><span><i class="legend-remaining"></i><span data-text="timelineRemaining">On demand</span></span></div>
+              <p id="timeline-message" role="status" aria-live="polite" hidden></p>
+              <div class="player-view-actions actions"><button id="player-focus" class="quiet" type="button" aria-label="Focus on player" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-screen"/></svg><span data-text="playerFocus">Focus on player</span></button></div>
+              <details id="keyboard-help" class="keyboard-help"><summary data-text="keyboardHelp">Keyboard shortcuts</summary><dl class="shortcut-list"><div><dt><kbd>Space</kbd><span aria-hidden="true"> / </span><kbd>K</kbd></dt><dd data-text="shortcutPlay">Play or pause</dd></div><div><dt><kbd>←</kbd><span aria-hidden="true"> / </span><kbd>→</kbd></dt><dd data-text="shortcutSeek">Back or forward 10 seconds</dd></div></dl></details>
+            </section>
+            <section id="player-panel-desktop" class="player-pane" data-player-pane="desktop" role="tabpanel" aria-labelledby="player-tab-desktop" tabindex="0" hidden><div id="player-desktop-content"></div></section>
+          </div>
+        </details>
+      </div>
     </div>
   </section>
 
@@ -169,7 +204,7 @@
         <form id="play-form">
           <div class="selectors"><label class="release-selector"><span data-text="release">Release</span><select id="release" required></select></label><label><span data-text="episode">Episode</span><select id="episode" required></select></label><label><span data-text="quality">Source quality</span><select id="height"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label></div>
           <div id="processing-title-slot"></div>
-          <div class="play-actions"><button class="primary play-button" id="play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span data-text="play">Play episode</span></button><label class="check"><input id="autoplay-next" type="checkbox"><span data-text="autoNext">Play next episode automatically</span></label></div>
+          <div class="play-actions"><button class="primary play-button" id="play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span data-text="play">Play episode</span></button></div>
           <details id="episode-browser" class="episode-browser" open><summary><span data-text="allEpisodes">All episodes</span><span id="selected-episode"></span></summary><div id="episode-grid" class="episode-grid"></div></details>
         </form>
       </section>
