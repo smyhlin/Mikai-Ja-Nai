@@ -518,6 +518,27 @@ if(WIN32)
 endif()
 
 # ===========================================================================
+# The system Qt directory must not override the selected private mpv closure.
+# Load real bytes through the launcher, with no preload shim and no GPU core.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND DEFINED MPV_RUNTIME_DIR
+    AND NOT MPV_RUNTIME_DIR STREQUAL "")
+  set(_mpv_loader_parent "${_workspace}/private-mpv-loader")
+  file(MAKE_DIRECTORY "${_mpv_loader_parent}")
+  if(DEFINED ENV{LD_PRELOAD})
+    set(_had_loader_preload TRUE)
+    set(_loader_preload "$ENV{LD_PRELOAD}")
+  else()
+    set(_had_loader_preload FALSE)
+  endif()
+  unset(ENV{LD_PRELOAD})
+  run_launcher(_rc _out _err "${_mpv_loader_parent}" --load-staged-mpv)
+  if(_had_loader_preload)
+    set(ENV{LD_PRELOAD} "${_loader_preload}")
+  endif()
+  check(_rc EQUAL 0 "the actual private mpv dependency closure loads without a shim: ${_err}")
+  check(_out MATCHES "staged mpv dependency closure loaded" "the isolated child resolved the real mpv API")
+endif()
+
 # Scenario 4: a normal child, with and without an explicit deadline
 # ===========================================================================
 

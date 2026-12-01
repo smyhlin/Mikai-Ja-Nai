@@ -455,6 +455,12 @@ block()
       src/player/cast/CastDialog.cpp
       src/player/cast/CastPreparation.hpp
       src/player/cast/CastPreparation.cpp
+      src/player/cast/ProcessingSelection.hpp
+      src/player/cast/ProcessingSelection.cpp
+      src/player/cast/EncoderProcess.hpp
+      src/player/cast/EncoderProcess.cpp
+      src/player/cast/ProgressiveEncoder.hpp
+      src/player/cast/ProgressiveEncoder.cpp
       src/player/cast/LanMediaSession.hpp
       src/player/cast/LanMediaSession.cpp
     QML_FILES ${MIKAI_PLAYER_QML_FILES}
@@ -574,6 +580,7 @@ set(APP_SOURCES
   src/app/state/Feeds.cpp
   src/app/state/NativeComponentProvisioner.cpp
   src/app/state/NativePlaybackAssembly.cpp
+  src/app/companion/PreparedProcessing.cpp
   src/app/state/FavouriteTeams.cpp
   src/app/state/QualityCache.cpp
   src/app/state/WatchHistory.cpp

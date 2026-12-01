@@ -38,9 +38,11 @@ private:
     void stop();
     void showQr(const QString& url);
     void readRequest(QTcpSocket* socket);
-    void dispatch(QTcpSocket* socket, const QByteArray& route, const QUrlQuery& query);
+    void dispatch(QTcpSocket* socket, const QByteArray& route, const QUrlQuery& query,
+                  const QByteArray& body);
     void browse(QTcpSocket* socket, const QByteArray& route, const QString& input, int page);
-    void play(QTcpSocket* socket, const QUrlQuery& query);
+    void capabilities(QTcpSocket* socket);
+    void play(QTcpSocket* socket, const QUrlQuery& query, const QByteArray& body);
     void publish(const QString& path);
     void stopPlayback();
     void pruneStoppedRequests();

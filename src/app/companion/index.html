@@ -47,8 +47,11 @@
               <div class="actions"><button id="resume" type="button"></button><button id="restart" class="quiet" type="button" data-text="startOver">Start over</button></div>
             </div>
           </div>
-          <div id="preparation" class="preparation" hidden><span class="spinner" aria-hidden="true"></span><div><p id="preparation-title"></p><p class="note" id="preparation-note"></p></div><progress id="preparation-progress" max="100" hidden aria-label="Video preparation"></progress></div>
+          <div id="preparation" class="preparation" hidden><span class="spinner" aria-hidden="true"></span><div><p id="preparation-title"></p><p class="note" id="preparation-note"></p><p class="note producer-metrics" id="producer-metrics"></p></div><progress id="preparation-progress" max="100" hidden aria-label="Video preparation"></progress></div>
+          <p id="active-processing" class="note active-processing" hidden></p>
+          <details id="active-processing-details" class="processing-details active-processing-details" hidden><summary data-text="appliedStages">Configured native stages</summary><ol id="active-processing-stages"></ol></details>
           <p id="player-status" role="status" aria-live="polite"></p>
+          <details id="player-error-details" class="processing-details" hidden><summary data-text="technicalDetails">Technical details</summary><p id="player-error-detail"></p></details>
           <div class="actions session-actions">
             <button id="previous-episode" type="button" data-text="previousEpisode" hidden>Previous episode</button>
             <button id="next-episode" type="button" hidden><span data-text="nextEpisode">Next episode</span><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
@@ -117,9 +120,8 @@
             <label class="release-selector"><span data-text="release">Release</span><select id="release" required></select></label>
             <label><span data-text="episode">Episode</span><select id="episode" required></select></label>
             <label><span data-text="quality">Source quality</span><select id="height"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
-            <label><span data-text="upscale">Upscaling</span><select id="model" aria-describedby="model-note"><option value="" data-text="unprocessed">Off · quick start</option><option value="builtin1001" data-text="modelQuality">AnimeJaNai · Quality</option><option value="builtin1002" data-text="modelBalanced">AnimeJaNai · Balanced</option><option value="builtin1003" data-text="modelPerformance">AnimeJaNai · Performance</option></select></label>
           </div>
-          <p id="model-note" class="note model-note"></p>
+          <div id="processing-title-slot"></div>
           <div class="play-actions">
             <button class="primary play-button" id="play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span data-text="play">Play episode</span></button>
             <label class="check"><input id="autoplay-next" type="checkbox"><span data-text="autoNext">Play next episode automatically</span></label>
@@ -131,12 +133,38 @@
   </section>
   <details class="external" id="external">
     <summary><span class="external-title"><svg class="icon" aria-hidden="true"><use href="#icon-screen"/></svg><span data-text="external">Have a video link?</span></span><span class="note" data-text="directFormats">MP4 · HLS</span></summary>
+    <div id="processing-direct-slot">
+      <fieldset id="processing-panel" class="processing-panel">
+        <legend data-text="processing">Picture processing</legend>
+        <div class="processing-heading">
+          <p class="note" data-text="processingIntro">Choose what your PC applies before sending the video.</p>
+          <button id="refresh-processing" class="text-button" type="button" data-text="refreshProcessing">Refresh from PC</button>
+        </div>
+        <div class="processing-selectors">
+          <label><span data-text="processingFamily">Processing mode</span><select id="processing-family" aria-describedby="processing-availability" disabled><option data-text="loading">Loading…</option></select></label>
+          <label id="processing-selection-field"><span data-text="processingSelection">Profile, model or recipe</span><select id="model" aria-describedby="model-note processing-availability" disabled></select></label>
+          <label id="processing-backend-field"><span data-text="processingBackend">Backend</span><select id="processing-backend" aria-describedby="processing-availability" disabled></select></label>
+          <label><span data-text="anime4kFinish">Anime4K finish</span><select id="anime4k" aria-describedby="model-note processing-availability" disabled></select></label>
+          <label id="anime4k-scale-field" hidden><span data-text="anime4kScale">Anime4K output scale</span><select id="anime4k-scale"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select></label>
+        </div>
+        <p id="processing-availability" role="status" aria-live="polite"></p>
+        <details id="processing-reason-details" class="processing-details" hidden><summary data-text="technicalDetails">Technical details</summary><p id="processing-reason-detail"></p></details>
+        <p id="model-note" class="note model-note"></p>
+        <details id="processing-details" class="processing-details" hidden>
+          <summary data-text="processingDetails">Stages and source conditions</summary>
+          <div id="processing-stages"></div>
+        </details>
+      </fieldset>
+    </div>
+    <p id="direct-processing-summary" class="note"></p>
+    <button id="configure-processing" class="text-button" type="button" data-text="configureProcessing" hidden>Configure picture processing</button>
     <form id="link-form" class="search">
       <input id="external-url" type="url" required maxlength="4096" placeholder="https://…" aria-label="Direct video URL">
       <button data-text="open">Open</button>
     </form>
+    <label class="check direct-original"><input id="direct-original" type="checkbox"><span data-text="browserOriginal">Play the original directly in this browser</span></label>
     <p id="external-status" role="status"></p>
-    <p class="note" data-text="directNote">Open a direct MP4 or HLS link. The source must allow playback in this browser.</p>
+    <p class="note" data-text="directNote">The PC applies your processing selection and streams the result. Direct browser playback is available only with processing off.</p>
   </details>
   <footer class="footer"><span>Mikai Web</span><p data-text="sessionNote">Keep Mikai running on your PC while you watch.</p></footer>
 </main>

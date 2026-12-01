@@ -12,14 +12,14 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-LINUX_MPV_ARCHIVE_NAME = 'mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst'
-LINUX_MPV_PINNED_SHA256 = 'acfed9f617df487a69d879b4439e9dd3faaf00ccefe9ef5cfc0ce5a6eed71647'
+LINUX_MPV_ARCHIVE_NAME = 'mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst'
+LINUX_MPV_PINNED_SHA256 = 'ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92'
 
 
 def ensure_linux_runtime():
     """Return the path of the bundled Linux runtime, building it when absent.
 
-    The shipped runtime is the TLS rebuild, not the archive published upstream;
+    The shipped runtime is the TLS/streaming rebuild, not the archive published upstream;
     configure refuses to bundle anything else, so CI cannot simply download it.
     """
     archive = ROOT / 'release-artifacts' / LINUX_MPV_ARCHIVE_NAME
@@ -144,7 +144,7 @@ def main():
                      '-DMIKAI_WITH_MODEL_INSPECTION=OFF']
         if not windows:
             runtime = ensure_linux_runtime()
-            # The TLS rebuild is not byte-reproducible, so CI accepts the archive it
+            # The TLS/streaming rebuild is not byte-reproducible, so CI accepts the archive it
             # just built and records its digest instead of pretending it is the pin.
             runtime_sha256 = digest(runtime)
             (evidence / 'linux-mpv-runtime.json').write_text(json.dumps({

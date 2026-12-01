@@ -29,13 +29,15 @@
 //       launcher that fails to reap the tree must leave a process that can
 //       still be found, not one that quietly vanished.
 //
-// QtCore only: no GUI, no mpv, no app or backend library, no QTest, no AUTOMOC.
+// QtCore only: no GUI, no mpv link, no app/backend library, no QTest or AUTOMOC.
+// The explicit loader check opens the actual staged module without creating a core.
 #include <QtCore/QCommandLineOption>
 #include <QtCore/QCommandLineParser>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QLibrary>
 #include <QtCore/QFile>
 #include <QtCore/QProcess>
 #include <QtCore/QThread>
@@ -273,9 +275,12 @@ int main(int argc, char** argv) {
         QStringList() << QStringLiteral("delayed-consumer-ready"),
         QStringLiteral("Create a file and wait for an external consumer to release it."),
         QStringLiteral("ready-file"));
+    const QCommandLineOption loadStagedMpvOption(
+        QStringList() << QStringLiteral("load-staged-mpv"),
+        QStringLiteral("Load the actual isolated mpv dependency closure without creating a core."));
     parser.addOptions({hangOption, exitCodeOption, printIdOption, descendantIdOption,
                         descendantMsOption, exitedDescendantOption, parkOnlyOption, parkMsOption,
-                        printEnvironmentOption, delayedConsumerOption});
+                        printEnvironmentOption, delayedConsumerOption, loadStagedMpvOption});
     parser.process(application);
 
     // Internal descendant mode. This is the process a correct launcher reaps
@@ -287,6 +292,20 @@ int main(int argc, char** argv) {
         writeIdentityFile(parser.value(printIdOption));
         QTimer::singleShot(parkMs, &application, &QCoreApplication::quit);
         return application.exec();
+    }
+
+    if (parser.isSet(loadStagedMpvOption)) {
+        const auto path = qEnvironmentVariable("MIKAI_MPV_MODULE");
+        if (!QFileInfo(path).isAbsolute() || !QFileInfo(path).isFile()) return 77;
+        QLibrary runtime(path);
+        runtime.setLoadHints(QLibrary::ResolveAllSymbolsHint);
+        if (!runtime.load() || !runtime.resolve("mpv_client_api_version")) {
+            std::fprintf(stderr, "[launcher_fixture] staged mpv load failed: %s\n",
+                         qPrintable(runtime.errorString()));
+            return 78;
+        }
+        std::puts("[launcher_fixture] staged mpv dependency closure loaded");
+        return 0;
     }
 
     if (parser.isSet(printEnvironmentOption)) {

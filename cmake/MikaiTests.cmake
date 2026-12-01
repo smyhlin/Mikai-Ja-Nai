@@ -772,6 +772,10 @@ if(MIKAI_BUILD_PROBES)
   set_target_properties(mikai_cast_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(mikai_cast_tests PRIVATE mikai_player_quick Qt6::Test)
   add_dependencies(mikai_tests mikai_cast_tests)
+  qt_add_executable(mikai_encoder_process_tests tests/cpp/player/TestEncoderProcess.cpp)
+  set_target_properties(mikai_encoder_process_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(mikai_encoder_process_tests PRIVATE mikai_player_quick Qt6::Test)
+  add_dependencies(mikai_tests mikai_encoder_process_tests)
   qt_add_executable(mikai_companion_tests tests/cpp/app/TestCompanion.cpp)
   set_target_properties(mikai_companion_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(mikai_companion_tests PRIVATE mikai_app Qt6::Test)
@@ -788,7 +792,9 @@ if(MIKAI_BUILD_PROBES)
     "$<TARGET_FILE:mikai_cast_tests>" ${_mikai_contracts_launcher_args})
   add_test(NAME CompanionContracts COMMAND mikai_test_launcher
     "$<TARGET_FILE:mikai_companion_tests>" ${_mikai_contracts_launcher_args})
-  set_tests_properties(CastContracts CompanionContracts PROPERTIES TIMEOUT 90
+  add_test(NAME EncoderProcessContracts COMMAND mikai_test_launcher
+    "$<TARGET_FILE:mikai_encoder_process_tests>" ${_mikai_contracts_launcher_args})
+  set_tests_properties(CastContracts CompanionContracts EncoderProcessContracts PROPERTIES TIMEOUT 90
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
   if(MIKAI_PYTHON3_EXECUTABLE)

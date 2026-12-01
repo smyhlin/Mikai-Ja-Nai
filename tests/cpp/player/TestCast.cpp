@@ -1,4 +1,5 @@
 #include "cast/CastPreparation.hpp"
+#include "cast/ProgressiveEncoder.hpp"
 #include <chrono>
 #include <future>
 #include <QCryptographicHash>
@@ -31,6 +32,7 @@
 #include <QNetworkReply>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QSaveFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QScopeGuard>
@@ -41,6 +43,7 @@ class TestCast : public QObject {
 
 private slots:
     void onlyTheSelectedFileIsShared();
+    void unapprovedSegmentsCannotBeGuessed();
     void browserReceivesAnAirPlayPlayer();
     void stoppedSessionsCannotBeReopened();
     void stopReleasesActiveTransferFiles();
@@ -51,6 +54,8 @@ private slots:
     void compatibleModeProducesH264AndAac();
     void compatibleHlsUsesPlaybackHeaders();
     void cachedArchivesAreVerifiedReusableAndCancellable();
+    void processedPublicationRequiresConfirmedH264();
+    void unsupportedProcessingRefusesBeforeSourceAccess();
     void compatibleVideoCanStartBeforeFfmpegFinishes();
 #ifdef MIKAI_CAST_VLC_WEBSOCKETS
     void vlcConfirmsOurVideoBeforeStarting();
@@ -155,6 +160,40 @@ void TestCast::onlyTheSelectedFileIsShared() {
     auto unrelated = video;
     unrelated.setPath(video.path() + QStringLiteral("/unrelated.mp4"));
     QCOMPARE(request(manager, unrelated).status, 404);
+}
+
+void TestCast::unapprovedSegmentsCannotBeGuessed() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto write = [](const QString& path, const QByteArray& data) {
+        QSaveFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+    };
+    const auto playlist = directory.filePath(QStringLiteral("receiver.m3u8"));
+    const QByteArray first = "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXTINF:2,\nsegment-00000000.ts\n";
+    QVERIFY(write(playlist, first));
+    QVERIFY(write(directory.filePath(QStringLiteral("segment-00000000.ts")), "approved video"));
+    QVERIFY(write(directory.filePath(QStringLiteral("segment-00000001.ts")), "private unapproved video"));
+    QVERIFY(write(directory.filePath(QStringLiteral("encoder.m3u8")), first));
+    QVERIFY(write(directory.filePath(QStringLiteral("approved.m3u8")), first));
+    mplayer::cast::LanMediaSession origin;
+    QString error;
+    QVERIFY2(origin.start(QHostAddress::LocalHost, playlist, &error), qPrintable(error));
+    QNetworkAccessManager manager;
+    const auto media = origin.mediaUrl();
+    const auto firstSegment = media.resolved(QUrl(QStringLiteral("segment-00000000.ts")));
+    const auto pendingSegment = media.resolved(QUrl(QStringLiteral("segment-00000001.ts")));
+    QCOMPARE(request(manager, firstSegment).body, "approved video");
+    QCOMPARE(request(manager, pendingSegment).status, 404);
+    QCOMPARE(request(manager, pendingSegment, "bytes=0-4").status, 404);
+    QCOMPARE(request(manager, pendingSegment, {}, true).status, 404);
+    QCOMPARE(request(manager, media.resolved(QUrl(QStringLiteral("encoder.m3u8")))).status, 404);
+    QCOMPARE(request(manager, media.resolved(QUrl(QStringLiteral("approved.m3u8")))).status, 404);
+    QVERIFY(write(playlist, first + "#EXTINF:2,\nsegment-00000001.ts\n"));
+    QCOMPARE(request(manager, pendingSegment).body, "private unapproved video");
+    QVERIFY(QFile::remove(playlist));
+    QCOMPARE(request(manager, firstSegment).status, 404);
+    QCOMPARE(request(manager, pendingSegment).status, 404);
 }
 
 void TestCast::browserReceivesAnAirPlayPlayer() {
@@ -451,6 +490,118 @@ void TestCast::compatibleHlsUsesPlaybackHeaders() {
     QVERIFY(segments > 0);
 }
 
+void TestCast::processedPublicationRequiresConfirmedH264() {
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg is unavailable.");
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto segment = directory.filePath(QStringLiteral("segment-00000000.ts"));
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.remove(QStringLiteral("LD_PRELOAD"));
+    environment.remove(QStringLiteral("LD_LIBRARY_PATH"));
+    const auto generate = [&](bool video) {
+        QProcess process;
+        process.setProcessEnvironment(environment);
+        QStringList arguments{QStringLiteral("-nostdin"), QStringLiteral("-v"), QStringLiteral("error"),
+            QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+            video ? QStringLiteral("testsrc2=size=64x48:rate=24") : QStringLiteral("sine=frequency=440"),
+            QStringLiteral("-t"), QStringLiteral("0.25")};
+        arguments += video ? QStringList{QStringLiteral("-c:v"), QStringLiteral("libx264"),
+            QStringLiteral("-preset"), QStringLiteral("ultrafast"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p")}
+            : QStringList{QStringLiteral("-c:a"), QStringLiteral("aac")};
+        arguments << QStringLiteral("-f") << QStringLiteral("mpegts") << segment;
+        process.start(ffmpeg, arguments);
+        return process.waitForFinished(10000) && process.exitStatus() == QProcess::NormalExit &&
+               process.exitCode() == 0;
+    };
+    const auto writeManifest = [&](const QByteArray& name) {
+        QFile file(directory.filePath(QStringLiteral("encoder.m3u8")));
+        if (!file.open(QIODevice::WriteOnly)) return false;
+        const auto bytes = QByteArray("#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-PLAYLIST-TYPE:EVENT\n"
+            "#EXT-X-TARGETDURATION:1\n#EXTINF:0.25,\n") + name + "\n#EXT-X-ENDLIST\n";
+        return file.write(bytes) == bytes.size();
+    };
+    const auto published = directory.filePath(QString::fromLatin1(mplayer::cast::kStreamPlaylist));
+    QString error;
+    QVERIFY(generate(false));
+    QVERIFY(writeManifest("segment-00000000.ts"));
+    QVERIFY(!mplayer::cast::detail::segmentHasH264Video(segment));
+    QVERIFY(!mplayer::cast::detail::publishEncoderPlaylist(directory.path(), false, &error));
+    QVERIFY(error.isEmpty());
+    QVERIFY(!QFileInfo::exists(published));
+    QVERIFY(!mplayer::cast::detail::publishEncoderPlaylist(directory.path(), true, &error));
+    QCOMPARE(error, QStringLiteral("output"));
+    QVERIFY(!QFileInfo::exists(published));
+
+    QVERIFY(generate(true));
+    QVERIFY(mplayer::cast::detail::segmentHasH264Video(segment));
+    const auto approved = directory.filePath(QStringLiteral("approved.m3u8"));
+    QVERIFY(!mplayer::cast::detail::publishApprovedEncoderPlaylist(directory.path(),
+        QByteArray(64, '0'), true, false, &error));
+    QVERIFY(!QFileInfo::exists(published));
+    QVERIFY(QFile::copy(directory.filePath(QStringLiteral("encoder.m3u8")), approved));
+    QFile snapshot(approved);
+    QVERIFY(snapshot.open(QIODevice::ReadOnly));
+    const auto digest = QCryptographicHash::hash(snapshot.readAll(), QCryptographicHash::Sha256).toHex();
+    snapshot.close();
+    QVERIFY(!mplayer::cast::detail::publishApprovedEncoderPlaylist(directory.path(),
+        QByteArray(64, '0'), true, false, &error));
+    QVERIFY(!QFileInfo::exists(published));
+    QVERIFY(!mplayer::cast::detail::publishApprovedEncoderPlaylist(directory.path(),
+        digest, false, false, &error));
+    QVERIFY(!QFileInfo::exists(published));
+    QVERIFY(mplayer::cast::detail::publishApprovedEncoderPlaylist(directory.path(),
+        digest, true, false, &error));
+    QVERIFY2(mplayer::cast::detail::publishEncoderPlaylist(directory.path(), true, &error), qPrintable(error));
+    QFile open(published);
+    QVERIFY(open.open(QIODevice::ReadOnly));
+    QVERIFY(!open.readAll().contains("#EXT-X-ENDLIST"));
+    open.close();
+    QVERIFY(!mplayer::cast::streamHasInitialBuffer(published));
+    QVERIFY(mplayer::cast::detail::publishEncoderPlaylist(directory.path(), true, &error, true));
+    QVERIFY(mplayer::cast::streamHasInitialBuffer(published));
+
+    QVERIFY(writeManifest("../outside.ts"));
+    QVERIFY(!mplayer::cast::detail::publishEncoderPlaylist(directory.path(), true, &error, true));
+    QCOMPARE(error, QStringLiteral("output"));
+    QVERIFY(open.open(QIODevice::ReadOnly));
+    const auto previous = open.readAll();
+    QVERIFY(previous.contains("segment-00000000.ts"));
+    QVERIFY(!previous.contains("../outside.ts"));
+    open.close();
+#ifdef Q_OS_UNIX
+    const auto external = directory.filePath(QStringLiteral("external.ts"));
+    QVERIFY(QFile::rename(segment, external));
+    QVERIFY(QFile::link(external, segment));
+    QVERIFY(writeManifest("segment-00000000.ts"));
+    QVERIFY(!mplayer::cast::detail::publishEncoderPlaylist(directory.path(), true, &error, true));
+    QCOMPARE(error, QStringLiteral("output"));
+#endif
+}
+
+void TestCast::unsupportedProcessingRefusesBeforeSourceAccess() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const std::atomic_bool cancelled = false;
+    mplayer::cast::Source source;
+    source.url = QStringLiteral("https://example.invalid/private?token=must-not-be-opened");
+    source.processing.family = mplayer::cast::ProcessingFamily::PreparedNative;
+    const auto native = mplayer::cast::prepareMedia(source, mplayer::cast::VideoMode::AnimeJanai,
+        directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+    QCOMPARE(native.errorKey, QStringLiteral("processing.preparedNative"));
+    QVERIFY(native.path.isEmpty());
+    QVERIFY(!native.error.contains(source.url));
+    QCOMPARE(QDir(directory.path()).entryList(QDir::Files).size(), 0);
+
+    source.processing.family = mplayer::cast::ProcessingFamily::Standard;
+    source.hdr = true;
+    const auto hdr = mplayer::cast::prepareMedia(source, mplayer::cast::VideoMode::AnimeJanai,
+        directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+    QCOMPARE(hdr.errorKey, QStringLiteral("processing.hdr"));
+    QVERIFY(hdr.path.isEmpty());
+    QCOMPARE(QDir(directory.path()).entryList(QDir::Files).size(), 0);
+}
+
 void TestCast::cachedArchivesAreVerifiedReusableAndCancellable() {
     QTemporaryDir input;
     QVERIFY(input.isValid());
@@ -695,6 +846,10 @@ void TestCast::vlcLeavesUnrelatedPlaybackAlone() {
 #endif
 
 int main(int argc, char* argv[]) {
+    if (argc == 2 && QByteArrayView(argv[1]) == mplayer::cast::kProgressiveEncoderFlag) {
+        QCoreApplication app(argc, argv);
+        return mplayer::cast::runProgressiveEncoderHelper();
+    }
     if (qEnvironmentVariableIsSet("MIKAI_CAST_SETUP_FIXTURE")) {
         QCoreApplication app(argc, argv);
         return castSetupFixture();

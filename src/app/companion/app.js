@@ -24,7 +24,7 @@ const en = {
   unprocessed: "Off · quick start", modelQuality: "AnimeJaNai · Quality", modelBalanced: "AnimeJaNai · Balanced",
   modelPerformance: "AnimeJaNai · Performance",
   modelMissing: "Quick start is available. To upscale, install a TensorRT environment in Mikai’s Components settings.",
-  modelFull: "The PC processes the entire episode with this profile before playback. Preparation can take a while.",
+  modelFull: "The PC streams processed frames as soon as they are ready and keeps processing while you watch.",
   modelFast: "Start with the first ready segments. The PC continues preparing the video while you watch.",
   play: "Play episode", stop: "Stop", cancel: "Cancel preparation", nextEpisode: "Next episode",
   previousEpisode: "Previous episode", episodeLabel: "Episode", episodes: "episodes",
@@ -73,7 +73,7 @@ const uk = {
   unprocessed: "Вимкнено · швидкий старт", modelQuality: "AnimeJaNai · Якість", modelBalanced: "AnimeJaNai · Баланс",
   modelPerformance: "AnimeJaNai · Швидкість",
   modelMissing: "Швидкий старт доступний. Для апскейлу встановіть середовище TensorRT у розділі «Компоненти» Mikai.",
-  modelFull: "ПК обробить усю серію з цим профілем перед відтворенням. Підготовка може тривати певний час.",
+  modelFull: "ПК передає оброблені кадри в міру готовності й продовжує обробку під час перегляду.",
   modelFast: "Почніть перегляд, щойно будуть готові перші сегменти. ПК продовжить підготовку під час перегляду.",
   play: "Відтворити серію", stop: "Зупинити", cancel: "Скасувати підготовку", nextEpisode: "Наступна серія",
   previousEpisode: "Попередня серія", episodeLabel: "Серія", episodes: "серій",
@@ -98,6 +98,172 @@ const uk = {
   elapsed: "минуло", ready: "Готово", preparing: "Готуємо вашу серію", finished: "Серію завершено.",
   continueAt: "Продовжити з", chooseEpisode: "Виберіть серію", qualityNote: "Вибрана якість використовується, якщо вона доступна."
 };
+
+Object.assign(en, {
+  technicalDetails: "Technical details",
+  reasonPlatform: "This backend is unavailable on the PC's operating system.",
+  reasonRuntime: "The required native runtime is unavailable. Check its selection and installation on the PC.",
+  reasonStandardRuntime: "This selection requires the Standard AnimeJaNai runtime on the PC.",
+  reasonShaderFilter: "The selected runtime cannot encode this Anime4K shader chain.",
+  reasonStreamingBackend: "This TensorRT for RTX runtime does not support progressive web processing. Select TensorRT or DirectML, or use a shader-only native chain.",
+  reasonPreparedStreaming: "This Prepared Native runtime cannot yet stream processed frames from the beginning.",
+  reasonRecipeBackend: "This recipe requires a different backend. Select the backend stored in its definition.",
+  reasonBackend: "The selected backend cannot run this native selection.",
+  reasonUnknownShader: "This Anime4K shader is no longer available. Refresh the choices from the PC.",
+  reasonUnknownSelection: "This native selection is no longer available. Refresh the choices from the PC.",
+  reasonMissingModel: "A required model is missing. Install or repair it in the PC's model manager, then refresh.",
+  reasonInvalidModel: "A required model did not pass validation. Repair it in the PC's model manager.",
+  reasonInstallation: "The selected backend is not installed correctly. Check its setup on the PC.",
+  reasonUnsupportedGpu: "The selected backend does not support the PC's GPU.",
+  reasonHeavyRife: "The installed runtime does not support this heavy RIFE model.",
+  reasonProfile: "This native profile cannot be applied to the source. Review its stages and source conditions on the PC.",
+  reasonMissingShader: "A required Anime4K shader is missing or invalid. Repair the PC installation.",
+  reasonSelectionUnavailable: "This processing selection is unavailable. Review the PC's model and profile manager.",
+  reasonDecoder: "The PC could not decode this source for the selected processing.",
+  reasonEncoder: "The PC could not encode the processed video.",
+  reasonPreparation: "The selected processing pipeline could not be prepared.",
+  reasonSpace: "The PC does not have enough free space for this processing job.",
+  reasonTimeout: "The processing pipeline timed out before producing usable video.",
+  reasonSource: "The PC could not read the video source.",
+  reasonHdr: "This processing selection cannot handle this HDR source.",
+  reasonOutput: "The PC could not produce a verified playable stream.",
+  unavailableChoice: "Unavailable", processingBackendMissing: "This saved backend is no longer offered. Choose another backend.",
+  categoryBuiltin: "Built-in profiles", categoryProfile: "Custom profiles", categorySpatial: "Spatial models",
+  categoryCustom: "Registered custom models", categoryRife: "RIFE interpolation", categoryUpscaler: "Upscaling models", categoryRecipe: "Saved recipes",
+  sceneEnhanced: "Enhanced scene detection", temporalAutomatic: "Automatic temporal window", pixels: "pixels",
+  preparingProcessing: "Preparing the selected pipeline…", startingProcessing: "Starting the PC pipeline…",
+  seekableRange: "Seekable", seekProducedNote: "Seeking is available within the stream already produced.",
+  appliedStages: "Configured native stages", selectedProcessing: "Selected native plan", sourceRule: "Source rule",
+  processing: "Picture processing", processingIntro: "Choose what your PC applies before sending the video.",
+  processingFamily: "Processing mode", processingSelection: "Profile, model or recipe", processingBackend: "Backend",
+  anime4kScale: "Anime4K output scale", anime4kFinish: "Anime4K finish", refreshProcessing: "Refresh from PC", configureProcessing: "Configure picture processing",
+  processingDetails: "Stages and source conditions", processingOriginal: "Original · compatible stream",
+  processingStandard: "AnimeJaNai · profiles and models", processingNative: "Prepared Native · recipes",
+  anime4kOff: "Off", capabilitiesFailed: "Processing choices could not be loaded. Refresh from PC to try again.",
+  selectionChanged: "This processing selection changed on the PC. Refresh its choices, review the stages, then press Play.",
+  processingUnavailable: "This processing selection is unavailable on the PC.",
+  processingMissing: "This saved selection is no longer available. Choose another profile or model.",
+  processingValidate: "The PC will validate this selection for the video's resolution and frame rate.",
+  processingNoBackend: "This shader chain does not require an AI backend.",
+  processingApply: "Changes apply when you start playback again.",
+  processingStream: "Processed frames play as they become ready. Playback may buffer if the PC needs more time.",
+  processingNone: "The PC prepares a compatible stream without picture enhancement.",
+  browserOriginal: "Play the original directly in this browser",
+  directNote: "The PC applies your processing selection and streams the result. Direct browser playback is available only with processing off.",
+  directProcessing: "Direct video uses", chain: "Chain", sourceConditions: "Source conditions",
+  stageOnnx: "ONNX model", stageAnime4k: "Anime4K", stageRife: "RIFE interpolation",
+  stageTemporal: "Temporal restoration", inputResize: "Input resize", outputScale: "Output scale",
+  temporalFrames: "Temporal window", frames: "frames", sceneThreshold: "Scene threshold",
+  frameFactor: "Frame factor", beforeSpatial: "Before upscaling", afterSpatial: "After upscaling",
+  ensemble: "Ensemble", requiredSetup: "Required setup", preparingModels: "Preparing the selected models…",
+  buildingEngine: "Building the inference engine…", processingVideo: "Processing video on the PC…",
+  processingComplete: "Processing complete", processedReady: "Ready through", bufferedAhead: "Buffered ahead",
+  sourceArriving: "Source is still arriving", bufferProcessed: "Buffering processed video…",
+  requestedProcessing: "Requested processing", activeProcessing: "Processing active", output: "Output",
+  percentComplete: "of this stage", stageFailed: "Processing failed", processingOffRequired: "Turn picture processing off to play the original directly.",
+  processingLoading: "Loading processing choices from the PC…", backendUnavailable: "Choose an available backend for this selection."
+});
+Object.assign(uk, {
+  technicalDetails: "Технічні подробиці",
+  reasonPlatform: "Цей рушій недоступний в операційній системі ПК.",
+  reasonRuntime: "Потрібний нативний рушій недоступний. Перевірте його вибір та встановлення на ПК.",
+  reasonStandardRuntime: "Для цього варіанта потрібен рушій Standard AnimeJaNai на ПК.",
+  reasonShaderFilter: "Вибраний рушій не може закодувати цей ланцюжок шейдерів Anime4K.",
+  reasonStreamingBackend: "Цей рушій TensorRT for RTX не підтримує потокову обробку для браузера. Виберіть TensorRT або DirectML чи скористайтеся ланцюжком лише з шейдерами.",
+  reasonPreparedStreaming: "Цей рушій Prepared Native ще не може передавати оброблені кадри від початку потоку.",
+  reasonRecipeBackend: "Рецепт потребує іншого рушія. Виберіть рушій, збережений у його визначенні.",
+  reasonBackend: "Вибраний рушій не може виконати цю нативну обробку.",
+  reasonUnknownShader: "Цей шейдер Anime4K більше недоступний. Оновіть варіанти з ПК.",
+  reasonUnknownSelection: "Ця нативна обробка більше недоступна. Оновіть варіанти з ПК.",
+  reasonMissingModel: "Потрібної моделі немає. Встановіть або відновіть її в менеджері моделей на ПК й оновіть варіанти.",
+  reasonInvalidModel: "Потрібна модель не пройшла перевірку. Відновіть її в менеджері моделей на ПК.",
+  reasonInstallation: "Вибраний рушій встановлено неправильно або не повністю. Перевірте налаштування на ПК.",
+  reasonUnsupportedGpu: "Вибраний рушій не підтримує графічний процесор ПК.",
+  reasonHeavyRife: "Встановлений рушій не підтримує цю важку модель RIFE.",
+  reasonProfile: "Цей нативний профіль не можна застосувати до джерела. Перевірте його етапи й умови джерела на ПК.",
+  reasonMissingShader: "Потрібний шейдер Anime4K відсутній або некоректний. Відновіть встановлення на ПК.",
+  reasonSelectionUnavailable: "Ця обробка недоступна. Перевірте менеджер моделей і профілів на ПК.",
+  reasonDecoder: "ПК не вдалося декодувати джерело для вибраної обробки.",
+  reasonEncoder: "ПК не вдалося закодувати оброблене відео.",
+  reasonPreparation: "Не вдалося підготувати вибраний ланцюжок обробки.",
+  reasonSpace: "На ПК недостатньо вільного місця для цієї обробки.",
+  reasonTimeout: "Час очікування обробки минув до появи придатного відео.",
+  reasonSource: "ПК не вдалося прочитати джерело відео.",
+  reasonHdr: "Ця обробка не підтримує вибране HDR-джерело.",
+  reasonOutput: "ПК не вдалося створити перевірений придатний потік.",
+  unavailableChoice: "Недоступно", processingBackendMissing: "Збережений рушій більше недоступний для цього варіанта. Виберіть інший.",
+  categoryBuiltin: "Вбудовані профілі", categoryProfile: "Власні профілі", categorySpatial: "Просторові моделі",
+  categoryCustom: "Зареєстровані власні моделі", categoryRife: "Інтерполяція RIFE", categoryUpscaler: "Моделі апскейлу", categoryRecipe: "Збережені рецепти",
+  sceneEnhanced: "Розширене виявлення сцен", temporalAutomatic: "Автоматичне часове вікно", pixels: "пікселів",
+  preparingProcessing: "Готуємо вибраний ланцюжок обробки…", startingProcessing: "Запускаємо обробку на ПК…",
+  seekableRange: "Доступне перемотування", seekProducedNote: "Перемотування доступне в межах уже підготовленого потоку.",
+  appliedStages: "Налаштовані нативні етапи", selectedProcessing: "Вибраний нативний план", sourceRule: "Правило джерела",
+  processing: "Обробка зображення", processingIntro: "Виберіть обробку на ПК перед передаванням відео.",
+  processingFamily: "Режим обробки", processingSelection: "Профіль, модель або рецепт", processingBackend: "Рушій",
+  anime4kScale: "Вихідний масштаб Anime4K", anime4kFinish: "Фінальна обробка Anime4K", refreshProcessing: "Оновити з ПК", configureProcessing: "Налаштувати обробку зображення",
+  processingDetails: "Етапи й умови джерела", processingOriginal: "Оригінал · сумісний потік",
+  processingStandard: "AnimeJaNai · профілі й моделі", processingNative: "Prepared Native · рецепти",
+  anime4kOff: "Вимкнено", capabilitiesFailed: "Не вдалося завантажити варіанти обробки. Оновіть їх із ПК.",
+  selectionChanged: "Вибрану обробку змінено на ПК. Оновіть варіанти, перевірте етапи й натисніть «Відтворити».",
+  processingUnavailable: "Вибрана обробка недоступна на ПК.",
+  processingMissing: "Збережений варіант більше недоступний. Виберіть інший профіль або модель.",
+  processingValidate: "ПК перевірить цей варіант для роздільності й частоти кадрів відео.",
+  processingNoBackend: "Для цього ланцюжка шейдерів не потрібен рушій ШІ.",
+  processingApply: "Зміни застосуються під час наступного запуску відтворення.",
+  processingStream: "Оброблені кадри відтворюються в міру готовності. Якщо ПК потрібно більше часу, можливі паузи для буферизації.",
+  processingNone: "ПК готує сумісний потік без покращення зображення.",
+  browserOriginal: "Відтворювати оригінал безпосередньо в цьому браузері",
+  directNote: "ПК застосує вибрану обробку й передасть результат. Пряме відтворення в браузері доступне лише з вимкненою обробкою.",
+  directProcessing: "Обробка відео за посиланням", chain: "Ланцюжок", sourceConditions: "Умови джерела",
+  stageOnnx: "Модель ONNX", stageAnime4k: "Anime4K", stageRife: "Інтерполяція RIFE",
+  stageTemporal: "Часове відновлення", inputResize: "Розмір входу", outputScale: "Вихідний масштаб",
+  temporalFrames: "Часове вікно", frames: "кадрів", sceneThreshold: "Поріг зміни сцени",
+  frameFactor: "Множник частоти", beforeSpatial: "Перед апскейлом", afterSpatial: "Після апскейлу",
+  ensemble: "Ансамбль", requiredSetup: "Потрібна підготовка", preparingModels: "Готуємо вибрані моделі…",
+  buildingEngine: "Збираємо рушій обробки…", processingVideo: "Обробляємо відео на ПК…",
+  processingComplete: "Обробку завершено", processedReady: "Готово до", bufferedAhead: "У буфері попереду",
+  sourceArriving: "Джерело ще завантажується", bufferProcessed: "Буферизуємо оброблене відео…",
+  requestedProcessing: "Запитана обробка", activeProcessing: "Обробка активна", output: "Результат",
+  percentComplete: "цього етапу", stageFailed: "Помилка обробки", processingOffRequired: "Вимкніть обробку зображення для прямого відтворення оригіналу.",
+  processingLoading: "Завантажуємо варіанти обробки з ПК…", backendUnavailable: "Виберіть доступний рушій для цього варіанта."
+});
+
+const processingReasonKeys = {
+  "animejanai.provision.platformUnsupported": "reasonPlatform",
+  "animejanai.installation.platformMismatch": "reasonPlatform",
+  "processing.runtimeUnavailable": "reasonRuntime", "processing.runtime": "reasonRuntime",
+  "native.runtimeUnavailable": "reasonRuntime", "processing.standardRuntimeRequired": "reasonStandardRuntime",
+  "processing.shaderFilterUnavailable": "reasonShaderFilter",
+  "processing.streamingBackendUnsupported": "reasonStreamingBackend",
+  "processing.preparedStreamingUnavailable": "reasonPreparedStreaming", "processing.preparedNative": "reasonPreparedStreaming",
+  "processing.recipeBackendMismatch": "reasonRecipeBackend", "processing.backendUnavailable": "reasonBackend",
+  "native.backendUnsupported": "reasonBackend", "processing.unknownShader": "reasonUnknownShader",
+  "processing.unknownSelection": "reasonUnknownSelection", "processing.selectionUnavailable": "reasonSelectionUnavailable",
+  "animejanai.model.missing": "reasonMissingModel", "animejanai.model.catalogueMissing": "reasonMissingModel",
+  "animejanai.model.pinMissing": "reasonMissingModel", "processing.modelMissing": "reasonMissingModel",
+  "animejanai.model.invalid": "reasonInvalidModel", "animejanai.model.provenance": "reasonInvalidModel",
+  "animejanai.installation.recordMissing": "reasonInstallation", "animejanai.installation.incomplete": "reasonInstallation",
+  "animejanai.installation.invalid": "reasonInstallation", "animejanai.installation.fileInvalid": "reasonInstallation",
+  "animejanai.installation.abiInvalid": "reasonInstallation", "animejanai.runtime.trtexecMissing": "reasonInstallation",
+  "animejanai.provision.gpuUnsupported": "reasonUnsupportedGpu", "animejanai.installation.gpuUnsupported": "reasonUnsupportedGpu",
+  "animejanai.preset.rifeHeavyUnsupported": "reasonHeavyRife",
+  "animejanai.config.invalid": "reasonProfile", "animejanai.profile.noChain": "reasonProfile",
+  "animejanai.profile.chainEmpty": "reasonProfile", "animejanai.profile.stepUnsupported": "reasonProfile",
+  "animejanai.profile.temporalShapeUnknown": "reasonProfile", "animejanai.profile.modelEmpty": "reasonMissingModel",
+  "animejanai.shader.missing": "reasonMissingShader", "animejanai.shader.directory": "reasonMissingShader",
+  "animejanai.shader.ownership": "reasonMissingShader",
+  "processing.shaderMissing": "reasonMissingShader", "animejanai.model.stage": "reasonInvalidModel",
+  "animejanai.preset.invalid": "reasonProfile", "animejanai.source.required": "reasonSource",
+  "animejanai.runtime.rtxUnsupported": "reasonBackend", "animejanai.installation.recordInvalid": "reasonInstallation",
+  "processing.decoder": "reasonDecoder", "processing.encoder": "reasonEncoder",
+  "processing.preparation": "reasonPreparation", "processing.space": "reasonSpace",
+  "processing.timeout": "reasonTimeout", "processing.source": "reasonSource",
+  "processing.hdr": "reasonHdr", "processing.output": "reasonOutput"
+};
+function localizedErrorKey(key) {
+  return processingReasonKeys[key] || (Object.prototype.hasOwnProperty.call(en, key) ? key : "");
+}
+
 const el = id => document.getElementById(id);
 const video = el("video");
 const screen = el("screen");
@@ -146,6 +312,13 @@ let resumeOffered = false;
 let saveAt = 0;
 let connection = "connecting";
 let directUrl = "";
+let capabilities = null;
+let capabilitiesLoading = false;
+let capabilitiesVersion = 0;
+let processingChoice = null;
+let producerState = null;
+let effectiveProcessing = null;
+
 const receiptKey = "mikai-web-owner:" + location.pathname;
 
 function rememberReceipt(receipt, required = false) {
@@ -173,9 +346,12 @@ function restorePlayback() {
   let receipt;
   try { receipt = JSON.parse(sessionStorage.getItem(receiptKey) || "null"); } catch { return; }
   const selection = receipt?.selection;
+  const legacy = validRef(selection?.ref) && typeof selection.release === "string" &&
+    typeof selection.episode === "string";
   if (!receipt || typeof receipt.id !== "string" || !receipt.id || receipt.id.length > 128 ||
-      !validRef(selection?.ref) || typeof selection.release !== "string" ||
-      typeof selection.episode !== "string" || !Array.isArray(selection.episodes) ||
+      !(validPlaybackSource(selection?.source) || legacy) || !Array.isArray(selection.episodes) ||
+      (receipt.payload && (receipt.payload.schema !== "mikai.companion.play/2" ||
+        receipt.payload.requestId !== receipt.requestId || !validPlaybackSource(receipt.payload.source))) ||
       (receipt.pending && !/^[a-f0-9]{32}$/.test(receipt.requestId || ""))) {
     forgetReceipt();
     return;
@@ -200,9 +376,11 @@ async function acceptReceipt(receipt) {
   receipt.submitted = true;
   if (ownedReceipt?.id === receipt.id) rememberReceipt(receipt, true);
   const selection = receipt.selection;
-  const result = await request("play", {ref: selection.ref, release: selection.release,
-    episode: selection.episode, height: selection.height, model: selection.model,
-    previous: receipt.previous || "", requestId: receipt.requestId}, "POST");
+  const result = await request("play", receipt.payload || {
+    ref: selection.ref, release: selection.release, episode: selection.episode,
+    height: selection.height, model: selection.model, previous: receipt.previous || "",
+    requestId: receipt.requestId
+  }, "POST");
   if (result.id !== receipt.id) throw new Error("invalidRequest");
   receipt.pending = false;
   receipt.previous = "";
@@ -252,6 +430,10 @@ function status(id, key = "", {raw = false, error = false} = {}) {
   node.dataset.key = raw ? "" : key;
   node.dataset.error = String(error);
   node.textContent = key ? (raw ? key : t(key)) : "";
+  if (id === "player-status") {
+    el("player-error-details").hidden = true;
+    el("player-error-detail").textContent = "";
+  }
 }
 
 function setConnection(state) {
@@ -273,7 +455,9 @@ function applyLocale() {
   });
   setConnection(connection);
   if (results) renderResults(results);
-  if (details) { renderEpisodes(episode.value); modelNote(); }
+  if (details) renderEpisodes(episode.value);
+  renderProcessing();
+  renderActiveProcessing();
   if (playing) el("now-playing").textContent = playbackLabel();
   el("stop").textContent = t(stopInFlight ? "stopping" : stopping ? "retryStop" : preparing ? "cancel" : "stop");
   if (pendingResume) showResume();
@@ -289,16 +473,19 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
   try {
-    const search = new URLSearchParams(params);
-    const response = await fetch("api/" + route + "?" + search, {
+    const jsonRequest = method === "POST" && params.schema === "mikai.companion.play/2";
+    const search = jsonRequest ? "" : "?" + new URLSearchParams(params);
+    const response = await fetch("api/" + route + search, {
       method, cache: "no-store", credentials: "omit",
-      headers: {"X-Mikai-Companion": "1"}, signal: controller.signal
+      headers: {"X-Mikai-Companion": "1", ...(jsonRequest ? {"Content-Type": "application/json"} : {})},
+      ...(jsonRequest ? {body: JSON.stringify(params)} : {}),
+      signal: controller.signal
     });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       const key = response.status === 409 && body?.error === "busy" ? "playbackBusy" :
         body?.error || (response.status === 404 ? "sessionEnded" : "invalidRequest");
-      throw new Error(Object.prototype.hasOwnProperty.call(en, key) ? key : "invalidRequest");
+      throw new Error(localizedErrorKey(key) || "invalidRequest");
     }
     if (!body || typeof body !== "object") throw new Error("invalidRequest");
     setConnection("ready");
@@ -444,11 +631,9 @@ function setTitle() {
   }));
   const savedRelease = playing?.ref === details.ref ? playing.release : storage.read("mikai-release:" + details.ref);
   if (details.releases.some(item => item.id === savedRelease)) release.value = savedRelease;
-  model.value = playing?.ref === details.ref ? playing.model : "";
-  if (!details.upscale) model.value = "";
-  model.disabled = !details.upscale;
   renderEpisodes(playing?.ref === details.ref ? playing.episode : "");
-  modelNote();
+  renderProcessing();
+  placeProcessing();
   placeSession();
 }
 
@@ -464,7 +649,7 @@ function renderEpisodes(selected = "") {
   if (episodes.some(item => item.number === selected)) episode.value = selected;
   el("episode-count").textContent = episodes.length ? episodes.length + " " + t("episodes") : "";
   el("episode-browser").hidden = !episodes.length;
-  el("play").disabled = !episodes.length || preparing || stopping || !!ownedReceipt?.pending;
+  el("play").disabled = !episodes.length || preparing || stopping || !!ownedReceipt?.pending || !processingAdmission().ok;
   el("episode-grid").replaceChildren(...episodes.map(item => {
     const button = make("button", item.number);
     button.type = "button";
@@ -488,9 +673,338 @@ function selectEpisode(persist = true) {
   }
 }
 
+
+function translated(value, fallback = "") {
+  if (typeof value === "string") return value;
+  return value && typeof value === "object" ? String(value[locale] || value.en || fallback) : fallback;
+}
+
+function familyLabel(id) {
+  return t({none: "processingOriginal", standard: "processingStandard", "prepared-native": "processingNative"}[id] || "processing");
+}
+
+function originalProcessing(value = processingChoice) {
+  return (!value || value.family === "none") && !value?.anime4kId;
+}
+
+function selectedNativeChoice() {
+  return capabilities?.selections.find(item => item.family === processingChoice?.family &&
+    item.id === processingChoice?.selectionId);
+}
+
+function processingIssue(row, fallback) {
+  const key = localizedErrorKey(row?.reasonKey);
+  const raw = translated(row?.reason);
+  return {reason: key ? t(key) : raw || t(fallback), reasonKey: key,
+    detail: key && raw && raw !== en[key] ? raw : ""};
+}
+
+function processingAdmission() {
+  if (!capabilities || capabilitiesLoading) return {ok: false, reason: t(capabilitiesLoading ? "processingLoading" : "capabilitiesFailed")};
+  const choice = processingChoice;
+  if (!choice || !capabilities.families.some(item => item.id === choice.family)) {
+    return {ok: false, reason: t("processingMissing")};
+  }
+  if (choice.anime4kId) {
+    const shader = capabilities.anime4k.find(item => item.id === choice.anime4kId);
+    if (!shader || shader.status !== "selectable") return {
+      ok: false, ...processingIssue(shader, "processingMissing")
+    };
+  }
+  if (choice.family === "none") return {ok: true};
+  const selection = selectedNativeChoice();
+  if (!selection) return {ok: false, reason: t("processingMissing")};
+  const backend = selection.backends.find(item => item.id === choice.backend);
+  if (!backend || backend.status !== "selectable") return {
+    ok: false, ...processingIssue(backend, backend ? "backendUnavailable" : "processingBackendMissing")
+  };
+  return {ok: true, selection, backend};
+}
+
+function processingSnapshot() {
+  const verdict = processingAdmission();
+  if (!verdict.ok) throw new Error("processingUnavailable");
+  return {
+    family: processingChoice.family,
+    selectionId: processingChoice.family === "none" ? "" : processingChoice.selectionId,
+    selectionRevision: originalProcessing() ? "" : capabilities.revision,
+    backend: processingChoice.family === "none" ? null : processingChoice.backend,
+    anime4kId: processingChoice.anime4kId || "",
+    anime4kScale: processingChoice.anime4kId ? Number(processingChoice.anime4kScale) || 2 : 1
+  };
+}
+
+function processingLabel(value = processingChoice) {
+  if (!value) return familyLabel("none");
+  const labels = [];
+  if (value.family !== "none") {
+    const selection = capabilities?.selections.find(item => item.family === value.family && item.id === value.selectionId);
+    labels.push(translated(value.label, translated(selection?.label, value.selectionId || familyLabel(value.family))));
+  }
+  if (value.anime4kId) {
+    const shader = capabilities?.anime4k.find(item => item.id === value.anime4kId);
+    labels.push("Anime4K · " + translated(shader?.label, value.anime4kId) + " · " + (value.anime4kScale || 2) + "×");
+  }
+  return labels.length ? labels.join(" + ") : familyLabel("none");
+}
+
+function processingOption(value, label, disabled = false) {
+  const option = make("option", label);
+  option.value = value;
+  option.disabled = disabled;
+  return option;
+}
+
+function inspectableOption(value, label, availability) {
+  const unavailable = availability?.status === "unavailable";
+  const option = processingOption(value, label + (unavailable ? " · " + t("unavailableChoice") : ""));
+  // Unavailable entries remain inspectable. Admission disables Play and gives
+  // the reason beside the controls instead of hiding the native inventory.
+  if (unavailable) option.title = processingIssue(availability, "processingUnavailable").reason;
+  return option;
+}
+
+function categoryLabel(value, family) {
+  const key = {builtin: "categoryBuiltin", profile: "categoryProfile", spatial: "categorySpatial",
+    custom: "categoryCustom", rife: "categoryRife", upscaler: "categoryUpscaler", recipe: "categoryRecipe"}[value];
+  return key ? t(key) : translated(value, familyLabel(family));
+}
+
+function renderProcessing() {
+  const controls = [el("processing-family"), model, el("processing-backend"), el("anime4k"), el("anime4k-scale")];
+  if (!capabilities) {
+    controls.forEach(control => { control.disabled = true; });
+    status("processing-availability", capabilitiesLoading ? "processingLoading" : "capabilitiesFailed",
+      {error: !capabilitiesLoading});
+    el("processing-details").hidden = true;
+    el("refresh-processing").disabled = capabilitiesLoading;
+    modelNote();
+    return;
+  }
+  processingChoice ||= {family: "none", selectionId: "", backend: null, anime4kId: ""};
+  const choice = processingChoice;
+  const family = el("processing-family");
+  family.replaceChildren(...capabilities.families.map(item => inspectableOption(item.id, familyLabel(item.id), item)));
+  if (!capabilities.families.some(item => item.id === choice.family)) {
+    family.append(processingOption(choice.family, t("processingMissing") + " · " + choice.family, true));
+  }
+  family.value = choice.family;
+  family.disabled = capabilitiesLoading;
+  const selections = capabilities.selections.filter(item => item.family === choice.family);
+  if (choice.family !== "none" && !choice.selectionId) {
+    const first = selections.find(item => item.backends.some(backend => backend.status === "selectable")) || selections[0];
+    choice.selectionId = first?.id || "";
+  }
+  model.replaceChildren();
+  const groups = new Map();
+  for (const item of selections) {
+    const category = categoryLabel(item.category, item.family);
+    if (!groups.has(category)) {
+      const group = make("optgroup");
+      group.label = category;
+      groups.set(category, group);
+      model.append(group);
+    }
+    const available = item.backends.some(backend => backend.status === "selectable");
+    groups.get(category).append(inspectableOption(item.id, translated(item.label, item.id), {
+      status: available ? "selectable" : "unavailable", reason: item.backends[0]?.reason, reasonKey: item.backends[0]?.reasonKey
+    }));
+  }
+  if (choice.selectionId && !selections.some(item => item.id === choice.selectionId)) {
+    model.append(processingOption(choice.selectionId, t("processingMissing") + " · " + choice.selectionId, true));
+  }
+  model.value = choice.selectionId || "";
+  model.disabled = capabilitiesLoading || choice.family === "none" || !selections.length;
+  el("processing-selection-field").hidden = choice.family === "none";
+  const selection = selectedNativeChoice();
+  const offered = selection?.backends || [];
+  const backend = el("processing-backend");
+  if (!choice.backend) {
+    choice.backend = offered.find(item => item.status === "selectable")?.id || offered[0]?.id || null;
+  }
+  backend.replaceChildren(...offered.map(item => {
+    const meta = capabilities.backends.find(entry => entry.id === item.id);
+    return inspectableOption(item.id, translated(meta?.label, item.id), item);
+  }));
+  if (choice.backend && !offered.some(item => item.id === choice.backend)) {
+    backend.append(processingOption(choice.backend, t("unavailableChoice") + " · " + choice.backend, true));
+  }
+  backend.value = choice.backend || "";
+  backend.disabled = capabilitiesLoading || choice.family === "none" || !offered.length;
+  el("processing-backend-field").hidden = choice.family === "none";
+  const shader = el("anime4k");
+  shader.replaceChildren(processingOption("", t("anime4kOff")),
+    ...capabilities.anime4k.filter(item => item.id && item.id !== "off").map(item =>
+      inspectableOption(item.id, translated(item.label, item.id), item)));
+  if (choice.anime4kId && !capabilities.anime4k.some(item => item.id === choice.anime4kId)) {
+    shader.append(processingOption(choice.anime4kId, t("processingMissing") + " · " + choice.anime4kId, true));
+  }
+  shader.value = choice.anime4kId || "";
+  shader.disabled = capabilitiesLoading;
+  const scale = [1, 2, 4].includes(Number(choice.anime4kScale)) ? Number(choice.anime4kScale) : 2;
+  choice.anime4kScale = scale;
+  el("anime4k-scale").value = String(scale);
+  el("anime4k-scale").disabled = capabilitiesLoading;
+  el("anime4k-scale-field").hidden = !choice.anime4kId;
+  el("refresh-processing").disabled = capabilitiesLoading;
+  renderProcessingStages(selection);
+  modelNote();
+}
+
+function stageRow(stage) {
+  const names = {onnx: "stageOnnx", aji: "stageOnnx", anime4k: "stageAnime4k", rife: "stageRife", temporal: "stageTemporal"};
+  const label = translated(stage.label, stage.id || "");
+  const kind = t(names[stage.kind] || "processing");
+  const item = make("li");
+  item.append(make("strong", label ? kind + " · " + label : kind));
+  const parts = [];
+  if (Number.isFinite(stage.scale) && stage.scale > 0) parts.push(t("outputScale") + " " + stage.scale + "×");
+  if (stage.preResizeEnabled !== false) {
+    if (Number.isFinite(stage.preResizeHeight) && stage.preResizeHeight > 0) {
+      parts.push(t("inputResize") + " " + (stage.preResizeWidth > 0 ?
+        stage.preResizeWidth + "×" + stage.preResizeHeight : stage.preResizeHeight + "p"));
+    }
+    if (Number.isFinite(stage.preResizePercent) && stage.preResizePercent !== 100) parts.push(t("inputResize") + " " + stage.preResizePercent + "%");
+  }
+  if (Number.isFinite(stage.frames) && stage.kind === "onnx") parts.push(stage.frames > 0 ?
+    t("temporalFrames") + " " + stage.frames + " " + t("frames") : t("temporalAutomatic"));
+  if (stage.factorNumerator > 0 && stage.factorDenominator > 0) parts.push(
+    t("frameFactor") + " " + stage.factorNumerator + "/" + stage.factorDenominator);
+  if (stage.ensemble) parts.push(t("ensemble"));
+  if (stage.sceneDetectEnhanced) parts.push(t("sceneEnhanced"));
+  if (Number.isFinite(stage.sceneThreshold) && (stage.frames > 1 || stage.kind === "rife" || stage.kind === "temporal")) {
+    parts.push(t("sceneThreshold") + " " + stage.sceneThreshold);
+  }
+  if (parts.length) item.append(make("span", parts.join(" · ")));
+  return item;
+}
+
+function renderProcessingStages(selection) {
+  const content = el("processing-stages");
+  content.replaceChildren();
+  const chains = Array.isArray(selection?.chains) && selection.chains.length ? selection.chains :
+    selection?.stages?.length ? [{stages: selection.stages}] : [];
+  for (const [index, chain] of chains.entries()) {
+    const section = make("section", "", "processing-chain");
+    const conditions = [];
+    if (chain.minResolution && chain.minResolution !== "0x0") conditions.push("≥ " + chain.minResolution.replace("x", "×"));
+    if (chain.maxResolution && chain.maxResolution !== "0x0") conditions.push("≤ " + chain.maxResolution.replace("x", "×"));
+    if (chain.minPixels > 0) conditions.push("≥ " + new Intl.NumberFormat(locale).format(chain.minPixels) + " " + t("pixels"));
+    if (chain.maxPixels > 0) conditions.push("≤ " + new Intl.NumberFormat(locale).format(chain.maxPixels) + " " + t("pixels"));
+    if (chain.minFps > 0) conditions.push("≥ " + chain.minFps + " FPS");
+    if (chain.maxFps > 0) conditions.push("≤ " + chain.maxFps + " FPS");
+    section.append(make("p", (chains.length > 1 ? t("chain") + " " + (chain.number || index + 1) + " · " : "") +
+      (conditions.length ? t("sourceConditions") + ": " + conditions.join(", ") : translated(selection?.label, ""))));
+    const list = make("ol");
+    const steps = Array.isArray(chain.stages) ? chain.stages : [];
+    const rife = chain.rife;
+    const rifeRow = () => {
+      const row = make("li");
+      row.append(make("strong", t("stageRife") + " · " + String(rife.model || "RIFE")));
+      row.append(make("span", [
+        t("frameFactor") + " " + rife.factorNumerator + "/" + rife.factorDenominator,
+        t(rife.beforeUpscale ? "beforeSpatial" : "afterSpatial"),
+        rife.ensemble ? t("ensemble") : "",
+        rife.sceneDetectEnhanced ? t("sceneEnhanced") : "",
+        Number.isFinite(rife.sceneThreshold) ? t("sceneThreshold") + " " + rife.sceneThreshold : ""
+      ].filter(Boolean).join(" · ")));
+      return row;
+    };
+    const hasSeparateRife = rife?.enabled && !steps.some(step => step.kind === "rife");
+    if (hasSeparateRife && rife.beforeUpscale) list.append(rifeRow());
+    for (const stage of steps) list.append(stageRow(stage));
+    if (hasSeparateRife && !rife.beforeUpscale) list.append(rifeRow());
+    section.append(list);
+    content.append(section);
+  }
+  if (processingChoice?.anime4kId) {
+    const shader = capabilities.anime4k.find(item => item.id === processingChoice.anime4kId);
+    const section = make("section", "", "processing-chain");
+    section.append(make("p", t("anime4kFinish")), make("p", translated(shader?.label, processingChoice.anime4kId) +
+      " · " + t("outputScale") + " " + (processingChoice.anime4kScale || 2) + "×"));
+    content.append(section);
+  }
+  el("processing-details").hidden = !content.childElementCount;
+}
+
+function placeProcessing() {
+  const inTitle = !!details?.releases.length && !el("title-view").hidden;
+  const target = el(inTitle ? "processing-title-slot" : "processing-direct-slot");
+  const panel = el("processing-panel");
+  if (panel.parentElement !== target) target.append(panel);
+  el("configure-processing").hidden = !inTitle;
+  el("direct-processing-summary").hidden = !inTitle;
+}
+
 function modelNote() {
-  el("model-note").textContent = t(!details?.upscale ? "modelMissing" : model.value ? "modelFull" : "modelFast");
-  el("model-note").dataset.processing = String(!!model.value);
+  const verdict = processingAdmission();
+  const selected = verdict.selection || selectedNativeChoice();
+  const note = [t(originalProcessing() ? "processingNone" : "processingStream")];
+  if (verdict.ok && (selected?.sourceDependent || verdict.backend?.validationRequired)) note.push(t("processingValidate"));
+  const shaderOnly = selected?.chains?.length ? selected.chains.every(chain => chain.requiresAji === false) :
+    selected?.requiresAji === false;
+  if (verdict.ok && shaderOnly && verdict.backend?.requiresAji === false) note.push(t("processingNoBackend"));
+  if (playing) note.push(t("processingApply"));
+  el("model-note").textContent = note.join(" ");
+  el("model-note").dataset.processing = String(!originalProcessing());
+  if (capabilities) status("processing-availability", verdict.ok ? "" : verdict.reason, {raw: true, error: !verdict.ok && !capabilitiesLoading});
+  el("processing-reason-details").hidden = verdict.ok || !verdict.detail;
+  el("processing-reason-detail").textContent = verdict.detail || "";
+  el("direct-processing-summary").textContent = t("directProcessing") + ": " + processingLabel();
+  const original = el("direct-original");
+  if (!originalProcessing()) original.checked = false;
+  original.disabled = !originalProcessing();
+  original.title = original.disabled ? t("processingOffRequired") : "";
+  updateTransport();
+}
+
+async function loadCapabilities() {
+  const version = ++capabilitiesVersion;
+  capabilitiesLoading = true;
+  renderProcessing();
+  try {
+    const found = await request("capabilities");
+    if (version !== capabilitiesVersion) return;
+    if (found.schema !== "mikai.companion.capabilities/1" || typeof found.revision !== "string" ||
+        !Array.isArray(found.families) || !Array.isArray(found.backends) ||
+        !Array.isArray(found.selections) || !Array.isArray(found.anime4k)) throw new Error("capabilitiesFailed");
+    found.families = found.families.filter(item => ["none", "standard", "prepared-native"].includes(item?.id));
+    found.backends = found.backends.filter(item => typeof item?.id === "string");
+    found.selections = found.selections.filter(item => typeof item?.id === "string" &&
+      typeof item.family === "string" && Array.isArray(item.backends));
+    found.anime4k = found.anime4k.filter(item => typeof item?.id === "string");
+    capabilities = found;
+    if (!processingChoice) {
+      let saved;
+      try { saved = JSON.parse(storage.read("mikai-web-processing") || "null"); } catch { /* Use the PC selection. */ }
+      const initial = saved && typeof saved.family === "string" ? saved : found.current;
+      processingChoice = initial && ["none", "standard", "prepared-native"].includes(initial.family) ? {
+        family: initial.family, selectionId: String(initial.selectionId || ""),
+        backend: typeof initial.backend === "string" ? initial.backend : null,
+        anime4kId: initial.anime4kId === "off" ? "" : String(initial.anime4kId || ""),
+        anime4kScale: [1, 2, 4].includes(Number(initial.anime4kScale)) ? Number(initial.anime4kScale) : 2
+      } : {family: "none", selectionId: "", backend: null, anime4kId: ""};
+    }
+  } catch {
+    if (version !== capabilitiesVersion) return;
+    capabilities = null;
+  } finally {
+    if (version === capabilitiesVersion) {
+      capabilitiesLoading = false;
+      renderProcessing();
+    }
+  }
+}
+
+function changeProcessing(field, value) {
+  processingChoice ||= {family: "none", selectionId: "", backend: null, anime4kId: ""};
+  processingChoice[field] = value;
+  if (field === "family") { processingChoice.selectionId = ""; processingChoice.backend = null; }
+  if (field === "selectionId" && !selectedNativeChoice()?.backends.some(item => item.id === processingChoice.backend)) {
+    processingChoice.backend = null;
+  }
+  renderProcessing();
+  storage.write("mikai-web-processing", JSON.stringify(processingChoice));
 }
 
 async function navigate(force = false) {
@@ -505,6 +1019,7 @@ async function navigate(force = false) {
   el("title-view").hidden = !isTitle;
   el("retry-title").hidden = true;
   details = null;
+  placeProcessing();
   placeSession();
   if (!isTitle) {
     const parsed = parseBrowse(route);
@@ -563,36 +1078,143 @@ function updateTransport() {
   el("stop").hidden = !playing && !preparing && !stopping;
   el("stop").disabled = stopInFlight;
   el("stop").textContent = t(stopInFlight ? "stopping" : stopping ? "retryStop" : preparing ? "cancel" : "stop");
-  el("play").disabled = preparing || stopping || !!ownedReceipt?.pending || !currentEpisodes().length;
-  el("link-form").querySelector("button").disabled = stopping;
+  const allowed = processingAdmission().ok;
+  el("play").disabled = preparing || stopping || !!ownedReceipt?.pending || !currentEpisodes().length || !allowed;
+  el("link-form").querySelector("button").disabled = stopping || stopInFlight ||
+    (!!ownedReceipt?.pending && preparing) || !(allowed || (el("direct-original").checked && originalProcessing()));
   selectEpisode(false);
 }
 
+
+function producerStageLabel(stage) {
+  const key = {
+    resolving: "resolving", starting: "startingProcessing", downloading: "downloading",
+    source: "downloading", "fetching-source": "downloading", "downloading-source": "downloading",
+    "downloading-models": "preparingModels", models: "preparingModels", preparing: "preparingProcessing",
+    "preparing-models": "preparingModels", "building-engine": "buildingEngine",
+    "building-engines": "buildingEngine", building: "buildingEngine",
+    encoding: "processingVideo", processing: "processingVideo", animejanai: "processingVideo",
+    converting: "converting", buffering: "buffering", finished: "processingComplete",
+    complete: "processingComplete"
+  }[stage];
+  return t(key || "processingVideo");
+}
+
+function bufferedAhead() {
+  if (!mediaUrl || !Number.isFinite(video.currentTime)) return 0;
+  for (let index = 0; index < video.buffered.length; ++index) {
+    if (video.currentTime >= video.buffered.start(index) - 0.1 &&
+        video.currentTime <= video.buffered.end(index)) {
+      return Math.max(0, video.buffered.end(index) - video.currentTime);
+    }
+  }
+  return 0;
+}
+
+function updateProducerMetrics() {
+  const lines = [];
+  if (Number.isFinite(producerState?.producedUntilSeconds) && producerState.producedUntilSeconds >= 0) {
+    lines.push(t("processedReady") + " " + clock(producerState.producedUntilSeconds) +
+      (Number.isFinite(producerState.sourceDurationSeconds) && producerState.sourceDurationSeconds > 0 ?
+        " / " + clock(producerState.sourceDurationSeconds) : ""));
+  }
+  if (mediaUrl) {
+    if (video.seekable.length) {
+      const ranges = Array.from({length: video.seekable.length}, (_, index) =>
+        clock(video.seekable.start(index)) + "–" + clock(video.seekable.end(index)));
+      lines.push(t("seekableRange") + " " + ranges.join(", "));
+    }
+    lines.push(t("bufferedAhead") + " " + clock(bufferedAhead()));
+  }
+  if (producerState?.sourceFetchComplete === false) lines.push(t("sourceArriving"));
+  el("producer-metrics").textContent = lines.join(" · ");
+}
+
+function renderActiveProcessing() {
+  const node = el("active-processing");
+  node.hidden = !playing || (!playing.processing && !effectiveProcessing);
+  const appliedDetails = el("active-processing-details");
+  appliedDetails.hidden = true;
+  if (node.hidden) { node.textContent = ""; return; }
+  const effective = effectiveProcessing;
+  const label = translated(effective?.label, playing.processingLabel || processingLabel(playing.processing));
+  const facts = [label];
+  if (effective?.backend) {
+    const backend = capabilities?.backends.find(item => item.id === effective.backend);
+    facts.push(translated(backend?.label, effective.backend));
+  }
+  if (Number.isInteger(effective?.selectedChain)) facts.push(t("chain") + " " + effective.selectedChain);
+  if (Number.isInteger(effective?.sourceMatchedChain)) facts.push(t("sourceRule") + " " + effective.sourceMatchedChain);
+  const output = effective?.output;
+  if (output?.width > 0 && output?.height > 0) facts.push(output.width + "×" + output.height);
+  const observedFps = output?.fpsNumerator > 0 && output?.fpsDenominator > 0 ?
+    output.fpsNumerator / output.fpsDenominator : output?.measuredFps;
+  if (Number.isFinite(observedFps) && observedFps > 0) {
+    facts.push(new Intl.NumberFormat(locale, {maximumFractionDigits: 3}).format(observedFps) + " FPS");
+  }
+  const applied = effective?.nativeProcessingConfirmed === true;
+  node.dataset.effective = String(applied);
+  node.textContent = t(applied ? "activeProcessing" : effective ? "selectedProcessing" : "requestedProcessing") + ": " + facts.join(" · ");
+  if (effective?.note) node.textContent += ". " + translated(effective.note);
+  const stages = Array.isArray(effective?.stages) ? effective.stages.filter(stage => stage && typeof stage === "object") : [];
+  if (stages.length) {
+    el("active-processing-stages").replaceChildren(...stages.map(stageRow));
+    appliedDetails.hidden = false;
+  }
+}
+
 function updatePreparation() {
-  if (!preparing) return;
-  el("preparation-title").textContent = t(phase);
+  const panel = el("preparation");
+  panel.hidden = !playing || stopping || (!preparing && !producerState);
+  if (panel.hidden) return;
+  const complete = producerState?.processingComplete === true;
+  const failed = producerState?.failed === true;
+  panel.dataset.playing = String(!!mediaUrl);
+  panel.dataset.complete = String(complete || failed);
+  panel.dataset.failed = String(failed);
+  el("preparation-title").textContent = failed ? t("stageFailed") :
+    complete ? t("processingComplete") : producerStageLabel(producerState?.stage || phase);
   const elapsed = clock((Date.now() - preparationStarted) / 1000);
-  el("preparation-note").textContent = t(playing?.model ? "modelFull" : "modelFast") + " · " + elapsed + " " + t("elapsed");
+  el("preparation-note").textContent = [
+    t(originalProcessing(playing.processing || {family: playing.model ? "standard" : "none"}) ? "processingNone" : "processingStream"),
+    complete || failed ? "" : elapsed + " " + t("elapsed"),
+    !complete && !failed && mediaUrl ? t("seekProducedNote") : ""
+  ].filter(Boolean).join(" · ");
+  const percent = producerState?.progress;
+  const determinate = Number.isFinite(percent) && percent >= 0 && !failed;
+  const progress = el("preparation-progress");
+  progress.hidden = !determinate;
+  if (determinate) {
+    progress.value = Math.min(100, percent);
+    progress.setAttribute("aria-label", el("preparation-title").textContent);
+    progress.setAttribute("aria-valuetext", Math.round(progress.value) + "% " + t("percentComplete"));
+  }
+  updateProducerMetrics();
+}
+
+function updateProducer(state) {
+  const reported = state.producer && typeof state.producer === "object" ? state.producer : {};
+  producerState = {
+    ...reported,
+    stage: typeof reported.stage === "string" ? reported.stage : phases[state.phase] || "resolving",
+    progress: Object.prototype.hasOwnProperty.call(reported, "progress") ? reported.progress : state.progress,
+    ready: state.ready === true,
+    processingComplete: reported.processingComplete === true || state.finished === true,
+    failed: !!state.error
+  };
+  effectiveProcessing = state.effectiveProcessing || null;
+  renderActiveProcessing();
+  updatePreparation();
 }
 
 function setPreparing(active, state = null) {
-  if (active && !preparing) {
-    preparationStarted = Date.now();
-    preparationTimer = setInterval(updatePreparation, 1000);
-  }
+  if (active && !preparing && !producerState) preparationStarted = Date.now();
   preparing = active;
-  el("preparation").hidden = !active;
-  if (state) {
-    phase = phases[state.phase] || "resolving";
-    const progress = el("preparation-progress");
-    const determinate = typeof state.progress === "number" && Number.isFinite(state.progress) && state.progress >= 0;
-    progress.hidden = !determinate;
-    if (determinate) progress.value = Math.min(100, state.progress);
-  } else {
-    phase = "resolving";
-    el("preparation-progress").hidden = true;
-  }
-  if (!active) { clearInterval(preparationTimer); preparationTimer = 0; }
+  if (state) updateProducer(state);
+  else if (active) phase = "resolving";
+  const ongoing = active || (producerState && !producerState.processingComplete && !producerState.failed);
+  if (ongoing && !preparationTimer) preparationTimer = setInterval(updatePreparation, 1000);
+  if (!ongoing) { clearInterval(preparationTimer); preparationTimer = 0; }
   updatePreparation();
   updateTransport();
 }
@@ -631,6 +1253,7 @@ function finishStop(version, id) {
   stopInFlight = false;
   directUrl = "";
   status("player-status");
+  renderActiveProcessing();
   placeSession();
   updateTransport();
   return true;
@@ -643,7 +1266,10 @@ function stopPlayback() {
   pollController?.abort();
   pollController = null;
   detachVideo();
+  producerState = null;
+  effectiveProcessing = null;
   setPreparing(false);
+  renderActiveProcessing();
   mediaFinished = false;
   el("retry-playback").hidden = true;
   const receipt = ownedReceipt;
@@ -677,43 +1303,77 @@ function stopPlayback() {
   return stopPromise;
 }
 
+
+function validPlaybackSource(source) {
+  if (!source || typeof source !== "object") return false;
+  if (source.kind === "catalogue") return validRef(source.ref) &&
+    typeof source.release === "string" && typeof source.episode === "string";
+  if (source.kind !== "direct" || typeof source.url !== "string" || source.url.length > 4096) return false;
+  try {
+    const url = new URL(source.url);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+  } catch { return false; }
+}
+
 function selectedPlayback() {
-  if (!details || !episode.value || !release.value) return null;
+  if (!details || !episode.value || !release.value || !processingAdmission().ok) return null;
+  const processing = processingSnapshot();
   return {
     ref: details.ref, title: details.title || details.ref, release: release.value, episode: episode.value,
-    height: el("height").value, model: model.value,
+    height: el("height").value, model: processing.selectionId,
+    source: {kind: "catalogue", ref: details.ref, release: release.value, episode: episode.value,
+      height: Number(el("height").value)},
+    processing, processingLabel: processingLabel(processing),
     episodes: currentEpisodes().map(item => ({number: item.number, label: item.label || ""}))
   };
 }
 
 function startEpisode(selection = selectedPlayback()) {
-  if (!selection?.ref || stopping || stopInFlight) return;
+  if ((!selection?.source && !selection?.ref) || stopping || stopInFlight) return;
   if (ownedReceipt?.pending) { recoverPlayback(ownedReceipt); return; }
   saveProgress();
   const previous = ownedReceipt?.id || playbackId;
   let receipt;
   try {
     const requestId = newRequestId();
+    const source = selection.source || {kind: "catalogue", ref: selection.ref,
+      release: selection.release, episode: selection.episode, height: Number(selection.height) || 1080};
+    if (!validPlaybackSource(source)) throw new Error("invalidRequest");
+    const processing = selection.processing || processingSnapshot();
+    const snapshot = JSON.parse(JSON.stringify({...selection, source, processing,
+      episodes: selection.episodes || []}));
     receipt = {id: requestId, requestId, previous, pending: true, submitted: false,
-      stopping: false, selection: {...selection, episodes: selection.episodes.map(item => ({...item}))}};
-    // The recoverable intent must exist before even the first request is sent.
+      stopping: false, selection: snapshot,
+      payload: {schema: "mikai.companion.play/2", requestId, previous, source: snapshot.source,
+        processing: snapshot.processing}};
+    // Persist the complete immutable request before sending it. Replay must not
+    // pick up a newly edited PC profile or a different selection being browsed.
     rememberReceipt(receipt, true);
   } catch (error) {
-    status(playing ? "player-status" : "availability", error.message, {error: true});
+    status(playing ? "player-status" : selection?.direct ? "external-status" : "availability",
+      error.message, {error: true});
     return;
   }
   detachVideo();
   mediaFinished = false;
   directUrl = "";
-  storage.write("mikai-release:" + selection.ref, selection.release);
-  storage.write("mikai-episode:" + selection.ref + ":" + selection.release, selection.episode);
+  producerState = null;
+  effectiveProcessing = null;
+  if (selection.ref) {
+    storage.write("mikai-release:" + selection.ref, selection.release);
+    storage.write("mikai-episode:" + selection.ref + ":" + selection.release, selection.episode);
+  }
   recoverPlayback(receipt);
 }
 
-function playbackFailure(message, raw = false) {
+function playbackFailure(message, raw = false, detail = "") {
   setPreparing(false);
   status("player-status", message || "videoFailed", {raw, error: true});
-  el("retry-playback").hidden = !playing || stopping;
+  if (detail && detail !== en[message]) {
+    el("player-error-detail").textContent = detail;
+    el("player-error-details").hidden = false;
+  }
+  el("retry-playback").hidden = !playing || stopping || message === "selectionChanged";
   updateTransport();
 }
 
@@ -733,16 +1393,17 @@ async function monitor(id, version, signal) {
     }
     if (version !== playbackVersion) return;
     mediaFinished = state.finished === true;
+    updateProducer(state);
     if (state.error) {
       detachVideo();
-      playbackFailure(String(state.error), true);
+      const known = localizedErrorKey(state.errorKey);
+      playbackFailure(known || String(state.error), !known, known ? String(state.error) : "");
       return;
     }
     if (state.ready) {
-      if (!mediaUrl) {
-        setPreparing(false);
-        attachVideo(state.url, version);
-      } else if (el("player-status").dataset.key === "monitorRetry") status("player-status");
+      setPreparing(false, state);
+      if (!mediaUrl) attachVideo(state.url, version);
+      else if (el("player-status").dataset.key === "monitorRetry") status("player-status");
     } else {
       setPreparing(true, state);
     }
@@ -801,7 +1462,8 @@ function adjacentEpisode(direction) {
   const index = episodes.findIndex(item => item.number === playing?.episode);
   const next = episodes[index + direction];
   if (index < 0 || !next || preparing) return;
-  const selection = {...playing, episode: next.number};
+  const selection = {...playing, episode: next.number,
+    ...(playing.source?.kind === "catalogue" ? {source: {...playing.source, episode: next.number}} : {})};
   if (details?.ref === playing.ref && release.value === playing.release) {
     episode.value = next.number;
     selectEpisode();
@@ -928,25 +1590,32 @@ function startOver() {
   tryPlay();
 }
 
+
 async function openExternal(event) {
   event.preventDefault();
   const entered = el("external-url").value.trim();
   const ref = titleFromLink(entered);
   if (ref) { go("#title/" + encodeURIComponent(ref)); return; }
-  let url;
-  try { url = new URL(entered); } catch { status("external-status", "invalidLink", {error: true}); return; }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    status("external-status", "invalidLink", {error: true});
+  const source = {kind: "direct", url: entered};
+  if (!validPlaybackSource(source)) { status("external-status", "invalidLink", {error: true}); return; }
+  source.url = new URL(entered).href;
+  if (el("direct-original").checked) {
+    if (!originalProcessing()) { status("external-status", "processingOffRequired", {error: true}); return; }
+    if (!await stopPlayback()) return;
+    const version = ++playbackVersion;
+    playing = {direct: true, source, episodes: [], processing: {family: "none", anime4kId: ""}};
+    directUrl = source.url;
+    mediaFinished = true;
+    placeSession();
+    status("external-status");
+    renderActiveProcessing();
+    try { attachVideo(source.url, version); } catch (error) { playbackFailure(error.message); }
     return;
   }
-  if (!await stopPlayback()) return;
-  const version = ++playbackVersion;
-  playing = {direct: true};
-  directUrl = url.href;
-  mediaFinished = true;
-  placeSession();
+  if (!processingAdmission().ok) { status("external-status", "processingUnavailable", {error: true}); return; }
   status("external-status");
-  try { attachVideo(url.href, version); } catch (error) { playbackFailure(error.message); }
+  const processing = processingSnapshot();
+  startEpisode({direct: true, source, episodes: [], processing, processingLabel: processingLabel(processing)});
 }
 
 el("search-form").addEventListener("submit", event => {
@@ -975,7 +1644,17 @@ release.addEventListener("change", () => {
   renderEpisodes();
 });
 episode.addEventListener("change", () => selectEpisode());
-model.addEventListener("change", modelNote);
+el("processing-family").addEventListener("change", event => changeProcessing("family", event.target.value));
+model.addEventListener("change", event => changeProcessing("selectionId", event.target.value));
+el("processing-backend").addEventListener("change", event => changeProcessing("backend", event.target.value));
+el("anime4k").addEventListener("change", event => changeProcessing("anime4kId", event.target.value));
+el("anime4k-scale").addEventListener("change", event => changeProcessing("anime4kScale", Number(event.target.value)));
+el("refresh-processing").addEventListener("click", loadCapabilities);
+el("direct-original").addEventListener("change", updateTransport);
+el("configure-processing").addEventListener("click", () => {
+  el("processing-panel").scrollIntoView({behavior: "smooth", block: "center"});
+  el("processing-family").focus({preventScroll: true});
+});
 el("height").addEventListener("change", () => storage.write("mikai-web-quality", el("height").value));
 el("play-form").addEventListener("submit", event => { event.preventDefault(); startEpisode(); });
 el("link-form").addEventListener("submit", openExternal);
@@ -990,7 +1669,7 @@ el("retry-playback").addEventListener("click", () => {
     el("retry-playback").hidden = true;
     try { attachVideo(url, version); } catch (error) { playbackFailure(error.message); }
   } else if (ownedReceipt?.pending) recoverPlayback(ownedReceipt);
-  else if (playing?.ref) startEpisode(playing);
+  else if (playing?.ref || playing?.source) startEpisode(playing);
 });
 el("autoplay-next").checked = storage.read("mikai-web-autoplay") === "true";
 el("autoplay-next").addEventListener("change", () => storage.write("mikai-web-autoplay", el("autoplay-next").checked));
@@ -1027,6 +1706,7 @@ video.addEventListener("loadedmetadata", () => {
 });
 video.addEventListener("timeupdate", () => {
   if (Date.now() >= saveAt) { saveAt = Date.now() + 5000; saveProgress(); }
+  if (producerState) updateProducerMetrics();
 });
 video.addEventListener("pause", saveProgress);
 video.addEventListener("ended", finishEpisode);
@@ -1039,7 +1719,8 @@ video.addEventListener("error", () => {
   if (currentMedia() && video.error && video.error.code !== 1) playbackFailure("videoFailed");
 });
 video.addEventListener("waiting", () => {
-  if (currentMedia() && video.currentTime > 0 && !video.paused) status("player-status", "buffering");
+  if (currentMedia() && video.currentTime > 0 && !video.paused &&
+      el("player-status").dataset.error !== "true") status("player-status", "bufferProcessed");
 });
 el("airplay").hidden = !video.webkitShowPlaybackTargetPicker;
 el("height").value = ["480", "720", "1080"].includes(storage.read("mikai-web-quality")) ? storage.read("mikai-web-quality") : "1080";
@@ -1057,7 +1738,9 @@ document.addEventListener("keydown", event => {
     else video.pause();
   } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
-    seekTo(Math.max(0, video.currentTime + (event.key === "ArrowLeft" ? -10 : 10)));
+    if (!seekTo(Math.max(0, video.currentTime + (event.key === "ArrowLeft" ? -10 : 10)))) {
+      status("player-status", "waitingForBuffer");
+    }
   }
 });
 window.addEventListener("hashchange", () => navigate());
@@ -1069,4 +1752,5 @@ window.addEventListener("online", () => {
 });
 applyLocale();
 restorePlayback();
+loadCapabilities();
 navigate();

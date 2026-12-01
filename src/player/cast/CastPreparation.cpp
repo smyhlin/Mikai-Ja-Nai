@@ -1,5 +1,7 @@
 #include "CastPreparation.hpp"
 #include "LanMediaSession.hpp"
+#include "ProgressiveEncoder.hpp"
+#include "../shaders/Anime4K.hpp"
 
 #include "../../backend/Downloads.hpp"
 #include "../../backend/Cancellation.hpp"
@@ -121,41 +123,6 @@ StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
         audio.value(QStringLiteral("sample_rate")).toString().toInt() <= 48000,
         hdr
     };
-}
-
-struct Archive {
-    const char* url;
-    const char* name;
-    qint64 bytes;
-    const char* digest;
-};
-
-#ifdef Q_OS_WIN
-constexpr Archive kEncoder{
-    "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-windows-x64.zip",
-    "aji-windows-x64.zip", 33455320,
-    "535f7722e6fcfebc122de8cf98c3cf7467bcfd1e8844d997d60bb1c69c6f4cac"};
-constexpr Archive kWindowsFfmpeg{
-    "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.7z",
-    "ffmpeg-9.0.2-full_build-shared.7z", 59758994,
-    "4d2060a8b34a940aa47d785142055bb92a63053781e55f2ace4546edd519a8f5"};
-#else
-constexpr Archive kEncoder{
-    "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-encode-linux-x64.tar.zst",
-    "aji-encode-linux-x64.tar.zst", 79383605,
-    "72d6c6b2b8c0c8ffb84126239750ae235858c1557041c2e6fa9aee5bd451a8df"};
-#endif
-
-bool obtain(const Archive& pin, const QDir& dir, const QString& folder, const QString& sevenZip,
-            const std::atomic_bool& cancelled) {
-    return detail::withCachedArchive(QUrl(QString::fromLatin1(pin.url)),
-        QString::fromLatin1(pin.name), pin.bytes, QString::fromLatin1(pin.digest), cancelled,
-        [&](const QString& archive) {
-            const auto destination = dir.filePath(folder);
-            QString error;
-            return QDir().mkpath(destination) &&
-                mikai::backend::extractArchive(sevenZip, archive, destination, &error);
-        });
 }
 
 struct ProcessResult {
@@ -353,16 +320,10 @@ QString localMp4(const QString& source) {
     return path;
 }
 
-bool supportsOfflineAnimeJanai(const native::AnimeJanaiPlan& plan) {
-    if (!plan.enabled || !plan.available || !plan.requiresAji || plan.libraryPath.isEmpty() ||
-        plan.configPath.isEmpty() || plan.slot <= 0 || plan.stages.size() > 1) return false;
-    if (plan.stages.size() == 1 && plan.stages.first().kind != native::AnimeJanaiPlanStage::Kind::Aji)
-        return false;
-#ifdef Q_OS_WIN
-    return plan.backend == native::Backend::TensorRT || plan.backend == native::Backend::TensorRTRTX;
-#else
-    return plan.backend == native::Backend::TensorRT;
-#endif
+bool supportsProgressiveProcessing(const native::AnimeJanaiPlan& plan) {
+    if (!plan.enabled || !plan.available || plan.filterSpec.isEmpty()) return false;
+    if (!plan.requiresAji) return !plan.stages.isEmpty();
+    return !plan.libraryPath.isEmpty() && !plan.configPath.isEmpty() && plan.slot > 0;
 }
 
 PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& directory,
@@ -382,117 +343,65 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     auto environment = mikai::backend::hostToolEnvironment();
     const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
     QString converter = ffmpeg;
-    if (mode == VideoMode::AnimeJanai) {
-        auto plan = source.animeJanai;
-        if (webSource(input)) {
-            if (source.cataloguePreset.isEmpty())
-                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai encoding requires a local video."))};
-            if (ffmpeg.isEmpty())
-                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "Install FFmpeg and make it available on PATH to prepare this video."))};
-
-            progress(PreparationPhase::Downloading, -1);
-            const auto downloaded = dir.filePath(QStringLiteral("source.mkv"));
-            constexpr qint64 limit = 5LL * 1024 * 1024 * 1024;
-            auto args = QStringList{QStringLiteral("-nostdin"), QStringLiteral("-v"), QStringLiteral("error")};
-            args += httpInputOptions();
-            args << QStringLiteral("-i") << input
-                 << QStringLiteral("-map") << QStringLiteral("0:V:0")
-                 << QStringLiteral("-map") << QStringLiteral("0:a:0?")
-                 << QStringLiteral("-c") << QStringLiteral("copy") << QStringLiteral("-fs")
-                 << QString::number(limit) << downloaded;
-            const auto fetched = run(ffmpeg, args, environment, directory, cancelled);
-            if (!fetched.ok) return {{}, converterError(fetched.error)};
-            if (QFileInfo(downloaded).size() >= limit)
-                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The source exceeds the 5 GiB limit for AnimeJaNai sharing."))};
-
-            input = downloaded;
-            native::AnimeJanaiSourceContext context;
-            for (const auto& value : inspectStreams(input, environment)) {
-                const auto stream = value.toObject();
-                if (stream.value(QStringLiteral("codec_type")) != QLatin1String("video")) continue;
-                if (hdrTransfer(stream))
-                    return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai sharing requires an SDR video."))};
-                context.width = stream.value(QStringLiteral("width")).toInt();
-                context.height = stream.value(QStringLiteral("height")).toInt();
-                const auto fps = stream.value(QStringLiteral("r_frame_rate")).toString().split(QLatin1Char('/'));
-                if (fps.value(1).toDouble() > 0) context.fps = fps.value(0).toDouble() / fps.value(1).toDouble();
-                break;
-            }
-            if (context.width <= 0 || context.height <= 0)
-                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "Install FFprobe to identify the source for AnimeJaNai."))};
-
+    if (mode == VideoMode::AnimeJanai || source.processing.family != ProcessingFamily::None ||
+        !source.processing.anime4kId.isEmpty()) {
+        Source selected = source;
+        selected.url = input;
+        if (selected.processing.family == ProcessingFamily::PreparedNative)
+            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation",
+                "Prepared Native streaming is not available because this runtime cannot withhold frames before admission.")),
+                QStringLiteral("processing.preparedNative")};
+        if (selected.hdr)
+            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation",
+                "Processed sharing requires an SDR video. HDR processing is not yet available.")),
+                QStringLiteral("processing.hdr")};
+        const bool revisionBound = !selected.processing.selectionRevision.isEmpty();
+        QString reasonKey, reason;
+        if (revisionBound && !validateProcessingSelection(selected.processing, selected.processingRuntime,
+                                                          &reasonKey, &reason))
+            return {{}, reason, reasonKey};
+        if (selected.processing.family == ProcessingFamily::None && !selected.cataloguePreset.isEmpty()) {
+            selected.processing.family = ProcessingFamily::Standard;
+            selected.processing.selectionId = selected.cataloguePreset;
+            selected.processing.backend = native::Backend::TensorRT;
+#ifdef Q_OS_WIN
+            if (!native::describeAnimeJanaiInstallation(*selected.processing.backend).installed)
+                selected.processing.backend = native::Backend::TensorRTRTX;
+#endif
+        }
+        progress(PreparationPhase::Starting, -1);
+        const auto observed = detail::inspectProgressiveSource(selected, directory, cancelled);
+        if (cancelled.load()) return {};
+        if (!observed.size.isValid()) return {{}, observed.error, observed.errorKey};
+        selected.hdr |= observed.hdr;
+        if (selected.hdr)
+            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation",
+                "Processed sharing requires an SDR video. HDR processing is not yet available.")),
+                QStringLiteral("processing.hdr")};
+        if (observed.duration > 0) selected.duration = observed.duration;
+        auto plan = selected.animeJanai;
+        if (selected.processing.family == ProcessingFamily::Standard) {
+            const auto backend = selected.processing.backend.value_or(native::Backend::TensorRT);
+            const native::AnimeJanaiSourceContext context{
+                observed.size.width(), observed.size.height(), observed.fps};
+            const auto shaderResolver = [](const QString& id, QString* error) {
+                return anime4k::filterShaderProgramForCandidate(id, {}, error);
+            };
             progress(PreparationPhase::ApplyingAnimeJanai, -1);
-            auto backend = native::Backend::TensorRT;
-#ifdef Q_OS_WIN
-            if (!native::describeAnimeJanaiInstallation(backend).installed)
-                backend = native::Backend::TensorRTRTX;
-#endif
-            plan = native::prepareAnimeJanaiPlan(source.cataloguePreset, backend, stopped, context);
+            plan = selected.processingConfig
+                ? native::prepareAnimeJanaiPlan(*selected.processingConfig, selected.processing.selectionId,
+                    backend, stopped, context, shaderResolver)
+                : native::prepareAnimeJanaiPlan(selected.processing.selectionId, backend, stopped,
+                    context, shaderResolver);
+            if (!plan.enabled || !plan.available)
+                return {{}, plan.reason, plan.reasonKey};
         }
-        if (source.hdr || !supportsOfflineAnimeJanai(plan))
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "This AnimeJaNai plan cannot be encoded for a receiver."))};
-
-        progress(PreparationPhase::Downloading, -1);
-        QString sevenZip;
-        try {
-            sevenZip = mikai::backend::ensureSevenZip(native::nativeToolsDirectory());
-        } catch (const std::exception&) {
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "7-Zip could not be prepared for the encoder."))};
-        }
-        if (sevenZip.isEmpty() || !obtain(kEncoder, dir, QStringLiteral("encoder"), sevenZip, cancelled))
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The verified AnimeJaNai encoder could not be downloaded or unpacked."))};
-        const QDir encoder(dir.filePath(QStringLiteral("encoder")));
-        auto encoderEnvironment = environment;
-        const auto libraryDirectory = QFileInfo(plan.libraryPath).absolutePath();
-#ifdef Q_OS_WIN
-        if (!obtain(kWindowsFfmpeg, dir, QStringLiteral("ffmpeg"), sevenZip, cancelled))
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The verified Windows FFmpeg dependencies could not be prepared."))};
-        const QString ffmpegBin = dir.filePath(QStringLiteral("ffmpeg/ffmpeg-9.0.2-full_build-shared/bin"));
-        const QString program = encoder.filePath(QStringLiteral("aji_encode.exe"));
-        // Windows searches the executable's directory before PATH. Replace
-        // the archive's dispatcher with the exact dispatcher used by the
-        // prepared plan, and launch from its verified shim directory so the
-        // runtime mapping keeps using the shared dependency inventory.
-        const auto stagedProgram = dir.filePath(QStringLiteral("aji_encode.exe"));
-        if (!QFile::copy(program, stagedProgram) ||
-            !QFile::copy(plan.libraryPath, dir.filePath(QStringLiteral("aji.dll"))))
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The AnimeJaNai encoder could not be staged."))};
-        for (const QString& name : {QStringLiteral("aji_trt.dll"), QStringLiteral("aji_trtrtx.dll"),
-                                    QStringLiteral("aji-runtime.json")}) {
-            const auto from = QDir(libraryDirectory).filePath(name);
-            if (QFileInfo::exists(from) && !QFile::copy(from, dir.filePath(name)))
-                return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The AnimeJaNai encoder could not be staged."))};
-        }
-        encoderEnvironment.insert(QStringLiteral("PATH"), ffmpegBin + ';' + encoderEnvironment.value(QStringLiteral("PATH")));
-        if (converter.isEmpty()) converter = QDir(ffmpegBin).filePath(QStringLiteral("ffmpeg.exe"));
-#else
-        const QString stagedProgram = encoder.filePath(QStringLiteral("aji_encode"));
-        const auto permissions = QFile::permissions(stagedProgram);
-        if (!QFile::setPermissions(stagedProgram, permissions | QFileDevice::ExeOwner))
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "The downloaded encoder cannot be executed."))};
-        QStringList libraryDirs{libraryDirectory, encoder.absolutePath()};
-        libraryDirs += plan.backendLibDirs;
-        encoderEnvironment.insert(QStringLiteral("LD_LIBRARY_PATH"), libraryDirs.join(QLatin1Char(':')));
-#endif
-        const auto stage = dir.filePath(QStringLiteral("animejanai.mkv"));
-        QStringList args{QStringLiteral("--input"), input, QStringLiteral("--output"), stage,
-                         QStringLiteral("--conf"), plan.configPath,
-                         QStringLiteral("--model-dir"), plan.modelDir,
-                         QStringLiteral("--slot"), QString::number(plan.slot),
-                         QStringLiteral("--backend"), plan.backend == native::Backend::TensorRTRTX
-                             ? QStringLiteral("tensorrt-rtx") : QStringLiteral("tensorrt"),
-                         QStringLiteral("--vcodec"), QStringLiteral("h264_nvenc"),
-                         QStringLiteral("--pix-fmt"), QStringLiteral("yuv420p"),
-                         QStringLiteral("--vquality"), QStringLiteral("-preset p4 -cq 19 -bf 0"),
-                         QStringLiteral("--final-resize-height"), QStringLiteral("1080"),
-                         QStringLiteral("--no-subs")};
-        if (!plan.rifeModelDir.isEmpty()) args << QStringLiteral("--rife-model-dir") << plan.rifeModelDir;
-        if (!plan.trtexecPath.isEmpty()) args << QStringLiteral("--trtexec") << plan.trtexecPath;
-        progress(PreparationPhase::ApplyingAnimeJanai, -1);
-        if (!run(stagedProgram, args, encoderEnvironment, directory, cancelled).ok ||
-            QFileInfo(stage).size() <= 0)
-            return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai could not encode the selected video."))};
-        input = stage;
+        if (cancelled.load()) return {};
+        if (revisionBound && !validateProcessingSelection(selected.processing, selected.processingRuntime,
+                                                          &reasonKey, &reason))
+            return {{}, reason, reasonKey};
+        return prepareProgressiveMedia(selected, std::move(plan), observed.size, directory,
+                                       cancelled, progress);
     }
     if (converter.isEmpty())
         return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "Install FFmpeg and make it available on PATH to prepare this video."))};
@@ -556,9 +465,41 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     const double expected = source.duration - position;
     const bool durationKnown = std::isfinite(expected) && expected > 0;
     if (!streaming) progress(PreparationPhase::Converting, durationKnown ? 0 : -1);
+    ProcessingProgress detail;
+    detail.stage = QStringLiteral("encoding");
+    detail.processingConfirmed = true; // The requested path has no native processing.
+    detail.sourceDurationSeconds = durationKnown ? expected : -1;
+    detail.effectiveProcessing = {{QStringLiteral("family"), QStringLiteral("none")},
+        {QStringLiteral("videoEncoder"), copy.video ? QStringLiteral("copy") : QStringLiteral("libx264")},
+        {QStringLiteral("colorPolicy"), copy.hdr ? QStringLiteral("hdr-to-sdr") : QStringLiteral("sdr")}};
+    const auto reportDetail = [&](bool complete) {
+        QFile manifest(output);
+        if (streaming && manifest.open(QIODevice::ReadOnly) && manifest.size() <= 1024 * 1024) {
+            const auto contents = manifest.readAll();
+            double produced = 0;
+            for (const auto& line : contents.split('\n')) {
+                if (!line.startsWith("#EXTINF:")) continue;
+                bool ok = false;
+                const double seconds = line.mid(8).split(',').value(0).toDouble(&ok);
+                if (ok && std::isfinite(seconds) && seconds > 0) produced += seconds;
+            }
+            if (produced > 0) detail.producedUntilSeconds = produced;
+            detail.endListCommitted = complete && contents.contains("#EXT-X-ENDLIST");
+        }
+        if (detail.producedUntilSeconds >= 0 && detail.sourceDurationSeconds > 0)
+            detail.progress = int(std::clamp(100.0 * detail.producedUntilSeconds /
+                detail.sourceDurationSeconds, 0.0, complete ? 100.0 : 99.0));
+        if (complete) {
+            detail.stage = QStringLiteral("complete");
+            detail.sourceFetchComplete = true;
+        }
+        if (source.progressDetail) source.progressDetail(detail);
+    };
+    reportDetail(false);
     qint64 lastTimestamp = 0;
     const auto converted = run(converter, args, environment, directory, cancelled, [&](qint64 timestamp) {
         lastTimestamp = std::max(lastTimestamp, timestamp);
+        reportDetail(false);
         if (!streaming && durationKnown) {
             const double percent = 100.0 * (double(timestamp) / 1000000.0) / expected;
             progress(PreparationPhase::Converting, int(std::clamp(percent, 0.0, 99.0)));
@@ -571,6 +512,7 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     if (webSource(input) && durationKnown && lastTimestamp > 0 &&
         double(lastTimestamp) / 1000000.0 + tolerance < expected)
         return {{}, converterError("connection ended early")};
+    reportDetail(true);
     return {output, {}};
 }
 

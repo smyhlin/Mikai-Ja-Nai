@@ -12,7 +12,9 @@ import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
+
+from source_trace import SourceTrace
 
 
 TITLES = (
@@ -22,13 +24,71 @@ TITLES = (
 )
 
 
-def handler(media: Path):
+def handler(media: Path, trace: SourceTrace | None = None, completion: Path | None = None):
     class Upstream(BaseHTTPRequestHandler):
         def log_message(self, *_args):
             pass
 
+        def json_response(self, payload, status=200):
+            body = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def do_POST(self):
+            if trace is None or urlsplit(self.path).path != "/__fixture/control":
+                self.send_error(404)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 4096:
+                    raise ValueError("invalid request size")
+                request = json.loads(self.rfile.read(size))
+                if request.get("action") == "begin":
+                    payload = trace.begin(str(request["name"]), str(request["source"]), request.get("gated") is True)
+                elif request.get("action") == "release":
+                    payload = trace.release()
+                else:
+                    raise ValueError("invalid fixture action")
+                self.json_response(payload)
+            except (ValueError, KeyError, TypeError):
+                self.send_error(400)
+
         def do_GET(self):
             route = urlsplit(self.path)
+            if trace is not None and route.path == "/__fixture/stats":
+                self.json_response(trace.snapshot())
+                return
+            if trace is not None and route.path == "/__fixture/source-info":
+                self.json_response(trace.info)
+                return
+            if trace is not None and route.path == "/source/index.m3u8":
+                body = trace.hls.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
+            selected_media, media_offset = None, 0
+            if route.path == "/fixture.mp4":
+                selected_media = media
+            elif trace is not None and route.path == "/completion.mp4":
+                selected_media = completion
+            elif trace is not None and route.path.startswith("/source/"):
+                segment = trace.segments.get(route.path.removeprefix("/source/"))
+                if segment:
+                    selected_media, media_offset = segment
             origin = f"http://127.0.0.1:{self.server.server_port}"
             items = [
                 {"ids": {"mikai": f"sample-{n}"},
@@ -54,7 +114,11 @@ def handler(media: Path):
                     self.send_error(404)
                     return
                 if len(parts) == 3 and parts[2] == "player":
-                    sources = [{"provider": "direct", "embedUrl": origin + "/fixture.mp4"}]
+                    source_url = origin + "/fixture.mp4"
+                    active_case = trace.get() if trace is not None else None
+                    if active_case:
+                        source_url += "?case=" + quote(active_case.name)
+                    sources = [{"provider": "direct", "embedUrl": source_url}]
                     releases = [
                         {"id": "dub", "kind": "voice", "teams": [{"name": "Fixture Dub"}],
                          "isCollab": False,
@@ -73,8 +137,8 @@ def handler(media: Path):
                 else:
                     self.send_error(404)
                     return
-            elif route.path == "/fixture.mp4":
-                size = media.stat().st_size
+            elif selected_media is not None:
+                size = selected_media.stat().st_size
                 begin, end = 0, size - 1
                 requested = self.headers.get("Range", "")
                 if requested.startswith("bytes="):
@@ -89,25 +153,39 @@ def handler(media: Path):
                         self.send_error(416)
                         return
                 self.send_response(206 if requested else 200)
-                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Type", "video/mp2t" if selected_media.suffix == ".ts" else "video/mp4")
+                self.send_header("Cache-Control", "no-store")
                 self.send_header("Accept-Ranges", "bytes")
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Content-Length", str(end - begin + 1))
                 if requested:
                     self.send_header("Content-Range", f"bytes {begin}-{end}/{size}")
                 self.end_headers()
+                observation = trace.get() if trace is not None else None
+                if observation:
+                    observation.opened()
                 try:
-                    with media.open("rb") as stream:
+                    with selected_media.open("rb") as stream:
                         stream.seek(begin)
-                        remaining = end - begin + 1
-                        while remaining:
-                            chunk = stream.read(min(65536, remaining))
+                        position = begin
+                        while position <= end:
+                            available = end + 1
+                            if observation:
+                                available = observation.permit(media_offset + position, media_offset + available) - media_offset
+                            chunk = stream.read(min(32768, available - position))
                             if not chunk:
                                 break
+                            if observation:
+                                observation.throttle(len(chunk))
                             self.wfile.write(chunk)
-                            remaining -= len(chunk)
+                            if observation:
+                                observation.sent(media_offset + position, media_offset + position + len(chunk))
+                            position += len(chunk)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+                finally:
+                    if observation:
+                        observation.closed()
                 return
             else:
                 self.send_error(404)
@@ -128,15 +206,19 @@ def handler(media: Path):
 def wait_report(path: Path, process: subprocess.Popen):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise RuntimeError(f"Qt fixture exited with {process.returncode}; inspect fixture.log")
+        report = None
         if path.exists():
             try:
                 report = json.loads(path.read_text())
-                if report.get("url"):
-                    return report
             except (ValueError, OSError):
                 pass
+        if report and report.get("setupError"):
+            raise RuntimeError(f"Qt fixture setup failed at {report.get('setupStage', 'unknown stage')}: "
+                               f"{report['setupError']}")
+        if process.poll() is not None:
+            raise RuntimeError(f"Qt fixture exited with {process.returncode}; inspect fixture.log")
+        if report and report.get("url"):
+            return report
         time.sleep(0.05)
     raise RuntimeError("Qt fixture did not publish a LAN origin within 30 seconds")
 
@@ -147,7 +229,15 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--chrome", required=True, help="Path to an installed Chromium/Chrome executable")
     parser.add_argument("--media", type=Path, help="Optional existing 45-second H.264/AAC fixture")
+    parser.add_argument("--processing-ui", action="store_true",
+                        help="Also test processing controls/recovery with explicit mock API states")
+    parser.add_argument("--gpu-store", type=Path,
+                        help="Explicit marker-guarded isolated native store prepared for the GPU matrix")
+    parser.add_argument("--gpu-only", action="store_true",
+                        help="Debug the GPU matrix only; explicitly skip the ordinary browser journeys")
     args = parser.parse_args()
+    if args.gpu_only and not args.gpu_store:
+        parser.error("--gpu-only requires --gpu-store")
     build = args.build_dir.resolve()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -164,6 +254,31 @@ def main():
             "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac",
             "-movflags", "+faststart", str(media),
         ], check=True, timeout=90)
+    trace = None
+    completion_media = None
+    if args.gpu_store:
+        if os.name != "posix":
+            raise RuntimeError("The GPU fixture's per-job /proc cleanup proof currently requires Linux")
+        completion_media = output / "completion.mp4"
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(media),
+            "-t", "6", "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
+            "-movflags", "+faststart", str(completion_media),
+        ], check=True, timeout=30)
+        hls_directory = output / "source-hls"
+        hls_directory.mkdir(exist_ok=True)
+        hls = hls_directory / "index.m3u8"
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(media),
+            "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
+            "-hls_time", "2", "-hls_playlist_type", "vod",
+            "-hls_segment_filename", str(hls_directory / "segment-%03d.ts"), str(hls),
+        ], check=True, timeout=30)
+        trace = SourceTrace(media, completion_media, hls)
+        main_source = trace.info["main"]
+        if (main_source["width"], main_source["height"], main_source["fpsNumerator"],
+                main_source["fpsDenominator"]) != (640, 480, 24, 1) or main_source["duration"] < 40:
+            raise RuntimeError("GPU matrix requires the generated 640x480/24 fps source of at least 40 seconds")
     tests = json.loads(subprocess.check_output(
         ["ctest", "--test-dir", str(build), "--show-only=json-v1"], text=True))
     command = list(next(test["command"] for test in tests["tests"]
@@ -175,11 +290,16 @@ def main():
     command[1] = str(fixture)
     browser_command = list(command)
     browser_command[1] = shutil.which("node") or "node"
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler(media))
+    processing_command = list(browser_command)
+    gpu_command = list(browser_command)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler(media, trace, completion_media))
     upstream = f"http://127.0.0.1:{server.server_port}"
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    command.extend(["--launcher-timeout-ms", "300000", upstream, str(report), str(control)])
+    command.extend(["--launcher-timeout-ms", "3300000" if args.gpu_store else "300000",
+                    upstream, str(report), str(control)])
+    if args.gpu_store:
+        command.extend(["--gpu-store", str(args.gpu_store.resolve())])
     environment = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     # CTest applies this to the launcher too. Its Windows Qt dependencies must
     # resolve before the child has a chance to stage its isolated runtime.
@@ -193,6 +313,7 @@ def main():
     log = (output / "fixture.log").open("w")
     fixture_process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment)
     browser_result = None
+    gpu_result = None
     try:
         state = wait_report(report, fixture_process)
         # Node can be interrupted before its finally block closes Chromium.
@@ -202,8 +323,22 @@ def main():
             "--launcher-timeout-ms", "240000", str(Path(__file__).with_name("browser.cjs").resolve()),
             state["url"], str(output), str(Path(args.chrome).resolve()), upstream,
         ])
-        browser_result = subprocess.run(browser_command, env=environment)
+        if args.gpu_only:
+            print("SKIP: ordinary browser journeys (--gpu-only debugging run)", flush=True)
+        else:
+            browser_result = subprocess.run(browser_command, env=environment)
+        if args.gpu_store and (args.gpu_only or browser_result.returncode == 0):
+            gpu_output = output / "gpu"
+            gpu_output.mkdir(exist_ok=True)
+            state = wait_report(report, fixture_process)
+            gpu_command.extend([
+                "--launcher-timeout-ms", "3000000", str(Path(__file__).with_name("gpu.cjs").resolve()),
+                state["url"], str(gpu_output), str(Path(args.chrome).resolve()), upstream, str(report),
+            ])
+            gpu_result = subprocess.run(gpu_command, env=environment)
     finally:
+        if trace is not None:
+            trace.release()
         control.write_text("quit")
         try:
             # The launcher enforces its five-minute hard deadline and reaps the
@@ -214,10 +349,33 @@ def main():
             server.shutdown()
             server.server_close()
             log.close()
-    if browser_result is None or browser_result.returncode or fixture_result:
+    summary = {
+        "baseBrowser": {"status": "skipped" if args.gpu_only else
+                        "passed" if browser_result and browser_result.returncode == 0 else "failed",
+                        "exit": getattr(browser_result, "returncode", None)},
+        "gpu": {"status": "not-requested" if not args.gpu_store else
+                "passed" if gpu_result and gpu_result.returncode == 0 else "failed",
+                "exit": getattr(gpu_result, "returncode", None)},
+        "fixtureExit": fixture_result,
+    }
+    (output / "runner.json").write_text(json.dumps(summary, indent=2) + "\n")
+    if ((not args.gpu_only and (browser_result is None or browser_result.returncode)) or fixture_result or
+            (args.gpu_store and (gpu_result is None or gpu_result.returncode))):
         raise RuntimeError(f"Browser exit={getattr(browser_result, 'returncode', None)}, "
+                           f"GPU exit={getattr(gpu_result, 'returncode', None)}, "
                            f"isolated fixture exit={fixture_result}; see {output}")
-    print("PASS: browser journeys and isolated fixture teardown (no surviving descendants)")
+    print("PASS: " + ("GPU matrix" if args.gpu_only else "browser journeys") +
+          " and isolated fixture teardown (no surviving descendants)")
+    if args.processing_ui:
+        processing_output = output / "processing-ui"
+        processing_output.mkdir(exist_ok=True)
+        processing_command.extend([
+            "--launcher-timeout-ms", "120000", str(Path(__file__).with_name("processing.cjs").resolve()),
+            str(Path(__file__).resolve().parents[3]), str(processing_output),
+            str(Path(args.chrome).resolve()), str(media),
+        ])
+        subprocess.run(processing_command, env=environment, check=True)
+        print("PASS: processing UI contracts and supervised browser teardown")
 
 
 if __name__ == "__main__":

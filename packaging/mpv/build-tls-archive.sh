@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Rebuilds the pinned Linux libmpv runtime with an FFmpeg that carries a TLS
-# backend.
-#
-# The archive published at the pinned commit was configured without
-# --enable-openssl or --enable-gnutls, so every https URL fails with
-# "No protocol handler found" while local files still play. Nothing else about
-# the runtime changes here: the same mpv fork, libplacebo, shaderc, libass and
-# Vulkan bytes are kept, and only the FFmpeg family is replaced by a build of the
-# same tag with identical configure flags plus --enable-openssl. OpenSSL 3.0 from
-# the Ubuntu 22.04 baseline travels with it, because the FFmpeg build links
-# libssl.so.3.
+# Rebuilds the pinned Linux libmpv runtime with TLS, encoded Anime4K filters,
+# and software H.264 encoding. The upstream libplacebo remains byte-identical;
+# its pinned matching public headers are used to enable FFmpeg's libplacebo
+# filter. mpv's VO shaders alone do not process an encoded output stream.
+# The same FFmpeg source tag is rebuilt with OpenSSL, libplacebo and libx264.
+# OpenSSL and libx264 from the Ubuntu 22.04 baseline travel with the bundle.
 #
 # Usage: bash packaging/mpv/build-tls-archive.sh [--output DIR]
 set -euo pipefail
@@ -34,8 +29,14 @@ upstream_name='mpv-linux-x64-2026-11-15-41868e1.tar.zst'
 upstream_sha='361f4340546bedc302ceeb7dbef33807e3e903d8c8b10df99ab1a7f22c6ed58c'
 upstream_url="https://github.com/the-database/mpv/releases/download/2026-11-15-41868e1/$upstream_name"
 ffmpeg_tag='n9.0.2'
+ffmpeg_commit='946fcce07b6dcd0331c8cc609192aeff5e1924f8'
 ffnvcodec_tag='n13.0.19.0'
-result_name='mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst'
+ffnvcodec_commit='e844e5b26f46bb77479f063029595293aa8f812d'
+placebo_tag='v7.387.0'
+placebo_commit='275f7dea27924cdd34ab2e6c20e448b6bc4fab65'
+vulkan_headers_tag='v1.4.363'
+vulkan_headers_commit='6802bb4733b63ed5efd3adb308a6c885ef180ea1'
+result_name='mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst'
 
 command -v docker >/dev/null 2>&1 || { printf 'docker is required\n' >&2; exit 1; }
 command -v curl >/dev/null 2>&1 || { printf 'curl is required\n' >&2; exit 1; }
@@ -55,28 +56,75 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-  build-essential pkg-config libssl-dev nasm git ca-certificates >/dev/null
+  build-essential pkg-config libssl-dev libx264-dev nasm git ca-certificates python3 >/dev/null
 git clone --depth 1 -b "${FFNVCODEC_TAG}" https://github.com/FFmpeg/nv-codec-headers.git /work/nv
+test "$(git -C /work/nv rev-parse HEAD)" = "${FFNVCODEC_COMMIT}"
 make -C /work/nv PREFIX=/opt/ff install >/dev/null
+# The existing libplacebo binary is part of the hash-verified upstream closure.
+# Install only its exact public API headers; do not replace it with a host build.
+git clone --depth 1 -b "${PLACEBO_TAG}" https://github.com/haasn/libplacebo.git /work/libplacebo
+test "$(git -C /work/libplacebo rev-parse HEAD)" = "${PLACEBO_COMMIT}"
+git clone --depth 1 -b "${VULKAN_HEADERS_TAG}" https://github.com/KhronosGroup/Vulkan-Headers.git /work/vulkan-headers
+test "$(git -C /work/vulkan-headers rev-parse HEAD)" = "${VULKAN_HEADERS_COMMIT}"
+cp -a /work/libplacebo/src/include/libplacebo /opt/ff/include/
+cp -a /work/vulkan-headers/include/vulkan /work/vulkan-headers/include/vk_video /opt/ff/include/
+# config.h carries only API constants and public feature tests. The imported
+# binary's Vulkan and LCMS support is required by its ELF dependency closure.
+python3 - <<'HEADERS'
+from pathlib import Path
+p = Path('/opt/ff/include/libplacebo/config.h.in')
+s = p.read_text().replace('@majorver@', '7').replace('@apiver@', '387')
+s = s.replace('@extra_defs@', '#define PL_HAVE_VULKAN 1\n#define PL_HAVE_LCMS 1')
+p.with_suffix('').write_text(s)
+HEADERS
+cp -a /work/base/libplacebo.so.387 /opt/ff/lib/
+ln -s libplacebo.so.387 /opt/ff/lib/libplacebo.so
+cp -a /work/base/libvulkan.so.1 /opt/ff/lib/
+ln -s libvulkan.so.1 /opt/ff/lib/libvulkan.so
+cat > /opt/ff/lib/pkgconfig/libplacebo.pc <<'PLACEBO'
+prefix=/opt/ff
+libdir=${prefix}/lib
+includedir=${prefix}/include
+Name: libplacebo
+Description: Pinned upstream libplacebo public API and binary
+Version: 7.387.0
+Libs: -L${libdir} -lplacebo
+Cflags: -I${includedir}
+PLACEBO
+cat > /opt/ff/lib/pkgconfig/vulkan.pc <<'VULKAN'
+prefix=/opt/ff
+libdir=${prefix}/lib
+includedir=${prefix}/include
+Name: Vulkan-Loader
+Description: Pinned upstream Vulkan loader and headers
+Version: 1.4.363
+Libs: -L${libdir} -lvulkan
+Cflags: -I${includedir}
+VULKAN
 export PKG_CONFIG_PATH=/opt/ff/lib/pkgconfig
-export LD_LIBRARY_PATH=/opt/ff/lib
+export LD_LIBRARY_PATH=/opt/ff/lib:/work/base
 git clone --depth 1 -b "${FFMPEG_TAG}" https://github.com/FFmpeg/FFmpeg.git /work/ffmpeg
+test "$(git -C /work/ffmpeg rev-parse HEAD)" = "${FFMPEG_COMMIT}"
 cd /work/ffmpeg
-# The upstream flags plus TLS; every other switch is unchanged on purpose, so the
-# replacement libraries differ only in protocol support.
+# Native mixed chains require the libplacebo filter in libavfilter; the
+# renderer's libplacebo support does not provide this filter. libx264 ensures
+# processed streaming also works without an NVENC-capable encoder.
 ./configure --prefix=/opt/ff --enable-gpl --enable-version3 \
   --enable-shared --disable-static --enable-ffnvcodec --enable-nvdec --enable-cuvid \
-  --enable-nvenc --enable-openssl --disable-programs --disable-doc --disable-debug \
-  --extra-cflags="-I/opt/ff/include" --extra-ldflags="-L/opt/ff/lib"
-make -j"$(nproc)" >/dev/null
+  --enable-nvenc --enable-openssl --enable-libplacebo --enable-libx264 --disable-programs --disable-doc --disable-debug \
+  --extra-cflags="-I/opt/ff/include" --extra-ldflags="-L/opt/ff/lib -Wl,-rpath-link,/work/base"
+make -j"${BUILD_JOBS:-8}" >/dev/null
 make install >/dev/null
 cp -a /opt/ff/lib/libav*.so* /opt/ff/lib/libsw*.so* /work/out/fflibs/
-cp -aL /lib/x86_64-linux-gnu/libssl.so.3 /lib/x86_64-linux-gnu/libcrypto.so.3 /work/out/fflibs/
+cp -aL /lib/x86_64-linux-gnu/libssl.so.3 /lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libx264.so.163 /work/out/fflibs/
 FFMPEG
 
 docker run --rm --network host \
   -e FFMPEG_TAG="$ffmpeg_tag" -e FFNVCODEC_TAG="$ffnvcodec_tag" \
-  -v "$work/fflibs:/work/out/fflibs" \
+  -e FFMPEG_COMMIT="$ffmpeg_commit" -e FFNVCODEC_COMMIT="$ffnvcodec_commit" \
+  -e PLACEBO_TAG="$placebo_tag" -e PLACEBO_COMMIT="$placebo_commit" \
+  -e VULKAN_HEADERS_TAG="$vulkan_headers_tag" -e VULKAN_HEADERS_COMMIT="$vulkan_headers_commit" \
+  -v "$work/base:/work/base:ro" -v "$work/fflibs:/work/out/fflibs" \
   -v "$work/ffmpeg-build.sh:/build.sh:ro" \
   ubuntu:22.04 bash /build.sh
 
@@ -93,7 +141,7 @@ for family, major in mapping.items():
     if not candidates:
         raise SystemExit(f'missing built lib{family}')
     shutil.copy2(candidates[0], f'{work}/bundle/lib{family}.so.{major}')
-for lib in ('libssl.so.3', 'libcrypto.so.3'):
+for lib in ('libssl.so.3', 'libcrypto.so.3', 'libx264.so.163'):
     shutil.copy2(f'{work}/fflibs/{lib}', f'{work}/bundle/{lib}')
 PY
 
@@ -107,6 +155,15 @@ PY
 # needs a TLS library.
 if ! readelf -d "$work/bundle/libavformat.so.63" | grep -Eq 'NEEDED.*lib(ssl|crypto|gnutls|mbedtls)\.so'; then
   printf 'The rebuilt libavformat has no TLS backend (no TLS library in its NEEDED entries).\n' >&2
+  exit 3
+fi
+# Fail the package build if its private filter/codec closure is incomplete.
+if ! readelf -d "$work/bundle/libavfilter.so.12" | grep -q 'NEEDED.*libplacebo.so.387'; then
+  printf 'The rebuilt libavfilter has no pinned libplacebo dependency.\n' >&2
+  exit 3
+fi
+if ! readelf -d "$work/bundle/libavcodec.so.63" | grep -q 'NEEDED.*libx264.so.163'; then
+  printf 'The rebuilt libavcodec has no software H.264 encoder dependency.\n' >&2
   exit 3
 fi
 rm -f "$work/bundle/mpv"

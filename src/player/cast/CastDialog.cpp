@@ -386,9 +386,8 @@ void CastDialog::buildUi() {
     if (!localMp4(source_.url).isEmpty())
         mode_->addItem(tr("Original MP4"), int(VideoMode::OriginalMp4));
     mode_->addItem(tr("Compatible video · H.264 / AAC"), int(VideoMode::Compatible));
-    if (!source_.hdr && supportsOfflineAnimeJanai(source_.animeJanai) &&
-        (QUrl(source_.url).isLocalFile() || QFileInfo(source_.url).isFile()))
-        mode_->addItem(tr("Apply AnimeJaNai / RIFE · prepare full video"), int(VideoMode::AnimeJanai));
+    if (!source_.hdr && supportsProgressiveProcessing(source_.animeJanai))
+        mode_->addItem(tr("Apply AnimeJaNai / RIFE · progressive video"), int(VideoMode::AnimeJanai));
     form->addRow(tr("Video"), mode_);
     settings->hide();
     layout->addWidget(settings);
@@ -532,7 +531,7 @@ void CastDialog::startShare() {
     const auto mode = VideoMode(mode_->currentData().toInt());
     request->address = QHostAddress(interfaces_->currentData().toString());
     request->destination = destination;
-    request->streaming = mode == VideoMode::Compatible;
+    request->streaming = mode == VideoMode::Compatible || mode == VideoMode::AnimeJanai;
     preparation_ = request;
     status_->setText(request->streaming ? tr("Buffering the first few seconds…") : tr("Preparing to share…"));
     progress_->setRange(0, 0);

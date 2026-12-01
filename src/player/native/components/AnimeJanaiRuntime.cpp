@@ -648,10 +648,13 @@ void AnimeJanaiStageBuildLease::release() {
 }
 
 QVector<AnimeJanaiPreset> animeJanaiPresets() {
+    return animeJanaiPresets(AnimeJanaiConfigStore::load());
+}
+
+QVector<AnimeJanaiPreset> animeJanaiPresets(const AnimeJanaiConfig& managerConf) {
     QVector<AnimeJanaiPreset> presets;
     const QVector<SpatialAsset> spatial = spatialAssetCatalog();
     const QVector<CustomAnimeJanaiModel> customSpatial = listCustomAnimeJanaiModels();
-    const AnimeJanaiConfig managerConf = AnimeJanaiConfigStore::load();
     const QVector<RifeModelPin>& rife = rifeModelPins();
 
     presets.reserve(3 + managerConf.customSlots.size() + spatial.size() + customSpatial.size() +
@@ -698,6 +701,51 @@ QVector<AnimeJanaiPreset> animeJanaiPresets() {
     return presets;
 }
 
+std::optional<AnimeJanaiChain> matchAnimeJanaiSourceChain(
+    const AnimeJanaiSlot& profile, const AnimeJanaiSourceContext& source,
+    QString* reasonKey, QString* reason) {
+    if (reasonKey) reasonKey->clear();
+    if (reason) reason->clear();
+    const auto refuse = [&](const QString& key, const QString& text) -> std::optional<AnimeJanaiChain> {
+        if (reasonKey) *reasonKey = key;
+        if (reason) *reason = text;
+        return std::nullopt;
+    };
+    if (source.width <= 0 || source.height <= 0 || !std::isfinite(source.fps) || source.fps <= 0.0)
+        return refuse(QStringLiteral("animejanai.source.required"),
+            RuntimeText::tr("AnimeJaNai mixed chains require the original source dimensions and frame rate."));
+    auto chains = profile.chains;
+    std::sort(chains.begin(), chains.end(), [](const auto& a, const auto& b) { return a.number < b.number; });
+    const auto parseBound = [](const QString& text, qint64* area, bool* unbounded) {
+        const QString value = text.trimmed().toLower();
+        if (value == QStringLiteral("infxinf")) { *unbounded = true; *area = 0; return true; }
+        const qsizetype x = value.indexOf(QLatin1Char('x'));
+        if (x <= 0) return false;
+        bool widthOk = false, heightOk = false;
+        const qint64 width = value.left(x).toLongLong(&widthOk);
+        const qint64 height = value.mid(x + 1).toLongLong(&heightOk);
+        if (!widthOk || !heightOk || width < 0 || height < 0 ||
+            (height != 0 && width > std::numeric_limits<qint64>::max() / height)) return false;
+        *unbounded = width == 0 || height == 0;
+        *area = *unbounded ? 0 : width * height;
+        return true;
+    };
+    const qint64 sourceArea = qint64(source.width) * source.height;
+    for (const auto& chain : chains) {
+        qint64 minimumArea = 0, maximumArea = 0;
+        bool minimumUnbounded = false, maximumUnbounded = false;
+        if (!parseBound(chain.minResolution, &minimumArea, &minimumUnbounded) ||
+            !parseBound(chain.maxResolution, &maximumArea, &maximumUnbounded))
+            return refuse(QStringLiteral("animejanai.profile.bounds"),
+                RuntimeText::tr("A mixed AnimeJaNai chain has invalid source bounds."));
+        Q_UNUSED(minimumUnbounded);
+        if (sourceArea >= minimumArea && (maximumUnbounded || sourceArea <= maximumArea) &&
+            source.fps >= chain.minFps && (chain.maxFps <= 0 || source.fps <= chain.maxFps)) return chain;
+    }
+    return refuse(QStringLiteral("animejanai.profile.noChain"),
+        RuntimeText::tr("No AnimeJaNai chain matches the original source dimensions and frame rate."));
+}
+
 namespace {
 // Expand upstream's optional temporal-fix model into the same verified staging
 // path as other ONNX models. The original profile remains unchanged.
@@ -726,7 +774,7 @@ AnimeJanaiPlan prepareMixedProfile(const QString& presetId, Backend backend,
                                    const AnimeJanaiSourceContext& source,
                                    const Anime4KShaderProgramResolver& shaderResolver,
                                    const AnimeJanaiConfig& managerConf,
-                                   const AnimeJanaiSlot& profile) {
+                                   const AnimeJanaiSlot& profile, bool immutableConfig) {
     AnimeJanaiPlan plan;
     plan.enabled = true;
     plan.presetId = presetId;
@@ -739,55 +787,15 @@ AnimeJanaiPlan prepareMixedProfile(const QString& presetId, Backend backend,
         return plan;
     }
     IniBackendSettings iniSettings;
-    QVector<AnimeJanaiChain> chains = profile.chains;
-    std::sort(chains.begin(), chains.end(), [](const AnimeJanaiChain& a, const AnimeJanaiChain& b) {
-        return a.number < b.number;
-    });
-    if (source.width <= 0 || source.height <= 0 || !std::isfinite(source.fps) || source.fps <= 0.0) {
-        plan.needsSourceContext = true;
-        plan.reasonKey = QStringLiteral("animejanai.source.required");
-        plan.reason = RuntimeText::tr("AnimeJaNai mixed chains require the original source dimensions and frame rate.");
+    QString selectionKey, selectionReason;
+    const auto sourceMatch = matchAnimeJanaiSourceChain(profile, source, &selectionKey, &selectionReason);
+    if (!sourceMatch) {
+        plan.needsSourceContext = selectionKey == QLatin1String("animejanai.source.required");
+        fail(plan, selectionKey, selectionReason);
         return plan;
     }
-    const auto parseBound = [](const QString& text, qint64* area, bool* unbounded) {
-        const QString value = text.trimmed().toLower();
-        if (value == QStringLiteral("infxinf")) { *unbounded = true; *area = 0; return true; }
-        const qsizetype x = value.indexOf(QLatin1Char('x'));
-        if (x <= 0) return false;
-        bool widthOk = false;
-        bool heightOk = false;
-        const qint64 width = value.left(x).toLongLong(&widthOk);
-        const qint64 height = value.mid(x + 1).toLongLong(&heightOk);
-        if (!widthOk || !heightOk || width < 0 || height < 0 ||
-            (height != 0 && width > std::numeric_limits<qint64>::max() / height)) return false;
-        *unbounded = width == 0 || height == 0;
-        *area = *unbounded ? 0 : width * height;
-        return true;
-    };
-    const qint64 sourceArea = qint64(source.width) * source.height;
-    const AnimeJanaiChain* selected = nullptr;
-    for (const AnimeJanaiChain& chain : chains) {
-        qint64 minimumArea = 0;
-        qint64 maximumArea = 0;
-        bool minimumUnbounded = false;
-        bool maximumUnbounded = false;
-        if (!parseBound(chain.minResolution, &minimumArea, &minimumUnbounded) ||
-            !parseBound(chain.maxResolution, &maximumArea, &maximumUnbounded)) {
-            fail(plan, QStringLiteral("animejanai.profile.bounds"), RuntimeText::tr("A mixed AnimeJaNai chain has invalid source bounds."));
-            return plan;
-        }
-        Q_UNUSED(minimumUnbounded);
-        const bool areaMatches = sourceArea >= minimumArea &&
-                                 (maximumUnbounded || sourceArea <= maximumArea);
-        const bool fpsMatches = source.fps >= chain.minFps &&
-                               (chain.maxFps <= 0 || source.fps <= chain.maxFps);
-        if (areaMatches && fpsMatches) { selected = &chain; break; }
-    }
-    if (!selected) {
-        fail(plan, QStringLiteral("animejanai.profile.noChain"),
-             RuntimeText::tr("No AnimeJaNai chain matches the original source dimensions and frame rate."));
-        return plan;
-    }
+    const AnimeJanaiChain* selected = &*sourceMatch;
+    plan.sourceMatchedChain = *sourceMatch;
     plan.selectedChainNumber = selected->number;
     const QString ownedRoot = configRoot();
     AnimeJanaiSlot selectedProfile;
@@ -798,7 +806,9 @@ AnimeJanaiPlan prepareMixedProfile(const QString& presetId, Backend backend,
     const QByteArray serializedSelection =
         AnimeJanaiConfigStore::serializeSlotSection(selectedProfile, 1).toUtf8();
     const QString profileKey = QString::fromLatin1(
-        QCryptographicHash::hash(presetId.toUtf8() + QByteArrayLiteral("\n") + serializedSelection,
+        QCryptographicHash::hash(presetId.toUtf8() + QByteArrayLiteral("\n") + serializedSelection +
+            (immutableConfig ? QByteArrayLiteral("\n") + stableName(backend).toUtf8() + QByteArrayLiteral("\n") +
+                AnimeJanaiConfigStore::serialize(managerConf).toUtf8() : QByteArray()),
                                  QCryptographicHash::Sha256).toHex().left(24));
 
     AnimeJanaiChain effectiveChain = *selected;
@@ -910,7 +920,10 @@ AnimeJanaiPlan prepareMixedProfile(const QString& presetId, Backend backend,
                 return plan;
             }
             const QString shaderRoot = QDir(ownedRoot).filePath(QStringLiteral("shaders/") + profileKey);
-            const QString shaderPath = QDir(shaderRoot).filePath(QStringLiteral("stage_%1.glsl").arg(step.number));
+            const auto shaderName = immutableConfig ? QStringLiteral("stage_%1_%2.glsl").arg(step.number).arg(
+                QString::fromLatin1(QCryptographicHash::hash(program, QCryptographicHash::Sha256).toHex())) :
+                QStringLiteral("stage_%1.glsl").arg(step.number);
+            const QString shaderPath = QDir(shaderRoot).filePath(shaderName);
             if (!pathInside(ownedRoot, shaderPath) ||
                 !QDir().mkpath(QFileInfo(shaderPath).absolutePath()) || !pathInside(ownedRoot, shaderPath)) {
                 fail(plan, QStringLiteral("animejanai.shader.directory"),
@@ -1079,6 +1092,9 @@ AnimeJanaiPlan prepareMixedProfile(const QString& presetId, Backend backend,
             return plan;
         }
     }
+
+    plan.sourceMatchedChain->rifeEnabled = effectiveChain.rifeEnabled;
+    plan.sourceMatchedChain->rifeBeforeUpscale = effectiveChain.rifeBeforeUpscale;
 
     const auto appendAji = [&](const QVector<SpatialItem>& items, bool includeRife, int stageNumber,
                                int firstStep, int lastStep, AnimeJanaiPlan* target) -> bool {
@@ -1362,10 +1378,11 @@ AnimeJanaiPlan prepareMixedProfile(const QString& presetId, Backend backend,
 }
 }  // namespace
 
-AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
+static AnimeJanaiPlan prepareAnimeJanaiPlanImpl(const QString& presetId, Backend backend,
                                     const std::function<bool()>& cancelled,
                                     const AnimeJanaiSourceContext& source,
-                                    const Anime4KShaderProgramResolver& shaderResolver) {
+                                    const Anime4KShaderProgramResolver& shaderResolver,
+                                    const AnimeJanaiConfig* configSnapshot) {
     AnimeJanaiPlan plan;
     plan.backend = backend;
     if (presetId.isEmpty()) return plan;
@@ -1381,7 +1398,7 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
     }
 #endif
     QString managerError;
-    const AnimeJanaiConfig managerConf = AnimeJanaiConfigStore::load(&managerError);
+    const AnimeJanaiConfig managerConf = configSnapshot ? *configSnapshot : AnimeJanaiConfigStore::load(&managerError);
     if (!managerError.isEmpty() ||
         !AnimeJanaiConfigStore::validateAnimeJanaiConfig(managerConf, &managerError)) {
         fail(plan, QStringLiteral("animejanai.config.invalid"), managerError);
@@ -1427,14 +1444,14 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
                                                 });
             if (hasAnime4K)
                 return prepareMixedProfile(presetId, backend, cancelled, source,
-                                           shaderResolver, managerConf, *slot);
+                                           shaderResolver, managerConf, *slot, configSnapshot != nullptr);
         }
     }
     QVector<AnimeJanaiPreset> presets;
     const AnimeJanaiPreset* preset = nullptr;
     const RifeModelPin* selectedRife = nullptr;
     if (!isUpscaler) {
-        presets = animeJanaiPresets();
+        presets = animeJanaiPresets(managerConf);
         preset = findPreset(presetId, presets);
         if (!preset) { fail(plan, QStringLiteral("animejanai.preset.invalid"), RuntimeText::tr("The selected AnimeJaNai preset is not recognised.")); return plan; }
         selectedRife = preset->rife ? rifeModelPinForFileName(preset->modelFile) : nullptr;
@@ -1529,6 +1546,7 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
             }
             stagedSlot = *slotIt;
         }
+        plan.sourceMatchedChain = matchAnimeJanaiSourceChain(stagedSlot, source);
         // The fork treats slot 0 as passthrough, and a slot section written
         // without a number is the default one: both the INI and the filter option
         // have to name the same non-zero slot this profile is staged under.
@@ -1662,6 +1680,8 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
         ini = QString::fromUtf8(globalIniHeader(managerConf, backend, iniSettings)) +
               AnimeJanaiConfigStore::serializeSlotSection(stagedSlot, plan.slot);
     } else if (presetId.startsWith(QStringLiteral("builtin"))) {
+        for (const auto& profile : AnimeJanaiConfigStore::defaultProfiles(managerConf))
+            if (profile.number == plan.slot) plan.sourceMatchedChain = matchAnimeJanaiSourceChain(profile, source);
         const auto assets = spatialAssetCatalog();
         QStringList requiredNames = {
             QStringLiteral("2x_AnimeJaNai_HD_V3.1_Balanced_SPANF3_b8f64_unshuffle_fp16.onnx"),
@@ -1720,6 +1740,12 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
             fail(plan, QStringLiteral("animejanai.model.provenance"), copyError); return plan;
         }
         const int code = rifeModelCode(pin->version, pin->variant);
+        AnimeJanaiChain semanticChain;
+        semanticChain.upscaleEnabled = false;
+        semanticChain.rifeEnabled = true;
+        semanticChain.rifeModel = AnimeJanaiConfigStore::rifeValueToLabel(QString::number(code));
+        semanticChain.rifeEnsemble = pin->ensemble;
+        plan.sourceMatchedChain = semanticChain;
         ini = QString::fromUtf8(globalIniHeader(managerConf, backend, iniSettings)) +
               QStringLiteral("[slot_%1]\nprofile_name=RIFE 2x\nchain_1_min_resolution=0x0\nchain_1_max_resolution=infxinf\nchain_1_rife=yes\nchain_1_rife_factor_numerator=2\nchain_1_rife_factor_denominator=1\nchain_1_rife_model=%2\nchain_1_rife_ensemble=%3\n")
                   .arg(plan.slot)
@@ -1740,6 +1766,10 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
                      : customModel->reason);
             return plan;
         }
+        AnimeJanaiChain semanticChain;
+        semanticChain.steps.append({1, AnimeJanaiStepKind::OnnxModel, customModel->id,
+            0, 100, customModel->scaleFactor});
+        plan.sourceMatchedChain = semanticChain;
         const QString safeName = customModel->sha256;
         QString copyError;
         const QString target = QDir(plan.modelDir).filePath(safeName + QStringLiteral(".onnx"));
@@ -1762,6 +1792,9 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
             fail(plan, QStringLiteral("animejanai.model.missing"), item == stored.cend() ? RuntimeText::tr("The selected spatial model is not installed.") : item->reason);
             return plan;
         }
+        AnimeJanaiChain semanticChain;
+        semanticChain.steps.append({1, AnimeJanaiStepKind::OnnxModel, asset->id});
+        plan.sourceMatchedChain = semanticChain;
         const QString safeName = asset->sha256;
         QString copyError;
         const QString target = QDir(plan.modelDir).filePath(safeName + QStringLiteral(".onnx"));
@@ -1775,6 +1808,12 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
                   .arg(safeName);
     }
     if (stop()) { fail(plan, QStringLiteral("animejanai.prepare.cancelled"), RuntimeText::tr("AnimeJaNai preparation was cancelled.")); return plan; }
+    if (configSnapshot) {
+        const auto identity = QStringLiteral("snapshot_") + QString::fromLatin1(
+            QCryptographicHash::hash(ini.toUtf8(), QCryptographicHash::Sha256).toHex());
+        plan.configPath = QDir(ownedRoot).filePath(QStringLiteral("config/") + identity + QStringLiteral(".ini"));
+        plan.statsPath = QDir(ownedRoot).filePath(QStringLiteral("stats/") + identity + QStringLiteral(".txt"));
+    }
     QString configError;
     if (!writeIni(ini.toUtf8(), plan.configPath, ownedRoot, &configError)) {
         fail(plan, QStringLiteral("animejanai.config.write"), configError); return plan;
@@ -1817,6 +1856,21 @@ AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
     plan.cacheKeys.append(QDir::cleanPath(QFileInfo(plan.modelDir).absoluteFilePath()));
     plan.cacheKeys.append(QDir::cleanPath(QFileInfo(plan.rifeModelDir).absoluteFilePath()));
     return plan;
+}
+
+AnimeJanaiPlan prepareAnimeJanaiPlan(const QString& presetId, Backend backend,
+                                    const std::function<bool()>& cancelled,
+                                    const AnimeJanaiSourceContext& source,
+                                    const Anime4KShaderProgramResolver& shaderResolver) {
+    return prepareAnimeJanaiPlanImpl(presetId, backend, cancelled, source, shaderResolver, nullptr);
+}
+
+AnimeJanaiPlan prepareAnimeJanaiPlan(const AnimeJanaiConfig& managerConfig,
+                                    const QString& presetId, Backend backend,
+                                    const std::function<bool()>& cancelled,
+                                    const AnimeJanaiSourceContext& source,
+                                    const Anime4KShaderProgramResolver& shaderResolver) {
+    return prepareAnimeJanaiPlanImpl(presetId, backend, cancelled, source, shaderResolver, &managerConfig);
 }
 
 /// X-H5: the one shared backend-closure preload. Body copied verbatim from

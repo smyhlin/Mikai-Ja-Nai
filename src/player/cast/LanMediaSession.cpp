@@ -139,6 +139,19 @@ private:
             return;
         }
 
+        if (segment) {
+            // The encoder may already have closed later segments that have not
+            // passed the processing approval gate. Only the committed public
+            // playlist grants access; guessing the next filename cannot bypass it.
+            QFile committed(mediaPath_);
+            if (!committed.open(QIODevice::ReadOnly)) { fail("404 Not Found"); return; }
+            const QByteArray published = committed.read(1024 * 1024 + 1);
+            if (published.size() > 1024 * 1024 || !published.startsWith("#EXTM3U\n") ||
+                !published.split('\n').contains(name)) {
+                fail("404 Not Found"); return;
+            }
+        }
+
         media_.setFileName(segment ? QFileInfo(mediaPath_).absoluteDir().filePath(QString::fromLatin1(name))
                                    : mediaPath_);
         if (!media_.open(QIODevice::ReadOnly) || media_.size() <= 0) {

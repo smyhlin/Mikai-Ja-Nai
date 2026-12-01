@@ -936,7 +936,22 @@ int stageAndRun(const QStringList& arguments, const QString& directory,
     environment.insert(QStringLiteral("PATH"), childPath + QDir::listSeparator() +
                        environment.value(QStringLiteral("PATH")));
 #else
-    environment.insert(QStringLiteral("LD_LIBRARY_PATH"), arguments.at(4));
+    // A distribution Qt already lives on the loader's default search path.
+    // Putting /usr/lib ahead of RUNPATH also overrides every private mpv
+    // dependency with a same-SONAME host library (notably libass/libavfilter).
+    // Keep an explicit path for non-system SDKs, whose Qt/ICU closure needs it.
+    const QString qtLibraries = QFileInfo(arguments.at(4)).canonicalFilePath();
+    const QStringList systemLibraryDirectories{
+        QStringLiteral("/usr/lib"), QStringLiteral("/usr/lib64"),
+        QStringLiteral("/lib"), QStringLiteral("/lib64"),
+        QStringLiteral("/usr/lib/x86_64-linux-gnu"),
+        QStringLiteral("/lib/x86_64-linux-gnu")};
+    const bool systemQt = std::any_of(systemLibraryDirectories.cbegin(),
+        systemLibraryDirectories.cend(), [&](const QString& directory) {
+            return !qtLibraries.isEmpty() && QFileInfo(directory).canonicalFilePath() == qtLibraries;
+        });
+    if (systemQt) environment.remove(QStringLiteral("LD_LIBRARY_PATH"));
+    else environment.insert(QStringLiteral("LD_LIBRARY_PATH"), arguments.at(4));
 #endif
     environment.insert(QStringLiteral("QT_PLUGIN_PATH"), arguments.at(5));
     environment.insert(QStringLiteral("QT_QPA_PLATFORM_PLUGIN_PATH"),

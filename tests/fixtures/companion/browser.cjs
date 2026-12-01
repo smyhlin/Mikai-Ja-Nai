@@ -17,6 +17,21 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const errors = [];
   const mediaResponses = [];
   const requestFailures = [];
+  const playRequests = [];
+  const playRoute = /\/api\/play(?:\?|$)/;
+  page.on("request", request => {
+    if (request.method() === "POST" && playRoute.test(request.url())) {
+      playRequests.push(request.postDataJSON());
+    }
+  });
+  const chooseCompatible = async target => {
+    await target.waitForFunction(() => !document.querySelector("#processing-family").disabled);
+    const closed = !await target.locator("#processing-family").isVisible();
+    if (closed) await target.locator("#external > summary").click();
+    await target.locator("#processing-family").selectOption("none");
+    await target.locator("#anime4k").selectOption("");
+    if (closed) await target.locator("#external > summary").click();
+  };
   page.on("requestfailed", request => requestFailures.push({
     path: new URL(request.url()).pathname.split("/").pop(), error: request.failure()?.errorText}));
   let state;
@@ -84,6 +99,19 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       await page.screenshot({path: path.join(output, "catalogue-" + name + ".png"), fullPage: true});
     }
     check("Catalogue renders without horizontal overflow at desktop, tablet and phone widths");
+    const capabilityResponse = await api("capabilities");
+    assert.equal(capabilityResponse.status(), 200);
+    const capabilities = await capabilityResponse.json();
+    assert.equal(capabilities.schema, "mikai.companion.capabilities/1");
+    assert.ok(typeof capabilities.revision === "string" && capabilities.revision.length > 0);
+    assert.ok(capabilities.families.some(item => item.id === "none"));
+    assert.ok(Array.isArray(capabilities.selections) && Array.isArray(capabilities.anime4k));
+    assert.ok(capabilities.selections.every(item => typeof item.id === "string" &&
+      typeof item.revision === "string" && Array.isArray(item.backends)));
+    await chooseCompatible(page);
+    assert.deepEqual(await page.locator("#processing-family option").evaluateAll(
+      options => options.map(option => option.value)), capabilities.families.map(item => item.id));
+    check("Processing choices come from the native capability catalogue with stable identities");
     await page.setViewportSize({width: 820, height: 1180});
     await page.locator("#next").click();
     await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 2);
@@ -119,6 +147,13 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await playing();
     assert.ok(state?.ready, "Backend must report ready media");
     assert.equal(state.finished, false, "Opening playback must precede completed encoding");
+    assert.equal(state.producer?.processingComplete, false,
+      "The producer remains active after the first playable segment");
+    assert.equal(await page.locator("#preparation").isVisible(), true,
+      "Ongoing processing stays visible while the video plays");
+    assert.equal(playRequests[0].schema, "mikai.companion.play/2");
+    assert.deepEqual(playRequests[0].processing, {family: "none", selectionId: "",
+      selectionRevision: "", backend: null, anime4kId: "", anime4kScale: 1});
     const firstUrl = state.url;
     const manifest = await (await context.request.get(firstUrl)).text();
     assert.ok(!manifest.includes("#EXT-X-ENDLIST"), "First playback uses a growing HLS playlist");
@@ -147,6 +182,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const contender = await context.newPage();
     await contender.goto(origin + "#title/sample-0");
     await contender.locator("#title-content").waitFor();
+    await chooseCompatible(contender);
     await contender.locator("#play").click();
     await contender.waitForFunction(() => document.querySelector("#player-status").dataset.error === "true");
     assert.match(await contender.locator("#player-status").innerText(), /already active|busy/i);
@@ -190,17 +226,19 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const acceptanceTimeout = setTimeout(() => rejectAccepted(
       new Error("The injected lost-response playback was not accepted in time")), 20000);
     let dropAcceptedResponse = true;
-    await page.route("**/api/play?**", async route => {
+    await page.route(playRoute, async route => {
       try {
-        const token = new URL(route.request().url()).searchParams.get("requestId");
+        const payload = route.request().postDataJSON();
+        assert.equal(payload.schema, "mikai.companion.play/2");
+        const token = payload.requestId;
         const response = await route.fetch();
         const receipt = await response.json();
-        playAttempts.push({token, id: receipt.id, status: response.status()});
+        playAttempts.push({token, payload, id: receipt.id, status: response.status()});
         if (dropAcceptedResponse) {
           dropAcceptedResponse = false;
           await route.abort("failed");
           clearTimeout(acceptanceTimeout);
-          resolveAccepted({token, id: receipt.id, status: response.status()});
+          resolveAccepted({token, payload, id: receipt.id, status: response.status()});
         } else await route.fulfill({response});
       } catch (error) {
         clearTimeout(acceptanceTimeout);
@@ -228,7 +266,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(recoveredResponse.status(), 200);
     const recovered = await recoveredResponse.json();
     assert.equal(recovered.ready, true, "The original accepted job is now the playable job");
-    await page.unroute("**/api/play?**");
+    assert.ok(playAttempts.length >= 2, "Reload must actually replay the unacknowledged request");
+    for (const attempt of playAttempts) assert.deepEqual(attempt.payload, lostReceipt.payload,
+      "Recovery preserves the exact source, processing definition and request revision");
+    await page.unroute(playRoute);
     check("Reload recovers the same server job after its accepted Play response is lost");
 
     // Fail the actual control request before it reaches the PC. A hidden player
@@ -269,15 +310,32 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     await page.locator(".back").click();
     await cards().first().waitFor();
-    await page.locator("#external summary").click();
+    await page.locator("#external > summary").click();
     await page.locator("#external-url").fill(upstream + "/fixture.mp4");
+    assert.equal(await page.locator("#processing-panel").isVisible(), true);
+    assert.equal(await page.locator("#direct-original").isChecked(), false);
     await page.locator("#link-form button").click();
     await playing();
+    assert.equal(playRequests.at(-1).source.kind, "direct");
+    assert.equal(playRequests.at(-1).source.url, upstream + "/fixture.mp4");
     assert.equal(await page.locator("#stop").isVisible(), true);
     assert.equal(await page.locator("#now-playing").innerText(), "Direct video");
+    assert.equal(await page.locator("#preparation").isVisible(), true);
     await page.locator("#stop").click();
+    await page.locator("#player-session").waitFor({state: "hidden"});
     assert.equal(await page.locator("#screen").isVisible(), false);
-    check("Direct video links play inline and keep Stop reachable outside a title page");
+    check("Direct links use the same PC pipeline and keep progress and Stop visible outside a title");
+
+    const beforeOriginal = playRequests.length;
+    await page.locator("#direct-original").check();
+    await page.locator("#link-form button").click();
+    await playing();
+    assert.equal(playRequests.length, beforeOriginal,
+      "Explicit browser-original playback does not start a PC job");
+    assert.equal(await page.locator("#preparation").isVisible(), false);
+    await page.locator("#stop").click();
+    await page.locator("#player-session").waitFor({state: "hidden"});
+    check("Browser-original direct playback requires an explicit choice with picture processing off");
 
     let failTitle = true;
     await page.route("**/api/title?**", async route => {

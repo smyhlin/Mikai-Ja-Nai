@@ -13,6 +13,7 @@
 
 #include <ShellTheme.hpp>
 #include <cast/CastDialog.hpp>
+#include <cast/ProgressiveEncoder.hpp>
 #include <VideoSession.hpp>
 #include <MpvHandle.hpp>
 
@@ -320,6 +321,12 @@ void startNativeMaintenance(mikai::app::Runner& runner, mikai::app::MainWindow* 
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && QByteArrayView(argv[1]) == mplayer::cast::kProgressiveEncoderFlag) {
+        int helperArgc = 1;
+        char* helperArgv[] = {argv[0], nullptr};
+        QCoreApplication helper(helperArgc, helperArgv);
+        return mplayer::cast::runProgressiveEncoderHelper();
+    }
 #ifdef Q_OS_LINUX
     if (argc >= 3 && QByteArrayView(argv[1]) == mikai::backend::kLinuxUpdateHelperFlag) {
         const QStringList arguments = launchArguments(argc, argv);

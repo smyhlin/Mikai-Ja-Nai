@@ -1,7 +1,10 @@
 #pragma once
 
 #include "../native/components/AnimeJanaiRuntime.hpp"
+#include "ProcessingSelection.hpp"
 #include <QString>
+#include <QJsonObject>
+#include <optional>
 #include <atomic>
 #include <functional>
 
@@ -11,6 +14,17 @@ namespace mplayer::cast {
 
 enum class VideoMode { OriginalMp4, Compatible, AnimeJanai };
 
+struct ProcessingProgress {
+    QString stage;
+    int progress = -1;
+    double sourceDurationSeconds = -1;
+    double producedUntilSeconds = -1;
+    std::optional<bool> sourceFetchComplete;
+    bool processingConfirmed = false;
+    bool endListCommitted = false;
+    QJsonObject effectiveProcessing;
+};
+
 struct Source {
     QString url;
     QString title{};
@@ -18,12 +32,18 @@ struct Source {
     double position = 0;
     native::AnimeJanaiPlan animeJanai{};
     bool hdr = false;
-    QString cataloguePreset{}; // Built-in AnimeJaNai profile for a resolved catalogue source.
+    QString cataloguePreset{}; // Legacy built-in selection; migrated to processing below.
+    ProcessingSelection processing{};
+    ProcessingRuntime processingRuntime{};
+    // Worker callback: capture immutable/shared job state, never a GUI object.
+    std::function<void(const ProcessingProgress&)> progressDetail{};
+    std::shared_ptr<const native::AnimeJanaiConfig> processingConfig{};
 };
 
 struct PreparedMedia {
     QString path;
     QString error;
+    QString errorKey{};
 };
 
 enum class PreparationPhase { Starting, Downloading, ApplyingAnimeJanai, Converting, Buffering };
@@ -31,7 +51,7 @@ enum class PreparationPhase { Starting, Downloading, ApplyingAnimeJanai, Convert
 using Progress = std::function<void(PreparationPhase, int percent)>;
 
 QString localMp4(const QString& source);
-bool supportsOfflineAnimeJanai(const native::AnimeJanaiPlan& plan);
+bool supportsProgressiveProcessing(const native::AnimeJanaiPlan& plan);
 PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& directory,
                            const std::atomic_bool& cancelled, const Progress& progress);
 

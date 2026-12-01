@@ -1134,7 +1134,7 @@
 <context>
     <name>AnimeJanaiRuntime</name>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1015"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1028"/>
         <source>RIFE interpolation bypassed because the configured frame-rate gain is below 1.15x.</source>
         <translation>Інтерполяцію RIFE пропущено, оскільки налаштований приріст частоти кадрів менший за 1.15x.</translation>
     </message>
@@ -1145,33 +1145,33 @@
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="257"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="272"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="288"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="881"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="904"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1129"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1146"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1375"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1777"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="891"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="914"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1145"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1162"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1392"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1810"/>
         <source>AnimeJaNai preparation was cancelled.</source>
         <translation>Підготовку AnimeJaNai було скасовано.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="226"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1042"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1049"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1139"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1055"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1062"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1155"/>
         <source>The app-owned AnimeJaNai model directory is unavailable or redirected.</source>
         <translation>Папка моделей AnimeJaNai недоступна або перенаправлена.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="233"/>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="278"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1130"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1146"/>
         <source>The selected model graph does not match its pinned content digest.</source>
         <translation>Граф вибраної моделі не відповідає зафіксованій контрольній сумі вмісту.</translation>
     </message>
     <message>
         <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="239"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1147"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1163"/>
         <source>An existing staged AnimeJaNai graph is corrupt and will not be replaced.</source>
         <translation>Наявний підготовлений граф AnimeJaNai пошкоджено і не може бути замінено.</translation>
     </message>
@@ -1202,146 +1202,146 @@
         <translation>Параметр фільтра AnimeJaNai не може бути безпечно представлений.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="659"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="662"/>
         <source>Quality</source>
         <translation>Якість</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="660"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="663"/>
         <source>Balanced</source>
         <translation>Збалансований</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="661"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="664"/>
         <source>Performance</source>
         <translation>Продуктивність</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="667"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="670"/>
         <source>Slot %1</source>
         <translation>Слот %1</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="749"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="716"/>
         <source>AnimeJaNai mixed chains require the original source dimensions and frame rate.</source>
         <translation>Змішаним ланцюжкам AnimeJaNai потрібні початкові розміри та частота кадрів джерела.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="776"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="740"/>
         <source>A mixed AnimeJaNai chain has invalid source bounds.</source>
         <translation>Змішаний ланцюжок AnimeJaNai містить некоректні межі джерела.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="788"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="746"/>
         <source>No AnimeJaNai chain matches the original source dimensions and frame rate.</source>
         <translation>Жоден ланцюжок AnimeJaNai не відповідає початковим розмірам і частоті кадрів джерела.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="843"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="853"/>
         <source>The selected RIFE ensemble has no compiled content pin.</source>
         <translation>Вибраний ансамбль RIFE не має закріпленої контрольної суми.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="886"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="896"/>
         <source>A mixed AnimeJaNai chain contains an unsupported step type.</source>
         <translation>Змішаний ланцюжок AnimeJaNai містить непідтримуваний тип кроку.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="892"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="902"/>
         <source>Anime4K output scale must be 1, 2, or 4.</source>
         <translation>Вихідний масштаб Anime4K має дорівнювати 1, 2 або 4.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="897"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="907"/>
         <source>No Anime4K shader resolver is available.</source>
         <translation>Засіб завантаження шейдерів Anime4K недоступний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="909"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="919"/>
         <source>The selected Anime4K shader program is missing or invalid.</source>
         <translation>Вибрана програма шейдерів Anime4K відсутня або некоректна.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="917"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="930"/>
         <source>The app-owned AnimeJaNai shader directory is unavailable or redirected.</source>
         <translation>Власна папка шейдерів AnimeJaNai недоступна або переспрямована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="924"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="937"/>
         <source>An existing staged Anime4K shader is not the expected immutable app-owned program.</source>
         <translation>Наявний підготовлений шейдер Anime4K не відповідає очікуваній незмінній програмі застосунку.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="977"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="990"/>
         <source>A mixed AnimeJaNai ONNX step has no model reference.</source>
         <translation>Крок ONNX змішаного ланцюжка AnimeJaNai не містить посилання на модель.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="987"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1000"/>
         <source>A pinned spatial model referenced by the mixed chain is not installed.</source>
         <translation>Закріплену просторову модель зі змішаного ланцюжка не встановлено.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="995"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1008"/>
         <source>The mixed chain references ONNX model &apos;%1&apos;, which is missing or invalid.</source>
         <translation>Модель ONNX «%1» зі змішаного ланцюжка відсутня або некоректна.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1072"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1085"/>
         <source>RIFE runs after the mixed chain because it contains a temporal model.</source>
         <translation>RIFE запускається після змішаного ланцюжка, оскільки той містить часову модель.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1076"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1089"/>
         <source>Cannot read a supported temporal input shape from model &apos;%1&apos; for RIFE ordering. Set an explicit frame count or choose RIFE after upscaling.</source>
         <translation>Не вдалося визначити підтримувану форму часового входу моделі «%1» для впорядкування RIFE. Вкажіть кількість кадрів явно або виберіть запуск RIFE після масштабування.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1114"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1130"/>
         <source>The app-owned per-stage AnimeJaNai model directory is unavailable or redirected.</source>
         <translation>Власна папка моделей етапу AnimeJaNai недоступна або переспрямована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1153"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1169"/>
         <source>The verified AnimeJaNai model could not be moved into its stage.</source>
         <translation>Не вдалося перемістити перевірену модель AnimeJaNai до відповідного етапу.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1198"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1214"/>
         <source>The app-owned per-stage RIFE model directory is unavailable or redirected.</source>
         <translation>Власна папка моделей етапу RIFE недоступна або переспрямована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1279"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1338"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1295"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1354"/>
         <source>The selected AnimeJaNai chain has no processing steps.</source>
         <translation>Вибраний ланцюжок AnimeJaNai не містить кроків обробки.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1310"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1326"/>
         <source>A mixed chain ONNX step could not be staged.</source>
         <translation>Не вдалося підготувати крок ONNX змішаного ланцюжка.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1323"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1339"/>
         <source>The selected Anime4K shader program was not staged.</source>
         <translation>Вибрану програму шейдерів Anime4K не підготовлено.</translation>
     </message>
     <message>
         <location filename="../src/player/compare/CompareWindow.cpp" line="187"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1439"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1456"/>
         <source>The selected AnimeJaNai preset is not recognised.</source>
         <translation>Вибраний пресет AnimeJaNai не розпізнано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1442"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1459"/>
         <source>The selected RIFE graph has no compiled content pin.</source>
         <translation>Вибраний граф RIFE не має закріпленої контрольної суми.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="848"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1450"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1626"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="858"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1467"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1644"/>
         <source>This installed AnimeJaNai runtime does not report support for the selected heavy RIFE model.</source>
         <translation>Це встановлене середовище AnimeJaNai не підтримує вибрану важку (Heavy) модель RIFE.</translation>
     </message>
@@ -1351,75 +1351,75 @@
         <translation>Вибраний продукт AnimeJaNai недоступний (%1).</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="856"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1478"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="866"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1495"/>
         <source>The installed TensorRT closure does not include its verified upstream trtexec executable.</source>
         <translation>Встановлене середовище TensorRT не містить перевіреного виконуваного файлу trtexec.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1379"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1396"/>
         <source>TensorRT for RTX is not available on this platform.</source>
         <translation>TensorRT for RTX недоступний на цій платформі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1493"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1510"/>
         <source>The selected upscaler is not recognised.</source>
         <translation>Вибрану модель збільшення не розпізнано.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1498"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1515"/>
         <source>The upscaler &apos;%1&apos; is not downloaded. Install it in Settings › Upscalers.</source>
         <translation>Модель збільшення «%1» не завантажена. Встановіть її в «Налаштування › Збільшення».</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1527"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1544"/>
         <source>The selected custom AnimeJaNai profile slot is empty or invalid.</source>
         <translation>Вибраний слот користувацького профілю AnimeJaNai порожній або некоректний.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1545"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1563"/>
         <source>Chain %1 in custom profile &apos;%2&apos; has no model or RIFE step.</source>
         <translation>Ланцюжок %1 у користувацькому профілі «%2» не містить моделі або кроку RIFE.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1552"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1570"/>
         <source>A model-only AnimeJaNai profile contains an unsupported step type.</source>
         <translation>Профіль AnimeJaNai лише з моделями містить непідтримуваний тип кроку.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1558"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1576"/>
         <source>Model step %1 in chain %2 of custom profile &apos;%3&apos; has no model.</source>
         <translation>Крок моделі %1 у ланцюжку %2 користувацького профілю «%3» не містить моделі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1570"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1588"/>
         <source>A pinned spatial model required by custom profile &apos;%1&apos; is not installed.</source>
         <translation>Закріплена просторова модель, потрібна користувацькому профілю «%1», не встановлена.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1595"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1613"/>
         <source>Custom profile &apos;%1&apos; references ONNX model &apos;%2&apos;, which is missing or invalid.</source>
         <translation>Користувацький профіль «%1» посилається на модель ONNX «%2», яка відсутня або некоректна.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1620"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1638"/>
         <source>The RIFE model &apos;%1&apos; in custom profile &apos;%2&apos; has no compiled content pin.</source>
         <translation>Модель RIFE «%1» у користувацькому профілі «%2» не має вбудованої контрольної суми вмісту.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1681"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1701"/>
         <source>A required built-in model is absent from the pinned catalogue.</source>
         <translation>Необхідна вбудована модель відсутня в закріпленому каталозі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1684"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1704"/>
         <source>A model required by the built-in AnimeJaNai profiles is not installed.</source>
         <translation>Модель, потрібна для вбудованих профілів AnimeJaNai, не встановлена.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1191"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1633"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1702"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1207"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1651"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1722"/>
         <source>The selected pinned RIFE graph is missing or corrupt.</source>
         <translation>Вибраний закріплений граф RIFE відсутній або пошкоджений.</translation>
     </message>
@@ -1429,28 +1429,28 @@
         <translation>Граф вибраної моделі відсутній або має неочікуваний розмір.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1733"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1759"/>
         <source>The selected custom ONNX model is not registered.</source>
         <translation>Вибрана користувацька модель ONNX не зареєстрована.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1739"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1765"/>
         <source>The selected custom ONNX model is missing or failed integrity verification.</source>
         <translation>Вибрана користувацька модель ONNX відсутня або не пройшла перевірку цілісності.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1758"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1788"/>
         <source>The selected spatial model is not in the pinned catalogue.</source>
         <translation>Вибрана просторова модель відсутня в закріпленому каталозі.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1762"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1792"/>
         <source>The selected spatial model is not installed.</source>
         <translation>Вибрану просторову модель не встановлено.</translation>
     </message>
     <message>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1238"/>
-        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1784"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1254"/>
+        <location filename="../src/player/native/components/AnimeJanaiRuntime.cpp" line="1823"/>
         <source>The app-owned AnimeJaNai stats directory is unavailable or redirected.</source>
         <translation>Папка статистики AnimeJaNai недоступна або перенаправлена.</translation>
     </message>
@@ -1794,6 +1794,112 @@
     </message>
 </context>
 <context>
+    <name>CastPreparation</name>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="178"/>
+        <source>FFmpeg could not start. Check the FFmpeg installation.</source>
+        <translation>Не вдалося запустити FFmpeg. Перевірте, чи його встановлено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="180"/>
+        <source>This FFmpeg build needs the H.264 (libx264) and AAC encoders.</source>
+        <translation>Для цього режиму FFmpeg має підтримувати енкодери H.264 (libx264) та AAC.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="182"/>
+        <source>HDR conversion needs an FFmpeg build with the zscale filter.</source>
+        <translation>Для конвертації HDR потрібен FFmpeg із фільтром zscale.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="184"/>
+        <source>The disk is full. Free up space and try again.</source>
+        <translation>Диск заповнено. Звільніть місце й повторіть спробу.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="186"/>
+        <source>The video server refused the request. Reopen the episode and try again.</source>
+        <translation>Відеосервер відхилив запит. Відкрийте серію знову й повторіть спробу.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="191"/>
+        <source>The video connection broke during preparation. Try again.</source>
+        <translation>Під час підготовки відео з’єднання перервалося. Повторіть спробу.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="335"/>
+        <source>This source cannot be shared.</source>
+        <translation>Це джерело недоступне для трансляції.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="339"/>
+        <source>Original playback requires a local MP4 file.</source>
+        <translation>Для відтворення оригіналу потрібен локальний файл MP4.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="407"/>
+        <source>Install FFmpeg and make it available on PATH to prepare this video.</source>
+        <translation>Щоб підготувати це відео, встановіть FFmpeg і додайте його до PATH.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="192"/>
+        <source>FFmpeg could not prepare a video for the receiver.</source>
+        <translation>FFmpeg не вдалося підготувати відео для приймача.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="355"/>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="378"/>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="53"/>
+        <source>Processed sharing requires an SDR video. HDR processing is not yet available.</source>
+        <translation>Для трансляції з обробкою потрібне відео SDR. Обробка HDR поки недоступна.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="55"/>
+        <source>The selected playback runtime could not be verified for streaming.</source>
+        <translation>Не вдалося перевірити вибране середовище відтворення для потокової трансляції.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="57"/>
+        <source>The selected processing backend could not use its required hardware decoder.</source>
+        <translation>Вибраний рушій обробки не зміг використати потрібний апаратний декодер.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="59"/>
+        <source>No working H.264 encoder is available in the selected playback runtime.</source>
+        <translation>У вибраному середовищі відтворення немає працездатного енкодера H.264.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="61"/>
+        <source>The selected processing stages could not be prepared. Check the installed models and native runtime.</source>
+        <translation>Не вдалося підготувати вибрані етапи обробки. Перевірте встановлені моделі та нативне середовище.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="63"/>
+        <source>The shared video reached its 20 GiB temporary-output limit or the drive has less than 256 MiB free.</source>
+        <translation>Тимчасові файли трансляції досягли обмеження у 20 ГіБ або на диску залишилося менше ніж 256 МіБ.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="65"/>
+        <source>Video processing stopped making progress or engine preparation exceeded its time limit.</source>
+        <translation>Обробка відео перестала просуватися або підготовка рушія перевищила ліміт часу.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="67"/>
+        <source>The video source could not be opened or ended before all of its content was received.</source>
+        <translation>Не вдалося відкрити джерело відео або з’єднання завершилося до отримання всього вмісту.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastPreparation.cpp" line="351"/>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="69"/>
+        <source>Prepared Native streaming is not available because this runtime cannot withhold frames before admission.</source>
+        <translation>Потокова трансляція Prepared Native недоступна: це середовище не може затримати кадри до підтвердження допуску.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/ProgressiveEncoder.cpp" line="70"/>
+        <source>The selected processing could not produce a verified H.264 stream.</source>
+        <translation>Вибрана обробка не змогла створити перевірений потік H.264.</translation>
+    </message>
+</context>
+<context>
     <name>ClipTimeline</name>
     <message>
         <location filename="../src/player/quick/qml/ClipTimeline.qml" line="27"/>
@@ -1963,56 +2069,64 @@
 <context>
     <name>CommandLine</name>
     <message>
-        <location filename="../src/app/main.cpp" line="108"/>
+        <location filename="../src/app/main.cpp" line="111"/>
         <source>The --frame-timing-log option requires a file path.</source>
         <translation>Параметр --frame-timing-log потребує шляху до файлу.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="94"/>
+        <location filename="../src/app/main.cpp" line="97"/>
         <source>The --open-video option requires a local file path.</source>
         <translation>Параметр --open-video потребує шляху до локального файлу.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="103"/>
+        <location filename="../src/app/main.cpp" line="106"/>
         <source>Specify --frame-timing-log only once.</source>
         <translation>Укажіть --frame-timing-log лише один раз.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="113"/>
+        <location filename="../src/app/main.cpp" line="116"/>
         <source>The frame timing log path cannot be empty.</source>
         <translation>Шлях до журналу часових параметрів кадрів не може бути порожнім.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="121"/>
+        <location filename="../src/app/main.cpp" line="124"/>
         <source>Unknown command-line option: %1</source>
         <translation>Невідомий параметр командного рядка: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="128"/>
+        <location filename="../src/app/main.cpp" line="131"/>
         <source>Specify only one video file per launch.</source>
         <translation>Укажіть лише один відеофайл за один запуск.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="134"/>
-        <location filename="../src/app/main.cpp" line="169"/>
-        <location filename="../src/app/main.cpp" line="176"/>
+        <location filename="../src/app/main.cpp" line="137"/>
+        <location filename="../src/app/main.cpp" line="172"/>
+        <location filename="../src/app/main.cpp" line="179"/>
         <source>The video file path cannot be empty.</source>
         <translation>Шлях до відеофайлу не може бути порожнім.</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="155"/>
+        <location filename="../src/app/main.cpp" line="158"/>
         <source>The video URL scheme is not allowed: %1</source>
         <translation>Схема URL-адреси відео не дозволена: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="194"/>
+        <location filename="../src/app/main.cpp" line="197"/>
         <source>Cannot open video</source>
         <translation>Не вдалося відкрити відео</translation>
     </message>
     <message>
-        <location filename="../src/app/main.cpp" line="519"/>
+        <location filename="../src/app/main.cpp" line="552"/>
         <source>The video player could not be opened.</source>
         <translation>Не вдалося відкрити відеопрогравач.</translation>
+    </message>
+</context>
+<context>
+    <name>CompanionProcessing</name>
+    <message>
+        <location filename="../src/app/companion/PreparedProcessing.cpp" line="29"/>
+        <source>The encoder supplied no complete prepared admission identity.</source>
+        <translation>Кодер не надав повних даних для ідентифікації підготовленого запуску.</translation>
     </message>
 </context>
 <context>
@@ -3831,38 +3945,52 @@
         <translation>Не вдалося прочитати відповідь.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="258"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="276"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="298"/>
         <source>Download cancelled.</source>
         <translation>Завантаження скасовано.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="261"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="279"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="301"/>
         <source>The download timed out.</source>
         <translation>Час очікування завантаження вичерпано.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="264"/>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="313"/>
         <source>The service offered an unsafe download URL.</source>
         <translation>Служба надала неприпустиму адресу завантаження.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="271"/>
         <source>Subtitle file downloads require a direct connection.</source>
         <translation>Для завантаження файлів субтитрів потрібне пряме з’єднання.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="282"/>
         <source>Could not resolve the subtitle download host.</source>
         <translation>Не вдалося визначити адресу сервера завантаження субтитрів.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="285"/>
         <source>The subtitle download host resolved to a disallowed address.</source>
         <translation>Сервер завантаження субтитрів має неприпустиму мережеву адресу.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="304"/>
         <source>The subtitle file exceeded the size limit.</source>
         <translation>Файл субтитрів перевищує ліміт розміру.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="309"/>
         <source>The subtitle download redirect could not be followed.</source>
         <translation>Не вдалося перейти за перенаправленням для завантаження субтитрів.</translation>
     </message>
     <message>
+        <location filename="../src/player/shell/OpenSubtitlesClient.cpp" line="321"/>
         <source>The subtitle download failed.</source>
         <translation>Не вдалося завантажити субтитри.</translation>
     </message>
@@ -5069,11 +5197,6 @@ If a portable folder was moved, disable startup from the old location before mov
         <location filename="../src/backend/UpdateCheck.cpp" line="419"/>
         <source>Could not download release SHA256SUMS.</source>
         <translation>Не вдалося завантажити файл SHA256SUMS релізу.</translation>
-    </message>
-    <message>
-        <location filename="../src/backend/UpdateCheck.cpp" line="424"/>
-        <source>SHA256SUMS does not contain a checksum for %1.</source>
-        <translation>Файл SHA256SUMS не містить контрольної суми для %1.</translation>
     </message>
     <message>
         <location filename="../src/backend/UpdateCheck.cpp" line="434"/>
@@ -6287,6 +6410,105 @@ If a portable folder was moved, disable startup from the old location before mov
         <location filename="../src/app/dialogs/settings/BenchmarkPlayback.cpp" line="426"/>
         <source>Benchmark failed: %1</source>
         <translation>Помилка бенчмарку: %1</translation>
+    </message>
+</context>
+<context>
+    <name>mikai::app::CompanionSession</name>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="306"/>
+        <source>Mikai Web</source>
+        <translation>Mikai Web</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="310"/>
+        <source>Browse Mikai and play episodes on an iPad or another device on this network.</source>
+        <translation>Переглядайте каталог Mikai й дивіться серії на iPad або іншому пристрої в цій мережі.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="320"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="325"/>
+        <source>Local network</source>
+        <translation>Локальна мережа</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="330"/>
+        <source>Mikai Web link</source>
+        <translation>Посилання Mikai Web</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="336"/>
+        <source>Mikai Web QR code</source>
+        <translation>QR-код Mikai Web</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="343"/>
+        <source>Close</source>
+        <translation>Закрити</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="344"/>
+        <source>Copy link</source>
+        <translation>Копіювати посилання</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="416"/>
+        <source>Could not open Mikai Web on this address.</source>
+        <translation>Не вдалося відкрити Mikai Web на цій адресі.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="427"/>
+        <source>Stop Mikai Web</source>
+        <translation>Зупинити Mikai Web</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="428"/>
+        <source>Open the link on your device. Mikai Web stays on until you stop it or quit the app.</source>
+        <translation>Відкрийте посилання на своєму пристрої. Mikai Web працюватиме, доки ви його не зупините або не закриєте програму.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="462"/>
+        <source>Start Mikai Web</source>
+        <translation>Запустити Mikai Web</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="464"/>
+        <source>Mikai Web is off.</source>
+        <translation>Mikai Web вимкнено.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="465"/>
+        <source>No local IPv4 network is available.</source>
+        <translation>Немає доступної локальної мережі IPv4.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="768"/>
+        <source>Episode %1</source>
+        <translation>Серія %1</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="768"/>
+        <source>Mikai Web video</source>
+        <translation>Відео Mikai Web</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="797"/>
+        <source>No playable source was found for this release.</source>
+        <translation>Для цього релізу не вдалося знайти доступне джерело відео.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="835"/>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="845"/>
+        <source>The selected video could not be prepared.</source>
+        <translation>Не вдалося підготувати вибране відео.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/pages/CompanionSession.cpp" line="853"/>
+        <source>Could not open the prepared video on this network.</source>
+        <translation>Не вдалося відкрити підготовлене відео в цій мережі.</translation>
     </message>
 </context>
 <context>
@@ -8233,10 +8455,14 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
 <context>
     <name>mikai::app::SearchPage</name>
     <message>
+        <location filename="../src/app/pages/SearchPage.cpp" line="193"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="966"/>
         <source>Mikai Web</source>
         <translation>Mikai Web</translation>
     </message>
     <message>
+        <location filename="../src/app/pages/SearchPage.cpp" line="194"/>
+        <location filename="../src/app/pages/SearchPage.cpp" line="967"/>
         <source>Browse and play on another device</source>
         <translation>Переглянути каталог і відтворити на іншому пристрої</translation>
     </message>
@@ -8681,11 +8907,6 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <location filename="../src/app/pages/SearchPageFilters.cpp" line="694"/>
         <source>Order</source>
         <translation>Порядок</translation>
-    </message>
-    <message>
-        <location filename="../src/app/pages/SearchPageTeams.cpp" line="55"/>
-        <source>Load more</source>
-        <translation>Завантажити ще</translation>
     </message>
     <message>
         <location filename="../src/app/pages/SearchPageTeams.cpp" line="58"/>
@@ -9533,6 +9754,7 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <translation>субтитри</translation>
     </message>
     <message>
+        <location filename="../src/app/pages/SearchPageTeams.cpp" line="441"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
@@ -12519,6 +12741,336 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     </message>
 </context>
 <context>
+    <name>mplayer::cast::CastDialog</name>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="124"/>
+        <source>Playing in VLC on Apple TV.</source>
+        <translation>Відтворюється у VLC на Apple TV.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="132"/>
+        <source>Could not start VLC on Apple TV. Check the address and enable Remote Playback in VLC.</source>
+        <translation>Не вдалося почати відтворення у VLC на Apple TV. Перевірте адресу й увімкніть Remote Playback у VLC.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="227"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="536"/>
+        <source>Buffering the first few seconds…</source>
+        <translation>Буферизуємо перші секунди…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="265"/>
+        <source>Apple TV</source>
+        <translation>Apple TV</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="266"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="267"/>
+        <source>iPad</source>
+        <translation>iPad</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="327"/>
+        <source>In VLC on Apple TV, enable Remote Playback. Enter the address shown on the TV.</source>
+        <translation>У VLC на Apple TV увімкніть Remote Playback і введіть адресу з екрана телевізора.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="330"/>
+        <source>VLC Remote Playback address</source>
+        <translation>Адреса VLC Remote Playback</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="341"/>
+        <source>Open the link or scan the QR code on your iPad. In Safari, play the video, tap AirPlay and select Apple TV.</source>
+        <translation>Відкрийте посилання або відскануйте QR-код на iPad. Запустіть відео в Safari, натисніть AirPlay і виберіть Apple TV.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="390"/>
+        <source>Apply AnimeJaNai / RIFE · progressive video</source>
+        <translation>Застосувати AnimeJaNai / RIFE · поступова трансляція</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="499"/>
+        <source>Opening the video in VLC on Apple TV…</source>
+        <translation>Відкриваємо відео у VLC на Apple TV…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="505"/>
+        <source>Stream link copied. Paste it into Open URL on the VLC page.</source>
+        <translation>Посилання скопійовано. Вставте його в поле Open URL на сторінці VLC.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="915"/>
+        <source>Play on Apple TV</source>
+        <translation>Відтворити на Apple TV</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="917"/>
+        <source>Open VLC on PC</source>
+        <translation>Відкрити сторінку VLC на ПК</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="226"/>
+        <source>Preparing a compatible video…</source>
+        <translation>Готуємо сумісне відео…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="287"/>
+        <source>Chromecast receiver</source>
+        <translation>Приймач Chromecast</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="288"/>
+        <source>Choose a Chromecast</source>
+        <translation>Виберіть Chromecast</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="364"/>
+        <source>Sharing settings</source>
+        <translation>Налаштування трансляції</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="406"/>
+        <source>Video preparation</source>
+        <translation>Підготовка відео</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="410"/>
+        <source>Close</source>
+        <translation>Закрити</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="585"/>
+        <source>Link ready. Open it on your iPad.</source>
+        <translation>Посилання готове. Відкрийте його на iPad.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="836"/>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="920"/>
+        <source>Try again</source>
+        <translation>Повторити</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="912"/>
+        <source>Create iPad link</source>
+        <translation>Створити посилання для iPad</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="926"/>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="107"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="248"/>
+        <source>Play on another device</source>
+        <translation>Відтворити на іншому пристрої</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="379"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="383"/>
+        <source>Local network</source>
+        <translation>Локальна мережа</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="387"/>
+        <source>Original MP4</source>
+        <translation>Оригінальний MP4</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="388"/>
+        <source>Compatible video · H.264 / AAC</source>
+        <translation>Сумісне відео · H.264 / AAC</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="391"/>
+        <source>Video</source>
+        <translation>Відео</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="411"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="926"/>
+        <source>Stop sharing</source>
+        <translation>Зупинити трансляцію</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="400"/>
+        <source>No active private IPv4 network was found.</source>
+        <translation>Активної приватної мережі IPv4 не знайдено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="291"/>
+        <source>Find devices</source>
+        <translation>Знайти пристрої</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="292"/>
+        <source>Set up Chromecast</source>
+        <translation>Налаштувати Chromecast</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="413"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="912"/>
+        <source>Play on TV</source>
+        <translation>Відтворити на телевізорі</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="316"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="908"/>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="309"/>
+        <source>Seek on Chromecast</source>
+        <translation>Перемотати на Chromecast</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="356"/>
+        <source>iPad playback link</source>
+        <translation>Посилання для відтворення на iPad</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="357"/>
+        <source>Copy link</source>
+        <translation>Копіювати посилання</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="350"/>
+        <source>Scan the playback link on iPad</source>
+        <translation>Відскануйте посилання на iPad</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="144"/>
+        <source>Playback link copied.</source>
+        <translation>Посилання на відео скопійовано.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="482"/>
+        <source>Opening the video on the receiver…</source>
+        <translation>Відкриваємо відео на приймачі…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="204"/>
+        <source>Chromecast discovery ended. Find devices again to reconnect.</source>
+        <translation>Пошук Chromecast завершено. Щоб під’єднатися знову, повторіть пошук пристроїв.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="209"/>
+        <source>The Chromecast sender could not be started.</source>
+        <translation>Не вдалося запустити модуль Chromecast.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="223"/>
+        <source>Downloading the verified encoder…</source>
+        <translation>Завантажуємо перевірений енкодер…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="224"/>
+        <source>Applying AnimeJaNai / RIFE…</source>
+        <translation>Застосовуємо AnimeJaNai / RIFE…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="526"/>
+        <source>A temporary media directory could not be created.</source>
+        <translation>Не вдалося створити тимчасову папку для відео.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="536"/>
+        <source>Preparing to share…</source>
+        <translation>Готуємо трансляцію…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="630"/>
+        <source>Sharing stopped.</source>
+        <translation>Трансляцію зупинено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="647"/>
+        <source>Install Python 3.11 or newer and make it available on PATH.</source>
+        <translation>Встановіть Python 3.11 або новіший і додайте його до PATH.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="652"/>
+        <source>The Chromecast support directory could not be created.</source>
+        <translation>Не вдалося створити папку для компонентів Chromecast.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="698"/>
+        <source>Chromecast support is ready.</source>
+        <translation>Компоненти Chromecast готові.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="699"/>
+        <source>Chromecast setup failed. Check Python 3.11+, pip and Internet access.</source>
+        <translation>Не вдалося налаштувати Chromecast. Перевірте Python 3.11+, pip і з’єднання з інтернетом.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="740"/>
+        <source>Setting up Chromecast support…</source>
+        <translation>Налаштовуємо Chromecast…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="763"/>
+        <source>Set up Chromecast support to find devices.</source>
+        <translation>Налаштуйте Chromecast для пошуку пристроїв.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="772"/>
+        <source>The Chromecast sender is missing.</source>
+        <translation>Модуль Chromecast відсутній.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="775"/>
+        <source>Looking for Chromecast devices…</source>
+        <translation>Шукаємо пристрої Chromecast…</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="807"/>
+        <location filename="../src/player/cast/CastDialog.cpp" line="827"/>
+        <source>No Chromecast receivers found yet.</source>
+        <translation>Приймачів Chromecast поки не знайдено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="845"/>
+        <source>Playing on Chromecast.</source>
+        <translation>Відтворюється на Chromecast.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="846"/>
+        <source>Chromecast paused.</source>
+        <translation>Відтворення на Chromecast призупинено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="847"/>
+        <source>Chromecast playback ended.</source>
+        <translation>Відтворення на Chromecast завершено.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="851"/>
+        <source>That Chromecast is no longer available. Find devices again.</source>
+        <translation>Цей Chromecast більше недоступний. Повторіть пошук пристроїв.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="855"/>
+        <source>The Chromecast did not accept the video. Check that the TV can reach the selected PC address and try compatible video.</source>
+        <translation>Chromecast не прийняв відео. Перевірте доступ телевізора до вибраної адреси ПК та спробуйте сумісне відео.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/cast/CastDialog.cpp" line="908"/>
+        <source>Resume</source>
+        <translation>Продовжити</translation>
+    </message>
+</context>
+<context>
     <name>mplayer::quick::ClipController</name>
     <message>
         <location filename="../src/player/quick/ClipController.cpp" line="167"/>
@@ -12689,10 +13241,12 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::quick::PlayerController</name>
     <message>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1075"/>
         <source>A video with a seekable timeline is required to share.</source>
         <translation>Для трансляції потрібне відео з можливістю перемотування.</translation>
     </message>
     <message>
+        <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="210"/>
         <source>Play on another device…</source>
         <translation>Відтворити на іншому пристрої…</translation>
     </message>
@@ -15198,467 +15752,6 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <location filename="../src/player/core/VideoSession.cpp" line="317"/>
         <source>Original size (1:1)</source>
         <translation>Оригінальний розмір (1:1)</translation>
-    </message>
-</context>
-<context>
-    <name>CastPreparation</name>
-    <message>
-        <source>The source exceeds the 5 GiB limit for AnimeJaNai sharing.</source>
-        <translation>Розмір джерела перевищує обмеження у 5 ГіБ для трансляції з AnimeJaNai.</translation>
-    </message>
-    <message>
-        <source>AnimeJaNai sharing requires an SDR video.</source>
-        <translation>Для трансляції з AnimeJaNai потрібне відео SDR.</translation>
-    </message>
-    <message>
-        <source>Install FFprobe to identify the source for AnimeJaNai.</source>
-        <translation>Встановіть FFprobe, щоб визначити параметри джерела для AnimeJaNai.</translation>
-    </message>
-    <message>
-        <source>FFmpeg could not start. Check the FFmpeg installation.</source>
-        <translation>Не вдалося запустити FFmpeg. Перевірте, чи його встановлено.</translation>
-    </message>
-    <message>
-        <source>This FFmpeg build needs the H.264 (libx264) and AAC encoders.</source>
-        <translation>Для цього режиму FFmpeg має підтримувати енкодери H.264 (libx264) та AAC.</translation>
-    </message>
-    <message>
-        <source>HDR conversion needs an FFmpeg build with the zscale filter.</source>
-        <translation>Для конвертації HDR потрібен FFmpeg із фільтром zscale.</translation>
-    </message>
-    <message>
-        <source>The disk is full. Free up space and try again.</source>
-        <translation>Диск заповнено. Звільніть місце й повторіть спробу.</translation>
-    </message>
-    <message>
-        <source>The video server refused the request. Reopen the episode and try again.</source>
-        <translation>Відеосервер відхилив запит. Відкрийте серію знову й повторіть спробу.</translation>
-    </message>
-    <message>
-        <source>The video connection broke during preparation. Try again.</source>
-        <translation>Під час підготовки відео з’єднання перервалося. Повторіть спробу.</translation>
-    </message>
-    <message>
-        <source>This source cannot be shared.</source>
-        <translation>Це джерело недоступне для трансляції.</translation>
-    </message>
-    <message>
-        <source>Original playback requires a local MP4 file.</source>
-        <translation>Для відтворення оригіналу потрібен локальний файл MP4.</translation>
-    </message>
-    <message>
-        <source>This AnimeJaNai plan cannot be encoded for a receiver.</source>
-        <translation>Цей план AnimeJaNai не підтримує кодування для приймача.</translation>
-    </message>
-    <message>
-        <source>AnimeJaNai encoding requires a local video.</source>
-        <translation>Для кодування AnimeJaNai потрібне локальне відео.</translation>
-    </message>
-    <message>
-        <source>7-Zip could not be prepared for the encoder.</source>
-        <translation>Не вдалося підготувати 7-Zip для енкодера.</translation>
-    </message>
-    <message>
-        <source>The verified AnimeJaNai encoder could not be downloaded or unpacked.</source>
-        <translation>Не вдалося завантажити або розпакувати перевірений енкодер AnimeJaNai.</translation>
-    </message>
-    <message>
-        <source>The verified Windows FFmpeg dependencies could not be prepared.</source>
-        <translation>Не вдалося підготувати перевірені компоненти FFmpeg для Windows.</translation>
-    </message>
-    <message>
-        <source>The AnimeJaNai encoder could not be staged.</source>
-        <translation>Не вдалося підготувати файли енкодера AnimeJaNai.</translation>
-    </message>
-    <message>
-        <source>The downloaded encoder cannot be executed.</source>
-        <translation>Не вдалося запустити завантажений енкодер.</translation>
-    </message>
-    <message>
-        <source>AnimeJaNai could not encode the selected video.</source>
-        <translation>AnimeJaNai не вдалося закодувати вибране відео.</translation>
-    </message>
-    <message>
-        <source>Install FFmpeg and make it available on PATH to prepare this video.</source>
-        <translation>Щоб підготувати це відео, встановіть FFmpeg і додайте його до PATH.</translation>
-    </message>
-    <message>
-        <source>FFmpeg could not prepare a video for the receiver.</source>
-        <translation>FFmpeg не вдалося підготувати відео для приймача.</translation>
-    </message>
-</context>
-<context>
-    <name>mplayer::cast::CastDialog</name>
-    <message>
-        <source>Playing in VLC on Apple TV.</source>
-        <translation>Відтворюється у VLC на Apple TV.</translation>
-    </message>
-    <message>
-        <source>Could not start VLC on Apple TV. Check the address and enable Remote Playback in VLC.</source>
-        <translation>Не вдалося почати відтворення у VLC на Apple TV. Перевірте адресу й увімкніть Remote Playback у VLC.</translation>
-    </message>
-    <message>
-        <source>Buffering the first few seconds…</source>
-        <translation>Буферизуємо перші секунди…</translation>
-    </message>
-    <message>
-        <source>Apple TV</source>
-        <translation>Apple TV</translation>
-    </message>
-    <message>
-        <source>iPad</source>
-        <translation>iPad</translation>
-    </message>
-    <message>
-        <source>In VLC on Apple TV, enable Remote Playback. Enter the address shown on the TV.</source>
-        <translation>У VLC на Apple TV увімкніть Remote Playback і введіть адресу з екрана телевізора.</translation>
-    </message>
-    <message>
-        <source>VLC Remote Playback address</source>
-        <translation>Адреса VLC Remote Playback</translation>
-    </message>
-    <message>
-        <source>Open the link or scan the QR code on your iPad. In Safari, play the video, tap AirPlay and select Apple TV.</source>
-        <translation>Відкрийте посилання або відскануйте QR-код на iPad. Запустіть відео в Safari, натисніть AirPlay і виберіть Apple TV.</translation>
-    </message>
-    <message>
-        <source>Apply AnimeJaNai / RIFE · prepare full video</source>
-        <translation>Застосувати AnimeJaNai / RIFE · підготувати все відео</translation>
-    </message>
-    <message>
-        <source>Opening the video in VLC on Apple TV…</source>
-        <translation>Відкриваємо відео у VLC на Apple TV…</translation>
-    </message>
-    <message>
-        <source>Stream link copied. Paste it into Open URL on the VLC page.</source>
-        <translation>Посилання скопійовано. Вставте його в поле Open URL на сторінці VLC.</translation>
-    </message>
-    <message>
-        <source>Play on Apple TV</source>
-        <translation>Відтворити на Apple TV</translation>
-    </message>
-    <message>
-        <source>Open VLC on PC</source>
-        <translation>Відкрити сторінку VLC на ПК</translation>
-    </message>
-    <message>
-        <source>Preparing a compatible video…</source>
-        <translation>Готуємо сумісне відео…</translation>
-    </message>
-    <message>
-        <source>Chromecast receiver</source>
-        <translation>Приймач Chromecast</translation>
-    </message>
-    <message>
-        <source>Choose a Chromecast</source>
-        <translation>Виберіть Chromecast</translation>
-    </message>
-    <message>
-        <source>Open Safari on your iPad and scan the QR code or open the link. Use AirPlay in the video controls to choose a screen.</source>
-        <translation>Відскануйте QR-код або відкрийте посилання в Safari на iPad. Вибрати екран можна кнопкою AirPlay у плеєрі.</translation>
-    </message>
-    <message>
-        <source>Sharing settings</source>
-        <translation>Налаштування трансляції</translation>
-    </message>
-    <message>
-        <source>Video preparation</source>
-        <translation>Підготовка відео</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Закрити</translation>
-    </message>
-    <message>
-        <source>Link ready. Open it on your iPad.</source>
-        <translation>Посилання готове. Відкрийте його на iPad.</translation>
-    </message>
-    <message>
-        <source>%1 / %2</source>
-        <translation>%1 / %2</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Повторити</translation>
-    </message>
-    <message>
-        <source>Create iPad link</source>
-        <translation>Створити посилання для iPad</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Скасувати</translation>
-    </message>
-    <message>
-        <source>Play on another device</source>
-        <translation>Відтворити на іншому пристрої</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>Local network</source>
-        <translation>Локальна мережа</translation>
-    </message>
-    <message>
-        <source>Original MP4</source>
-        <translation>Оригінальний MP4</translation>
-    </message>
-    <message>
-        <source>Compatible video · H.264 / AAC</source>
-        <translation>Сумісне відео · H.264 / AAC</translation>
-    </message>
-    <message>
-        <source>Apply active AnimeJaNai / RIFE</source>
-        <translation>Застосувати активні AnimeJaNai / RIFE</translation>
-    </message>
-    <message>
-        <source>Video</source>
-        <translation>Відео</translation>
-    </message>
-    <message>
-        <source>Start sharing</source>
-        <translation>Почати трансляцію</translation>
-    </message>
-    <message>
-        <source>Stop sharing</source>
-        <translation>Зупинити трансляцію</translation>
-    </message>
-    <message>
-        <source>The receiver and PC must use the same local network.</source>
-        <translation>Приймач і ПК мають бути в одній локальній мережі.</translation>
-    </message>
-    <message>
-        <source>No active private IPv4 network was found.</source>
-        <translation>Активної приватної мережі IPv4 не знайдено.</translation>
-    </message>
-    <message>
-        <source>Find devices</source>
-        <translation>Знайти пристрої</translation>
-    </message>
-    <message>
-        <source>Set up Chromecast</source>
-        <translation>Налаштувати Chromecast</translation>
-    </message>
-    <message>
-        <source>Play on TV</source>
-        <translation>Відтворити на телевізорі</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Пауза</translation>
-    </message>
-    <message>
-        <source>Stop casting</source>
-        <translation>Зупинити Chromecast</translation>
-    </message>
-    <message>
-        <source>Seek on Chromecast</source>
-        <translation>Перемотати на Chromecast</translation>
-    </message>
-    <message>
-        <source>iPad / AirPlay</source>
-        <translation>iPad / AirPlay</translation>
-    </message>
-    <message>
-        <source>Open this link in Safari on your iPad. Use the video’s AirPlay control to select an AirPlay receiver.</source>
-        <translation>Відкрийте це посилання в Safari на iPad. Виберіть приймач за допомогою кнопки AirPlay у плеєрі.</translation>
-    </message>
-    <message>
-        <source>iPad playback link</source>
-        <translation>Посилання для відтворення на iPad</translation>
-    </message>
-    <message>
-        <source>Copy link</source>
-        <translation>Копіювати посилання</translation>
-    </message>
-    <message>
-        <source>Scan the playback link on iPad</source>
-        <translation>Відскануйте посилання на iPad</translation>
-    </message>
-    <message>
-        <source>Playback link copied.</source>
-        <translation>Посилання на відео скопійовано.</translation>
-    </message>
-    <message>
-        <source>Opening the video on the receiver…</source>
-        <translation>Відкриваємо відео на приймачі…</translation>
-    </message>
-    <message>
-        <source>Chromecast discovery ended. Find devices again to reconnect.</source>
-        <translation>Пошук Chromecast завершено. Щоб під’єднатися знову, повторіть пошук пристроїв.</translation>
-    </message>
-    <message>
-        <source>The Chromecast sender could not be started.</source>
-        <translation>Не вдалося запустити модуль Chromecast.</translation>
-    </message>
-    <message>
-        <source>Downloading the verified encoder…</source>
-        <translation>Завантажуємо перевірений енкодер…</translation>
-    </message>
-    <message>
-        <source>Applying AnimeJaNai / RIFE…</source>
-        <translation>Застосовуємо AnimeJaNai / RIFE…</translation>
-    </message>
-    <message>
-        <source>Preparing the complete video for the receiver…</source>
-        <translation>Готуємо повне відео для приймача…</translation>
-    </message>
-    <message>
-        <source>A temporary media directory could not be created.</source>
-        <translation>Не вдалося створити тимчасову папку для відео.</translation>
-    </message>
-    <message>
-        <source>Preparing to share…</source>
-        <translation>Готуємо трансляцію…</translation>
-    </message>
-    <message>
-        <source>Ready to play on Chromecast or iPad.</source>
-        <translation>Готово до відтворення на Chromecast або iPad.</translation>
-    </message>
-    <message>
-        <source>Sharing stopped.</source>
-        <translation>Трансляцію зупинено.</translation>
-    </message>
-    <message>
-        <source>Install Python 3.11 or newer and make it available on PATH.</source>
-        <translation>Встановіть Python 3.11 або новіший і додайте його до PATH.</translation>
-    </message>
-    <message>
-        <source>The Chromecast support directory could not be created.</source>
-        <translation>Не вдалося створити папку для компонентів Chromecast.</translation>
-    </message>
-    <message>
-        <source>Chromecast support is ready.</source>
-        <translation>Компоненти Chromecast готові.</translation>
-    </message>
-    <message>
-        <source>Chromecast setup failed. Check Python 3.11+, pip and Internet access.</source>
-        <translation>Не вдалося налаштувати Chromecast. Перевірте Python 3.11+, pip і з’єднання з інтернетом.</translation>
-    </message>
-    <message>
-        <source>Setting up Chromecast support…</source>
-        <translation>Налаштовуємо Chromecast…</translation>
-    </message>
-    <message>
-        <source>Set up Chromecast support to find devices.</source>
-        <translation>Налаштуйте Chromecast для пошуку пристроїв.</translation>
-    </message>
-    <message>
-        <source>The Chromecast sender is missing.</source>
-        <translation>Модуль Chromecast відсутній.</translation>
-    </message>
-    <message>
-        <source>Looking for Chromecast devices…</source>
-        <translation>Шукаємо пристрої Chromecast…</translation>
-    </message>
-    <message>
-        <source>Select a Chromecast receiver.</source>
-        <translation>Виберіть приймач Chromecast.</translation>
-    </message>
-    <message>
-        <source>No Chromecast receivers found yet.</source>
-        <translation>Приймачів Chromecast поки не знайдено.</translation>
-    </message>
-    <message>
-        <source>Playing on Chromecast.</source>
-        <translation>Відтворюється на Chromecast.</translation>
-    </message>
-    <message>
-        <source>Chromecast paused.</source>
-        <translation>Відтворення на Chromecast призупинено.</translation>
-    </message>
-    <message>
-        <source>Chromecast playback ended.</source>
-        <translation>Відтворення на Chromecast завершено.</translation>
-    </message>
-    <message>
-        <source>That Chromecast is no longer available. Find devices again.</source>
-        <translation>Цей Chromecast більше недоступний. Повторіть пошук пристроїв.</translation>
-    </message>
-    <message>
-        <source>The Chromecast did not accept the video. Check that the TV can reach the selected PC address and try compatible video.</source>
-        <translation>Chromecast не прийняв відео. Перевірте доступ телевізора до вибраної адреси ПК та спробуйте сумісне відео.</translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation>Продовжити</translation>
-    </message>
-</context>
-<context>
-    <name>mikai::app::CompanionSession</name>
-    <message>
-        <source>Mikai Web</source>
-        <translation>Mikai Web</translation>
-    </message>
-    <message>
-        <source>Browse Mikai and play episodes on an iPad or another device on this network.</source>
-        <translation>Переглядайте каталог Mikai й дивіться серії на iPad або іншому пристрої в цій мережі.</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>Local network</source>
-        <translation>Локальна мережа</translation>
-    </message>
-    <message>
-        <source>Mikai Web link</source>
-        <translation>Посилання Mikai Web</translation>
-    </message>
-    <message>
-        <source>Mikai Web QR code</source>
-        <translation>QR-код Mikai Web</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Закрити</translation>
-    </message>
-    <message>
-        <source>Copy link</source>
-        <translation>Копіювати посилання</translation>
-    </message>
-    <message>
-        <source>Could not open Mikai Web on this address.</source>
-        <translation>Не вдалося відкрити Mikai Web на цій адресі.</translation>
-    </message>
-    <message>
-        <source>Stop Mikai Web</source>
-        <translation>Зупинити Mikai Web</translation>
-    </message>
-    <message>
-        <source>Open the link on your device. Mikai Web stays on until you stop it or quit the app.</source>
-        <translation>Відкрийте посилання на своєму пристрої. Mikai Web працюватиме, доки ви його не зупините або не закриєте програму.</translation>
-    </message>
-    <message>
-        <source>Start Mikai Web</source>
-        <translation>Запустити Mikai Web</translation>
-    </message>
-    <message>
-        <source>Mikai Web is off.</source>
-        <translation>Mikai Web вимкнено.</translation>
-    </message>
-    <message>
-        <source>No local IPv4 network is available.</source>
-        <translation>Немає доступної локальної мережі IPv4.</translation>
-    </message>
-    <message>
-        <source>Episode %1</source>
-        <translation>Серія %1</translation>
-    </message>
-    <message>
-        <source>No playable source was found for this release.</source>
-        <translation>Для цього релізу не вдалося знайти доступне джерело відео.</translation>
-    </message>
-    <message>
-        <source>The selected video could not be prepared.</source>
-        <translation>Не вдалося підготувати вибране відео.</translation>
-    </message>
-    <message>
-        <source>Could not open the prepared video on this network.</source>
-        <translation>Не вдалося відкрити підготовлене відео в цій мережі.</translation>
     </message>
 </context>
 </TS>

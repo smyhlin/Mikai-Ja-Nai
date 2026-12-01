@@ -3,8 +3,23 @@
 #include "pages/CompanionSession.hpp"
 #include "workers/Runner.hpp"
 #include <backend/MikaiClient.hpp>
+#include <player/cast/ProgressiveEncoder.hpp>
+#include <player/core/MpvHandle.hpp>
+#include <player/native/bundle/NativeRuntimeSelection.hpp>
+#include <player/native/components/AnimeJanaiConfig.hpp>
+#include <player/native/components/AnimeJanaiRuntimeStore.hpp>
+#include <player/native/components/NativeComponentStore.hpp>
+#include <player/shaders/Anime4K.hpp>
 
 #include <QApplication>
+#include <QCoreApplication>
+#include <QDebug>
+#include <QDir>
+#include <QEventLoop>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QVariantMap>
+#include <QUuid>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,29 +28,319 @@
 #include <QSaveFile>
 #include <QTimer>
 #include <QUrl>
+#include <algorithm>
+#include <cstdio>
 #include <memory>
+#include <utility>
+
+namespace {
+
+// The optional GPU matrix uses only a separately staged store explicitly marked
+// by its owner. The ordinary browser fixture never reads the desktop model store.
+bool selectProofStore(const QString& root) {
+    const QFileInfo directory(root);
+    const auto canonical = directory.canonicalFilePath();
+    if (!directory.isAbsolute() || !directory.isDir() || directory.isSymLink() ||
+        canonical != QDir::cleanPath(directory.absoluteFilePath()) ||
+        !mplayer::native::pathHasNoReparsePoints(canonical, canonical)) return false;
+    QFile marker(QDir(canonical).filePath(QStringLiteral(".mikai-processing-proof")));
+    if (QFileInfo(marker).isSymLink() || !marker.open(QIODevice::ReadOnly) ||
+        marker.read(128).trimmed() != "mikai.companion.processing-proof/1") return false;
+    const auto native = QDir(canonical).filePath(QStringLiteral("native"));
+    const auto shared = QDir(canonical).filePath(QStringLiteral("shared"));
+    if (!QFileInfo(native).isDir() || !QFileInfo(shared).isDir() ||
+        !mplayer::native::pathHasNoReparsePoints(canonical, native) ||
+        !mplayer::native::pathHasNoReparsePoints(canonical, shared)) return false;
+    qputenv("MIKAI_NATIVE_ROOT", native.toUtf8());
+    qputenv("AJI_RUNTIME_STORE", shared.toUtf8());
+    qunsetenv("AJI_RUNTIME_JSON");
+    return true;
+}
+
+QVariant prepareProofStore(const QString& root) {
+    namespace native = mplayer::native;
+    namespace cast = mplayer::cast;
+    const auto fail = [](const QString& stage, const QString& reason) {
+        return QVariant::fromValue(QVariantMap{{QStringLiteral("stage"), stage},
+                                               {QStringLiteral("error"), reason.left(4096)}});
+    };
+    // Missing packs/tools are a setup failure. Relocating an already verified
+    // proof copy still needs canonical publication of its absolute backend
+    // mapping together with the install record that hashes that mapping.
+    const auto missing = native::animeJanaiSharedRuntimeMissingDownloads(native::Backend::TensorRT);
+    if (!missing.isEmpty()) return fail(QStringLiteral("runtime-inventory"),
+        QStringLiteral("The isolated proof store is missing a pinned runtime pack or tool: ") + missing.first().label);
+    const auto dispatcher = QDir(native::nativeRoot()).filePath(QStringLiteral("components/aji/v0.33.0/trt"));
+#ifdef Q_OS_WIN
+    const QStringList shims{QStringLiteral("aji.dll"), QStringLiteral("aji_trt.dll")};
+#else
+    const QStringList shims{QStringLiteral("libaji.so"), QStringLiteral("libaji_trt.so")};
+#endif
+    for (const auto& name : shims) {
+        const auto path = QDir(dispatcher).filePath(name);
+        const auto pinned = native::detail::officialAjiDigest(name);
+        if (pinned.isEmpty() || !native::pathHasNoReparsePoints(native::nativeRoot(), path) ||
+            native::hashFile(path) != pinned)
+            return fail(QStringLiteral("runtime-shims"),
+                QStringLiteral("The isolated proof store is missing its exact pinned runtime member: ") + name);
+    }
+    const auto registration = native::provisionAnimeJanaiRuntime(native::Backend::TensorRT, {}, {});
+    if (!registration.ok) return fail(QStringLiteral("runtime-registration"), registration.reason);
+    const auto installed = native::describeAnimeJanaiInstallation(native::Backend::TensorRT, true);
+    if (!installed.installed) return fail(QStringLiteral("runtime-verification"), installed.reason);
+    const QString fileName = QStringLiteral("2xHFA2kCompact-fp32-opset17.onnx");
+    native::CustomAnimeJanaiModel custom;
+    if (const auto existing = native::findCustomAnimeJanaiModel(fileName); existing && existing->valid) custom = *existing;
+    else {
+        QString error;
+        const auto incoming = QDir(root).filePath(QStringLiteral("incoming/") + fileName);
+        if (!native::importCustomAnimeJanaiModel(incoming, &custom, &error)) return fail(QStringLiteral("custom-model"), error);
+    }
+    const auto* rife = native::rifeModelPin(native::RifeVersion::V4_14, native::RifeVariant::Lite, false);
+    if (!rife || !native::verifyRifeGraph(native::rifeArchiveStore(), *rife).installed)
+        return fail(QStringLiteral("rife-model"), QStringLiteral("The isolated proof store is missing its exact RIFE 4.14 Lite graph."));
+
+    native::AnimeJanaiConfig config;
+    const native::AnimeJanaiChainStep onnx{1, native::AnimeJanaiStepKind::OnnxModel, custom.id, 0, 100, 2};
+    const native::AnimeJanaiChainStep shader{1, native::AnimeJanaiStepKind::Anime4K, QStringLiteral("fast_a"), 0, 100, 1};
+    const auto addSlot = [&](int number, const QString& label, QVector<native::AnimeJanaiChainStep> steps, bool withRife = false) {
+        native::AnimeJanaiSlot slot;
+        slot.number = number;
+        slot.profileName = label;
+        native::AnimeJanaiChain chain;
+        chain.steps = std::move(steps);
+        for (qsizetype index = 0; index < chain.steps.size(); ++index) chain.steps[index].number = static_cast<int>(index) + 1;
+        chain.rifeEnabled = withRife;
+        chain.rifeModel = QStringLiteral("RIFE 4.14 Lite");
+        chain.rifeFactorNumerator = 2;
+        chain.rifeFactorDenominator = 1;
+        chain.rifeBeforeUpscale = true;
+        slot.chains.append(chain);
+        config.customSlots.append(slot);
+    };
+    addSlot(1, QStringLiteral("Proof · custom spatial + RIFE"), {onnx}, true);
+    auto leadingShader = shader;
+    leadingShader.scaleFactor = 2;
+    addSlot(2, QStringLiteral("Proof · Anime4K before custom AI"), {leadingShader, onnx});
+    addSlot(3, QStringLiteral("Proof · custom AI before Anime4K"), {onnx, shader});
+    addSlot(4, QStringLiteral("Proof · shader-only native slot"), {shader});
+    addSlot(6, QStringLiteral("Proof · fractional RIFE 5:2"), {}, true);
+    config.customSlots.last().chains[0].upscaleEnabled = false;
+    config.customSlots.last().chains[0].rifeFactorNumerator = 5;
+    config.customSlots.last().chains[0].rifeFactorDenominator = 2;
+    auto missingGraph = onnx;
+    missingGraph.id = QStringLiteral("proof_graph_that_is_not_registered");
+    addSlot(5, QStringLiteral("Proof · refuse missing graph"), {missingGraph});
+    QString error;
+    if (!native::AnimeJanaiConfigStore::save(config, &error)) return fail(QStringLiteral("native-config"), error);
+
+    QJsonArray cases;
+    const auto addCase = [&](const QString& name, const QString& id, const QString& finish = {}, int scale = 1,
+                             bool expectFailure = false) {
+        cast::ProcessingSelection selection;
+        if (!id.isEmpty()) {
+            selection.family = cast::ProcessingFamily::Standard;
+            selection.selectionId = id;
+            selection.backend = native::Backend::TensorRT;
+        }
+        selection.anime4kId = finish;
+        selection.anime4kScale = scale;
+        cases.append(QJsonObject{{QStringLiteral("name"), name},
+            {QStringLiteral("processing"), cast::processingSelectionToJson(selection)},
+            {QStringLiteral("expectFailure"), expectFailure}});
+    };
+    for (const auto& id : {QStringLiteral("builtin1001"), QStringLiteral("builtin1002"), QStringLiteral("builtin1003")}) addCase(id, id);
+    addCase(QStringLiteral("registered-custom-spatial"), QStringLiteral("spatial:custom:") + custom.id);
+    addCase(QStringLiteral("rife-only"), QStringLiteral("rife:") + rife->fileName);
+    addCase(QStringLiteral("spatial-plus-rife"), QStringLiteral("builtin_slot:1"));
+    addCase(QStringLiteral("spatial-rife-plus-anime4k"), QStringLiteral("builtin_slot:1"), QStringLiteral("fast_a"), 1);
+    addCase(QStringLiteral("fractional-rife-5-to-2"), QStringLiteral("builtin_slot:6"));
+    addCase(QStringLiteral("anime4k-before-ai"), QStringLiteral("builtin_slot:2"));
+    addCase(QStringLiteral("ai-before-anime4k"), QStringLiteral("builtin_slot:3"));
+    addCase(QStringLiteral("shader-only-slot"), QStringLiteral("builtin_slot:4"));
+    addCase(QStringLiteral("standalone-anime4k"), {}, QStringLiteral("fast_a"), 2);
+    addCase(QStringLiteral("ai-plus-finishing-anime4k"), QStringLiteral("spatial:custom:") + custom.id, QStringLiteral("fast_a"), 2);
+    addCase(QStringLiteral("missing-graph-refused"), QStringLiteral("builtin_slot:5"), {}, 1, true);
+    const auto stage = [](const QString& kind, const QString& id, int scale = 1) {
+        return QJsonObject{{QStringLiteral("kind"), kind}, {QStringLiteral("id"), id}, {QStringLiteral("scale"), scale}};
+    };
+    const auto defaults = native::AnimeJanaiConfigStore::defaultProfiles(config);
+    const auto customStage = stage(QStringLiteral("onnx"), custom.id, 2);
+    const auto rifeStage = stage(QStringLiteral("rife"), rife->fileName);
+    for (qsizetype index = 0; index < cases.size(); ++index) {
+        auto item = cases[index].toObject();
+        const auto name = item.value(QStringLiteral("name")).toString();
+        QJsonArray stages;
+        int scale = 2, fpsNumerator = 1, fpsDenominator = 1;
+        if (name.startsWith(QLatin1String("builtin"))) {
+            const int number = name.mid(7).toInt();
+            for (const auto& profile : defaults) if (profile.number == number)
+                for (const auto& chain : profile.chains) if (chain.number == 2)
+                    for (const auto& step : chain.steps) stages.append(stage(QStringLiteral("onnx"), step.id, step.scaleFactor));
+        } else if (name == QLatin1String("rife-only") || name == QLatin1String("fractional-rife-5-to-2")) {
+            scale = 1; fpsNumerator = name == QLatin1String("rife-only") ? 2 : 5;
+            fpsDenominator = name == QLatin1String("rife-only") ? 1 : 2;
+            stages.append(rifeStage);
+        } else if (name == QLatin1String("spatial-plus-rife") || name == QLatin1String("spatial-rife-plus-anime4k")) {
+            fpsNumerator = 2; stages.append(rifeStage); stages.append(customStage);
+            if (name == QLatin1String("spatial-rife-plus-anime4k")) stages.append(stage(QStringLiteral("anime4k"), QStringLiteral("fast_a"), 1));
+        } else if (name == QLatin1String("anime4k-before-ai")) {
+            scale = 4; stages.append(stage(QStringLiteral("anime4k"), QStringLiteral("fast_a"), 2)); stages.append(customStage);
+        } else if (name == QLatin1String("ai-before-anime4k")) {
+            stages.append(customStage); stages.append(stage(QStringLiteral("anime4k"), QStringLiteral("fast_a"), 1));
+        } else if (name == QLatin1String("shader-only-slot")) {
+            scale = 1; stages.append(stage(QStringLiteral("anime4k"), QStringLiteral("fast_a"), 1));
+        } else if (name == QLatin1String("standalone-anime4k")) {
+            stages.append(stage(QStringLiteral("anime4k"), QStringLiteral("fast_a"), 2));
+        } else if (name == QLatin1String("ai-plus-finishing-anime4k")) {
+            scale = 4; stages.append(customStage); stages.append(stage(QStringLiteral("anime4k"), QStringLiteral("fast_a"), 2));
+        } else if (name == QLatin1String("registered-custom-spatial")) stages.append(customStage);
+        item.insert(QStringLiteral("expect"), QJsonObject{{QStringLiteral("sourceWidth"), 640},
+            {QStringLiteral("sourceHeight"), 480}, {QStringLiteral("sourceFpsNumerator"), 24},
+            {QStringLiteral("sourceFpsDenominator"), 1}, {QStringLiteral("scale"), scale},
+            {QStringLiteral("fpsFactorNumerator"), fpsNumerator}, {QStringLiteral("fpsFactorDenominator"), fpsDenominator},
+            {QStringLiteral("orderedStages"), stages}});
+        cases.replace(index, item);
+    }
+    const auto runtime = native::resolveRuntime(native::RuntimeChoice::Standard);
+    if (!runtime.resolvedBundle) return fail(QStringLiteral("mpv-runtime"), runtime.reason);
+    return QVariant::fromValue(QVariantMap{{QStringLiteral("runtime"), QVariant::fromValue(runtime)},
+        {QStringLiteral("matrix"), QVariant::fromValue(cases)}});
+}
+
+QVariant prepareColdCancellationCase() {
+    namespace native = mplayer::native;
+    namespace cast = mplayer::cast;
+    const auto fail = [](const QString& reason) { return QVariant::fromValue(QJsonObject{{QStringLiteral("error"), reason}}); };
+    QString error;
+    auto config = native::AnimeJanaiConfigStore::load(&error);
+    if (!error.isEmpty()) return fail(error);
+    std::optional<native::AnimeJanaiSlot> templateProfile;
+    for (const auto& profile : config.customSlots) if (profile.number == 2) templateProfile = profile;
+    if (!templateProfile) return fail(QStringLiteral("The owned proof matrix has no leading-Anime4K template."));
+    const auto installed = native::describeAnimeJanaiInstallation(native::Backend::TensorRT);
+    const auto builder = QFileInfo(installed.trtexecPath).canonicalFilePath();
+    if (!installed.installed || builder.isEmpty()) return fail(QStringLiteral("The exact isolated TensorRT builder is unavailable."));
+    auto profile = *templateProfile;
+    profile.number = 7;
+    profile.profileName = QStringLiteral("Proof · cold cancellation · ") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    config.customSlots.erase(std::remove_if(config.customSlots.begin(), config.customSlots.end(),
+        [](const auto& entry) { return entry.number == 7; }), config.customSlots.end());
+    config.customSlots.append(profile);
+    if (!native::AnimeJanaiConfigStore::save(config, &error)) return fail(error);
+    const auto resolver = [](const QString& id, QString* reason) {
+        return mplayer::anime4k::filterShaderProgramForCandidate(id, {}, reason);
+    };
+    // Canonical plan preparation stages verified graph bytes and determines the
+    // exact namespace, but does not run trtexec or execute GPU processing.
+    const auto plan = native::prepareAnimeJanaiPlan(config, QStringLiteral("builtin_slot:7"),
+        native::Backend::TensorRT, {}, {640, 480, 24.0}, resolver);
+    if (!plan.available || plan.cacheKeys.isEmpty()) return fail(plan.reason);
+    QJsonArray directories;
+    for (const auto& directory : plan.cacheKeys) {
+        if (!native::pathWithinRoot(native::nativeRoot(), directory) ||
+            !native::pathHasNoReparsePoints(native::nativeRoot(), directory))
+            return fail(QStringLiteral("The cold-case cache namespace is not owned by this proof store."));
+        const auto entries = QDir(directory).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const auto& entry : entries) {
+            if (!entry.isFile() || entry.isSymLink() ||
+                (!entry.fileName().endsWith(QLatin1String(".onnx")) &&
+                 !entry.fileName().endsWith(QLatin1String(".onnx.source.json"))))
+                return fail(QStringLiteral("The fresh cold-case namespace already contains a cache artifact."));
+        }
+        directories.append(directory);
+    }
+    cast::ProcessingSelection selection;
+    selection.family = cast::ProcessingFamily::Standard;
+    selection.selectionId = QStringLiteral("builtin_slot:7");
+    selection.backend = native::Backend::TensorRT;
+    return QVariant::fromValue(QJsonObject{{QStringLiteral("name"), QStringLiteral("cold-cancellation-retry")},
+        {QStringLiteral("processing"), cast::processingSelectionToJson(selection)},
+        {QStringLiteral("expectedBuilderExecutable"), builder}, {QStringLiteral("coldCacheDirectories"), directories},
+        {QStringLiteral("cacheWasEmpty"), true}, {QStringLiteral("profileIdentity"), profile.profileName},
+        {QStringLiteral("expect"), QJsonObject{{QStringLiteral("scale"), 4}, {QStringLiteral("fpsFactorNumerator"), 1},
+            {QStringLiteral("fpsFactorDenominator"), 1}}}});
+}
+
+} // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && QByteArrayView(argv[1]) == mplayer::cast::kProgressiveEncoderFlag) {
+        QCoreApplication helper(argc, argv);
+        return mplayer::cast::runProgressiveEncoderHelper();
+    }
     QApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("MikaiBrowserFixture"));
     app.setApplicationName(QStringLiteral("MikaiBrowserFixture"));
-    if (argc != 4) return 2;
+    app.setApplicationVersion(QStringLiteral(MIKAI_PROJECT_VERSION));
+    app.setQuitOnLastWindowClosed(false);
+    if (!mplayer::ensureMpvNumericLocale()) return 2;
+    const bool gpu = argc == 6 && QByteArrayView(argv[4]) == "--gpu-store";
+    if (argc != 4 && !gpu) return 2;
+    const QString reportPath = QString::fromLocal8Bit(argv[2]);
+    const auto setupFailure = [&](const QString& stage, const QString& reason, int exitCode) {
+        const auto detail = reason.isEmpty() ? QStringLiteral("No setup diagnostic was provided.") : reason.left(4096);
+        const QByteArray printableStage = stage.toUtf8().left(128);
+        const QByteArray printableDetail = detail.toUtf8().left(4096);
+        // Qt logging may be disabled in the release fixture. Keep the actionable
+        // reason in both launcher stderr and the fixture's durable local report.
+        std::fprintf(stderr, "[companion_browser_fixture] setup %s failed: %s\n",
+                     printableStage.constData(), printableDetail.constData());
+        std::fflush(stderr);
+        QSaveFile report(reportPath);
+        if (report.open(QIODevice::WriteOnly)) {
+            report.write(QJsonDocument(QJsonObject{{QStringLiteral("url"), QString{}},
+                {QStringLiteral("setupStage"), stage}, {QStringLiteral("setupError"), detail},
+                {QStringLiteral("fixturePid"), QCoreApplication::applicationPid()}}).toJson(QJsonDocument::Compact));
+            report.commit();
+        }
+        return exitCode;
+    };
+    QJsonArray processingMatrix;
+    if (gpu) {
+        const auto root = QString::fromLocal8Bit(argv[5]);
+        if (!selectProofStore(root)) return setupFailure(QStringLiteral("proof-store"),
+            QStringLiteral("Explicit GPU proof store is absent, redirected or unmarked."), 8);
+        QEventLoop setupLoop;
+        mikai::app::Runner setupWorker;
+        QVariantMap result;
+        setupWorker.run([root] { return prepareProofStore(root); }, [&result, &setupLoop](const QVariant& value) {
+            result = value.toMap(); setupLoop.quit();
+        }, [&result, &setupLoop](const mikai::backend::Failure& failure) {
+            result.insert(QStringLiteral("stage"), QStringLiteral("setup-worker"));
+            result.insert(QStringLiteral("error"), failure.message); setupLoop.quit();
+        });
+        setupLoop.exec();
+        if (result.contains(QStringLiteral("error"))) return setupFailure(
+            result.value(QStringLiteral("stage")).toString(), result.value(QStringLiteral("error")).toString(), 9);
+        const auto runtime = mplayer::native::commitRuntime(result.value(QStringLiteral("runtime")).value<mplayer::native::RuntimeSelection>());
+        if (!runtime.loaded || !mplayer::native::isAnimeJanaiForkRuntime(runtime))
+            return setupFailure(QStringLiteral("mpv-commit"), runtime.reason, 10);
+        processingMatrix = result.value(QStringLiteral("matrix")).toJsonArray();
+        qInfo() << "GPU proof uses the exact bundled Standard runtime and a separately owned native store; cases:" << processingMatrix.size();
+    }
     const QUrl upstream(QString::fromLocal8Bit(argv[1]));
     if (upstream.scheme() != QLatin1String("http") ||
         upstream.host() != QLatin1String("127.0.0.1")) return 2;
-    const QString reportPath = QString::fromLocal8Bit(argv[2]);
     const QString controlPath = QString::fromLocal8Bit(argv[3]);
     mikai::backend::MikaiClient client(QStringLiteral("offline-fixture"), upstream.toString());
     auto session = std::make_unique<mikai::app::CompanionSession>(client, nullptr);
     auto* toggle = session->findChild<QPushButton*>(QStringLiteral("companionToggle"));
     auto* link = session->findChild<QLineEdit*>(QStringLiteral("companionLink"));
     if (!toggle || !link) return 3;
+    QJsonObject coldCancellationCase;
+    QString coldCancellationError;
+    bool coldPreparing = false;
+    mikai::app::Runner fixtureWorker;
     int generation = 0;
     const auto report = [&] {
         QSaveFile file(reportPath);
         if (!file.open(QIODevice::WriteOnly)) return false;
         file.write(QJsonDocument(QJsonObject{{QStringLiteral("url"), link->text()},
-            {QStringLiteral("generation"), ++generation}}).toJson(QJsonDocument::Compact));
+            {QStringLiteral("generation"), ++generation}, {QStringLiteral("fixturePid"), QCoreApplication::applicationPid()},
+            {QStringLiteral("processingMatrix"), processingMatrix},
+            {QStringLiteral("coldCancellationCase"), coldCancellationCase},
+            {QStringLiteral("coldCancellationError"), coldCancellationError}}).toJson(QJsonDocument::Compact));
         return file.commit();
     };
     toggle->click();
@@ -59,6 +364,22 @@ int main(int argc, char** argv) {
         QFile::remove(controlPath);
         if (command == "quit") {
             shutdown();
+        } else if (command == "prepare-cold-case" && gpu && !coldPreparing) {
+            if (!coldCancellationCase.isEmpty()) { if (!report()) shutdown(3); return; }
+            coldPreparing = true;
+            fixtureWorker.run([] { return prepareColdCancellationCase(); }, [&](const QVariant& value) {
+                coldPreparing = false;
+                if (shuttingDown) return;
+                const auto result = value.toJsonObject();
+                coldCancellationError = result.value(QStringLiteral("error")).toString();
+                if (coldCancellationError.isEmpty()) coldCancellationCase = result;
+                if (!report()) shutdown(3);
+            }, [&](const mikai::backend::Failure&) {
+                coldPreparing = false;
+                if (shuttingDown) return;
+                coldCancellationError = QStringLiteral("The isolated cold-case setup failed.");
+                if (!report()) shutdown(3);
+            });
         } else if (command == "restart") {
             toggle->click();
             toggle->click();
@@ -70,6 +391,6 @@ int main(int argc, char** argv) {
     });
     commands.start(50);
     // The external isolated launcher enforces the hard process-tree deadline.
-    QTimer::singleShot(4 * 60 * 1000 + 30 * 1000, &app, [&] { shutdown(4); });
+    QTimer::singleShot(gpu ? 30 * 60 * 1000 : 4 * 60 * 1000 + 30 * 1000, &app, [&] { shutdown(4); });
     return app.exec();
 }
