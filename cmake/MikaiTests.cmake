@@ -766,3 +766,18 @@ if(MIKAI_BUILD_PROBES)
     )
   endif()
 endif()
+
+if(MIKAI_BUILD_PROBES)
+  qt_add_executable(mikai_cast_tests tests/cpp/player/TestCast.cpp)
+  set_target_properties(mikai_cast_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(mikai_cast_tests PRIVATE mikai_player_quick Qt6::Test)
+  add_dependencies(mikai_tests mikai_cast_tests)
+  add_test(NAME CastContracts COMMAND mikai_cast_tests)
+  set_tests_properties(CastContracts PROPERTIES TIMEOUT 40)
+  if(MIKAI_PYTHON3_EXECUTABLE)
+    add_test(NAME ChromecastSenderContracts
+      COMMAND "${MIKAI_PYTHON3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/python/cast_controller_test.py"
+        "${CMAKE_SOURCE_DIR}/src/player/cast/chromecast.py")
+    set_tests_properties(ChromecastSenderContracts PROPERTIES TIMEOUT 25)
+  endif()
+endif()

@@ -51,6 +51,8 @@ namespace shell {
 class FramePreviewService;
 }
 
+namespace cast { class CastDialog; }
+
 namespace quick {
 
 class PlayerWindow;
@@ -363,6 +365,7 @@ public:
     Q_INVOKABLE void openContainingFolder();
     Q_INVOKABLE void openMediaInformation();
     Q_INVOKABLE void openClipWindow();
+    Q_INVOKABLE void openCastDialog();
     Q_INVOKABLE void applyAnime4KPreset(const QString& presetId);
     Q_INVOKABLE void openEnhancementSettings();
     Q_INVOKABLE void activateSkipOffer(int row);
@@ -794,6 +797,7 @@ private:
 
     QPointer<QWidget> compareWindow_;
     QPointer<ClipWindow> clipWindow_;
+    QPointer<cast::CastDialog> castDialog_;
     QPointer<QWidget> mediaInformationWindow_;
 
     PlayerMenuModel* pictureMenu_ = nullptr;

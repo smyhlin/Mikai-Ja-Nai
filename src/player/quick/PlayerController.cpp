@@ -6,6 +6,7 @@
 #include "PlayerWindow.hpp"
 #include "PreparationWindow.hpp"
 
+#include "../cast/CastDialog.hpp"
 #include "../core/VideoSession.hpp"
 #include "../shell/FramePreviewService.hpp"
 #include "../shell/ShellTheme.hpp"
@@ -311,6 +312,7 @@ void PlayerController::connectSession() {
         }
     });
     connect(session_, &VideoSession::sourceEpochChanged, this, [this](uint64_t epoch) {
+        if (castDialog_) castDialog_->close();
         cumulativeSeekTimer_.stop();
         cumulativeSeekDelta_ = 0.0;
         cumulativeSeekAnchor_ = -1.0;
@@ -1559,6 +1561,12 @@ void PlayerController::raiseAuxiliaryWindows() const {
 }
 
 void PlayerController::closeAuxiliaryWindows() {
+    if (castDialog_) {
+        auto* dialog = castDialog_.data();
+        castDialog_.clear();
+        dialog->setAttribute(Qt::WA_DeleteOnClose, false);
+        delete dialog;
+    }
     // Compare owns renderer and session locks; release them before native teardown.
     QWidget* compare = compareWindow_.data();
     compareWindow_.clear();

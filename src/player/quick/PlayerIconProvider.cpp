@@ -92,6 +92,21 @@ void folderGlyph(QPainter& p, qreal x, qreal y, qreal s, const QColor& c) {
     p.restore();
 }
 
+void castGlyph(QPainter& p, qreal x, qreal y, qreal s, const QColor& c) {
+    setupMenuGlyph(p, x, y, s, c);
+    QPainterPath display;
+    display.moveTo(4, 9);
+    display.lineTo(4, 5);
+    display.lineTo(21, 5);
+    display.lineTo(21, 18);
+    display.lineTo(13, 18);
+    p.drawPath(display);
+    p.drawPoint(QPointF(4, 18));
+    p.drawArc(QRectF(-1, 13, 10, 10), 0, 90 * 16);
+    p.drawArc(QRectF(-5, 9, 18, 18), 0, 90 * 16);
+    p.restore();
+}
+
 void informationGlyph(QPainter& p, qreal x, qreal y, qreal s, const QColor& c) {
     setupMenuGlyph(p, x, y, s, c);
     p.drawEllipse(QPointF(12, 12), 8, 8);
@@ -132,6 +147,7 @@ constexpr GlyphEntry kGlyphs[] = {
     {"link", &linkGlyph},
     {"folder", &folderGlyph},
     {"information", &informationGlyph},
+    {"cast", &castGlyph},
     {"exit", &exitGlyph},
     {"more", &shell::IconPainter::more},
     {"reset", &shell::IconPainter::reset},

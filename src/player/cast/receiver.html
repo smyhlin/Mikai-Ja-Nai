@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Mikai playback</title>
+<style>
+:root{color-scheme:dark;font:1rem system-ui;background:#101018;color:#f2eaf4}
+main{max-width:65rem;margin:auto;padding:clamp(.8rem,3vw,2rem)}
+h1{font-size:1.4rem;margin:0 0 1rem}
+video{width:100%;max-height:72vh;background:#050506;border-radius:.5rem}
+button{font:inherit;font-weight:600;color:#201622;background:#f586b8;border:0;border-radius:.6rem;padding:.7rem 1rem;margin-top:1rem}
+p{color:#cec1d0;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>Mikai playback</h1>
+<video controls playsinline preload="metadata" x-webkit-airplay="allow" src="media.mp4"></video>
+<button type="button" hidden>Choose AirPlay device</button>
+<p id="status" role="status">Keep the Mikai streaming window open on your PC.</p>
+</main>
+<script>
+const video = document.querySelector('video');
+const airPlay = document.querySelector('button');
+const status = document.querySelector('#status');
+const start = Number(new URLSearchParams(location.search).get('t'));
+const ukrainian = navigator.language.toLowerCase().startsWith('uk');
+const copy = ukrainian ? {
+    title:'Відтворення Mikai', pick:'Вибрати пристрій AirPlay',
+    ready:'Залиште вікно трансляції Mikai відкритим на ПК.',
+    wireless:'Відтворення через AirPlay.',
+    unavailable:'Відео недоступне. Перевірте, чи Mikai транслює відео та чи пристрій під’єднаний до тієї самої мережі.'
+} : {
+    title:'Mikai playback', pick:'Choose AirPlay device',
+    ready:'Keep the Mikai streaming window open on your PC.',
+    wireless:'Playing over AirPlay.',
+    unavailable:'Video is unavailable. Check that Mikai is still sharing and this device is on the same network.'
+};
+document.documentElement.lang = ukrainian ? 'uk' : 'en';
+document.title = copy.title;
+document.querySelector('h1').textContent = copy.title;
+airPlay.textContent = copy.pick;
+status.textContent = copy.ready;
+if (Number.isFinite(start) && start > 0) {
+    video.addEventListener('loadedmetadata', () => {
+        if (start < video.duration) video.currentTime = start;
+    }, {once:true});
+}
+if (typeof video.webkitShowPlaybackTargetPicker === 'function') {
+    airPlay.hidden = false;
+    airPlay.onclick = () => video.webkitShowPlaybackTargetPicker();
+    video.addEventListener('webkitplaybacktargetavailabilitychanged', event => {
+        airPlay.hidden = event.availability !== 'available';
+    });
+    video.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => {
+        status.textContent = video.webkitCurrentPlaybackTargetIsWireless ? copy.wireless : copy.ready;
+    });
+}
+video.addEventListener('error', () => {
+    status.textContent = copy.unavailable;
+});
+</script>
+</body>
+</html>

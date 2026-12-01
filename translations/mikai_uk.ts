@@ -12681,6 +12681,14 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::quick::PlayerController</name>
     <message>
+        <source>A video with a seekable timeline is required to share.</source>
+        <translation>Для трансляції потрібне відео з можливістю перемотування.</translation>
+    </message>
+    <message>
+        <source>Play on another device…</source>
+        <translation>Відтворити на іншому пристрої…</translation>
+    </message>
+    <message>
         <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="254"/>
         <source>Strong</source>
         <translation>Сильне</translation>
@@ -15182,6 +15190,256 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <location filename="../src/player/core/VideoSession.cpp" line="317"/>
         <source>Original size (1:1)</source>
         <translation>Оригінальний розмір (1:1)</translation>
+    </message>
+</context>
+<context>
+    <name>CastPreparation</name>
+    <message>
+        <source>This source cannot be shared.</source>
+        <translation>Це джерело недоступне для трансляції.</translation>
+    </message>
+    <message>
+        <source>Original playback requires a local MP4 file.</source>
+        <translation>Для відтворення оригіналу потрібен локальний файл MP4.</translation>
+    </message>
+    <message>
+        <source>This AnimeJaNai plan cannot be encoded for a receiver.</source>
+        <translation>Цей план AnimeJaNai не підтримує кодування для приймача.</translation>
+    </message>
+    <message>
+        <source>AnimeJaNai encoding requires a local video.</source>
+        <translation>Для кодування AnimeJaNai потрібне локальне відео.</translation>
+    </message>
+    <message>
+        <source>7-Zip could not be prepared for the encoder.</source>
+        <translation>Не вдалося підготувати 7-Zip для енкодера.</translation>
+    </message>
+    <message>
+        <source>The verified AnimeJaNai encoder could not be downloaded or unpacked.</source>
+        <translation>Не вдалося завантажити або розпакувати перевірений енкодер AnimeJaNai.</translation>
+    </message>
+    <message>
+        <source>The verified Windows FFmpeg dependencies could not be prepared.</source>
+        <translation>Не вдалося підготувати перевірені компоненти FFmpeg для Windows.</translation>
+    </message>
+    <message>
+        <source>The AnimeJaNai encoder could not be staged.</source>
+        <translation>Не вдалося підготувати файли енкодера AnimeJaNai.</translation>
+    </message>
+    <message>
+        <source>The downloaded encoder cannot be executed.</source>
+        <translation>Не вдалося запустити завантажений енкодер.</translation>
+    </message>
+    <message>
+        <source>AnimeJaNai could not encode the selected video.</source>
+        <translation>AnimeJaNai не вдалося закодувати вибране відео.</translation>
+    </message>
+    <message>
+        <source>Install FFmpeg and make it available on PATH to prepare this video.</source>
+        <translation>Щоб підготувати це відео, встановіть FFmpeg і додайте його до PATH.</translation>
+    </message>
+    <message>
+        <source>FFmpeg could not prepare a video for the receiver.</source>
+        <translation>FFmpeg не вдалося підготувати відео для приймача.</translation>
+    </message>
+</context>
+<context>
+    <name>mplayer::cast::CastDialog</name>
+    <message>
+        <source>Play on another device</source>
+        <translation>Відтворити на іншому пристрої</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>Локальна мережа</translation>
+    </message>
+    <message>
+        <source>Original MP4</source>
+        <translation>Оригінальний MP4</translation>
+    </message>
+    <message>
+        <source>Compatible video · H.264 / AAC</source>
+        <translation>Сумісне відео · H.264 / AAC</translation>
+    </message>
+    <message>
+        <source>Apply active AnimeJaNai / RIFE</source>
+        <translation>Застосувати активні AnimeJaNai / RIFE</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Відео</translation>
+    </message>
+    <message>
+        <source>Start sharing</source>
+        <translation>Почати трансляцію</translation>
+    </message>
+    <message>
+        <source>Stop sharing</source>
+        <translation>Зупинити трансляцію</translation>
+    </message>
+    <message>
+        <source>The receiver and PC must use the same local network.</source>
+        <translation>Приймач і ПК мають бути в одній локальній мережі.</translation>
+    </message>
+    <message>
+        <source>No active private IPv4 network was found.</source>
+        <translation>Активної приватної мережі IPv4 не знайдено.</translation>
+    </message>
+    <message>
+        <source>Find devices</source>
+        <translation>Знайти пристрої</translation>
+    </message>
+    <message>
+        <source>Set up Chromecast</source>
+        <translation>Налаштувати Chromecast</translation>
+    </message>
+    <message>
+        <source>Play on TV</source>
+        <translation>Відтворити на телевізорі</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Stop casting</source>
+        <translation>Зупинити Chromecast</translation>
+    </message>
+    <message>
+        <source>Seek on Chromecast</source>
+        <translation>Перемотати на Chromecast</translation>
+    </message>
+    <message>
+        <source>iPad / AirPlay</source>
+        <translation>iPad / AirPlay</translation>
+    </message>
+    <message>
+        <source>Open this link in Safari on your iPad. Use the video’s AirPlay control to select an AirPlay receiver.</source>
+        <translation>Відкрийте це посилання в Safari на iPad. Виберіть приймач за допомогою кнопки AirPlay у плеєрі.</translation>
+    </message>
+    <message>
+        <source>iPad playback link</source>
+        <translation>Посилання для відтворення на iPad</translation>
+    </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Копіювати посилання</translation>
+    </message>
+    <message>
+        <source>Scan the playback link on iPad</source>
+        <translation>Відскануйте посилання на iPad</translation>
+    </message>
+    <message>
+        <source>Playback link copied.</source>
+        <translation>Посилання на відео скопійовано.</translation>
+    </message>
+    <message>
+        <source>Opening the video on the receiver…</source>
+        <translation>Відкриваємо відео на приймачі…</translation>
+    </message>
+    <message>
+        <source>Chromecast discovery ended. Find devices again to reconnect.</source>
+        <translation>Пошук Chromecast завершено. Щоб під’єднатися знову, повторіть пошук пристроїв.</translation>
+    </message>
+    <message>
+        <source>The Chromecast sender could not be started.</source>
+        <translation>Не вдалося запустити модуль Chromecast.</translation>
+    </message>
+    <message>
+        <source>Downloading the verified encoder…</source>
+        <translation>Завантажуємо перевірений енкодер…</translation>
+    </message>
+    <message>
+        <source>Applying AnimeJaNai / RIFE…</source>
+        <translation>Застосовуємо AnimeJaNai / RIFE…</translation>
+    </message>
+    <message>
+        <source>Preparing the complete video for the receiver…</source>
+        <translation>Готуємо повне відео для приймача…</translation>
+    </message>
+    <message>
+        <source>A temporary media directory could not be created.</source>
+        <translation>Не вдалося створити тимчасову папку для відео.</translation>
+    </message>
+    <message>
+        <source>Preparing to share…</source>
+        <translation>Готуємо трансляцію…</translation>
+    </message>
+    <message>
+        <source>Ready to play on Chromecast or iPad.</source>
+        <translation>Готово до відтворення на Chromecast або iPad.</translation>
+    </message>
+    <message>
+        <source>Sharing stopped.</source>
+        <translation>Трансляцію зупинено.</translation>
+    </message>
+    <message>
+        <source>Install Python 3.11 or newer and make it available on PATH.</source>
+        <translation>Встановіть Python 3.11 або новіший і додайте його до PATH.</translation>
+    </message>
+    <message>
+        <source>The Chromecast support directory could not be created.</source>
+        <translation>Не вдалося створити папку для компонентів Chromecast.</translation>
+    </message>
+    <message>
+        <source>Chromecast support is ready.</source>
+        <translation>Компоненти Chromecast готові.</translation>
+    </message>
+    <message>
+        <source>Chromecast setup failed. Check Python 3.11+, pip and Internet access.</source>
+        <translation>Не вдалося налаштувати Chromecast. Перевірте Python 3.11+, pip і з’єднання з інтернетом.</translation>
+    </message>
+    <message>
+        <source>Setting up Chromecast support…</source>
+        <translation>Налаштовуємо Chromecast…</translation>
+    </message>
+    <message>
+        <source>Set up Chromecast support to find devices.</source>
+        <translation>Налаштуйте Chromecast для пошуку пристроїв.</translation>
+    </message>
+    <message>
+        <source>The Chromecast sender is missing.</source>
+        <translation>Модуль Chromecast відсутній.</translation>
+    </message>
+    <message>
+        <source>Looking for Chromecast devices…</source>
+        <translation>Шукаємо пристрої Chromecast…</translation>
+    </message>
+    <message>
+        <source>Select a Chromecast receiver.</source>
+        <translation>Виберіть приймач Chromecast.</translation>
+    </message>
+    <message>
+        <source>No Chromecast receivers found yet.</source>
+        <translation>Приймачів Chromecast поки не знайдено.</translation>
+    </message>
+    <message>
+        <source>Playing on Chromecast.</source>
+        <translation>Відтворюється на Chromecast.</translation>
+    </message>
+    <message>
+        <source>Chromecast paused.</source>
+        <translation>Відтворення на Chromecast призупинено.</translation>
+    </message>
+    <message>
+        <source>Chromecast playback ended.</source>
+        <translation>Відтворення на Chromecast завершено.</translation>
+    </message>
+    <message>
+        <source>That Chromecast is no longer available. Find devices again.</source>
+        <translation>Цей Chromecast більше недоступний. Повторіть пошук пристроїв.</translation>
+    </message>
+    <message>
+        <source>The Chromecast did not accept the video. Check that the TV can reach the selected PC address and try compatible video.</source>
+        <translation>Chromecast не прийняв відео. Перевірте доступ телевізора до вибраної адреси ПК та спробуйте сумісне відео.</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Продовжити</translation>
     </message>
 </context>
 </TS>

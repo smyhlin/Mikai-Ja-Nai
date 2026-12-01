@@ -451,10 +451,20 @@ block()
       src/player/quick/ClipControllerEstimate.cpp
       src/player/quick/ClipWindow.hpp
       src/player/quick/ClipWindow.cpp
+      src/player/cast/CastDialog.hpp
+      src/player/cast/CastDialog.cpp
+      src/player/cast/CastPreparation.hpp
+      src/player/cast/CastPreparation.cpp
+      src/player/cast/LanMediaSession.hpp
+      src/player/cast/LanMediaSession.cpp
     QML_FILES ${MIKAI_PLAYER_QML_FILES}
     IMPORTS QtQuick
   )
 endblock()
+qt_add_resources(mikai_player_quick "mikai_cast"
+  PREFIX "/mikai/cast"
+  BASE "src/player/cast"
+  FILES src/player/cast/receiver.html src/player/cast/chromecast.py)
 set_target_properties(mikai_player_quick PROPERTIES
   POSITION_INDEPENDENT_CODE ON
 )

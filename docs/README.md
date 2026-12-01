@@ -9,6 +9,7 @@
 | Pick a package, check its SHA-256, and run the app | [Install and update](installing.md) |
 | Search the catalogue, choose a translation team, open a shared link, or continue an episode | [Catalogue and episodes](user-guide.md) |
 | Play a file, seek, use PiP, attach tracks, or cut an MP4 | [Player guide](player-guide.md) |
+| Watch the current video on a Chromecast or iPad | [Casting from Mikai](cast.md) |
 | Compare the same frame across processing choices and save a flicker export | [Compare guide](compare-guide.md) |
 | Select Anime4K, install an AnimeJaNai backend, register models, or run a benchmark | [Video processing guide](processing-guide.md) |
 | Change appearance, quotas, credentials, scaling, system integrations, and updates | [Settings and local data](settings-guide.md) |

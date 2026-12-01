@@ -26,6 +26,7 @@ Download `SHA256SUMS` from the same release as your package. Follow the [platfor
 
 - **Watch a file.** Choose **Open video → Video file…** or drop a video onto the app. Local playback works without an API key or optional AI components.
 - **Find a series.** Press **Ctrl+K**, search by title, then choose a release, provider and episode. Catalogue browsing works anonymously within the service's quota.
+- **Watch on another device.** From the player, share to Chromecast or open the private local link on an iPad and use Safari’s AirPlay controls. See [Casting from Mikai](docs/cast.md).
 - **Compare a picture.** Right-click the video and select **Compare quality**. Inspect two renders at the same source position or export a Flicker comparison.
 
 ## What you can do
