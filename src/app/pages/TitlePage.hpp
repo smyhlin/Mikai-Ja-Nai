@@ -113,6 +113,8 @@ public:
     /// so each core dies before its controller releases it.
     bool shutdown(bool forced = false);
     void escapePage();
+    void refreshSharedWatchHistory();
+    void refreshSharedFavouriteTeams();
 
 Q_SIGNALS:
     void playbackLinkRequested(const QString& url);

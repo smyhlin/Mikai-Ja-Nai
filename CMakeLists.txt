@@ -581,6 +581,7 @@ set(APP_SOURCES
   src/app/state/NativeComponentProvisioner.cpp
   src/app/state/NativePlaybackAssembly.cpp
   src/app/companion/PreparedProcessing.cpp
+  src/app/companion/CompanionApi.cpp
   src/app/state/FavouriteTeams.cpp
   src/app/state/QualityCache.cpp
   src/app/state/WatchHistory.cpp
@@ -673,6 +674,7 @@ set(APP_HEADERS
   src/app/dialogs/settings/SettingsHelpers.hpp
   src/app/dialogs/settings/SettingsUi.hpp
   src/app/pages/EpisodeGrid.hpp
+  src/app/companion/CompanionApi.hpp
   src/app/pages/CompanionSession.hpp
   src/app/pages/MainWindow.hpp
   src/app/pages/SearchPage.hpp
@@ -755,7 +757,8 @@ target_compile_definitions(mikai PRIVATE
   MIKAI_BUILD_STAMP="${MIKAI_BUILD_STAMP}")
 target_compile_definitions(mikai_app PUBLIC
   MIKAI_PROJECT_VERSION="${PROJECT_VERSION}"
-  MIKAI_BUILD_REVISION="${MIKAI_BUILD_REVISION}")
+  MIKAI_BUILD_REVISION="${MIKAI_BUILD_REVISION}"
+  MIKAI_BUILD_STAMP="${MIKAI_BUILD_STAMP}")
 qt_add_resources(mikai "mikai_brand"
   PREFIX "/app"
   BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources/app"

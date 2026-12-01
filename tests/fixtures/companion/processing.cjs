@@ -163,6 +163,13 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     const video = document.querySelector("video");
     return video.videoWidth > 0 && video.currentTime > 0.2 && !video.paused;
   }, null, {timeout: 20000});
+  const openPicture = async () => {
+    if (!await page.locator("#processing-panel").isVisible())
+      await page.locator("#external > summary").click();
+    const disclosure = page.locator("#picture-settings");
+    if (await disclosure.count() && !await disclosure.evaluate(node => node.open))
+      await disclosure.locator(":scope > summary").click();
+  };
   const stop = async () => {
     await page.locator("#stop").click();
     await page.locator("#watch-dock").waitFor({state: "hidden"});
@@ -172,6 +179,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     await page.locator(".card").click();
     await page.locator("#title-content").waitFor();
     await page.waitForFunction(() => !document.querySelector("#processing-family").disabled);
+    await openPicture();
     await page.locator("#processing-family").selectOption("prepared-native");
     assert.equal(await page.locator("#play").isDisabled(), true);
     assert.match(await page.locator("#processing-availability").innerText(), /required native runtime/);
@@ -226,6 +234,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     await stop();
     installed = true;
     revision = "fixture-r2";
+    await openPicture();
     await page.locator("#refresh-processing").click();
     await page.waitForFunction(() => !document.querySelector("#refresh-processing").disabled);
     await page.locator("#processing-family").selectOption("standard");
@@ -258,6 +267,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     assert.equal(await page.locator("#screen").isVisible(), false);
     assert.equal(await page.locator("#retry-playback").isVisible(), false);
     await stop();
+    await openPicture();
     await page.locator("#refresh-processing").click();
     await page.waitForFunction(() => !document.querySelector("#refresh-processing").disabled);
     check("A stale new selection reports a named error without unprocessed fallback");
@@ -307,6 +317,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     await page.locator("#processing-family").selectOption("standard");
     assert.equal(await page.locator("#processing-backend").inputValue(), "tensorrt");
     backendId = "directml";
+    await openPicture();
     await page.locator("#refresh-processing").click();
     await page.waitForFunction(() => !document.querySelector("#refresh-processing").disabled);
     assert.equal(await page.locator("#processing-backend").inputValue(), "tensorrt");

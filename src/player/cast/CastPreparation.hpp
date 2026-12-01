@@ -4,6 +4,7 @@
 #include "ProcessingSelection.hpp"
 #include <QString>
 #include <QJsonObject>
+#include <QSize>
 #include <optional>
 #include <atomic>
 #include <functional>
@@ -14,11 +15,39 @@ namespace mplayer::cast {
 
 enum class VideoMode { OriginalMp4, Compatible, AnimeJanai };
 
+// Output compression is deliberately independent of the neural backend.
+enum class VideoEncoder { Auto, Cpu, Nvenc };
+QString videoEncoderName(VideoEncoder encoder);
+std::optional<VideoEncoder> parseVideoEncoder(const QString& name);
+
+// Immutable transport settings. These affect compression and delivery only,
+// not the selected ONNX graph or its runtime/cache identity.
+struct StreamEncoding {
+    QString preset = QStringLiteral("balanced");
+    int quality = -1; // use the profile default
+    int maxBitrateKbps = 0; // automatic ceiling
+    int segmentSeconds = 2;
+    int cpuThreads = 0; // automatic
+    QString delivery = QStringLiteral("native");
+};
+QJsonObject streamEncodingToJson(const StreamEncoding& settings);
+bool parseStreamEncoding(const QJsonObject& object, StreamEncoding* settings);
+int streamQuality(const StreamEncoding& settings);
+int streamGop(double fps, int segmentSeconds);
+int streamBitrate(const StreamEncoding& settings, int width, int height, double fps);
+QString streamPreset(const StreamEncoding& settings, bool nvenc);
+int streamBFrames(const StreamEncoding& settings);
+QSize streamDeliverySize(const StreamEncoding& settings, QSize input);
+int streamDeliveryFps(const StreamEncoding& settings);
+
 struct ProcessingProgress {
     QString stage;
     int progress = -1;
     double sourceDurationSeconds = -1;
     double producedUntilSeconds = -1;
+    double processingFps = -1;
+    double processingSpeed = -1;
+    double bitrateKbps = -1;
     std::optional<bool> sourceFetchComplete;
     bool processingConfirmed = false;
     bool endListCommitted = false;
@@ -38,6 +67,9 @@ struct Source {
     // Worker callback: capture immutable/shared job state, never a GUI object.
     std::function<void(const ProcessingProgress&)> progressDetail{};
     std::shared_ptr<const native::AnimeJanaiConfig> processingConfig{};
+    VideoEncoder videoEncoder = VideoEncoder::Auto;
+    StreamEncoding streamEncoding{};
+    double sourceFps = 0;
 };
 
 struct PreparedMedia {

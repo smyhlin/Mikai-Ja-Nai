@@ -15,6 +15,8 @@
 #endif
 
 #include <QApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QComboBox>
 #include <QLineEdit>
 #include <QPushButton>
@@ -52,6 +54,9 @@ private slots:
     void castSetupRemainsOwned();
     void originalModeAcceptsLocalMp4Only();
     void compatibleModeProducesH264AndAac();
+    void compatibleDeliveryProfiles_data();
+    void compatibleDeliveryProfiles();
+    void compatibleSeekStartsAtRequestedContent();
     void compatibleHlsUsesPlaybackHeaders();
     void cachedArchivesAreVerifiedReusableAndCancellable();
     void progressiveUploadPreservesStageBoundaries();
@@ -270,8 +275,11 @@ void TestCast::closingDialogCancelsProgressivePreparation() {
     QVERIFY(generate.waitForFinished(12000));
     QCOMPARE(generate.exitCode(), 0);
 
-    auto dialog = std::make_unique<mplayer::cast::CastDialog>(
-        mplayer::cast::Source{QUrl::fromLocalFile(input).toString(), {}, 20.0}, nullptr);
+    // The compatible local-copy fast path can finish before the GUI polls its
+    // link. This lifecycle contract needs an actively encoding worker.
+    mplayer::cast::Source source{QUrl::fromLocalFile(input).toString(), {}, 20.0};
+    source.videoEncoder = mplayer::cast::VideoEncoder::Cpu;
+    auto dialog = std::make_unique<mplayer::cast::CastDialog>(source, nullptr);
     const auto cleanup = qScopeGuard([&] {
         dialog.reset();
         mplayer::cast::CastDialog::cancelPendingPreparations();
@@ -425,6 +433,113 @@ void TestCast::compatibleModeProducesH264AndAac() {
     QVERIFY(observed.contains("codec_name=aac"));
     QVERIFY(observed.contains("r_frame_rate=30/1"));
     QVERIFY(observed.contains("pix_fmt=yuv420p"));
+}
+
+void TestCast::compatibleDeliveryProfiles_data() {
+    QTest::addColumn<QString>("delivery");
+    QTest::addColumn<QSize>("inputSize");
+    QTest::addColumn<QSize>("expectedSize");
+    QTest::addColumn<int>("expectedFps");
+    QTest::newRow("720p30-bounds") << QStringLiteral("720p30") << QSize(1600, 900) << QSize(1280, 720) << 30;
+    QTest::newRow("1080p60-preserves-cadence") << QStringLiteral("1080p60") << QSize(320, 240) << QSize(320, 240) << 60;
+    QTest::newRow("4k60-preserves-larger-input") << QStringLiteral("4k60") << QSize(2048, 1152) << QSize(2048, 1152) << 60;
+}
+
+void TestCast::compatibleDeliveryProfiles() {
+    QFETCH(QString, delivery);
+    QFETCH(QSize, inputSize);
+    QFETCH(QSize, expectedSize);
+    QFETCH(int, expectedFps);
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    const auto ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffmpeg.isEmpty() || ffprobe.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto input = directory.filePath(QStringLiteral("source.mkv"));
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("color=c=blue:size=%1x%2:rate=60").arg(inputSize.width()).arg(inputSize.height()),
+        QStringLiteral("-t"), QStringLiteral("1"), QStringLiteral("-c:v"), QStringLiteral("ffv1"), input});
+    QVERIFY(generate.waitForFinished(15000));
+    QCOMPARE(generate.exitCode(), 0);
+    mplayer::cast::Source source;
+    source.url = QUrl::fromLocalFile(input).toString();
+    source.videoEncoder = mplayer::cast::VideoEncoder::Cpu;
+    source.streamEncoding.delivery = delivery;
+    source.streamEncoding.preset = QStringLiteral("speed");
+    source.streamEncoding.cpuThreads = 2;
+    mplayer::cast::ProcessingProgress finalDetail;
+    source.progressDetail = [&](const auto& detail) { finalDetail = detail; };
+    const std::atomic_bool cancelled = false;
+    const auto media = mplayer::cast::prepareMedia(source, mplayer::cast::VideoMode::Compatible,
+        directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+    QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
+    QProcess probe;
+    probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-show_entries"),
+        QStringLiteral("stream=codec_type,codec_name,width,height,r_frame_rate"),
+        QStringLiteral("-of"), QStringLiteral("json"), media.path});
+    QVERIFY(probe.waitForFinished(5000));
+    QCOMPARE(probe.exitCode(), 0);
+    const auto streams = QJsonDocument::fromJson(probe.readAllStandardOutput()).object()
+        .value(QStringLiteral("streams")).toArray();
+    QVERIFY(!streams.isEmpty());
+    const auto video = streams.first().toObject();
+    QCOMPARE(video.value(QStringLiteral("codec_name")).toString(), QStringLiteral("h264"));
+    QCOMPARE(video.value(QStringLiteral("width")).toInt(), expectedSize.width());
+    QCOMPARE(video.value(QStringLiteral("height")).toInt(), expectedSize.height());
+    QCOMPARE(video.value(QStringLiteral("r_frame_rate")).toString(), QString::number(expectedFps) + QStringLiteral("/1"));
+    QVERIFY(finalDetail.endListCommitted);
+    const auto effective = finalDetail.effectiveProcessing;
+    QCOMPARE(effective.value(QStringLiteral("streamEncoding")).toObject().value(QStringLiteral("delivery")).toString(), delivery);
+    QCOMPARE(effective.value(QStringLiteral("videoEncoder")).toString(), QStringLiteral("libx264"));
+    const auto actual = effective.value(QStringLiteral("output")).toObject();
+    QCOMPARE(actual.value(QStringLiteral("width")).toInt(), expectedSize.width());
+    QCOMPARE(actual.value(QStringLiteral("height")).toInt(), expectedSize.height());
+    QCOMPARE(actual.value(QStringLiteral("measuredFps")).toDouble(), double(expectedFps));
+    QVERIFY(!effective.value(QStringLiteral("nativeProcessingConfirmed")).toBool());
+}
+
+void TestCast::compatibleSeekStartsAtRequestedContent() {
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg is unavailable.");
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto input = directory.filePath(QStringLiteral("source.mp4"));
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("color=c=red:size=160x96:rate=24:duration=2"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("color=c=blue:size=160x96:rate=24:duration=2"),
+        QStringLiteral("-filter_complex"), QStringLiteral("[0:v][1:v]concat=n=2:v=1:a=0[v]"),
+        QStringLiteral("-map"), QStringLiteral("[v]"), QStringLiteral("-c:v"), QStringLiteral("libx264"),
+        QStringLiteral("-g"), QStringLiteral("96"), QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+        QStringLiteral("-movflags"), QStringLiteral("+faststart"), input});
+    QVERIFY(generate.waitForFinished(10000));
+    QCOMPARE(generate.exitCode(), 0);
+    mplayer::cast::Source source;
+    source.url = QUrl::fromLocalFile(input).toString();
+    source.position = 2.25; // Deliberately inside the first GOP, after the colour change.
+    mplayer::cast::ProcessingProgress finalDetail;
+    source.progressDetail = [&](const auto& detail) { finalDetail = detail; };
+    const std::atomic_bool cancelled = false;
+    const auto media = mplayer::cast::prepareMedia(source, mplayer::cast::VideoMode::Compatible,
+        directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+    QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
+    QCOMPARE(finalDetail.effectiveProcessing.value(QStringLiteral("videoEncoder")).toString(), QStringLiteral("libx264"));
+    QVERIFY(qAbs(finalDetail.sourceDurationSeconds - 1.75) < .05);
+    QVERIFY(qAbs(finalDetail.producedUntilSeconds - 1.75) < .15);
+    QProcess decode;
+    decode.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-i"), media.path,
+        QStringLiteral("-frames:v"), QStringLiteral("1"), QStringLiteral("-vf"), QStringLiteral("scale=1:1"),
+        QStringLiteral("-pix_fmt"), QStringLiteral("rgb24"), QStringLiteral("-f"), QStringLiteral("rawvideo"), QStringLiteral("pipe:1")});
+    QVERIFY(decode.waitForFinished(5000));
+    QCOMPARE(decode.exitCode(), 0);
+    const auto pixel = decode.readAllStandardOutput();
+    QCOMPARE(pixel.size(), 3);
+    QVERIFY(static_cast<unsigned char>(pixel[0]) < 40);
+    QVERIFY(static_cast<unsigned char>(pixel[2]) > 180);
 }
 
 void TestCast::compatibleHlsUsesPlaybackHeaders() {
@@ -849,8 +964,14 @@ void TestCast::compatibleVideoCanStartBeforeFfmpegFinishes() {
     QCOMPARE(generate.exitCode(), 0);
 
     std::atomic_bool cancelled = false;
+    mplayer::cast::Source source{QUrl::fromLocalFile(input).toString(), {}, 16.0};
+    // Require actual paced encoding: an already-compatible local stream copy
+    // may legitimately complete before any browser connects. The explicit
+    // Speed profile keeps this low-latency Baseline/zero-B-frame contract.
+    source.videoEncoder = mplayer::cast::VideoEncoder::Cpu;
+    source.streamEncoding.preset = QStringLiteral("speed");
     std::unique_ptr<QThread> worker(QThread::create([&] {
-        mplayer::cast::prepareMedia({QUrl::fromLocalFile(input).toString(), {}, 16.0},
+        mplayer::cast::prepareMedia(source,
             mplayer::cast::VideoMode::Compatible, directory.path(), cancelled,
             [](mplayer::cast::PreparationPhase, int) {});
     }));

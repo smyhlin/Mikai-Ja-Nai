@@ -168,8 +168,8 @@ Options baseOptions(const QString& input) {
         {"ytdl", "no"}, {"osc", "no"}, {"input-terminal", "no"},
         {"input-default-bindings", "no"}, {"terminal", "no"}, {"idle", "yes"},
         {"audio-display", "no"}, {"autoload-files", "no"}, {"sub", "no"},
-        {"demuxer-max-bytes", "8388608"}, {"demuxer-max-back-bytes", "0"},
-        {"demuxer-readahead-secs", "2"}, {"network-timeout", "15"},
+        {"demuxer-max-bytes", "33554432"}, {"demuxer-max-back-bytes", "0"},
+        {"demuxer-readahead-secs", "15"}, {"network-timeout", "15"},
         {"user-agent", playbackHttp::kUserAgent},
         {"http-header-fields", playbackHttp::kAcceptLanguage}};
     if (input.startsWith(QLatin1String("http://")) || input.startsWith(QLatin1String("https://")))
@@ -432,7 +432,7 @@ DecoderReadiness ProgressiveDecoderObservation::readiness(bool cleanEof) const {
     return DecoderReadiness::Ready;
 }
 
-QString progressiveEncoderFilters(const QJsonArray& stages, int preparing) {
+QString progressiveEncoderFilters(const QJsonArray& stages, int preparing, bool hardwareOutput) {
     QStringList filters;
     bool previousShader = false;
     for (qsizetype i = 0; i < stages.size(); ++i) {
@@ -456,7 +456,7 @@ QString progressiveEncoderFilters(const QJsonArray& stages, int preparing) {
         previousShader = !aji;
         if (i == preparing) break;
     }
-    if (preparing < 0) filters.append(QStringLiteral("format=fmt=yuv420p"));
+    if (preparing < 0 && !hardwareOutput) filters.append(QStringLiteral("format=fmt=yuv420p"));
     return filters.join(QLatin1Char(','));
 }
 
@@ -634,6 +634,32 @@ PreparedMedia prepareProgressiveMedia(
     QJsonObject effective = processingEffectiveDescription(source.processing, plan);
     effective.insert(QStringLiteral("colorPolicy"), QStringLiteral("sdr"));
     effective.insert(QStringLiteral("progressive"), true);
+    effective.insert(QStringLiteral("streamEncoding"), streamEncodingToJson(source.streamEncoding));
+    // The exact selected chain supplies the expected cadence; the preparation
+    // receipt can refine it before opening the encoder (especially RIFE).
+    double expectedFps = source.sourceFps > 0 ? source.sourceFps : 24;
+    if (plan.sourceMatchedChain && plan.sourceMatchedChain->rifeEnabled)
+        expectedFps *= double(plan.sourceMatchedChain->rifeFactorNumerator) /
+            qMax(1, plan.sourceMatchedChain->rifeFactorDenominator);
+    double width = sourceSize.width(), height = sourceSize.height();
+    if (plan.sourceMatchedChain && plan.sourceMatchedChain->upscaleEnabled) {
+        for (const auto& step : plan.sourceMatchedChain->steps) {
+            if (step.resizeHeightBeforeUpscale > 0 && height > 0) {
+                width *= double(step.resizeHeightBeforeUpscale) / height;
+                height = step.resizeHeightBeforeUpscale;
+            } else if (step.resizeFactorBeforeUpscale > 0) {
+                width *= step.resizeFactorBeforeUpscale / 100.0;
+                height *= step.resizeFactorBeforeUpscale / 100.0;
+            }
+            width *= qMax(1, step.scaleFactor);
+            height *= qMax(1, step.scaleFactor);
+        }
+    }
+    if (!source.processing.anime4kId.isEmpty()) {
+        width *= source.processing.anime4kScale;
+        height *= source.processing.anime4kScale;
+    }
+    const QSize expectedSize(qRound(qBound(2.0, width, 32768.0)), qRound(qBound(2.0, height, 32768.0)));
     QJsonObject message{{QStringLiteral("mode"), QStringLiteral("encode")},
                         {QStringLiteral("runtime"), runtime},
                         {QStringLiteral("input"), source.url},
@@ -642,6 +668,11 @@ PreparedMedia prepareProgressiveMedia(
                         {QStringLiteral("directory"), directory},
                         {QStringLiteral("backend"), int(plan.backend)},
                         {QStringLiteral("requiresAji"), plan.requiresAji},
+                        {QStringLiteral("videoEncoder"), videoEncoderName(source.videoEncoder)},
+                        {QStringLiteral("streamEncoding"), streamEncodingToJson(source.streamEncoding)},
+                        {QStringLiteral("expectedFps"), expectedFps},
+                        {QStringLiteral("expectedWidth"), expectedSize.width()},
+                        {QStringLiteral("expectedHeight"), expectedSize.height()},
                         {QStringLiteral("hwdec"), plan.requiresAji ? nativePipeline.hwdec : QStringLiteral("no")},
                         {QStringLiteral("backendLibDirs"), strings(plan.backendLibDirs)},
                         {QStringLiteral("stages"), stages},
@@ -653,6 +684,10 @@ PreparedMedia prepareProgressiveMedia(
     detail.effectiveProcessing = effective;
     QString failure;
     QSet<QString> verifiedSegments;
+    qint64 publishedBytes = 0;
+    QSet<QString> countedSegments;
+    double previousDuration = 0;
+    qint64 previousAt = -1;
     QElapsedTimer work, tick;
     work.start();
     tick.start();
@@ -665,7 +700,7 @@ PreparedMedia prepareProgressiveMedia(
     report();
     progress(PreparationPhase::ApplyingAnimeJanai, -1);
     const auto watch = [&] {
-        if (tick.elapsed() < 250) return true;
+        if (tick.elapsed() < 1000) return true;
         tick.restart();
         if (!enoughSpace(directory)) { failure = QStringLiteral("space"); return false; }
         const qint64 limit = detail.stage == QLatin1String("preparing")
@@ -710,6 +745,22 @@ PreparedMedia prepareProgressiveMedia(
                     return false;
                 detail.processingConfirmed = true;
                 detail.producedUntilSeconds = manifest.duration;
+                for (const auto& segment : manifest.segments) {
+                    if (countedSegments.contains(segment)) continue;
+                    countedSegments.insert(segment);
+                    publishedBytes += QFileInfo(QDir(directory).filePath(segment)).size();
+                }
+                if (manifest.duration > 0)
+                    detail.bitrateKbps = double(publishedBytes) * 8.0 / (manifest.duration * 1000.0);
+                const qint64 now = work.elapsed();
+                if (previousAt >= 0 && now > previousAt && manifest.duration > previousDuration) {
+                    const double speed = (manifest.duration - previousDuration) * 1000.0 / double(now - previousAt);
+                    detail.processingSpeed = detail.processingSpeed < 0 ? speed : .25 * speed + .75 * detail.processingSpeed;
+                    const double fps = detail.effectiveProcessing.value(QStringLiteral("output")).toObject()
+                        .value(QStringLiteral("measuredFps")).toDouble();
+                    if (fps > 0) detail.processingFps = fps * detail.processingSpeed;
+                }
+                if (manifest.duration > previousDuration) { previousDuration = manifest.duration; previousAt = now; }
                 detail.endListCommitted = complete;
                 completeMessage |= complete;
                 if (complete) detail.sourceFetchComplete = true;
@@ -753,6 +804,10 @@ struct HelperPlan {
     QString hwdec;
     native::Backend backend = native::Backend::TensorRT;
     bool requiresAji = false;
+    VideoEncoder videoEncoder = VideoEncoder::Auto;
+    StreamEncoding encoding;
+    double fps = 24;
+    QSize size;
     double position = 0;
     QJsonArray stages;
     QJsonObject effective;
@@ -766,6 +821,15 @@ bool decodePlan(const QJsonObject& request, HelperPlan* plan) {
     if (backend < int(native::Backend::TensorRT) || backend > int(native::Backend::TensorRTRTX)) return false;
     plan->backend = native::Backend(backend);
     plan->requiresAji = request.value(QStringLiteral("requiresAji")).toBool();
+    const auto encoder = parseVideoEncoder(request.value(QStringLiteral("videoEncoder")).toString());
+    if (!encoder) return false;
+    plan->videoEncoder = *encoder;
+    if (!request.value(QStringLiteral("streamEncoding")).isObject() ||
+        !parseStreamEncoding(request.value(QStringLiteral("streamEncoding")).toObject(), &plan->encoding)) return false;
+    plan->fps = request.value(QStringLiteral("expectedFps")).toDouble();
+    plan->size = QSize(request.value(QStringLiteral("expectedWidth")).toInt(), request.value(QStringLiteral("expectedHeight")).toInt());
+    if (!std::isfinite(plan->fps) || plan->fps <= 0 || plan->fps > 240 || !plan->size.isValid() ||
+        plan->size.width() < 2 || plan->size.height() < 2) return false;
     plan->position = request.value(QStringLiteral("position")).toDouble();
     plan->stages = request.value(QStringLiteral("stages")).toArray();
     plan->effective = request.value(QStringLiteral("effective")).toObject();
@@ -804,6 +868,7 @@ struct NativeSignals {
     bool failed = false;
     bool encoderFailed = false;
     bool backendSubstituted = false;
+    bool hardwareEncode = false;
     QJsonArray receipts;
 };
 
@@ -847,6 +912,8 @@ void observeLog(const mpv_event_log_message& log, NativeSignals* observations,
         }
     }
     const QString lower = line.toLower();
+    if (lower.contains(QStringLiteral("encoding hardware frames directly: cuda[")))
+        observations->hardwareEncode = true;
     if (lower.contains(QStringLiteral("using tensorrt instead")) ||
         lower.contains(QStringLiteral("falling back to tensorrt"))) observations->backendSubstituted = true;
     if (log.log_level <= MPV_LOG_LEVEL_ERROR) {
@@ -889,8 +956,7 @@ int sourceProbe(const QString& input) {
     return helperFailure("timeout");
 }
 
-bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
-    const auto label = plan.stages.at(index).toObject().value(QStringLiteral("label")).toString();
+bool prepareStage(HelperPlan& plan, int index, QString* failure) {
     emitMessage({{QStringLiteral("kind"), QStringLiteral("progress")},
                  {QStringLiteral("stage"), QStringLiteral("preparing")},
                  {QStringLiteral("stageIndex"), index}});
@@ -901,7 +967,10 @@ bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
     options.insert(options.end(), {{"audio", "no"}, {"hwdec", option(plan.hwdec)},
         {"hwdec-codecs", "all"}, {"o", option(QProcess::nullDevice())}, {"of", "null"},
         {"ovc", "rawvideo"}, {"vf", option(detail::progressiveEncoderFilters(plan.stages, index))}});
-    if (plan.position > 0) options.emplace_back("start", option(QString::number(plan.position, 'f', 6)));
+    if (plan.position > 0) {
+        options.emplace_back("start", option(QString::number(plan.position, 'f', 6)));
+        options.emplace_back("hr-seek", "yes");
+    }
     MpvHandle handle(options);
     const auto api = MpvApi::instance().functions();
     api.requestLogMessages(handle.get(), "v");
@@ -949,7 +1018,10 @@ bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
             }
             if (bad()) { *failure = QStringLiteral("preparation"); return false; }
             const auto readiness = decoder.readiness(ended && !sourceFailed);
-            if (readiness == detail::DecoderReadiness::Ready) return true;
+            if (readiness == detail::DecoderReadiness::Ready) {
+                if (observations.fps > 0 && observations.fps <= 240) plan.fps = observations.fps;
+                return true;
+            }
             if (readiness == detail::DecoderReadiness::Failed) {
                 *failure = QStringLiteral("decoder");
                 return false;
@@ -962,9 +1034,13 @@ bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
         if (ended) { *failure = QStringLiteral("preparation"); return false; }
         if (observations.building && poll.elapsed() > 100) {
             poll.restart();
-            const auto bytes = label.toUtf8();
-            const char* args[] = {"vf-command", bytes.constData(), "poll", "", nullptr};
-            api.command(handle.get(), args);
+            for (int i = 0; i <= index; ++i) {
+                const auto stage = plan.stages.at(i).toObject();
+                if (!stage.value(QStringLiteral("aji")).toBool()) continue;
+                const auto bytes = stage.value(QStringLiteral("label")).toString().toUtf8();
+                const char* args[] = {"vf-command", bytes.constData(), "poll", "", nullptr};
+                api.command(handle.get(), args);
+            }
         }
     }
     *failure = QStringLiteral("timeout");
@@ -973,22 +1049,55 @@ bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
 
 enum class Attempt { Complete, EncoderUnavailable, Failed };
 
-Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
+Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder, bool hardwareOutput,
                       const std::shared_ptr<ApprovalControl>& approval, QString* failure) {
     auto options = baseOptions(plan.input);
     const auto playlist = QDir(plan.directory).filePath(QString::fromLatin1(kPrivatePlaylist));
     const auto segments = QDir(plan.directory).filePath(QString::fromLatin1(kStreamSegmentPattern));
+    const auto& encoding = plan.encoding;
+    const int capFps = streamDeliveryFps(encoding);
+    const double fps = capFps > 0 ? std::min(plan.fps, double(capFps)) : plan.fps;
+    const auto size = streamDeliverySize(encoding, plan.size);
+    const int gop = streamGop(fps, encoding.segmentSeconds);
+    const int maxRate = streamBitrate(encoding, size.width(), size.height(), fps);
+    const bool nvenc = encoder == QLatin1String("h264_nvenc");
+    QString encoderOptions = QStringLiteral("preset=%1,g=%2,keyint_min=%2,bf=%3,maxrate=%4,bufsize=%5")
+        .arg(streamPreset(encoding, nvenc)).arg(gop).arg(streamBFrames(encoding))
+        .arg(maxRate * 1000).arg(maxRate * 2000);
+    if (nvenc)
+        encoderOptions += QStringLiteral(",rc=vbr,cq=%1,b=0,rc-lookahead=0,multipass=disabled,forced-idr=1,no-scenecut=1")
+            .arg(streamQuality(encoding));
+    else {
+        encoderOptions += QStringLiteral(",crf=%1,sc_threshold=0").arg(streamQuality(encoding));
+        if (encoding.cpuThreads > 0) encoderOptions += QStringLiteral(",threads=%1").arg(encoding.cpuThreads);
+        if (encoding.preset == QLatin1String("speed")) encoderOptions += QStringLiteral(",tune=zerolatency");
+        else encoderOptions += QStringLiteral(",rc-lookahead=0");
+    }
+    QString filters = detail::progressiveEncoderFilters(plan.stages, -1, hardwareOutput);
+    // A bounded delivery profile changes the encoded output, not the immutable
+    // native graph. Keep the CPU boundary explicit for this post-filter.
+    if (encoding.delivery != QLatin1String("native")) {
+        const QSize bound = encoding.delivery == QLatin1String("720p30") ? QSize(1280,720) :
+            encoding.delivery == QLatin1String("4k60") ? QSize(3840,2160) : QSize(1920,1080);
+        QString graph = QStringLiteral("scale=w='min(iw,%1)':h='min(ih,%2)':force_original_aspect_ratio=decrease:force_divisible_by=2")
+            .arg(bound.width()).arg(bound.height());
+        if (capFps > 0 && plan.fps > capFps + .01)
+            graph += QStringLiteral(",fps=%1").arg(capFps);
+        filters += QStringLiteral(",@mikai_delivery:lavfi=graph=") + escapedOption(graph);
+    }
     options.insert(options.end(), {
         {"hwdec", option(plan.hwdec)}, {"hwdec-codecs", "all"},
         {"o", option(playlist)}, {"of", "hls"},
-        {"ofopts", option(QStringLiteral("hls_time=2,hls_list_size=0,hls_playlist_type=event,"
-             "hls_flags=independent_segments+temp_file,hls_segment_filename=") + escapedOption(segments))},
-        {"ovc", option(encoder)},
-        {"ovcopts", encoder == QLatin1String("h264_nvenc")
-            ? "preset=p4,cq=20,g=48,bf=0" : "preset=veryfast,crf=20,g=48,bf=0"},
+        {"ofopts", option(QStringLiteral("hls_time=%1,hls_list_size=0,hls_playlist_type=event,"
+             "hls_flags=independent_segments+temp_file,hls_segment_filename=").arg(encoding.segmentSeconds) + escapedOption(segments))},
+        {"ovc", option(encoder)}, {"ovcopts", option(encoderOptions)},
         {"oac", "aac"}, {"oacopts", "b=192000"}, {"audio-channels", "stereo"},
-        {"vf", option(detail::progressiveEncoderFilters(plan.stages))}});
-    if (plan.position > 0) options.emplace_back("start", option(QString::number(plan.position, 'f', 6)));
+        {"vf", option(filters)}});
+    if (hardwareOutput) options.emplace_back("ovc-hwframes", "yes");
+    if (plan.position > 0) {
+        options.emplace_back("start", option(QString::number(plan.position, 'f', 6)));
+        options.emplace_back("hr-seek", "yes");
+    }
     auto handleOwner = std::make_unique<MpvHandle>(options);
     auto& handle = *handleOwner;
     const auto api = MpvApi::instance().functions();
@@ -1000,12 +1109,18 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
     double duration = -1;
     QJsonObject effective = plan.effective;
     effective.insert(QStringLiteral("videoEncoder"), encoder);
+    effective.insert(QStringLiteral("streamEncoding"), streamEncodingToJson(encoding));
+    effective.insert(QStringLiteral("gopFrames"), gop);
+    effective.insert(QStringLiteral("maxBitrateKbps"), maxRate);
+    effective.insert(QStringLiteral("hardwareFrames"), false);
     QElapsedTimer reporting;
     reporting.start();
     QSet<QString> checkedSegments;
     QByteArray lastOffered;
     const auto observeOutput = [&] {
-        const auto output = observedOutput(handle, observations.fps);
+        const auto output = observedOutput(handle, encoding.delivery == QLatin1String("native")
+            ? observations.fps : 0);
+        effective.insert(QStringLiteral("hardwareFrames"), observations.hardwareEncode);
         if (output.value(QStringLiteral("width")).toInt() > 0) {
             effective.insert(QStringLiteral("output"), output);
             if (plan.requiresAji) {
@@ -1095,6 +1210,7 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
                 return Approval::Failed;
             }
         }
+        effective.insert(QStringLiteral("hardwareFrames"), observations.hardwareEncode);
         effective.insert(QStringLiteral("nativeProcessingConfirmed"), true);
         effective.insert(QStringLiteral("nativeObservations"), observations.receipts);
         if (!approval->offer(plan.directory, snapshot, effective, duration, complete)) {
@@ -1193,27 +1309,38 @@ int runProgressiveEncoderHelper() {
         }
         native::preloadAnimeJanaiBackendLibs(backendDirectories);
         QString failure;
-        for (int i = 0; i < plan.stages.size(); ++i) {
-            if (!plan.stages.at(i).toObject().value(QStringLiteral("aji")).toBool()) continue;
-            if (!prepareStage(plan, i, &failure))
-                return helperFailure(failure.toLatin1().constData());
-        }
         QStringList encoders;
-        if (encoderAvailable(QStringLiteral("h264_nvenc"))) encoders.append(QStringLiteral("h264_nvenc"));
-        if (encoderAvailable(QStringLiteral("libx264"))) encoders.append(QStringLiteral("libx264"));
+        if (plan.videoEncoder != VideoEncoder::Cpu && encoderAvailable(QStringLiteral("h264_nvenc")))
+            encoders.append(QStringLiteral("h264_nvenc"));
+        if (plan.videoEncoder != VideoEncoder::Nvenc && encoderAvailable(QStringLiteral("libx264")))
+            encoders.append(QStringLiteral("libx264"));
         if (encoders.isEmpty()) return helperFailure("encoder");
+        // The final native preparation already traverses all earlier stages.
+        // Do not reopen the source and create a CUDA context per stage.
+        int lastNative = -1;
+        for (int i = 0; i < plan.stages.size(); ++i)
+            if (plan.stages.at(i).toObject().value(QStringLiteral("aji")).toBool()) lastNative = i;
+        if (lastNative >= 0 && !prepareStage(plan, lastNative, &failure))
+            return helperFailure(failure.toLatin1().constData());
         bool succeeded = false;
         for (const auto& encoder : encoders) {
-            const auto result = encodeAttempt(plan, encoder, approval, &failure);
-            if (result == Attempt::Complete) { succeeded = true; break; }
-            if (result != Attempt::EncoderUnavailable) return helperFailure(failure.toLatin1().constData());
-            // Only the H.264 encoding backend may be retried, and only before
-            // any video was confirmed/published. The processing chain is exact.
-            const auto files = QDir(plan.directory).entryInfoList(
-                {QStringLiteral("encoder.m3u8*"), QStringLiteral("segment-*.ts*")}, QDir::Files);
-            for (const auto& file : files)
-                if (file.isSymLink() || !QFile::remove(file.absoluteFilePath()))
-                    return helperFailure("output");
+            const bool direct = encoder == QLatin1String("h264_nvenc") && plan.requiresAji &&
+                native::isTensorRtFamily(plan.backend) &&
+                plan.stages.last().toObject().value(QStringLiteral("aji")).toBool() &&
+                plan.encoding.delivery == QLatin1String("native");
+            for (const bool hardware : direct ? QVector<bool>{true, false} : QVector<bool>{false}) {
+                const auto result = encodeAttempt(plan, encoder, hardware, approval, &failure);
+                if (result == Attempt::Complete) { succeeded = true; break; }
+                if (result != Attempt::EncoderUnavailable) return helperFailure(failure.toLatin1().constData());
+                // Retry only the compression path before any public media. An
+                // explicit NVENC choice may retry software frames, not x264.
+                const auto files = QDir(plan.directory).entryInfoList(
+                    {QStringLiteral("encoder.m3u8*"), QStringLiteral("segment-*.ts*")}, QDir::Files);
+                for (const auto& file : files)
+                    if (file.isSymLink() || !QFile::remove(file.absoluteFilePath()))
+                        return helperFailure("output");
+            }
+            if (succeeded) break;
         }
         if (!succeeded) return helperFailure("encoder");
         return 0;

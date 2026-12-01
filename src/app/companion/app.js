@@ -49,6 +49,26 @@ const en = {
   elapsed: "elapsed", ready: "Ready", preparing: "Preparing your episode", finished: "Episode finished.",
   continueAt: "Continue at", chooseEpisode: "Choose an episode", qualityNote: "Requested quality is used when available."
 };
+Object.assign(en, {
+  streamEncoding: "Stream encoding", encodingPreset: "Encoding preset",
+  encodingSpeed: "Speed", encodingBalanced: "Balanced", encodingQuality: "Quality",
+  deliveryBudget: "Delivery budget", deliveryNative: "Native output",
+  encodingQualityValue: "CRF / CQ", encodingDefault: "Automatic", bitrateCeiling: "Maximum video bitrate",
+  segmentDuration: "HLS segment duration", cpuThreads: "CPU encoder threads", encodingAutoThreads: "Auto",
+  deliveryNote: "Delivery limits apply after picture processing; they do not change the selected neural graph.",
+  processingSpeed: "Processing speed", processingFps: "Processing FPS", streamBitrate: "Stream bitrate",
+  hardwareFrames: "Direct GPU frames",
+  videoEncoder: "Video encoder", encoderAuto: "Auto · efficient default", encoderCpu: "CPU · H.264 (x264)", encoderGpu: "NVIDIA GPU · H.264 (NVENC)",
+  encoderAutoNote: "Auto uses NVENC when available for processed streams, otherwise x264; compatible video may be copied without encoding.",
+  encoderCpuNote: "Encode on the CPU to leave GPU encoding resources free for AI. The neural backend is unchanged; frame transfer and CPU speed may limit throughput.",
+  encoderGpuNote: "Use NVIDIA’s hardware H.264 encoder. If unavailable, playback reports an error instead of silently switching to CPU.",
+  encoderActual: "Encoder", encoderCopy: "Stream copy", encoderPending: "Requested encoder",
+  transportPlay: "Play", transportPause: "Pause", transportBack: "Back 10 seconds", transportForward: "Forward 10 seconds",
+  transportMute: "Mute", transportUnmute: "Unmute", transportVolume: "Volume", timelineLabel: "Playback position",
+  timelineProduced: "Processed", timelineSeekable: "Seekable", timelineBuffered: "Buffered", timelineRemaining: "Not ready",
+  timelineWait: "That part is not ready yet. You can seek within the available range.",
+  timelineUnknown: "Total duration unknown"
+});
 const uk = {
   skip: "Перейти до вмісту", catalogue: "Знайдіть аніме для себе.", yourScreen: "Ваша наступна серія",
   catalogueNote: "Переглядайте Mikai, вибирайте реліз і дивіться просто тут.",
@@ -98,6 +118,27 @@ const uk = {
   elapsed: "минуло", ready: "Готово", preparing: "Готуємо вашу серію", finished: "Серію завершено.",
   continueAt: "Продовжити з", chooseEpisode: "Виберіть серію", qualityNote: "Вибрана якість використовується, якщо вона доступна."
 };
+
+Object.assign(uk, {
+  streamEncoding: "Кодування потоку", encodingPreset: "Пресет кодування",
+  encodingSpeed: "Швидкість", encodingBalanced: "Баланс", encodingQuality: "Якість",
+  deliveryBudget: "Обмеження потоку", deliveryNative: "Роздільність обробки",
+  encodingQualityValue: "CRF / CQ", encodingDefault: "Автоматично", bitrateCeiling: "Максимальний бітрейт відео",
+  segmentDuration: "Тривалість HLS-сегмента", cpuThreads: "Потоки CPU-кодувальника", encodingAutoThreads: "Авто",
+  deliveryNote: "Обмеження застосовуються після обробки зображення і не змінюють вибрану нейромережу.",
+  processingSpeed: "Швидкість обробки", processingFps: "FPS обробки", streamBitrate: "Бітрейт потоку",
+  hardwareFrames: "Прямі GPU-кадри",
+  videoEncoder: "Відеокодувальник", encoderAuto: "Авто · оптимальний вибір", encoderCpu: "CPU · H.264 (x264)", encoderGpu: "NVIDIA GPU · H.264 (NVENC)",
+  encoderAutoNote: "Авто використовує NVENC для оброблених потоків, якщо доступний, інакше x264. Сумісне відео може передаватися без перекодування.",
+  encoderCpuNote: "Кодування на CPU звільняє ресурси GPU для AI. Рушій нейромережі не змінюється; передавання кадрів і швидкість CPU можуть обмежувати продуктивність.",
+  encoderGpuNote: "Апаратний H.264-кодувальник NVIDIA. Якщо недоступний, буде показано помилку без прихованого переходу на CPU.",
+  encoderActual: "Кодувальник", encoderCopy: "Без перекодування", encoderPending: "Вибраний кодувальник",
+  transportPlay: "Відтворити", transportPause: "Пауза", transportBack: "Назад на 10 секунд", transportForward: "Вперед на 10 секунд",
+  transportMute: "Вимкнути звук", transportUnmute: "Увімкнути звук", transportVolume: "Гучність", timelineLabel: "Позиція відтворення",
+  timelineProduced: "Оброблено", timelineSeekable: "Доступно", timelineBuffered: "Буфер", timelineRemaining: "Ще не готово",
+  timelineWait: "Цей фрагмент ще не готовий. Перемотування доступне в готовому діапазоні.",
+  timelineUnknown: "Повна тривалість невідома"
+});
 
 Object.assign(en, {
   technicalDetails: "Technical details",
@@ -321,6 +362,74 @@ let capabilitiesVersion = 0;
 let processingChoice = null;
 let producerState = null;
 let effectiveProcessing = null;
+let timelineScrubbing = false;
+let queuedSeek = null;
+let seekTarget = null;
+let desiredPlaying = true;
+let rememberedDuration = 0;
+let sharedRecent = [];
+let sharedHistoryReady = false;
+const histories = new Map();
+let historyVersion = 0;
+let lastProgressReport = "";
+let progressPending = false;
+Object.assign(en, {homeTitle:"Watch something great.", homeSubtitle:"Pick up where you left off on your PC.",
+  refreshHistory:"Refresh from PC", recentlyOpened:"Recently opened", sharedHistory:"Synced with PC",
+  watched:"Watched", historyUnavailable:"PC history unavailable"});
+Object.assign(uk, {homeTitle:"Час дивитися аніме", homeSubtitle:"Продовжуйте перегляд з того місця, де зупинилися на ПК.",
+  refreshHistory:"Оновити з ПК", recentlyOpened:"Нещодавно відкриті", sharedHistory:"Синхронізовано з ПК",
+  watched:"Переглянуто", historyUnavailable:"Історія ПК недоступна"});
+function streamOrigin() {
+  return ownedReceipt ? Math.max(0, Number(producerState?.streamStartSeconds ?? playing?.startSeconds) || 0) : 0;
+}
+function absolutePosition() {
+  if (!mediaUrl && seekTarget !== null) return seekTarget;
+  return streamOrigin() + (mediaUrl && Number.isFinite(video.currentTime) ? video.currentTime : 0);
+}
+Object.assign(en, {
+  seekOutOfRange: "This position is outside the available episode.",
+  retiring: "Replacing the previous stream…",
+  seekingAt: "Preparing playback from", seekRestart: "Seek anywhere. The PC restarts processing if needed.",
+  timelineWait: "This position is unavailable in the current live stream.",
+  encodingAdvanced: "Advanced encoding", processingAdvanced: "Advanced picture settings",
+  timelineProduced: "Ready on PC", timelineRemaining: "On demand",
+  encodingReset: "Reset encoding", pictureSummary: "Picture", streamSummary: "Stream",
+  processingStream: "Your PC processes the video as you watch.",
+  seekProducedNote: "Seek anywhere — the PC prepares the new position."
+});
+Object.assign(uk, {
+  seekOutOfRange: "Ця позиція за межами доступного епізоду.",
+  retiring: "Заміна попереднього потоку…",
+  seekingAt: "Підготовка відтворення з", seekRestart: "Перемотуйте куди завгодно. За потреби ПК почне обробку з нової позиції.",
+  timelineWait: "Ця позиція недоступна в поточному прямому ефірі.",
+  encodingAdvanced: "Розширене кодування", processingAdvanced: "Розширені налаштування зображення",
+  timelineProduced: "Готово на ПК", timelineRemaining: "За запитом",
+  encodingReset: "Скинути кодування", pictureSummary: "Зображення", streamSummary: "Потік",
+  processingStream: "ПК обробляє відео під час перегляду.",
+  seekProducedNote: "Перемотуйте куди завгодно — ПК підготує нову позицію."
+});
+const encodingControls = {
+  preset: ["encoding-preset", false],
+  quality: ["encoding-quality", true],
+  maxBitrateKbps: ["encoding-bitrate", true],
+  segmentSeconds: ["encoding-segment", true],
+  cpuThreads: ["encoding-threads", true],
+  delivery: ["delivery-budget", false]
+};
+function streamEncodingChoice() {
+  return Object.fromEntries(Object.entries(encodingControls).map(([key, [id, numeric]]) =>
+    [key, numeric ? Number(el(id).value) : el(id).value]));
+}
+const videoEncoderChoice = () => ["cpu", "nvenc"].includes(el("video-encoder").value) ? el("video-encoder").value : "auto";
+function encoderLabel(value) {
+  return t(({auto: "encoderAuto", cpu: "encoderCpu", libx264: "encoderCpu",
+    nvenc: "encoderGpu", h264_nvenc: "encoderGpu", copy: "encoderCopy"})[value] || "encoderAuto");
+}
+function renderEncoderNote() {
+  el("cpu-threads-field").hidden = videoEncoderChoice() === "nvenc";
+  el("encoder-note").textContent = t(({auto: "encoderAutoNote", cpu: "encoderCpuNote", nvenc: "encoderGpuNote"})[videoEncoderChoice()]);
+  renderSettingsSummary();
+}
 
 const receiptKey = "mikai-web-owner:" + location.pathname;
 
@@ -379,11 +488,22 @@ async function acceptReceipt(receipt) {
   receipt.submitted = true;
   if (ownedReceipt?.id === receipt.id) rememberReceipt(receipt, true);
   const selection = receipt.selection;
-  const result = await request("play", receipt.payload || {
+  const payload = receipt.payload || {
     ref: selection.ref, release: selection.release, episode: selection.episode,
     height: selection.height, model: selection.model, previous: receipt.previous || "",
     requestId: receipt.requestId
-  }, "POST");
+  };
+  let result;
+  for (let attempt = 0; ; ++attempt) {
+    try { result = await request("play", payload, "POST"); break; }
+    catch (error) {
+      // Retrying a receipt uses exactly the same immutable request. Never
+      // mistake a different tab's ownership conflict for a retiring producer.
+      if (error.message !== "retiring" || attempt >= 40 ||
+          ownedReceipt?.id !== receipt.id || ownedReceipt.stopping) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
   if (result.id !== receipt.id) throw new Error("invalidRequest");
   receipt.pending = false;
   receipt.previous = "";
@@ -396,15 +516,28 @@ function recoverPlayback(receipt) {
   pollController = new AbortController();
   const signal = pollController.signal;
   playing = receipt.selection;
+  rememberedDuration = Number(playing.durationHint) || rememberedDuration;
+  seekTarget = playing.explicitSeek ? Number(playing.startSeconds) || 0 : null;
+  desiredPlaying = typeof receipt.paused === "boolean" ? !receipt.paused : playing.playAfterSeek !== false;
   stopping = false;
   el("retry-playback").hidden = true;
   status("player-status");
+  if (seekTarget !== null) {
+    screen.hidden = false;
+    el("now-playing").textContent = playbackLabel();
+  }
   setPreparing(true);
   placeSession();
   queueCommand(async () => {
     if (version !== playbackVersion) return;
     await acceptReceipt(receipt);
     if (version !== playbackVersion) return;
+    if (queuedSeek !== null) {
+      const target = queuedSeek;
+      queuedSeek = null;
+      restartAt(target);
+      return;
+    }
     watchReceipt(receipt, version, signal);
   }).catch(error => {
     if (version !== playbackVersion) return;
@@ -434,6 +567,7 @@ function status(id, key = "", {raw = false, error = false} = {}) {
   node.dataset.error = String(error);
   node.textContent = key ? (raw ? key : t(key)) : "";
   if (id === "player-status") {
+    if (error) setPlayerSize(false);
     el("player-error-details").hidden = true;
     el("player-error-detail").textContent = "";
   }
@@ -453,6 +587,10 @@ function applyLocale() {
   for (const [id, key] of [["language", "language"], ["query", "searchLabel"], ["video", "playerLabel"],
     ["external-url", "directLabel"], ["speed", "speed"], ["fullscreen", "fullscreen"]]) el(id).setAttribute("aria-label", t(key));
   el("height").title = t("qualityNote");
+  for (const [id,key] of [["nav-open-link","openLink"],["player-focus","playerFocus"]]) el(id)?.setAttribute("aria-label",t(key));
+  el("player-more")?.querySelector("summary")?.setAttribute("aria-label",t("playerOptions"));
+  renderEncoderNote();
+  updatePlayerChrome();
   document.querySelectorAll("[role=status]").forEach(node => {
     if (node.dataset.key) node.textContent = t(node.dataset.key);
   });
@@ -466,6 +604,10 @@ function applyLocale() {
   if (pendingResume) showResume();
   updatePreparation();
   renderRecent();
+  if (["home","browse"].includes(currentView)) { updateNavigation(currentView); renderCatalogueTools(); }
+  if (details) renderTitleExtras();
+  renderTrackControls(); updatePlayerLink();
+  setPlayerSize(el("watch-dock").dataset.playerSize === "compact");
 }
 
 async function request(route, params = {}, method = "GET", signal = undefined) {
@@ -474,9 +616,10 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
   if (signal?.aborted) controller.abort();
   else signal?.addEventListener("abort", abort, {once: true});
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, route === "metadata" ? 45000 : 15000);
   try {
-    const jsonRequest = method === "POST" && params.schema === "mikai.companion.play/2";
+    const jsonRequest = method === "POST" && (params.schema === "mikai.companion.play/2" ||
+      ["history-action","url-history-action","desktop-action","account-action","favourite-action"].includes(route));
     const search = jsonRequest ? "" : "?" + new URLSearchParams(params);
     const response = await fetch("api/" + route + search, {
       method, cache: "no-store", credentials: "omit",
@@ -486,9 +629,10 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
     });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      const key = response.status === 409 && body?.error === "busy" ? "playbackBusy" :
+      const key = route.startsWith("account") && [401,403].includes(response.status) ? "accountAccessFailed" :
+        response.status === 429 ? "rateLimited" : response.status === 409 && body?.error === "busy" ? "playbackBusy" :
         body?.error || (response.status === 404 ? "sessionEnded" : "invalidRequest");
-      throw new Error(localizedErrorKey(key) || "invalidRequest");
+      const error=new Error(localizedErrorKey(key)||"invalidRequest");error.status=response.status;throw error;
     }
     if (!body || typeof body !== "object") throw new Error("invalidRequest");
     setConnection("ready");
@@ -507,14 +651,16 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
   }
 }
 
-function browseRoute(search = "", number = 1) {
-  return !search && number === 1 ? "#" : "#browse?" + new URLSearchParams({q: search, page: number});
+function browseRoute(search = "", number = 1, filters = browseFilters) {
+  const values = {q: search, page: number, ...filters};
+  return "#browse?" + new URLSearchParams(Object.entries(values).filter(([, value]) => value !== "" && value != null));
 }
 
 function parseBrowse(route) {
   const params = new URLSearchParams(route.startsWith("#browse?") ? route.slice(8) : "");
   const number = Number(params.get("page") || 1);
-  return {query: (params.get("q") || "").slice(0, 120), page: Number.isInteger(number) ? Math.min(100, Math.max(1, number)) : 1};
+  return {query: (params.get("q") || "").slice(0, 120), page: Number.isInteger(number) ? Math.min(100, Math.max(1, number)) : 1,
+    filters: readFilters(params)};
 }
 
 function go(route) {
@@ -525,6 +671,10 @@ function go(route) {
 function titleFromLink(text) {
   try {
     const url = new URL(text);
+    if (url.protocol === "mikai-janai:" && url.hostname === "play") {
+      const ref = url.searchParams.get("ref") || "";
+      return validRef(ref) ? ref : "";
+    }
     if (!["www.mikai.me", "mikai.me"].includes(url.hostname) ||
         !["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
     const match = /^\/anime\/([^/]+)\/?$/.exec(url.pathname);
@@ -543,30 +693,11 @@ function renderSkeleton() {
 }
 
 function renderResults(data) {
-  el("results-heading").textContent = t(query ? "results" : "popular");
+  const filtered = Object.keys(browseFilters).length > 0;
+  el("results-heading").textContent = t(query || filtered ? "results" : currentView === "browse" ? "allTitles" : "popular");
   el("results-context").textContent = query ? "“" + query + "”" : t("discover");
-  el("clear-search").hidden = !query;
-  const rows = data.items.map(item => {
-    const card = make("a", "", "card");
-    card.href = "#title/" + encodeURIComponent(item.ref);
-    const frame = make("div", "", "card-image");
-    if (item.poster) {
-      const img = make("img");
-      img.src = item.poster;
-      img.alt = "";
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.referrerPolicy = "no-referrer";
-      img.addEventListener("error", () => img.remove(), {once: true});
-      frame.append(img);
-    }
-    const copy = make("div", "", "card-copy");
-    copy.append(make("p", item.title || item.ref, "card-title"));
-    if (item.year) copy.append(make("p", item.year, "card-year"));
-    card.append(frame, copy);
-    return card;
-  });
-  el("results").replaceChildren(...rows);
+  el("clear-search").hidden = !query && !filtered;
+  el("results").replaceChildren(...data.items.map(item => animeCard(item)));
   el("pages").hidden = data.pages < 2;
   el("page").textContent = data.page + " / " + data.pages;
   el("previous").disabled = data.page <= 1;
@@ -575,50 +706,41 @@ function renderResults(data) {
 }
 
 async function search(version, signal, force) {
-  const key = query + "\n" + page;
+  const aliases = {genres_exclude:"genresExclude",tags_exclude:"tagsExclude",genres_match:"genresMatch",tags_match:"tagsMatch",year_from:"yearFrom",year_to:"yearTo",license_holders:"licenseHolders",license_platforms:"licensePlatforms"};
+  const params = {q:query,page,...(currentView === "browse" && !browseFilters.sort ? {sort:"name"} : {}),...Object.fromEntries(Object.entries(browseFilters).map(([key,value]) => [aliases[key] || key,value]))};
+  const key = JSON.stringify(params);
   el("retry-catalogue").hidden = true;
-  el("clear-search").hidden = !query;
-  el("results-heading").textContent = t(query ? "results" : "popular");
+  el("clear-search").hidden = !query && !Object.keys(browseFilters).length;
+  el("results-heading").textContent = t(query || Object.keys(browseFilters).length ? "results" : currentView === "browse" ? "allTitles" : "popular");
   el("results-context").textContent = query ? "“" + query + "”" : t("discover");
-  if (!force && cache.has(key)) {
-    results = cache.get(key);
-    renderResults(results);
-    return;
-  }
+  if (!force && cache.has(key)) { results = cache.get(key); renderResults(results); return; }
   results = null;
-  status("catalogue-status", "loading");
-  renderSkeleton();
-  el("results").setAttribute("aria-busy", "true");
-  el("pages").hidden = true;
+  status("catalogue-status", "loading"); renderSkeleton();
+  el("results").setAttribute("aria-busy", "true"); el("pages").hidden = true;
   try {
-    const found = await request("search", {q: query, page}, "GET", signal);
+    const found = await request("search", params, "GET", signal);
     if (version !== routeVersion) return;
     if (!Array.isArray(found.items)) throw new Error("catalogueFailed");
     found.items = found.items.filter(item => validRef(item?.ref));
-    found.page = page;
-    found.pages = Math.max(page, Math.min(100, Number(found.pages) || page));
-    results = found;
-    cache.set(key, found);
-    if (cache.size > 8) cache.delete(cache.keys().next().value);
+    found.page = page; found.pages = Math.max(page, Math.min(100, Number(found.pages) || page));
+    results = found; cache.set(key, found);
+    if (cache.size > 12) cache.delete(cache.keys().next().value);
     renderResults(found);
   } catch (error) {
     if (version !== routeVersion || error.name === "AbortError") return;
-    el("results").replaceChildren();
-    status("catalogue-status", error.message, {error: true});
-    el("retry-catalogue").hidden = false;
-  } finally {
-    if (version === routeVersion) el("results").setAttribute("aria-busy", "false");
-  }
+    el("results").replaceChildren(); status("catalogue-status", error.message, {error:true}); el("retry-catalogue").hidden = false;
+  } finally { if (version === routeVersion) el("results").setAttribute("aria-busy", "false"); }
 }
 
 function currentRelease() { return details?.releases.find(item => item.id === release.value); }
 function currentEpisodes() { return currentRelease()?.episodes || []; }
 
 function setTitle() {
-  el("title").textContent = details.title || details.ref;
-  document.title = (details.title || details.ref) + " · Mikai Web";
-  el("original").textContent = details.original === details.title ? "" : details.original || "";
-  el("title-meta").textContent = [details.format, details.studio].filter(Boolean).join(" · ");
+  const title = rowTitle(details) || details.ref;
+  el("title").textContent = title;
+  document.title = title + " · Mikai Web";
+  el("original").textContent = details.original === title ? "" : details.original || "";
+  el("title-meta").textContent = [details.format ? enumLabel("format",details.format) : "", details.studio].filter(Boolean).join(" · ");
   el("description").textContent = details.description || "";
   el("synopsis").hidden = !details.description;
   el("poster").hidden = !details.poster;
@@ -634,10 +756,14 @@ function setTitle() {
   }));
   const savedRelease = playing?.ref === details.ref ? playing.release : storage.read("mikai-release:" + details.ref);
   if (details.releases.some(item => item.id === savedRelease)) release.value = savedRelease;
-  renderEpisodes(playing?.ref === details.ref ? playing.episode : "");
+  if (details.history && typeof details.history === "object") histories.set(details.ref, details.history);
+  const history = histories.get(details.ref);
+  const current = history?.current;
+  renderEpisodes(playing?.ref === details.ref ? playing.episode : current || "");
   renderProcessing();
   placeProcessing();
   placeSession();
+  renderTitleExtras();
 }
 
 function renderEpisodes(selected = "") {
@@ -659,7 +785,7 @@ function renderEpisodes(selected = "") {
     button.dataset.episode = item.number;
     button.title = item.label && item.label !== item.number ? item.label : t("episodeLabel") + " " + item.number;
     button.setAttribute("aria-label", t("episodeLabel") + " " + item.number);
-    button.addEventListener("click", () => { episode.value = item.number; selectEpisode(); });
+    button.addEventListener("click", () => { episode.value = item.number; selectEpisode(); renderTitleExtras(); });
     return button;
   }));
   selectEpisode(false);
@@ -673,6 +799,10 @@ function selectEpisode(persist = true) {
     button.setAttribute("aria-pressed", String(button.dataset.episode === episode.value));
     button.dataset.playing = String(!!mediaUrl && playing?.ref === details?.ref &&
       playing.release === release.value && playing.episode === button.dataset.episode);
+    const watched = histories.get(details?.ref)?.watched;
+    button.dataset.watched = String(Array.isArray(watched) && watched.includes(button.dataset.episode));
+    button.title = t("episodeLabel") + " " + button.dataset.episode + (button.dataset.watched === "true" ? " · " + t("watched") : "");
+    button.setAttribute("aria-label", button.title);
   }
 }
 
@@ -953,6 +1083,12 @@ function placeProcessing() {
   el("direct-processing-summary").hidden = !inTitle;
 }
 
+function renderSettingsSummary() {
+  const preset = el("encoding-preset").selectedOptions[0]?.textContent || "";
+  const budget = el("delivery-budget").selectedOptions[0]?.textContent || "";
+  el("stream-summary").textContent = [encoderLabel(videoEncoderChoice()), preset, budget].filter(Boolean).join(" · ");
+  el("picture-summary").textContent = processingChoice ? processingLabel() : "";
+}
 function modelNote() {
   const verdict = processingAdmission();
   const selected = verdict.selection || selectedNativeChoice();
@@ -967,7 +1103,8 @@ function modelNote() {
   if (capabilities) status("processing-availability", verdict.ok ? "" : verdict.reason, {raw: true, error: !verdict.ok && !capabilitiesLoading});
   el("processing-reason-details").hidden = verdict.ok || !verdict.detail;
   el("processing-reason-detail").textContent = verdict.detail || "";
-  el("direct-processing-summary").textContent = t("directProcessing") + ": " + processingLabel();
+  el("direct-processing-summary").textContent = t("directProcessing") + ": " + processingLabel() + " · " + encoderLabel(videoEncoderChoice());
+  renderSettingsSummary();
   const original = el("direct-original");
   if (!originalProcessing()) original.checked = false;
   original.disabled = !originalProcessing();
@@ -1029,49 +1166,41 @@ async function navigate(force = false) {
   if (!force && renderedRoute === route) return;
   renderedRoute = route;
   const version = ++routeVersion;
-  routeController?.abort();
-  routeController = new AbortController();
-  const isTitle = route.startsWith("#title/");
-  el("catalogue").hidden = isTitle;
-  el("title-view").hidden = !isTitle;
+  routeController?.abort(); routeController = new AbortController();
+  const signal = routeController.signal;
+  clearTimeout(remotePollTimer);
+  el("main").removeAttribute("data-theater");
+  el("player-focus")?.setAttribute("aria-pressed","false");
+  const view = route.startsWith("#title/") ? "title" : route.startsWith("#library") ? "library" :
+    route.startsWith("#explore/") || route.startsWith("#entity/") ? "explore" : route.startsWith("#browse") ? "browse" : "home";
+  updateNavigation(view);
   el("retry-title").hidden = true;
-  details = null;
-  placeProcessing();
-  placeSession();
-  if (!isTitle) {
-    const parsed = parseBrowse(route);
-    query = parsed.query;
-    page = parsed.page;
-    lastBrowse = browseRoute(query, page);
-    storage.write("mikai-web-browse", lastBrowse);
-    el("query").value = query;
-    document.title = "Mikai Web";
-    renderRecent();
-    await search(version, routeController.signal, force);
-    return;
+  details = null; placeProcessing(); placeSession();
+  if (view === "library") { window.scrollTo(0,0); await renderLibrary(route,version,signal); return; }
+  if (view === "explore") { window.scrollTo(0,0); await renderExplore(route,version,signal); return; }
+  if (view !== "title") {
+    const parsed = parseBrowse(route); query = parsed.query; page = parsed.page; browseFilters = parsed.filters;
+    lastBrowse = view === "home" ? "#" : browseRoute(query,page,browseFilters); storage.write("mikai-web-browse",lastBrowse);
+    el("query").value = query; document.title = "Mikai Web";
+    renderCatalogueTools(); renderRecent(); refreshHistory();
+    await search(version,signal,force); return;
   }
   el("back-catalogue").href = lastBrowse;
-  el("title-content").hidden = true;
-  status("title-status", "loading");
-  window.scrollTo(0, 0);
+  el("title-content").hidden = true; status("title-status","loading"); window.scrollTo(0,0);
   try {
-    let ref;
-    try { ref = decodeURIComponent(route.slice(7)); } catch { throw new Error("invalidRequest"); }
+    let ref; try { ref = decodeURIComponent(route.slice(7)); } catch { throw new Error("invalidRequest"); }
     if (!validRef(ref)) throw new Error("invalidRequest");
-    const found = await request("title", {ref}, "GET", routeController.signal);
+    const found = await request("title",{ref},"GET",signal);
     if (version !== routeVersion) return;
     if (!Array.isArray(found.releases)) throw new Error("catalogueFailed");
     found.ref = ref;
     found.releases = found.releases.filter(item => item && typeof item.id === "string" && Array.isArray(item.episodes))
-      .map(item => ({...item, episodes: item.episodes.filter(ep => ep && ep.number != null).map(ep => ({...ep, number: String(ep.number)}))}));
-    details = found;
-    status("title-status");
-    setTitle();
-    el("title").focus({preventScroll: true});
+      .map(item => ({...item,episodes:item.episodes.filter(ep => ep && ep.number != null).map(ep => ({...ep,number:String(ep.number)}))}));
+    details = found; currentFavourite = found.favourite || null; status("title-status"); setTitle(); refreshHistory();
+    el("title").focus({preventScroll:true});
   } catch (error) {
     if (version !== routeVersion || error.name === "AbortError") return;
-    status("title-status", error.message || "invalidRequest", {error: true});
-    el("retry-title").hidden = false;
+    status("title-status",error.message || "invalidRequest",{error:true}); el("retry-title").hidden=false;
   }
 }
 
@@ -1081,6 +1210,8 @@ function placeSession() {
   const active = !!playing || preparing || stopping;
   session.hidden = !active;
   el("watch-dock").hidden = !active;
+  updatePlayerLink();
+  if (!active) { setPlayerSize(false); el("main").removeAttribute("data-theater"); el("player-focus")?.setAttribute("aria-pressed","false"); }
 }
 
 function playbackLabel() {
@@ -1138,13 +1269,20 @@ function updateProducerMetrics() {
   if (mediaUrl) {
     if (video.seekable.length) {
       const ranges = Array.from({length: video.seekable.length}, (_, index) =>
-        clock(video.seekable.start(index)) + "–" + clock(video.seekable.end(index)));
+        clock(streamOrigin() + video.seekable.start(index)) + "–" + clock(streamOrigin() + video.seekable.end(index)));
       lines.push(t("seekableRange") + " " + ranges.join(", "));
     }
     lines.push(t("bufferedAhead") + " " + clock(bufferedAhead()));
   }
   if (producerState?.sourceFetchComplete === false) lines.push(t("sourceArriving"));
+  if (Number.isFinite(producerState?.processingSpeed) && !producerState.processingComplete)
+    lines.push(t("processingSpeed") + " " + producerState.processingSpeed.toFixed(2) + "×");
+  if (Number.isFinite(producerState?.processingFps) && !producerState.processingComplete)
+    lines.push(t("processingFps") + " " + producerState.processingFps.toFixed(1));
+  if (Number.isFinite(producerState?.bitrateKbps) && producerState.bitrateKbps > 0)
+    lines.push(t("streamBitrate") + " " + (producerState.bitrateKbps / 1000).toFixed(2) + " Mbps");
   el("producer-metrics").textContent = lines.join(" · ");
+  updatePlayerChrome();
 }
 
 function renderActiveProcessing() {
@@ -1156,6 +1294,14 @@ function renderActiveProcessing() {
   const effective = effectiveProcessing;
   const label = translated(effective?.label, playing.processingLabel || processingLabel(playing.processing));
   const facts = [label];
+  if (effective?.videoEncoder) facts.push(t("encoderActual") + ": " + encoderLabel(effective.videoEncoder));
+  else if (playing.videoEncoder) facts.push(t("encoderPending") + ": " + encoderLabel(playing.videoEncoder));
+  if (effective?.hardwareFrames === true) facts.push(t("hardwareFrames"));
+  if (effective?.streamEncoding?.preset) {
+    const presets = {speed: "encodingSpeed", balanced: "encodingBalanced", quality: "encodingQuality"};
+    if (presets[effective.streamEncoding.preset]) facts.push(t(presets[effective.streamEncoding.preset]));
+  }
+  if (effective?.maxBitrateKbps > 0) facts.push("≤ " + (effective.maxBitrateKbps / 1000) + " Mbps");
   if (effective?.backend) {
     const backend = capabilities?.backends.find(item => item.id === effective.backend);
     facts.push(translated(backend?.label, effective.backend));
@@ -1183,7 +1329,7 @@ function renderActiveProcessing() {
 function updatePreparation() {
   const panel = el("preparation");
   panel.hidden = !playing || stopping || (!preparing && !producerState);
-  if (panel.hidden) return;
+  if (panel.hidden) { updatePlayerChrome(); return; }
   const complete = producerState?.processingComplete === true;
   const failed = producerState?.failed === true;
   panel.dataset.playing = String(!!mediaUrl);
@@ -1219,6 +1365,8 @@ function updateProducer(state) {
     processingComplete: reported.processingComplete === true || state.finished === true,
     failed: !!state.error
   };
+  if (Number.isFinite(reported.sourceDurationSeconds) && reported.sourceDurationSeconds > 0)
+    rememberedDuration = reported.sourceDurationSeconds;
   effectiveProcessing = state.effectiveProcessing || null;
   renderActiveProcessing();
   updatePreparation();
@@ -1237,6 +1385,9 @@ function setPreparing(active, state = null) {
 }
 
 function detachVideo() {
+  timelineScrubbing = false;
+  el("timeline-message").hidden = true;
+  el("timeline-message").textContent = "";
   // Retire callbacks before pause/load can dispatch events for the previous source.
   mediaUrl = "";
   completionHandled = false;
@@ -1279,6 +1430,7 @@ function finishStop(version, id) {
 function stopPlayback() {
   if (stopInFlight) return stopPromise;
   saveProgress();
+  clearExternalSubtitles();
   const version = ++playbackVersion;
   pollController?.abort();
   pollController = null;
@@ -1290,6 +1442,8 @@ function stopPlayback() {
   mediaFinished = false;
   el("retry-playback").hidden = true;
   const receipt = ownedReceipt;
+  seekTarget = queuedSeek = null;
+  rememberedDuration = 0;
   if (!receipt) return Promise.resolve(finishStop(version, ""));
   receipt.stopping = true;
   rememberReceipt(receipt);
@@ -1337,7 +1491,7 @@ function selectedPlayback() {
   const processing = processingSnapshot();
   return {
     ref: details.ref, title: details.title || details.ref, release: release.value, episode: episode.value,
-    height: el("height").value, model: processing.selectionId,
+    height: el("height").value, model: processing.selectionId, videoEncoder: videoEncoderChoice(), streamEncoding: streamEncodingChoice(),
     source: {kind: "catalogue", ref: details.ref, release: release.value, episode: episode.value,
       height: Number(el("height").value)},
     processing, processingLabel: processingLabel(processing),
@@ -1348,7 +1502,11 @@ function selectedPlayback() {
 function startEpisode(selection = selectedPlayback()) {
   if ((!selection?.source && !selection?.ref) || stopping || stopInFlight) return;
   if (ownedReceipt?.pending) { recoverPlayback(ownedReceipt); return; }
-  saveProgress();
+  if (!selection.explicitSeek) {
+    setPlayerSize(false);
+    saveProgress();
+    if (playing && (playing.ref !== selection.ref || playing.release !== selection.release || playing.episode !== selection.episode || playing.source?.url !== selection.source?.url)) clearExternalSubtitles();
+  }
   const previous = ownedReceipt?.id || playbackId;
   let receipt;
   try {
@@ -1357,12 +1515,16 @@ function startEpisode(selection = selectedPlayback()) {
       release: selection.release, episode: selection.episode, height: Number(selection.height) || 1080};
     if (!validPlaybackSource(source)) throw new Error("invalidRequest");
     const processing = selection.processing || processingSnapshot();
-    const snapshot = JSON.parse(JSON.stringify({...selection, source, processing,
-      episodes: selection.episodes || []}));
+    const videoEncoder = ["auto", "cpu", "nvenc"].includes(selection.videoEncoder) ? selection.videoEncoder : videoEncoderChoice();
+    const streamEncoding = selection.streamEncoding || streamEncodingChoice();
+    const startSeconds = Math.max(0, Math.min(86400, Number(selection.startSeconds) || 0));
+    const snapshot = JSON.parse(JSON.stringify({...selection, source, processing, videoEncoder, streamEncoding,
+      startSeconds, episodes: selection.episodes || []}));
     receipt = {id: requestId, requestId, previous, pending: true, submitted: false,
-      stopping: false, selection: snapshot,
+      stopping: false, paused: snapshot.playAfterSeek === false, selection: snapshot,
       payload: {schema: "mikai.companion.play/2", requestId, previous, source: snapshot.source,
-        processing: snapshot.processing}};
+        processing: snapshot.processing, videoEncoder: snapshot.videoEncoder, streamEncoding: snapshot.streamEncoding,
+        startSeconds: snapshot.startSeconds}};
     // Persist the complete immutable request before sending it. Replay must not
     // pick up a newly edited PC profile or a different selection being browsed.
     rememberReceipt(receipt, true);
@@ -1376,6 +1538,7 @@ function startEpisode(selection = selectedPlayback()) {
   directUrl = "";
   producerState = null;
   effectiveProcessing = null;
+  rememberedDuration = Number(selection.durationHint) || 0;
   if (selection.ref) {
     storage.write("mikai-release:" + selection.ref, selection.release);
     storage.write("mikai-episode:" + selection.ref + ":" + selection.release, selection.episode);
@@ -1384,6 +1547,7 @@ function startEpisode(selection = selectedPlayback()) {
 }
 
 function playbackFailure(message, raw = false, detail = "") {
+  seekTarget = queuedSeek = null;
   setPreparing(false);
   status("player-status", message || "videoFailed", {raw, error: true});
   if (detail && detail !== en[message]) {
@@ -1466,15 +1630,11 @@ function attachVideo(url, version) {
   video.playbackRate = Number(el("speed").value) || 1;
   el("now-playing").textContent = playbackLabel();
   screen.hidden = false;
+  updatePlayerChrome();
   updateTransport();
-  status("player-status", "pressPlay");
-  video.play().catch(error => {
-    if (version !== playbackVersion || !mediaUrl || error.name === "AbortError") return;
-    if (error.name === "NotAllowedError") {
-      if (el("player-status").dataset.error !== "true") status("player-status", "pressPlay");
-    } else playbackFailure("videoFailed");
-  });
-  screen.scrollIntoView({block: "nearest", behavior: "auto"});
+  if (desiredPlaying) tryPlay();
+  else status("player-status");
+  if (!playing?.explicitSeek) screen.scrollIntoView({block: "nearest", behavior: "auto"});
 }
 
 function adjacentEpisode(direction) {
@@ -1482,7 +1642,8 @@ function adjacentEpisode(direction) {
   const index = episodes.findIndex(item => item.number === playing?.episode);
   const next = episodes[index + direction];
   if (index < 0 || !next || preparing) return;
-  const selection = {...playing, episode: next.number,
+  const selection = {...playing, episode: next.number, startSeconds: 0, durationHint: 0,
+    explicitSeek: false, playAfterSeek: true,
     ...(playing.source?.kind === "catalogue" ? {source: {...playing.source, episode: next.number}} : {})};
   if (details?.ref === playing.ref && release.value === playing.release) {
     episode.value = next.number;
@@ -1511,6 +1672,7 @@ function finishEpisode() {
   completionHandled = true;
   if (progressKey()) storage.write(progressKey(), 0);
   remember(0);
+  reportProgress(absolutePosition(), {finished:true});
   if (el("autoplay-next").checked && !el("next-episode").hidden) adjacentEpisode(1);
   else status("player-status", "finished");
 }
@@ -1520,7 +1682,7 @@ function progressKey(selection = playing) {
     [selection.ref, selection.release, selection.episode].map(encodeURIComponent).join("/") : "";
 }
 
-function recentItems() {
+function localRecentItems() {
   try {
     const items = JSON.parse(storage.read("mikai-web-recent") || "[]");
     return Array.isArray(items) ? items.filter(item => validRef(item?.ref) && typeof item.title === "string" &&
@@ -1528,32 +1690,127 @@ function recentItems() {
   } catch { return []; }
 }
 
+function recentItems() {
+  if (!sharedHistoryReady) return localRecentItems();
+  const recentRefs = new Set(sharedRecent.map(item => item.ref));
+  const entries = [...sharedRecent, ...sharedEntries.filter(item => !recentRefs.has(item.ref))];
+  return entries.flatMap(item => {
+    const h = histories.get(item.ref) || item.history || {};
+    const episode = h.current;
+    const offset = Number(h.offsets?.[episode]);
+    if (!episode || !Number.isFinite(offset) || offset < 30 || h.watched?.includes(episode)) return [];
+    return [{...item, episode, offset, duration: Number(h.durations?.[episode]) || 0,
+      release: storage.read("mikai-release:" + item.ref) || ""}];
+  }).slice(0, currentView === "library" ? 100 : 8);
+}
+
 function remember(offset) {
   if (!playing?.ref) return;
-  const items = recentItems().filter(item => item.ref !== playing.ref);
+  const items = localRecentItems().filter(item => item.ref !== playing.ref);
   if (offset >= 20) items.unshift({ref: playing.ref, title: playing.title || playing.ref,
     release: playing.release, episode: playing.episode, offset});
   storage.write("mikai-web-recent", JSON.stringify(items.slice(0, 6)));
 }
 
+async function refreshHistory() {
+  const version = ++historyVersion;
+  const ref = details?.ref || "";
+  try {
+    const libraryPage = currentView === "library" && libraryTab === "history" ? Math.max(1, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1) : 1;
+    const data = await request("history", {...(ref ? {ref} : {}), page: libraryPage, limit: 100});
+    if (version !== historyVersion || !Array.isArray(data.recent)) return;
+    sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
+    sharedHistoryPage = Number(data.page) || libraryPage;
+    sharedHistoryPages = Number(data.pages) || 1;
+    sharedEntries = Array.isArray(data.entries) ? data.entries.filter(row => validRef(row?.ref)) : [];
+    for (const row of [...sharedEntries,...sharedRecent]) if (row.history) histories.set(row.ref, row.history);
+    if (ref && data.history) histories.set(ref, data.history);
+    if (currentView === "library" && ["continue","history","recent"].includes(libraryTab) && el("library-section")) {
+      const section = el("library-section");
+      if (!section.querySelector('[data-confirm="true"]') && !section.contains(document.activeElement)) renderHistoryLibrary(section, libraryTab);
+    }
+    sharedHistoryReady = true;
+    if (details?.ref === ref && ref) { selectEpisode(false); paintTitleHistoryActions(); }
+    renderRecent();
+    refreshFavourite();
+  } catch { /* Keep the last confirmed snapshot on temporary network failure. */ }
+}
+
+function reportProgress(position, {finished=false, reset=false} = {}) {
+  const id = ownedReceipt?.id, ref = playing?.ref;
+  if (!id || !ref || ownedReceipt.pending || !mediaUrl || !Number.isFinite(position) ||
+      position < 0 || (!finished && !reset && position < 30)) return;
+  const signature = id + ":" + Math.floor(position) + ":" + finished + ":" + reset;
+  if (!finished && !reset && (signature === lastProgressReport || progressPending)) return;
+  lastProgressReport = signature;
+  progressPending = true;
+  const payload = {id, position: reset ? 0 : position.toFixed(3),
+    finished: finished ? "1" : "0", reset: reset ? "1" : "0"};
+  // Progress writes precede a queued replacement/stop, so a retired receipt
+  // cannot overwrite the new episode's history.
+  queueCommand(async () => {
+    try {
+      const response = await request("progress", payload, "POST");
+      if (response.history) {
+        histories.set(ref, response.history);
+        if (details?.ref === ref) selectEpisode(false);
+        renderRecent();
+      }
+    } catch { lastProgressReport = ""; }
+    finally { progressPending = false; }
+  });
+}
+
 function renderRecent() {
+  const focused = document.activeElement;
+  const rail = focused?.closest?.("#recent-items,#recent-opened-items");
+  const focusState = rail ? {id:rail.id,href:focused.closest("a")?.getAttribute("href"),index:Array.from(rail.children).indexOf(focused.closest("a"))} : null;
   const items = recentItems();
-  el("recent").hidden = !items.length;
+  el("recent").hidden = !items.length || currentView !== "home";
   el("recent-items").replaceChildren(...items.map(item => {
     const card = make("a", "", "recent-card");
     card.href = "#title/" + encodeURIComponent(item.ref);
-    const mark = make("span", "▶", "recent-mark");
-    mark.setAttribute("aria-hidden", "true");
+    let mark;
+    if (item.poster) {
+      mark = make("img", "", "recent-poster");
+      mark.src = item.poster; mark.alt = ""; mark.loading = "lazy"; mark.referrerPolicy = "no-referrer";
+    } else { mark = make("span", "▶", "recent-mark"); mark.setAttribute("aria-hidden", "true"); }
     const copy = make("div", "", "recent-copy");
-    copy.append(make("p", item.title, "recent-title"), make("p",
+    copy.append(make("p", item.title || item.ref, "recent-title"), make("p",
       t("episodeLabel") + " " + item.episode + " · " + t("continueAt") + " " + clock(item.offset), "recent-meta"));
+    if (item.duration > 0) {
+      const track = make("div", "", "recent-progress"), bar = make("i");
+      bar.style.width = Math.min(100, 100 * item.offset / item.duration) + "%";
+      track.append(bar); copy.append(track);
+    }
     card.append(mark, copy);
     card.addEventListener("click", () => {
-      storage.write("mikai-release:" + item.ref, item.release);
-      storage.write("mikai-episode:" + item.ref + ":" + item.release, item.episode);
+      if (item.release) {
+        storage.write("mikai-release:" + item.ref, item.release);
+        storage.write("mikai-episode:" + item.ref + ":" + item.release, item.episode);
+      }
     });
     return card;
   }));
+  el("recent-opened").hidden = !sharedRecent.length || currentView !== "home";
+  el("recent-opened-items").replaceChildren(...sharedRecent.map(item => {
+    const card = make("a", "", "card");
+    card.href = "#title/" + encodeURIComponent(item.ref);
+    const frame = make("div", "", "card-image");
+    if (item.poster) {
+      const img = make("img"); img.src = item.poster; img.alt = "";
+      img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => img.remove(), {once:true});
+      frame.append(img);
+    }
+    card.append(frame, make("p", item.title || item.ref, "card-title"));
+    return card;
+  }));
+  if (focusState) {
+    const rail = el(focusState.id);
+    const next = Array.from(rail.children).find(node => node.getAttribute("href") === focusState.href) || rail.children[Math.min(Math.max(0,focusState.index),rail.children.length-1)];
+    if (next) next.focus({preventScroll:true});
+  }
 }
 
 function showResume() {
@@ -1563,41 +1820,159 @@ function showResume() {
 }
 
 function offerResume() {
-  if (resumeOffered || !mediaUrl || !progressKey()) return;
+  if (resumeOffered || !mediaUrl || !progressKey() || playing?.explicitSeek) return;
   resumeOffered = true;
-  const offset = Number(storage.read(progressKey()));
+  const history = histories.get(playing.ref);
+  const offset = history ? Number(history.offsets?.[playing.episode]) || 0 : Number(storage.read(progressKey()));
   // A growing HLS duration is only the current prepared prefix, not the episode length.
-  if (offset < 20 || !Number.isFinite(offset) || (mediaFinished && Number.isFinite(video.duration) && offset >= video.duration - 3)) return;
+  const {total, known} = timelineExtent();
+  if (offset < 20 || !Number.isFinite(offset) || (known && offset >= total - 3)) return;
   pendingResume = offset;
   showResume();
 }
 
 function saveProgress() {
   const key = progressKey();
-  if (!key || !mediaUrl || pendingResume || completionHandled || !Number.isFinite(video.currentTime) || video.currentTime < 20) return;
-  // Only an actual ended event on completed media can clear a bookmark.
-  storage.write(key, video.currentTime);
-  remember(video.currentTime);
+  const position = absolutePosition();
+  if (!key || !mediaUrl || pendingResume || completionHandled || !Number.isFinite(position) || position < 20) return;
+  // The browser media clock restarts at zero for every new HLS generation.
+  storage.write(key, position);
+  remember(position);
+  reportProgress(position);
 }
 
+// Source duration and produced/seekable/browser-buffered ranges are different
+// quantities. A growing HLS EVENT media.duration is not the episode duration.
+function timelineExtent() {
+  const origin = streamOrigin();
+  const source = producerState?.sourceDurationSeconds ?? rememberedDuration;
+  const known = Number.isFinite(source) && source > 0;
+  const observed = mediaUrl && Number.isFinite(video.duration) && video.duration > 0 ? origin + video.duration : 0;
+  const end = mediaUrl && video.seekable.length ? origin + video.seekable.end(video.seekable.length - 1) : origin;
+  const produced = Math.max(origin, Number(producerState?.producedUntilSeconds) || 0);
+  const total = known ? source : Math.max(observed, end, produced);
+  const complete = !ownedReceipt || mediaFinished || producerState?.processingComplete;
+  return {total, known: known || (!!complete && observed > 0), produced, origin};
+}
+function paintTimelineRanges(element, ranges, total, origin = 0) {
+  const children = [];
+  for (let i = 0; i < ranges.length; ++i) {
+    const start = Math.max(0, Math.min(total, origin + ranges.start(i)));
+    const end = Math.max(start, Math.min(total, origin + ranges.end(i)));
+    if (end <= start) continue;
+    const bar = document.createElement("i");
+    bar.style.left = 100 * start / total + "%";
+    bar.style.width = 100 * (end - start) / total + "%";
+    children.push(bar);
+  }
+  element.replaceChildren(...children);
+}
+function updatePlayerChrome() {
+  const slider = el("timeline");
+  const {total, known, produced, origin} = timelineExtent();
+  const position = queuedSeek ?? absolutePosition();
+  const hasMedia = !!mediaUrl;
+  const validTotal = !!playing && Number.isFinite(total) && total > 0;
+  const max = validTotal ? total : 1;
+  slider.max = String(max);
+  slider.disabled = !validTotal || stopping || !(hasMedia && video.seekable.length || ownedReceipt && known);
+  if (!timelineScrubbing) slider.value = String(Math.min(position, max));
+  const preview = timelineScrubbing ? Number(slider.value) : position;
+  el("timeline-current").textContent = clock(preview);
+  el("timeline-total").textContent = validTotal && known ? clock(total) : "—";
+  el("timeline-total").title = known ? "" : t("timelineUnknown");
+  slider.setAttribute("aria-label", t("timelineLabel"));
+  slider.setAttribute("aria-valuetext", clock(preview) + " / " + (known ? clock(total) : t("timelineUnknown")));
+  el("timeline-produced").style.left = (validTotal ? origin / total * 100 : 0) + "%";
+  el("timeline-produced").style.width = (validTotal ? Math.min(100, Math.max(0, produced - origin) / total * 100) : 0) + "%";
+  el("timeline-played").style.left = (validTotal ? origin / total * 100 : 0) + "%";
+  el("timeline-played").style.width = (validTotal ? Math.min(100, Math.max(0, position - origin) / total * 100) : 0) + "%";
+  paintTimelineRanges(el("timeline-seekable"), video.seekable, max, origin);
+  paintTimelineRanges(el("timeline-buffered"), video.buffered, max, origin);
+  el("timeline-legend").hidden = !ownedReceipt || !producerState;
+  const overlay = el("seek-overlay");
+  overlay.hidden = seekTarget === null || (!!mediaUrl && video.readyState >= 2);
+  el("seek-overlay-label").textContent = seekTarget === null ? "" : t("seekingAt") + " " + clock(queuedSeek ?? seekTarget);
+  el("seek-hint").hidden = !timelineScrubbing;
+  el("seek-hint").textContent = clock(preview);
+  const label = (hasMedia ? video.paused || video.ended : !desiredPlaying) ? "transportPlay" : "transportPause";
+  const playButton = el("toggle-play");
+  playButton.setAttribute("aria-label", t(label));
+  playButton.title = t(label);
+  playButton.querySelector("use").setAttribute("href", label === "transportPlay" ? "#icon-play" : "#icon-pause");
+  playButton.disabled = !hasMedia && seekTarget === null;
+  for (const [id, key] of [["seek-back", "transportBack"], ["seek-forward", "transportForward"], ["pip", "pip"], ["fullscreen", "fullscreen"]]) {
+    el(id).title = t(key);
+    el(id).setAttribute("aria-label", t(key));
+  }
+  el("seek-back").disabled = el("seek-forward").disabled = slider.disabled;
+  const muted = video.muted || video.volume === 0;
+  el("mute").setAttribute("aria-label", t(muted ? "transportUnmute" : "transportMute"));
+  el("mute").title = t(muted ? "transportUnmute" : "transportMute");
+  el("mute").querySelector("use").setAttribute("href", muted ? "#icon-muted" : "#icon-volume");
+  el("volume").setAttribute("aria-label", t("transportVolume"));
+  el("volume").value = String(video.volume);
+}
+function restartAt(offset) {
+  if (!ownedReceipt || !playing || stopping || stopInFlight) return false;
+  const extent = timelineExtent();
+  if (!extent.known || !Number.isFinite(offset)) return false;
+  const target = Math.max(0, Math.min(offset, extent.total - .25, 86400));
+  if (ownedReceipt.pending) {
+    // Coalesce rapid scrubs while the receipt is awaiting its server response.
+    // Never let a new request lose the previous ownership token.
+    queuedSeek = target;
+    seekTarget = target;
+    updatePlayerChrome();
+    return true;
+  }
+  const playAfterSeek = desiredPlaying && (mediaUrl ? !video.paused : true);
+  pendingResume = 0;
+  el("resume-actions").hidden = true;
+  queuedSeek = null;
+  startEpisode({...playing, startSeconds: target, durationHint: extent.total,
+    explicitSeek: true, playAfterSeek});
+  return true;
+}
+function seekFromChrome(offset) {
+  const message = el("timeline-message");
+  const accepted = seekTo(Math.max(0, offset));
+  message.hidden = accepted;
+  message.textContent = accepted ? "" : t("timelineWait");
+  timelineScrubbing = false;
+  updatePlayerChrome();
+  return accepted;
+}
 function seekTo(offset) {
+  if (!Number.isFinite(offset) || !playing || stopping) return false;
+  const {total, known, origin} = timelineExtent();
+  if (known) offset = Math.min(offset, Math.max(0, total - .25));
+  const local = offset - origin;
   const ranges = video.seekable;
-  for (let index = 0; index < ranges.length; ++index) {
-    if (offset >= ranges.start(index) && offset <= ranges.end(index)) {
-      video.currentTime = offset;
-      return true;
+  if (mediaUrl && !ownedReceipt?.pending && queuedSeek === null) {
+    for (let index = 0; index < ranges.length; ++index) {
+      if (local >= ranges.start(index) - 0.05 && local <= ranges.end(index)) {
+        video.currentTime = Math.max(ranges.start(index), local);
+        pendingResume = 0;
+        el("resume-actions").hidden = true;
+        return true;
+      }
     }
   }
-  return false;
+  return restartAt(offset);
 }
 
 function resumePlayback() {
   if (!pendingResume) return;
-  if (!seekTo(pendingResume)) { status("player-status", "waitingForBuffer"); return; }
+  const target = pendingResume;
+  desiredPlaying = true;
+  if (ownedReceipt) { ownedReceipt.paused = false; rememberReceipt(ownedReceipt); }
+  if (!seekFromChrome(target)) return;
   pendingResume = 0;
   el("resume-actions").hidden = true;
   status("player-status");
-  tryPlay();
+  desiredPlaying = true;
+  if (mediaUrl) tryPlay();
 }
 
 function startOver() {
@@ -1605,9 +1980,11 @@ function startOver() {
   el("resume-actions").hidden = true;
   if (progressKey()) storage.write(progressKey(), 0);
   remember(0);
-  seekTo(0);
+  reportProgress(0, {reset:true});
+  seekFromChrome(0);
   status("player-status");
-  tryPlay();
+  desiredPlaying = true;
+  if (mediaUrl) tryPlay();
 }
 
 
@@ -1623,6 +2000,8 @@ async function openExternal(event) {
     if (!originalProcessing()) { status("external-status", "processingOffRequired", {error: true}); return; }
     if (!await stopPlayback()) return;
     const version = ++playbackVersion;
+    desiredPlaying = true;
+    rememberedDuration = 0;
     playing = {direct: true, source, episodes: [], processing: {family: "none", anime4kId: ""}};
     directUrl = source.url;
     mediaFinished = true;
@@ -1635,8 +2014,1473 @@ async function openExternal(event) {
   if (!processingAdmission().ok) { status("external-status", "processingUnavailable", {error: true}); return; }
   status("external-status");
   const processing = processingSnapshot();
-  startEpisode({direct: true, source, episodes: [], processing, processingLabel: processingLabel(processing)});
+  startEpisode({direct: true, source, episodes: [], processing, videoEncoder: videoEncoderChoice(), streamEncoding: streamEncodingChoice(), processingLabel: processingLabel(processing)});
 }
+
+// Desktop-backed library and discovery. Remote data is rendered as text or
+// through the deliberately small article allow-list; never as trusted HTML.
+Object.assign(en, {
+  navHome: "Home", navBrowse: "Browse", navLibrary: "Library", openLink: "Open video link",
+  homeTitle: "Your watchlist, within reach.", homeSubtitle: "Continue on this screen. Your place stays with Mikai.",
+  libraryTitle: "Your library", librarySubtitle: "Viewing history and saved titles from your PC.",
+  exploreTitle: "Explore Mikai", exploreSubtitle: "The people, releases, and stories behind your next watch.",
+  playerFocus: "Theater mode", playerOptions: "Player options", keyboardHelp: "Keyboard shortcuts",
+  shortcutPlay: "Play or pause", shortcutSeek: "Seek 10 seconds", pictureSettings: "Picture processing",
+  streamSettings: "Stream encoding", sourceSettings: "Source", closePanel: "Close",
+  filters: "Filters", applyFilters: "Apply filters", clearFilters: "Reset filters", any: "Any",
+  activeFilters: "Active filters", genres: "Genres", excludeGenres: "Exclude genres", tags: "Tags",
+  excludeTags: "Exclude tags", matchAll: "Match all", matchAny: "Match any", matchMode: "Matching",
+  format: "Format", titleStatus: "Status", season: "Season", studio: "Studio", studios: "Studios",
+  yearFrom: "From year", yearTo: "To year", sort: "Sort by", sortOrder: "Order",
+  ascending: "Ascending", descending: "Descending", licensedFilter: "Licensed titles", yes: "Yes", no: "No",
+  licenseHolders: "License holders", licensePlatforms: "License platforms", teamIds: "Team IDs",
+  teamIdsHint: "Comma-separated IDs from team pages", filterSearch: "Find an option", noOptions: "No matching options",
+  catalogueBrowse: "Catalogue", ongoing: "Airing now", updates: "New releases", schedule: "Schedule",
+  teams: "Translation teams", collections: "Collections", people: "People", characters: "Characters", journal: "Journal",
+  licenses: "Licenses", posters: "Ukrainian posters", randomTitle: "Surprise me", allTitles: "All titles",
+  all: "All", overview: "Overview", credits: "Credits", voiceCast: "Voice cast", staff: "Staff", comments: "Discussion",
+  relatedTitles: "Related titles", similarTitles: "You may also like", artwork: "Artwork", titleInformation: "About this title",
+  viewOnMikai: "View on Mikai", openOnDesktop: "Open on PC", sentToDesktop: "Opened on your PC",
+  desktopUnavailable: "This desktop action is unavailable in this session.", desktopActionFailed: "The PC could not complete that action.",
+  currentEpisode: "Selected episode", markWatched: "Mark as watched", markUnwatched: "Mark as unwatched",
+  resetProgress: "Reset progress", progressReset: "Progress reset", historyUpdated: "History updated on PC",
+  historyUpdateFailed: "Your change was not saved. Try again.", removeHistory: "Remove from history",
+  removeRecent: "Remove from recently opened", confirmRemove: "Remove this entry?", confirm: "Confirm", keep: "Keep",
+  history: "Watch history", recentTitles: "Recently opened", videoLinks: "Video links", preferences: "Preferences",
+  accountList: "My list", subscriptions: "Subscriptions", notifications: "Notifications", accountCollections: "My collections",
+  savedCollections: "Saved collections", accountHistory: "Account history", emptyHistory: "Your next watch starts here.",
+  emptyHistoryNote: "Play an episode on your PC or this screen. Your progress will appear here.",
+  emptySection: "Nothing here yet", emptySectionNote: "Try another section or adjust your filters.",
+  emptyLinks: "No recent video links", emptyLinksNote: "Links opened in the desktop app appear here.",
+  syncNow: "Sync now", synced: "Up to date with PC", syncing: "Syncing with PC…", syncFailed: "Could not refresh. Showing the last saved view.",
+  watchedEpisodes: "episodes watched", savedPosition: "Saved position", remove: "Remove", edit: "Edit", save: "Save", saved: "Saved",
+  working: "Working…", actionFailed: "This action could not be completed. Your existing data has been kept.",
+  accountUnavailable: "Your PC is not connected to a Mikai account.", accountUnavailableNote: "Connect your account in the desktop app to use your list, subscriptions, and collections here.",
+  accountAccessFailed: "This account section is unavailable. Check the account permissions on your PC.",
+  listEntry: "Manage my list", addToList: "Add to my list", listStatus: "List status", score: "Your score", episodesSeen: "Episodes watched",
+  notes: "Notes", privacy: "Visibility", private: "Private", public: "Public", unscored: "No score", subscribe: "Subscribe",
+  unsubscribe: "Unsubscribe", subscriptionSaved: "Subscription updated", markRead: "Mark as read", markAllRead: "Mark all as read",
+  unreadOnly: "Unread only", newCollection: "New collection", collectionTitle: "Collection title", description: "Description",
+  addToCollection: "Add to collection", create: "Create", noCollections: "Create a collection first.",
+  appearance: "Appearance", theme: "Theme", themeDark: "Dark", themeLight: "Light", themeSystem: "System",
+  playbackPreferences: "Playback", reduceMotion: "Reduce motion", captions: "Subtitles", audioTrack: "Audio track",
+  captionsOff: "Off", externalCaptions: "Open subtitle file", subtitleNote: "WebVTT or SRT. The file stays in this browser.",
+  subtitleInvalid: "This subtitle file is not a valid WebVTT or SRT file.", subtitleTooLarge: "Choose a subtitle file smaller than 5 MB.",
+  audioDefault: "Default audio", trackUnavailable: "This stream has one audio track.", mediaInfo: "Stream information",
+  keyboardFullscreen: "Fullscreen", keyboardMute: "Mute", keyboardPosition: "Jump to 0–90%", keyboardHelpOpen: "Show shortcuts",
+  usePcSettings: "Use PC selection", pcSettingsApplied: "Current PC processing selection applied to the next stream.",
+  desktopSettings: "Desktop settings", manageModels: "Manage models on PC", manageComponents: "Manage components on PC",
+  aboutConnection: "Connected desktop", build: "Build", unavailable: "Unavailable", reconnect: "Reconnect",
+  titleYear: "Year", episodeDuration: "Episode length", source: "Source", ageRating: "Age rating", country: "Country",
+  nextAiring: "Next episode", scoreMikai: "Mikai score", scoreMal: "MyAnimeList score", scoreHikka: "Hikka score",
+  released: "Released", team: "Team", episodesCount: "Episodes", replies: "Replies", loadMore: "Load more",
+  favoriteTeam: "Prefer this release team", favoriteTeamSaved: "Preferred team saved on PC", shortDescription: "Description",
+  transliterate: "Transliteration", transliterateNote: "Convert text using Mikai’s supported systems.", textToConvert: "Text to transliterate",
+  system: "System", convertedText: "Result", returnToPlayer: "Return to player", position: "Position",
+  browserVolume: "Use the device volume controls", streamProgress: "Stream progress", pageLabel: "Page",
+  deleteCollection: "Delete collection", deleteListEntry: "Remove from my list", rewatch: "Record a rewatch",
+  clearRewatch: "Clear rewatch", collectionUpdated: "Collection updated", accountConnected: "Account available through PC",
+  loadFailed: "This section could not be loaded.", allEpisodesWatched: "All available episodes watched",
+  noSpoilers: "Open the discussion to read comments.", metadataLoading: "Loading filter choices…",
+  browseSubtitle: "Find a title by mood, season, format, or translation team.", historyPrivacy: "Watch progress is shared with your desktop app.",
+  nativeToolsNote: "Model installation, chain editing, and native workstations open in the desktop app.",
+  finishedProducing: "All segments ready", processingNow: "Processing", liveStream: "Live stream", dragToSeek: "Drag to seek anywhere"
+});
+Object.assign(uk, {
+  navHome: "Головна", navBrowse: "Каталог", navLibrary: "Бібліотека", openLink: "Відкрити відеопосилання",
+  homeTitle: "Ваші історії — поруч.", homeSubtitle: "Продовжуйте на цьому екрані. Mikai пам’ятає, де ви зупинилися.",
+  libraryTitle: "Ваша бібліотека", librarySubtitle: "Історія перегляду та збережені тайтли з вашого ПК.",
+  exploreTitle: "Відкривайте Mikai", exploreSubtitle: "Люди, релізи та історії для наступного перегляду.",
+  playerFocus: "Режим кінотеатру", playerOptions: "Параметри плеєра", keyboardHelp: "Гарячі клавіші",
+  shortcutPlay: "Відтворити або призупинити", shortcutSeek: "Перемотати на 10 секунд", pictureSettings: "Обробка зображення",
+  streamSettings: "Кодування потоку", sourceSettings: "Джерело", closePanel: "Закрити",
+  filters: "Фільтри", applyFilters: "Застосувати", clearFilters: "Скинути фільтри", any: "Будь-які",
+  activeFilters: "Активні фільтри", genres: "Жанри", excludeGenres: "Виключити жанри", tags: "Теги",
+  excludeTags: "Виключити теги", matchAll: "Усі вибрані", matchAny: "Будь-який", matchMode: "Збіг",
+  format: "Формат", titleStatus: "Статус", season: "Сезон", studio: "Студія", studios: "Студії",
+  yearFrom: "Від року", yearTo: "До року", sort: "Сортувати за", sortOrder: "Порядок",
+  ascending: "За зростанням", descending: "За спаданням", licensedFilter: "Ліцензовані тайтли", yes: "Так", no: "Ні",
+  licenseHolders: "Правовласники", licensePlatforms: "Платформи", teamIds: "ID команд",
+  teamIdsHint: "ID зі сторінок команд через кому", filterSearch: "Знайти варіант", noOptions: "Немає збігів",
+  catalogueBrowse: "Каталог", ongoing: "Зараз виходять", updates: "Нові релізи", schedule: "Розклад",
+  teams: "Команди перекладу", collections: "Добірки", people: "Люди", characters: "Персонажі", journal: "Журнал",
+  licenses: "Ліцензії", posters: "Українські постери", randomTitle: "Випадковий тайтл", allTitles: "Усі тайтли",
+  all: "Усі", overview: "Огляд", credits: "Учасники", voiceCast: "Озвучення", staff: "Автори", comments: "Обговорення",
+  relatedTitles: "Пов’язані тайтли", similarTitles: "Може сподобатися", artwork: "Зображення", titleInformation: "Про тайтл",
+  viewOnMikai: "На сайті Mikai", openOnDesktop: "Відкрити на ПК", sentToDesktop: "Відкрито на вашому ПК",
+  desktopUnavailable: "Ця дія недоступна в поточному сеансі.", desktopActionFailed: "ПК не зміг виконати цю дію.",
+  currentEpisode: "Вибрана серія", markWatched: "Позначити переглянутою", markUnwatched: "Позначити непереглянутою",
+  resetProgress: "Скинути прогрес", progressReset: "Прогрес скинуто", historyUpdated: "Історію оновлено на ПК",
+  historyUpdateFailed: "Зміну не збережено. Спробуйте знову.", removeHistory: "Вилучити з історії",
+  removeRecent: "Вилучити з нещодавніх", confirmRemove: "Вилучити цей запис?", confirm: "Підтвердити", keep: "Залишити",
+  history: "Історія перегляду", recentTitles: "Нещодавно відкриті", videoLinks: "Відеопосилання", preferences: "Налаштування",
+  accountList: "Мій список", subscriptions: "Підписки", notifications: "Сповіщення", accountCollections: "Мої добірки",
+  savedCollections: "Збережені добірки", accountHistory: "Історія облікового запису", emptyHistory: "Наступний перегляд починається тут.",
+  emptyHistoryNote: "Увімкніть серію на ПК або на цьому екрані. Тут з’явиться ваш прогрес.",
+  emptySection: "Тут поки порожньо", emptySectionNote: "Виберіть інший розділ або змініть фільтри.",
+  emptyLinks: "Немає недавніх відеопосилань", emptyLinksNote: "Тут з’являються посилання, відкриті в застосунку на ПК.",
+  syncNow: "Оновити", synced: "Синхронізовано з ПК", syncing: "Синхронізація з ПК…", syncFailed: "Не вдалося оновити. Показано останні збережені дані.",
+  watchedEpisodes: "серій переглянуто", savedPosition: "Місце перегляду", remove: "Вилучити", edit: "Змінити", save: "Зберегти", saved: "Збережено",
+  working: "Зачекайте…", actionFailed: "Не вдалося виконати дію. Ваші попередні дані збережено.",
+  accountUnavailable: "На ПК не підключено обліковий запис Mikai.", accountUnavailableNote: "Підключіть обліковий запис у застосунку на ПК, щоб користуватися списками, підписками й добірками тут.",
+  accountAccessFailed: "Цей розділ облікового запису недоступний. Перевірте дозволи на ПК.",
+  listEntry: "Мій список", addToList: "До мого списку", listStatus: "Статус у списку", score: "Ваша оцінка", episodesSeen: "Переглянуто серій",
+  notes: "Нотатки", privacy: "Видимість", private: "Приватна", public: "Публічна", unscored: "Без оцінки", subscribe: "Підписатися",
+  unsubscribe: "Відписатися", subscriptionSaved: "Підписку оновлено", markRead: "Позначити прочитаним", markAllRead: "Прочитати всі",
+  unreadOnly: "Лише непрочитані", newCollection: "Нова добірка", collectionTitle: "Назва добірки", description: "Опис",
+  addToCollection: "Додати в добірку", create: "Створити", noCollections: "Спершу створіть добірку.",
+  appearance: "Вигляд", theme: "Тема", themeDark: "Темна", themeLight: "Світла", themeSystem: "Системна",
+  playbackPreferences: "Відтворення", reduceMotion: "Зменшити анімацію", captions: "Субтитри", audioTrack: "Аудіодоріжка",
+  captionsOff: "Вимкнено", externalCaptions: "Відкрити файл субтитрів", subtitleNote: "WebVTT або SRT. Файл залишається в цьому браузері.",
+  subtitleInvalid: "Цей файл не містить коректних субтитрів WebVTT або SRT.", subtitleTooLarge: "Виберіть файл субтитрів розміром до 5 МБ.",
+  audioDefault: "Типова аудіодоріжка", trackUnavailable: "Цей потік містить одну аудіодоріжку.", mediaInfo: "Інформація про потік",
+  keyboardFullscreen: "Повний екран", keyboardMute: "Звук", keyboardPosition: "Перейти до 0–90%", keyboardHelpOpen: "Показати клавіші",
+  usePcSettings: "Вибір із ПК", pcSettingsApplied: "Поточний вибір обробки з ПК застосовано до наступного потоку.",
+  desktopSettings: "Налаштування на ПК", manageModels: "Моделі на ПК", manageComponents: "Компоненти на ПК",
+  aboutConnection: "Підключений застосунок", build: "Збірка", unavailable: "Недоступно", reconnect: "Підключитися знову",
+  titleYear: "Рік", episodeDuration: "Тривалість серії", source: "Джерело", ageRating: "Віковий рейтинг", country: "Країна",
+  nextAiring: "Наступна серія", scoreMikai: "Оцінка Mikai", scoreMal: "Оцінка MyAnimeList", scoreHikka: "Оцінка Hikka",
+  released: "Опубліковано", team: "Команда", episodesCount: "Серії", replies: "Відповіді", loadMore: "Завантажити ще",
+  favoriteTeam: "Надавати перевагу цій команді", favoriteTeamSaved: "Улюблену команду збережено на ПК", shortDescription: "Опис",
+  transliterate: "Транслітерація", transliterateNote: "Перетворення тексту за системами, які підтримує Mikai.", textToConvert: "Текст для транслітерації",
+  system: "Система", convertedText: "Результат", returnToPlayer: "До плеєра", position: "Позиція",
+  browserVolume: "Користуйтеся кнопками гучності пристрою", streamProgress: "Підготовка потоку", pageLabel: "Сторінка",
+  deleteCollection: "Видалити добірку", deleteListEntry: "Вилучити зі списку", rewatch: "Записати повторний перегляд",
+  clearRewatch: "Прибрати повторний перегляд", collectionUpdated: "Добірку оновлено", accountConnected: "Обліковий запис підключено через ПК",
+  loadFailed: "Не вдалося завантажити цей розділ.", allEpisodesWatched: "Усі доступні серії переглянуто",
+  noSpoilers: "Відкрийте обговорення, щоб прочитати коментарі.", metadataLoading: "Завантаження варіантів фільтрів…",
+  browseSubtitle: "Знайдіть тайтл за настроєм, сезоном, форматом або командою перекладу.", historyPrivacy: "Прогрес перегляду спільний із застосунком на ПК.",
+  nativeToolsNote: "Встановлення моделей, редагування ланцюжків і нативні інструменти відкриваються в застосунку на ПК.",
+  finishedProducing: "Усі сегменти готові", processingNow: "Обробка", liveStream: "Прямий ефір", dragToSeek: "Перемотуйте в будь-яку точку"
+});
+
+Object.assign(en,{desktopRejected:"The video or desktop state has changed. Refresh the controls and try again.",featureUnavailable:"The current service does not provide this operation.",apiShape:"The service returned a response this version cannot display.",hasUaManga:"Ukrainian manga",hasUaDub:"Ukrainian dubbing",hasUaSubs:"Ukrainian subtitles",licensesMatch:"License matching"});
+Object.assign(uk,{desktopRejected:"Відео або стан ПК змінився. Оновіть керування та спробуйте знову.",featureUnavailable:"Поточний сервіс не надає цієї операції.",apiShape:"Сервіс повернув відповідь, яку ця версія не може показати.",hasUaManga:"Українська манґа",hasUaDub:"Українське озвучення",hasUaSubs:"Українські субтитри",licensesMatch:"Збіг ліцензій"});
+let desktopInfo = null;
+let catalogueMetadata = null;
+let metadataPromise = null;
+let browseFilters = {};
+let currentView = "home";
+let libraryTab = "continue";
+let sharedEntries = [];
+let sharedHistoryPage = 1;
+let sharedHistoryPages = 1;
+let currentFavourite = null;
+let favouriteVersion = 0;
+let favouritePending = false;
+let favouriteRefreshing = false;
+let externalSubtitleUrl = "";
+let externalSubtitleName = "";
+let externalSubtitleGeneration = 0;
+let libraryRenderVersion = 0;
+let toastTimer = 0;
+const discoveryViews = [
+  ["catalogue", "catalogueBrowse"], ["ongoing", "ongoing"], ["updates", "updates"], ["schedule", "schedule"],
+  ["teams", "teams"], ["collections", "collections"], ["characters", "characters"], ["people", "people"],
+  ["blog", "journal"], ["licenses", "licenses"], ["posters", "posters"]
+];
+const listFilterNames = ["genres", "genres_exclude", "tags", "tags_exclude", "years", "seasons", "formats", "statuses", "studios", "teams", "license_holders", "license_platforms"];
+const scalarFilterNames = ["genres_match", "tags_match", "year_from", "year_to", "licensed", "hasUaManga", "hasUaDub", "hasUaSubs", "licensesMatch", "sort", "order"];
+
+function resultOf(value) {
+  return value && typeof value === "object" && Object.prototype.hasOwnProperty.call(value, "result") ? value.result : value;
+}
+function rowsOf(value) {
+  if (Array.isArray(value?.items)) return value.items;
+  const result = resultOf(value);
+  if (Array.isArray(result)) return result;
+  return [result?.items, result?.entries, result?.data, result?.results, result?.anime, result?.notifications,
+    result?.collections, result?.characters, result?.people, result?.comments, result?.posts, result?.posters]
+    .find(Array.isArray) || [];
+}
+function textOf(value, fallback = "") {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return fallback;
+  return textOf(value[locale] || (locale === "uk" ? value.ua : value.english) || value.name || value.title || value.en || value.ua || value.original, fallback);
+}
+function rowTitle(row) {
+  const names = row?.titles || row?.names;
+  const language = storage.read("mikai-web-title-language") || desktopInfo?.defaults?.titleLanguage || "";
+  const preferred = names && typeof names === "object" ? language === "original" ? names.original || names.native :
+    ["en","english"].includes(language) ? names.english || names.en : ["uk","ua"].includes(language) ? names.ua || names.uk : "" : "";
+  return textOf(preferred || row?.title || names || row?.name || row?.nameEn || row?.team?.name,
+    textOf(row?.ref || row?.slug || row?.id));
+}
+function referenceOf(row, kind = "anime") {
+  if (!row || typeof row !== "object") return "";
+  if (validRef(row.ref)) return row.ref;
+  const id = row.ids?.mikai ?? row.id;
+  if ((typeof id === "number" && Number.isSafeInteger(id) && id > 0) || typeof id === "string" && validRef(id)) return String(id);
+  if (validRef(row.slug)) return kind === "anime" ? "slug:" + row.slug : row.slug;
+  if (kind === "anime" && Number.isSafeInteger(Number(row.ids?.mal)) && Number(row.ids.mal) > 0) return "mal:" + row.ids.mal;
+  return "";
+}
+function animeOf(value) {
+  const row = value?.anime || value;
+  if (!row || typeof row !== "object") return {};
+  return {...row, ref:referenceOf(row), title:rowTitle(row), poster:imageOf(row)};
+}
+function enumLabel(name,value) {
+  const labels = {
+    planned:["Planned","Заплановано"],watching:["Watching","Дивлюся"],completed:["Completed","Завершено"],paused:["On hold","Відкладено"],dropped:["Dropped","Покинуто"],
+    airing:["Airing","Виходить"],finished:["Finished","Завершено"],upcoming:["Upcoming","Анонсовано"],announced:["Announced","Анонсовано"],
+    winter:["Winter","Зима"],spring:["Spring","Весна"],summer:["Summer","Літо"],fall:["Autumn","Осінь"],autumn:["Autumn","Осінь"],
+    name:["Title","Назва"],title:["Title","Назва"],year:["Year","Рік"],views:["Views","Перегляди"],score:["Score","Оцінка"],popularity:["Popularity","Популярність"],popular:["Popular","Популярні"],
+    newest:["Newest","Найновіші"],new:["Newest","Нові"],updated:["Updated","Оновлені"],date:["Date","Дата"],items:["Titles","Тайтли"],position:["Position","Порядок"],added:["Date added","Дата додавання"],
+    voice:["Dubbed","Озвучення"],sub:["Subtitled","Субтитри"],none:["None","Немає"],all:["All","Усі"],movie:["Movie","Фільм"],tv:["TV series","ТБ-серіал"]
+  };
+  return labels[String(value).toLowerCase()]?.[locale === "uk" ? 1 : 0] || String(value);
+}
+function safeUrl(value, {image = false} = {}) {
+  if (typeof value !== "string" || !value || value.length > 8192) return "";
+  try {
+    const url = new URL(value, location.href);
+    if (!(image ? ["https:", "http:"] : ["https:", "http:"]).includes(url.protocol) || url.username || url.password) return "";
+    return url.href;
+  } catch { return ""; }
+}
+function imageOf(row) {
+  let value = row?.poster || row?.images?.poster || row?.images || row?.image || row?.avatar || row?.cover || row?.picture;
+  if (!value && Array.isArray(row?.covers)) value = row.covers[0]?.uaPoster?.images || row.covers[0]?.poster;
+  if (value?.images) value = value.images;
+  if (value?.poster) value = value.poster;
+  if (typeof value === "string") return safeUrl(value, {image: true});
+  return safeUrl(value?.medium?.webp || value?.medium?.jpg || value?.big?.webp || value?.big?.jpg ||
+    value?.small?.webp || value?.small?.jpg || value?.webp || value?.jpg || value?.url || "", {image: true});
+}
+function imageNode(url, className = "") {
+  const image = make("img", "", className);
+  image.src = url; image.alt = ""; image.loading = "lazy"; image.decoding = "async";
+  image.referrerPolicy = "no-referrer";
+  image.addEventListener("error", () => image.remove(), {once: true});
+  return image;
+}
+function actionButton(label, action, className = "quiet") {
+  const button = make("button", label, className); button.type = "button";
+  button.addEventListener("click", action); return button;
+}
+function field(label, control, note = "") {
+  const node = make("label", "", "field"); node.append(make("span", label), control);
+  if (note) node.append(make("small", note, "note"));
+  return node;
+}
+function selectControl(name, options, selected = "", includeAny = false) {
+  const select = make("select"); select.name = name;
+  if (includeAny) select.append(processingOption("", t("any")));
+  for (const option of options || []) {
+    if(option==null)continue;
+    const value = typeof option === "object" ? option.value ?? option.id ?? option.name ?? option.slug : option;
+    const label = typeof option === "object" ? textOf(option.label || option.ua && locale === "uk" && option.ua || option.name || option.title, String(value)) : enumLabel(name,value);
+    if (value == null || typeof value === "object") continue;
+    select.append(processingOption(String(value), label));
+  }
+  if (Array.from(select.options).some(option => option.value === String(selected))) select.value = String(selected);
+  return select;
+}
+function textInput(name, value = "", type = "text") {
+  const input = make("input"); input.name = name; input.type = type; input.value = value;
+  input.autocomplete = "off"; return input;
+}
+function emptyState(title = "emptySection", note = "emptySectionNote", action = null) {
+  const state = make("div", "", "empty-state");
+  state.append(make("h3", t(title)), make("p", t(note), "note"));
+  if (action) state.append(action); return state;
+}
+function sectionBlock(title, content, extra = null) {
+  const section = make("section", "", "content-section");
+  const heading = make("div", "", "content-heading"); heading.append(make("h2", title));
+  if (extra) heading.append(extra);
+  section.append(heading, content); return section;
+}
+function showToast(message, error = false) {
+  let toast = el("web-toast");
+  if (!toast) { toast = make("div", "", "web-toast"); toast.id = "web-toast"; toast.setAttribute("role", "status"); document.body.append(toast); }
+  clearTimeout(toastTimer); toast.textContent = message; toast.dataset.error = String(error); toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 7000 : 4000);
+}
+async function runAction(button, action, success = "saved") {
+  if (button?.disabled) return false;
+  if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); }
+  try { await action(); if (success) showToast(t(success)); return true; }
+  catch (error) { showToast(t(localizedErrorKey(error.message) || "actionFailed"), true); return false; }
+  finally { if (button?.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); } }
+}
+function confirmAction(button, action) {
+  const original = button.textContent;
+  button.textContent = t("confirmRemove"); button.dataset.confirm = "true";
+  const confirm = event => { event.preventDefault(); event.stopImmediatePropagation(); cleanup(); runAction(button, action); };
+  const timer = setTimeout(cleanup, 5000);
+  function cleanup() { clearTimeout(timer); button.removeEventListener("click", confirm, true); button.textContent = original; delete button.dataset.confirm; }
+  button.addEventListener("click", confirm, true);
+}
+function openDialog(title, populate) {
+  const active = document.activeElement;
+  const dialog = make("dialog", "", "web-dialog");
+  const heading = make("div", "", "content-heading"), headingText = make("h2", title);
+  headingText.id = "dialog-title-" + Math.random().toString(36).slice(2);
+  dialog.setAttribute("aria-labelledby", headingText.id);
+  heading.append(headingText, actionButton(t("closePanel"), () => dialog.close()));
+  const body = make("div", "", "dialog-body"); dialog.append(heading, body);
+  const close = () => dialog.close();
+  populate(body, close);
+  dialog.addEventListener("close", () => { dialog.remove(); if (active?.isConnected) active.focus({preventScroll: true}); }, {once: true});
+  dialog.addEventListener("click", event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close(); } });
+  document.body.append(dialog); dialog.showModal();
+  return dialog;
+}
+function dateLabel(value, withTime = false) {
+  if (!value) return "";
+  const date = new Date(value); if (!Number.isFinite(date.getTime())) return textOf(value);
+  return new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", {day: "numeric", month: "short", ...(withTime ? {hour: "2-digit", minute: "2-digit"} : {year: "numeric"})}).format(date);
+}
+function entityRoute(kind, ref, section = "") {
+  return "#entity/" + kind + "/" + encodeURIComponent(ref) + (section ? "?" + new URLSearchParams({section}) : "");
+}
+function animeCard(item, {meta = "", compact = false} = {}) {
+  const row = animeOf(item);
+  const card = make("a", "", compact ? "recent-card" : "card");
+  card.href = "#title/" + encodeURIComponent(row.ref || "");
+  const cover = make("div", "", compact ? "recent-cover" : "card-image");
+  const poster = imageOf(row);
+  if (poster) cover.append(imageNode(poster, compact ? "recent-poster" : ""));
+  else cover.append(make("span", rowTitle(row).slice(0, 1) || "M", "poster-placeholder"));
+  const copy = make("div", "", compact ? "recent-copy" : "card-copy");
+  copy.append(make("p", rowTitle(row), compact ? "recent-title" : "card-title"));
+  const count = row.episodes && typeof row.episodes === "object" ? row.episodes.total || row.episodes.aired : row.episodes;
+  const subtitle = meta || [row.year, row.format ? enumLabel("format",row.format) : "", count ? count + " " + t("episodes") : ""].filter(Boolean).join(" · ");
+  if (subtitle) copy.append(make("p", subtitle, compact ? "recent-meta" : "card-year"));
+  card.append(cover, copy); return card;
+}
+function entityCard(row, kind) {
+  if (row?.anime && referenceOf(row.anime) || kind === "anime") return animeCard(row);
+  const value = row?.[kind] || row;
+  const ref = referenceOf(value,kind) || value.slug || value.id;
+  const card = make(ref != null ? "a" : "article", "", "entity-card");
+  if (ref != null) card.href = entityRoute(kind, String(ref));
+  const cover = make("div", "", "entity-image"), image = imageOf(value);
+  if (image) cover.append(imageNode(image)); else cover.append(make("span", rowTitle(value).slice(0, 1) || "M", "entity-monogram"));
+  const body = make("div", "", "entity-copy"); body.append(make("h3", rowTitle(value)));
+  const description = textOf(value.description || value.excerpt || value.summary || value.role);
+  if (description) body.append(make("p", plainArticle(description).slice(0, 220), "note"));
+  const count = value.animeCount ?? value.anime_count;
+  const meta = [count ? count + " " + t("allTitles") : "", value.author?.name || value.author,
+    dateLabel(value.published_at || value.publishedAt)].filter(x => typeof x === "string" && x).join(" · ");
+  if (meta) body.append(make("p", meta, "entity-meta"));
+  card.append(cover, body); return card;
+}
+function plainArticle(value) {
+  if (typeof value !== "string") return textOf(value);
+  return new DOMParser().parseFromString(value, "text/html").body.textContent || "";
+}
+function articleNode(value) {
+  const article = make("div", "", "article-body");
+  if (typeof value !== "string") { article.textContent = textOf(value); return article; }
+  const source = new DOMParser().parseFromString(value, "text/html").body;
+  const allowed = new Set(["P", "BR", "H2", "H3", "H4", "UL", "OL", "LI", "BLOCKQUOTE", "STRONG", "EM", "B", "I", "CODE", "PRE", "HR", "A"]);
+  function copy(node, target, depth = 0) {
+    if (depth > 25) return;
+    if (node.nodeType === Node.TEXT_NODE) { target.append(document.createTextNode(node.textContent)); return; }
+    if (node.nodeType !== Node.ELEMENT_NODE || ["SCRIPT", "STYLE", "IFRAME", "OBJECT", "SVG", "FORM", "INPUT"].includes(node.tagName)) return;
+    const child = allowed.has(node.tagName) ? make(node.tagName.toLowerCase()) : make("span");
+    if (node.tagName === "A") {
+      const href = safeUrl(node.getAttribute("href"));
+      if (href) { child.href = href; child.target = "_blank"; child.rel = "noopener noreferrer"; }
+    }
+    for (const nested of node.childNodes) copy(nested, child, depth + 1);
+    target.append(child);
+  }
+  for (const node of source.childNodes) copy(node, article);
+  return article;
+}
+function discoveryTabs(selected) {
+  const nav = make("nav", "", "browse-tabs"); nav.setAttribute("aria-label", t("discover"));
+  for (const [key, label] of discoveryViews) {
+    const link = make("a", t(label), "filter-chip");
+    link.href = key === "catalogue" ? "#browse?" : "#explore/" + key;
+    if (selected === key) link.setAttribute("aria-current", "page"); nav.append(link);
+  }
+  return nav;
+}
+function updateNavigation(view) {
+  currentView = view; document.body.dataset.view = view;
+  for (const [id, value] of [["nav-home", "home"], ["nav-browse", "browse"], ["nav-library", "library"]]) {
+    const node = el(id); if (!node) continue;
+    if (view === value || value === "browse" && ["title", "explore"].includes(view)) node.setAttribute("aria-current", "page");
+    else node.removeAttribute("aria-current");
+  }
+  for (const [id, visible] of [["catalogue", view === "home" || view === "browse"], ["title-view", view === "title"], ["library-view", view === "library"], ["explore-view", view === "explore"]]) {
+    if (el(id)) el(id).hidden = !visible;
+  }
+  if (el("catalogue-heading")) el("catalogue-heading").textContent = t(view === "browse" ? "navBrowse" : "homeTitle");
+  const intro = document.querySelector(".catalogue-intro .intro-copy");
+  if (intro) intro.textContent = t(view === "browse" ? "browseSubtitle" : "homeSubtitle");
+  if (view !== "home") { if (el("recent")) el("recent").hidden = true; if (el("recent-opened")) el("recent-opened").hidden = true; }
+}
+function pageNavigation(data, number, route, ceiling = 100) {
+  const value = resultOf(data);
+  const result = value && !Array.isArray(value) ? {...data,...value} : data || {};
+  const pages = Math.max(1, Math.min(ceiling, Number(result.pages || result.pagination?.pages || result.total_pages || Math.ceil((Number(result.total) || 0) / 24)) || 1));
+  const nav = make("nav", "", "pager"); nav.setAttribute("aria-label", t("pageLabel"));
+  if (number > 1) { const previous = make("a", t("previous"), "button quiet"); previous.href = route(number - 1); nav.append(previous); }
+  nav.append(make("span", t("pageLabel") + " " + number + (pages > 1 ? " / " + pages : "")));
+  if (number < pages) { const next = make("a", t("next"), "button quiet"); next.href = route(number + 1); nav.append(next); }
+  nav.hidden = number === 1 && pages === 1; return nav;
+}
+async function ensureMetadata() {
+  if (catalogueMetadata) return catalogueMetadata;
+  if (!metadataPromise) metadataPromise = request("metadata").then(value => {
+    catalogueMetadata = resultOf(value); return catalogueMetadata;
+  }).finally(() => { metadataPromise = null; });
+  return metadataPromise;
+}
+
+function filterValues(value) {
+  return Array.isArray(value) ? value.map(String) : String(value || "").split(",").map(x => x.trim()).filter(Boolean);
+}
+function readFilters(params) {
+  const filters = {};
+  for (const key of [...listFilterNames, ...scalarFilterNames]) {
+    const value = params.get(key);
+    if (value && value.length <= 4096) filters[key] = value;
+  }
+  return filters;
+}
+function multiFilter(name, label, options, selected) {
+  const details = make("details", "", "filter-section");
+  const chosen = new Set(filterValues(selected));
+  const summary = make("summary", label + (chosen.size ? " · " + chosen.size : ""));
+  const search = textInput("", "", "search"); search.placeholder = t("filterSearch"); search.setAttribute("aria-label", t("filterSearch") + ": " + label);
+  const list = make("div", "", "filter-options");
+  for (const option of options || []) {
+    if(option==null)continue;
+    const value = typeof option === "object" ? option.value ?? option.id ?? option.name ?? option.slug : option;
+    if (value == null || typeof value === "object") continue;
+    const text = typeof option === "object" ? textOf(locale === "uk" && option.ua || option.label || option.name || option.title, String(value)) : String(option);
+    const checkbox = make("input"); checkbox.type = "checkbox"; checkbox.name = name; checkbox.value = String(value); checkbox.checked = chosen.has(String(value));
+    const row = make("label", "", "check"); row.dataset.filterLabel = text.toLocaleLowerCase(locale); row.append(checkbox, make("span", text)); list.append(row);
+  }
+  // Retain valid bookmarked values even if the latest metadata omitted them.
+  for (const value of chosen) if (!Array.from(list.querySelectorAll("input")).some(input => input.value === value)) {
+    const checkbox = make("input"); checkbox.type = "checkbox"; checkbox.name = name; checkbox.value = value; checkbox.checked = true;
+    const row = make("label", "", "check"); row.dataset.filterLabel = value.toLocaleLowerCase(locale); row.append(checkbox, make("span", value)); list.prepend(row);
+  }
+  search.addEventListener("input", () => { const term = search.value.toLocaleLowerCase(locale); for (const row of list.children) row.hidden = !row.dataset.filterLabel.includes(term); });
+  list.addEventListener("change", () => { const count = list.querySelectorAll("input:checked").length; summary.textContent = label + (count ? " · " + count : ""); });
+  details.append(summary, search, list); return details;
+}
+function metadataOptions(name, fallback = []) {
+  const value=catalogueMetadata?.[name]||catalogueMetadata?.meta?.[name];
+  return Array.isArray(value)&&value.length?value:fallback;
+}
+function renderCatalogueTools() {
+  const target = el("catalogue-tools"); if (!target) return;
+  const content = [discoveryTabs("catalogue")];
+  const row = make("div", "", "filter-row");
+  const disclosure = make("details", "", "catalogue-filters"); disclosure.id = "catalogue-filters";
+  const count = Object.entries(browseFilters).filter(([key]) => !["sort", "order", "genres_match", "tags_match"].includes(key)).length;
+  const summary = make("summary", t("filters") + (count ? " · " + count : ""), "filter-chip");
+  const form = make("form", "", "filter-form");
+  const grid = make("div", "", "filter-grid");
+  for (const [name, label, options] of [
+    ["sort", "sort", metadataOptions("animeSortFields", metadataOptions("anime_sort_fields", ["name", "year", "views", "score"]))],
+    ["order", "sortOrder", [{value: "desc", label: t("descending")}, {value: "asc", label: t("ascending")}]],
+    ["formats", "format", metadataOptions("formats")], ["statuses", "titleStatus", metadataOptions("statuses")],
+    ["seasons", "season", metadataOptions("seasons")],
+    ["licensed", "licensedFilter", [{value: "true", label: t("yes")}, {value: "false", label: t("no")}]]
+  ]) grid.append(field(t(label), selectControl(name, options, browseFilters[name] || "", true)));
+  for (const [name, label] of [["year_from", "yearFrom"], ["year_to", "yearTo"]]) {
+    const input = textInput(name, browseFilters[name] || "", "number"); input.min = "1900"; input.max = String(new Date().getFullYear() + 5); input.inputMode = "numeric";
+    grid.append(field(t(label), input));
+  }
+  const genreOptions = metadataOptions("genres"), tagOptions = metadataOptions("tags");
+  for (const [name, label, options] of [["genres", "genres", genreOptions], ["genres_exclude", "excludeGenres", genreOptions],
+    ["tags", "tags", tagOptions], ["tags_exclude", "excludeTags", tagOptions], ["studios", "studios", metadataOptions("studios")]]) {
+    grid.append(multiFilter(name, t(label), options, browseFilters[name]));
+  }
+  const advanced = make("details", "", "filter-section"); advanced.append(make("summary", t("filters") + " · " + t("matchMode")));
+  const advancedGrid = make("div", "", "filter-grid");
+  for (const [name, label] of [["genres_match", "genres"], ["tags_match", "tags"]]) advancedGrid.append(field(t(label) + " · " + t("matchMode"),
+    selectControl(name, [{value: "all", label: t("matchAll")}, {value: "any", label: t("matchAny")}], browseFilters[name] || "all")));
+  for (const [name, label, help] of [["teams", "teamIds", "teamIdsHint"], ["license_holders", "licenseHolders", ""]]) {
+    const input = textInput(name, browseFilters[name] || ""); input.maxLength = 512;
+    if (name === "teams") { input.inputMode = "numeric"; input.pattern = "[0-9, ]*"; }
+    advancedGrid.append(field(t(label), input, help ? t(help) : ""));
+  }
+  for (const [name,label] of [["hasUaManga",locale === "uk" ? "Українська манґа" : "Ukrainian manga"],["hasUaDub",locale === "uk" ? "Українське озвучення" : "Ukrainian dubbing"],["hasUaSubs",locale === "uk" ? "Українські субтитри" : "Ukrainian subtitles"]]) {
+    advancedGrid.append(field(label,selectControl(name,[{value:"true",label:t("yes")},{value:"false",label:t("no")}],browseFilters[name]||"",true)));
+  }
+  advancedGrid.append(field(t("licenseHolders") + " · " + t("matchMode"),selectControl("licensesMatch",[{value:"all",label:t("matchAll")},{value:"any",label:t("matchAny")}],browseFilters.licensesMatch||"",true)));
+  advanced.append(advancedGrid);
+  const actions = make("div", "", "actions"); const submit = make("button", t("applyFilters"), "primary"); submit.type = "submit";
+  actions.append(submit, actionButton(t("clearFilters"), () => { browseFilters = {}; go(browseRoute(query, 1, {})); }));
+  form.append(grid, advanced, actions);
+  form.addEventListener("submit", event => {
+    event.preventDefault(); const data = new FormData(form), filters = {};
+    for (const key of [...listFilterNames, ...scalarFilterNames]) {
+      const values = data.getAll(key).map(String).map(x => x.trim()).filter(Boolean);
+      if (values.length && !(["genres_match", "tags_match"].includes(key) && values[0] === "all")) filters[key] = values.join(",");
+    }
+    browseFilters = filters; go(browseRoute(query, 1, filters));
+  });
+  disclosure.append(summary, form); row.append(disclosure);
+  const random = actionButton(t("randomTitle"), event => runAction(event.currentTarget, async () => {
+    const found = resultOf(await request("random", {genres: browseFilters.genres || "", formats: browseFilters.formats || ""}));
+    const ref = found?.ref || found?.anime?.ref;
+    if (!validRef(ref)) throw new Error("loadFailed"); go("#title/" + encodeURIComponent(ref));
+  }, ""), "filter-chip"); row.append(random);
+  const active = make("div", "", "active-filters"); active.setAttribute("aria-label", t("activeFilters"));
+  for (const [key, value] of Object.entries(browseFilters)) {
+    if (["genres_match", "tags_match"].includes(key)) continue;
+    const labelKey = {genres_exclude:"excludeGenres",tags_exclude:"excludeTags",formats:"format",statuses:"titleStatus",seasons:"season",year_from:"yearFrom",year_to:"yearTo",licensed:"licensedFilter",license_holders:"licenseHolders",license_platforms:"licensePlatforms",order:"sortOrder"}[key] || key;
+    const chip = actionButton(t(labelKey) + ": " + value + " ×", () => {
+      const next = {...browseFilters}; delete next[key]; browseFilters = next; go(browseRoute(query, 1, next));
+    }, "filter-chip active"); chip.setAttribute("aria-label", t("remove") + " · " + t(labelKey) + ": " + value); active.append(chip);
+  }
+  content.push(row, active); target.replaceChildren(...content);
+  if (!catalogueMetadata) {
+    const loading = make("p", t("metadataLoading"), "note"); form.prepend(loading);
+    ensureMetadata().then(() => {
+      if (target.isConnected && ["home", "browse"].includes(currentView)) {
+        // Do not replace an open form while someone is choosing filters.
+        if (!disclosure.open) renderCatalogueTools();
+        else loading.replaceWith(actionButton(t("syncNow"), () => { const open = disclosure.open; renderCatalogueTools(); el("catalogue-filters").open = open; }, "text-button"));
+      }
+    }).catch(() => { loading.textContent = t("loadFailed"); });
+  }
+}
+
+function detailRows(entries) {
+  const list = make("dl", "", "detail-list");
+  for (const [name, value] of entries) {
+    if (value == null || value === "" || typeof value === "object") continue;
+    const row = make("div", "", "detail-row"); row.append(make("dt", name), make("dd", value)); list.append(row);
+  }
+  return list;
+}
+async function desktopAction(action, values = {}) {
+  await request("desktop-action", {action, ...values}, "POST"); showToast(t("sentToDesktop"));
+}
+async function historyAction(action, values = {}) {
+  const result = await request("history-action", {action, ...values}, "POST");
+  if (values.ref && result.history) histories.set(values.ref, result.history);
+  await refreshHistory();
+  if (details?.ref === values.ref) { selectEpisode(false); renderTitleExtras(); }
+}
+function renderTitleExtras() {
+  const target = el("title-extras"); if (!target || !details) return;
+  const title = details, actions = make("div", "", "actions title-actions");
+  actions.append(actionButton(t("openOnDesktop"), event => runAction(event.currentTarget, () => desktopAction("title", {ref: title.ref}), "")));
+  const selected = episode.value, history = histories.get(title.ref) || {}, isWatched = history.watched?.includes(selected);
+  if (selected) {
+    const watched=actionButton(t(isWatched ? "markUnwatched" : "markWatched"), event => runAction(event.currentTarget,
+      () => historyAction("watched", {ref:title.ref,episode:selected,watched:!histories.get(title.ref)?.watched?.includes(selected)}), "historyUpdated"));
+    watched.id="title-watched-action";actions.append(watched);
+    const reset=actionButton(t("resetProgress"),event=>runAction(event.currentTarget,()=>historyAction("reset",{ref:title.ref,episode:selected}),"progressReset"));
+    reset.id="title-reset-action";reset.hidden=!(Number(history.offsets?.[selected])>0);actions.append(reset);
+  }
+  actions.append(actionButton(t("addToList"), () => openListEditor(title.ref)));
+  const mikai = make("a", t("viewOnMikai"), "text-button"); mikai.href = "https://mikai.me/anime/" + encodeURIComponent(title.ref); mikai.target = "_blank"; mikai.rel = "noopener noreferrer"; actions.append(mikai);
+  const releaseValue = currentRelease();
+  const preferredTeam = releaseValue?.teams?.[0];
+  const preferredProvider = releaseValue?.providers?.[0];
+  if (preferredTeam?.slug && preferredProvider) {
+    const favorite = currentFavourite?.releaseId === releaseValue.id || currentFavourite?.teamSlug === preferredTeam.slug && currentFavourite?.provider === preferredProvider;
+    const button = actionButton((favorite ? "✓ " : "") + t("favoriteTeam"), event => runAction(event.currentTarget, async () => {
+      const version=++favouriteVersion;favouritePending=true;
+      try {
+        const active=currentFavourite?.releaseId===releaseValue.id||currentFavourite?.teamSlug===preferredTeam.slug&&currentFavourite?.provider===preferredProvider;
+        const value=await request("favourite-action",active?{action:"clear",ref:title.ref}:
+          {action:"set",ref:title.ref,provider:preferredProvider,teamSlug:preferredTeam.slug,releaseId:releaseValue.id},"POST");
+        if(version===favouriteVersion&&details?.ref===title.ref){currentFavourite=value.favourite||null;paintFavouriteChoice();}
+      }finally{if(version===favouriteVersion)favouritePending=false;}
+    }, "favoriteTeamSaved"), "text-button");
+    button.id="favorite-release";
+    button.setAttribute("aria-pressed", String(favorite)); actions.append(button);
+  }
+  const contents = [actions];
+  const tags = make("div", "", "filter-row title-tags");
+  for (const [items, key] of [[title.genres, "genres"], [title.tags, "tags"]]) for (const tag of Array.isArray(items) ? items : []) {
+    const name = typeof tag === "string" ? tag : tag.name;
+    const chip = make("a", textOf(locale === "uk" && tag.ua || tag, name), "filter-chip");
+    chip.href = browseRoute("", 1, {[key]: name}); tags.append(chip);
+  }
+  if (tags.children.length) contents.push(tags);
+  const stats = title.episodeStats || title.episodes || {}, scores = title.scores || {};
+  const facts = detailRows([
+    [t("format"), title.format ? enumLabel("format",title.format) : ""], [t("titleStatus"), title.status ? enumLabel("status",title.status) : ""], [t("titleYear"), title.year || dateLabel(title.start_date || title.startDate)],
+    [t("studio"), title.studio], [t("source"), title.source], [t("ageRating"), title.age_rating || title.ageRating], [t("country"), title.country],
+    [t("episodesCount"), stats.total], [t("episodeDuration"), (stats.durationMin || stats.duration_min || stats.durationMinutes) ? (stats.durationMin || stats.duration_min || stats.durationMinutes) + " min" : ""],
+    [t("scoreMikai"), scores.mikai], [t("scoreMal"), scores.mal], [t("scoreHikka"), scores.hikka],
+    [t("nextAiring"), dateLabel(title.next_episode?.airing || title.nextEpisode?.airing, true)]
+  ]);
+  if (facts.children.length) contents.push(sectionBlock(t("titleInformation"), facts));
+  for (const [key, label] of [["relations", "relatedTitles"], ["similar", "similarTitles"]]) {
+    const items = Array.isArray(title[key]) ? title[key] : [];
+    if (!items.length) continue;
+    const grid = make("div", "", "grid related-grid");
+    for (const item of items) if (validRef((item.anime || item).ref)) grid.append(animeCard(item, {meta: textOf(item.kind)}));
+    if (grid.children.length) contents.push(sectionBlock(t(label), grid));
+  }
+  const art = title.posters || title.ua_posters || title.uaPosters;
+  if (Array.isArray(art) && art.length) {
+    const grid = make("div", "", "artwork-grid");
+    for (const item of art) {
+      const src = imageOf(item); if (!src) continue;
+      const button = actionButton(textOf(item.author), () => openDialog(t("artwork"), body => { body.append(imageNode(src, "artwork-full")); if (item.author) body.append(make("p", textOf(item.author), "note")); }), "artwork-button");
+      button.prepend(imageNode(src)); button.setAttribute("aria-label", t("artwork") + (item.author ? " · " + textOf(item.author) : "")); grid.append(button);
+    }
+    if (grid.children.length) contents.push(sectionBlock(t("artwork"), grid));
+  }
+  const tabs = make("div", "", "browse-tabs");
+  for (const [section, label] of [["characters", "characters"], ["staff", "staff"], ["comments", "comments"]]) {
+    const link = make("a", t(label), "filter-chip"); link.href = entityRoute("anime", title.ref, section); tabs.append(link);
+  }
+  contents.push(tabs); target.replaceChildren(...contents);
+}
+function paintTitleHistoryActions() {
+  const history=histories.get(details?.ref)||{},selected=episode.value;
+  const watched=el("title-watched-action"),reset=el("title-reset-action");
+  if(watched&&!watched.disabled)watched.textContent=t(history.watched?.includes(selected)?"markUnwatched":"markWatched");
+  if(reset)reset.hidden=!(Number(history.offsets?.[selected])>0);
+}
+function paintFavouriteChoice() {
+  const button=el("favorite-release"),release=currentRelease(); if(!button||!release)return;
+  const active=currentFavourite?.releaseId===release.id||currentFavourite?.teamSlug===release.teams?.[0]?.slug&&currentFavourite?.provider===release.providers?.[0];
+  button.textContent=(active?"✓ ":"")+t("favoriteTeam");button.setAttribute("aria-pressed",String(active));
+}
+async function refreshFavourite() {
+  if(currentView!=="title"||!details?.ref||favouritePending||favouriteRefreshing)return;
+  const ref=details.ref,version=favouriteVersion;favouriteRefreshing=true;
+  try {
+    const data=await request("favourite",{ref});
+    if(details?.ref===ref&&version===favouriteVersion&&!favouritePending){currentFavourite=data.favourite||null;paintFavouriteChoice();}
+  }catch{/* Preserve the last shared preference while the PC is unreachable. */}
+  finally{favouriteRefreshing=false;}
+}
+
+function featureFailure(target, retry, error) {
+  const state = emptyState("loadFailed", "catalogueFailed", actionButton(t("retry"), retry));
+  const key = localizedErrorKey(error?.message);
+  if (key) state.querySelector("p").textContent = t(key);
+  target.replaceChildren(state);
+}
+function exploreRoute(view, values = {}) {
+  const params = new URLSearchParams(Object.entries(values).filter(([, value]) => value != null && value !== ""));
+  return "#explore/" + view + (params.size ? "?" + params : "");
+}
+function featureSearch(view, params) {
+  const form = make("form", "", "search feature-search"); form.setAttribute("role", "search");
+  const input = textInput("q", params.get("q") || "", "search"); input.maxLength = 120;
+  input.placeholder = t("search"); input.setAttribute("aria-label", t("search"));
+  const button = make("button", t("search"), "primary"); button.type = "submit";
+  form.append(input, button);
+  form.addEventListener("submit", event => { event.preventDefault(); go(exploreRoute(view, {q: input.value.trim()})); });
+  return form;
+}
+async function renderExplore(route, version, signal) {
+  const [path, search = ""] = route.slice(1).split("?");
+  const parts = path.split("/");
+  if (parts[0] === "entity") return renderEntity(parts[1], parts.slice(2).join("/"), new URLSearchParams(search), version, signal);
+  const view = discoveryViews.some(([key]) => key === parts[1]) ? parts[1] : "ongoing";
+  const params = new URLSearchParams(search);
+  const number = Math.max(1, Math.min(100, Number(params.get("page")) || 1));
+  const target = el("explore-content");
+  const label = discoveryViews.find(([key]) => key === view)?.[1] || "discover";
+  el("explore-heading").textContent = t(label); document.title = t(label) + " · Mikai Web";
+  el("explore-description").textContent = t("exploreSubtitle");
+  const searchAllowed = ["teams", "characters", "people", "collections"].includes(view);
+  const tabs = discoveryTabs(view), content = make("div", "", "explore-results");
+  content.setAttribute("aria-busy", "true"); content.append(make("p", t("loading"), "note"));
+  target.replaceChildren(tabs, ...(searchAllowed ? [featureSearch(view, params)] : []), content);
+  if (view === "people") {
+    content.removeAttribute("aria-busy"); content.replaceChildren();
+    const searchForm = target.querySelector(".feature-search"); if (searchForm) searchForm.remove();
+    const form = make("form", "", "search person-lookup");
+    const input = textInput("ref", params.get("q") || ""); input.required = true; input.maxLength = 128;
+    input.placeholder = locale === "uk" ? "ID людини або id-slug" : "Person ID or id-slug";
+    input.setAttribute("aria-label", input.placeholder);
+    const submit = make("button",t("open"),"primary"); submit.type="submit";
+    form.append(input,submit);
+    form.addEventListener("submit",event=>{event.preventDefault(); if(validRef(input.value.trim()))go(entityRoute("person",input.value.trim(),"staff"));});
+    content.append(make("p", locale === "uk" ? "Відкрийте людину зі списку авторів чи акторів тайтлу або введіть її ідентифікатор Mikai. API підтримує окремі профілі людей." : "Open a person from a title’s staff or voice cast, or enter their Mikai identifier. The API supports individual profiles.", "note"), form);
+    return;
+  }
+  if (view === "characters" && (params.get("q") || "").replace(/[^\p{L}\p{N}]/gu, "").length < 2) {
+    content.removeAttribute("aria-busy");
+    content.replaceChildren(make("p",locale === "uk" ? "Введіть щонайменше дві літери імені персонажа, щоб почати пошук." : "Enter at least two letters of a character’s name to search.","empty-state"));
+    return;
+  }
+  try {
+    const requestParams = {page: number, limit: 24};
+    for (const name of ["q", "since", "order", "sort", "tag", "holder", "platform", "author", "team", "haveVoice", "haveSubs"]) {
+      if (params.get(name)) requestParams[name] = params.get(name);
+    }
+    const data = await request(view, requestParams, "GET", signal);
+    if (version !== routeVersion) return;
+    content.replaceChildren();
+    if (view === "schedule") renderSchedule(content, resultOf(data));
+    else {
+      const rows = rowsOf(data);
+      const kind = {teams: "team", characters: "character", people: "person", collections: "collection", blog: "blog", ongoing: "anime", updates: "anime"}[view];
+      const grid = make("div", "", ["ongoing", "updates"].includes(view) ? "grid" : "entity-grid");
+      for (const row of rows) {
+        if (view === "updates") {
+          const anime = animeOf(row);
+          if (validRef(anime.ref)) grid.append(animeCard(anime, {meta: [row.episode != null ? t("episode") + " " + row.episode : "", textOf(row.teamName || row.team_name), dateLabel(row.publishedAt || row.published_at, true)].filter(Boolean).join(" · ")}));
+        } else if (view === "licenses") grid.append(licenseCard(row));
+        else if (view === "posters") grid.append(posterCard(row));
+        else if (kind === "anime") { if (validRef(animeOf(row).ref)) grid.append(animeCard(row)); }
+        else grid.append(entityCard(row, kind));
+      }
+      content.append(grid.children.length ? grid : emptyState());
+    }
+    content.append(pageNavigation(data, number, page => exploreRoute(view, {...Object.fromEntries(params), page})));
+  } catch (error) {
+    if (version === routeVersion && error.name !== "AbortError") featureFailure(content, () => navigate(true), error);
+  } finally { if (version === routeVersion) content.removeAttribute("aria-busy"); }
+}
+function renderSchedule(target, data) {
+  const days = data?.days || data?.schedule || data || {};
+  const groups = Array.isArray(days) ? days.map(row => [row.day || row.date || row.name, row.items || row.entries || row.anime || []]) : Object.entries(days).filter(([, entries]) => Array.isArray(entries));
+  if (!groups.length) { target.append(emptyState()); return; }
+  const nav = make("div", "", "schedule-days browse-tabs"), panel = make("div", "", "schedule-panel");
+  nav.setAttribute("role", "tablist"); nav.setAttribute("aria-label", t("schedule"));
+  const date = new Date(), weekday = new Intl.DateTimeFormat("en", {weekday: "long"}).format(date).toLowerCase();
+  let active = Math.max(0, groups.findIndex(([day]) => String(day).toLowerCase() === weekday));
+  const dayNames = {monday:["Monday","Понеділок"],tuesday:["Tuesday","Вівторок"],wednesday:["Wednesday","Середа"],thursday:["Thursday","Четвер"],friday:["Friday","П’ятниця"],saturday:["Saturday","Субота"],sunday:["Sunday","Неділя"]};
+  const draw = index => {
+    active = index;
+    for (const [i, button] of Array.from(nav.children).entries()) { button.setAttribute("aria-selected", String(i === active)); button.tabIndex = i === active ? 0 : -1; }
+    const grid = make("div", "", "grid");
+    for (const entry of groups[active][1]) if (validRef(animeOf(entry).ref)) grid.append(animeCard(entry, {meta: [entry.episode != null ? t("episode") + " " + entry.episode : "", dateLabel(entry.airing, true)].filter(Boolean).join(" · ")}));
+    panel.replaceChildren(grid.children.length ? grid : emptyState());
+    panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", "schedule-day-" + active);
+  };
+  groups.forEach(([day], index) => {
+    const label = dayNames[String(day).toLowerCase()]?.[locale === "uk" ? 1 : 0] || dateLabel(day) || day;
+    const button = actionButton(label, () => draw(index), "filter-chip"); button.id = "schedule-day-" + index; button.setAttribute("role", "tab");
+    button.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault(); const next = event.key === "Home" ? 0 : event.key === "End" ? groups.length - 1 : (active + (event.key === "ArrowRight" ? 1 : groups.length - 1)) % groups.length;
+      draw(next); nav.children[next].focus();
+    }); nav.append(button);
+  }); target.append(nav, panel); draw(active);
+}
+function licenseCard(row) {
+  const card = make("article", "", "entity-card"); const copy = make("div", "", "entity-copy");
+  if (referenceOf(row.anime)) copy.append(animeCard(row.anime, {compact: true}));
+  else copy.append(make("h3", rowTitle(row) || textOf(row.licensedBy || row.holder || row.licenseHolder, t("licenses"))));
+  copy.append(detailRows([[t("licenseHolders"), textOf(row.licensedBy || row.holder || row.licenseHolder || row.license_holder)], [t("licensePlatforms"), textOf(row.platform)], [t("released"), dateLabel(row.updatedAt || row.since || row.createdAt || row.created_at)]]));
+  const url = safeUrl(row.link || row.url); if (url) { const link = make("a", t("open"), "text-button"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; copy.append(link); }
+  if (typeof row.uaDub === "boolean" || typeof row.uaSubs === "boolean") copy.append(make("p", [row.uaDub ? t("hasUaDub") : "",row.uaSubs ? t("hasUaSubs") : ""].filter(Boolean).join(" · "), "note"));
+  card.append(copy); return card;
+}
+function posterCard(row) {
+  const card = make("article", "", "entity-card poster-card"); const url = imageOf(row);
+  if (url) card.append(actionButton("", () => openDialog(t("artwork"), body => body.append(imageNode(url, "artwork-full"))), "artwork-button"));
+  if (url) { card.firstChild.append(imageNode(url)); card.firstChild.setAttribute("aria-label", t("artwork") + " · " + rowTitle(row.anime || row)); }
+  const copy = make("div", "", "entity-copy"); copy.append(make("h3", rowTitle(row.anime || row) || t("artwork")), make("p", textOf(row.poster?.author || row.author), "note"));
+  if (referenceOf(row.anime)) { const link = make("a", t("open"), "text-button"); link.href = "#title/" + encodeURIComponent(referenceOf(row.anime)); copy.append(link); }
+  card.append(copy); return card;
+}
+async function renderEntity(kind, encodedRef, params, version, signal) {
+  const target = el("explore-content");
+  const types = {team:{list:"teams",detail:"team",sections:["anime"]},character:{list:"characters",detail:"character",sections:["anime","voices"]},
+    person:{list:"people",detail:"person",sections:["staff","voices"]},collection:{list:"collections",detail:"collection",sections:["anime","comments"]},
+    blog:{list:"blog",detail:"blog-post",sections:["comments"]},anime:{list:"catalogue",detail:"title",sections:["characters","staff","comments"]}};
+  const config = types[kind]; let ref;
+  try { ref = decodeURIComponent(encodedRef); } catch { ref = ""; }
+  if (!config || !ref || ref.length > 128 || !/^[A-Za-z0-9_~.:-]+$/.test(ref)) { featureFailure(target, () => go("#browse?"), new Error("invalidRequest")); return; }
+  const selected = config.sections.includes(params.get("section")) ? params.get("section") : kind === "blog" ? "overview" : config.sections[0];
+  el("explore-heading").textContent = t("loading"); el("explore-description").textContent = "";
+  const back = make("a", "← " + t(config.list === "blog" ? "journal" : config.list === "catalogue" ? "navBrowse" : config.list), "back");
+  back.href = config.list === "catalogue" ? "#title/" + encodeURIComponent(ref) : "#explore/" + config.list;
+  const body = make("div", "", "entity-detail"); body.setAttribute("aria-busy", "true"); target.replaceChildren(back, body);
+  try {
+    const query = kind === "blog" ? {slug: ref} : {ref};
+    const data = resultOf(await request(config.detail, query, "GET", signal));
+    if (version !== routeVersion) return;
+    const item = kind === "team" && data?.team ? {...data,...data.team} : data?.[kind] || data;
+    const title = rowTitle(item) || ref; el("explore-heading").textContent = title; document.title = title + " · Mikai Web";
+    const hero = make("div", "", "entity-hero"); const image = imageOf(item);
+    if (image) hero.append(imageNode(image, "entity-portrait"));
+    const copy = make("div", "", "entity-description");
+    const description = item.description || item.biography || item.content || item.body || item.excerpt;
+    if (description) copy.append(articleNode(description));
+    if (kind === "team") {
+      copy.append(detailRows([["ID", item.id || item.team?.id], [t("released"), dateLabel(item.birthday)]]));
+      const teamId = item.id || item.team?.id;
+      if (teamId) { const link = make("a", t("allTitles"), "filter-chip"); link.href = browseRoute("", 1, {teams: String(teamId)}); copy.append(link); }
+    }
+    if (kind === "anime") { const link = make("a", t("watch"), "button primary"); link.href = "#title/" + encodeURIComponent(ref); copy.append(link); }
+    hero.append(copy); body.append(hero);
+    const tabs = make("nav", "", "browse-tabs"); tabs.setAttribute("aria-label", t("overview"));
+    for (const section of [...(kind === "blog" ? ["overview"] : []), ...config.sections]) {
+      const label = {anime:"allTitles",voices:"voiceCast"}[section] || section;
+      const link = make("a", t(label), "filter-chip"); link.href = entityRoute(kind, ref, section);
+      if (section === selected) link.setAttribute("aria-current", "page"); tabs.append(link);
+    }
+    body.append(tabs);
+    if (selected !== "overview") {
+      const section = make("div", "", "entity-section"); section.append(make("p", t("loading"), "note")); body.append(section);
+      const endpoint = kind === "blog" ? "blog-comments" : kind + "-" + selected;
+      const number = Math.max(1, Math.min(100, Number(params.get("page")) || 1));
+      const list = await request(endpoint, {...query, page: number, limit: 24}, "GET", signal);
+      if (version !== routeVersion) return;
+      section.replaceChildren(); const rows = rowsOf(list);
+      if (selected === "comments") renderComments(section, rows, signal, version);
+      else renderCredits(section, rows, kind, selected);
+      section.append(pageNavigation(list, number, page => entityRoute(kind, ref, selected) + "&page=" + page));
+    }
+  } catch (error) {
+    if (version === routeVersion && error.name !== "AbortError") featureFailure(body, () => navigate(true), error);
+  } finally { if (version === routeVersion) body.removeAttribute("aria-busy"); }
+}
+function renderCredits(target, rows, kind, selected) {
+  const roleText = value => Array.isArray(value) ? value.map(item => textOf(item.ua && locale === "uk" ? item.ua : item.en || item.name || item.slug)).filter(Boolean).join(" · ") : textOf(value);
+  if (kind === "anime" && selected === "staff" && rows.some(row => Array.isArray(row.items))) {
+    for (const group of rows) {
+      const grid = make("div", "", "entity-grid");
+      for (const row of group.items || []) if (row.person) grid.append(entityCard({...row.person,description:roleText(row.roles)},"person"));
+      if (grid.children.length) target.append(sectionBlock(textOf(group.category,t("staff")),grid));
+    }
+  } else if (kind === "character" && selected === "voices" && rows.some(row => Array.isArray(row.actors))) {
+    for (const group of rows) {
+      const grid = make("div", "", "entity-grid");
+      for (const actor of group.actors || []) if (actor.person) grid.append(entityCard(actor.person,"person"));
+      let language = textOf(group.language);
+      try { language = new Intl.DisplayNames([locale],{type:"language"}).of(language) || language; } catch { /* The API label is already safe text. */ }
+      if (grid.children.length) target.append(sectionBlock(language || t("voiceCast"),grid));
+    }
+  } else {
+    const grid = make("div", "", selected === "anime" || kind === "person" ? "grid" : "entity-grid");
+    for (const row of rows) {
+      if (selected === "anime" || referenceOf(row.anime)) {
+        const anime = animeOf(row); if (!validRef(anime.ref)) continue;
+        const meta = [row.character ? rowTitle(row.character) : "", roleText(row.roles || row.role), textOf(row.language)].filter(Boolean).join(" · ");
+        grid.append(animeCard(anime,{meta}));
+      } else if (row.character || selected === "characters") grid.append(entityCard(row,"character"));
+      else grid.append(entityCard(row.person || row,"person"));
+    }
+    if (grid.children.length) target.append(grid);
+  }
+  if (!target.children.length) target.append(emptyState());
+}
+function renderComments(target, rows, signal, version) {
+  if (!rows.length) { target.append(emptyState()); return; }
+  const list = make("div", "", "comment-list");
+  for (const row of rows) {
+    const card = make("article", "", "comment-card");
+    const author = textOf(row.author?.name || row.author?.username || row.user?.name || row.username, "Mikai");
+    card.append(make("h3", author), make("p", dateLabel(row.createdAt || row.created_at, true), "note"), articleNode(row.text || row.content || row.body || ""));
+    const count = Number(row.repliesCount || row.replies_count || 0);
+    if (count > 0 && row.id != null) {
+      const replies = make("details", "", "comment-replies"); replies.append(make("summary", t("replies") + " · " + count));
+      const content = make("div"); replies.append(content); let loaded = false;
+      replies.addEventListener("toggle", async () => {
+        if (!replies.open || loaded) return; loaded = true; content.textContent = t("loading");
+        try { const data = await request("comment-replies", {id: row.id, page: 1, limit: 20}, "GET", signal); if (version !== routeVersion) return; content.replaceChildren(); renderComments(content, rowsOf(data), signal, version); }
+        catch (error) { loaded = false; content.textContent = t("loadFailed"); }
+      }); card.append(replies);
+    }
+    list.append(card);
+  }
+  target.append(list);
+}
+
+function libraryRoute(tab = "continue", values = {}) {
+  return "#library?" + new URLSearchParams({tab, ...values});
+}
+function libraryTabs(selected) {
+  const nav = make("nav", "", "library-tabs"); nav.setAttribute("aria-label", t("navLibrary"));
+  const groups = [
+    [["continue", "continueWatching"], ["history", "history"], ["recent", "recentTitles"], ["links", "videoLinks"]],
+    [["list", "accountList"], ["subscriptions", "subscriptions"], ["notifications", "notifications"], ["collections", "accountCollections"], ["saved-collections", "savedCollections"], ["account-history", "accountHistory"]],
+    [["desktop", "desktopPlayer"], ["preferences", "preferences"]]
+  ];
+  for (const group of groups) {
+    const section = make("div", "", "library-nav-group");
+    for (const [key, label] of group) { const link = make("a", t(label), "filter-chip"); link.href = libraryRoute(key); if (selected === key) link.setAttribute("aria-current", "page"); section.append(link); }
+    nav.append(section);
+  }
+  return nav;
+}
+async function renderLibrary(route, version, signal) {
+  const params = new URLSearchParams(route.split("?")[1] || "");
+  const tabs = ["continue", "history", "recent", "links", "list", "subscriptions", "notifications", "collections", "saved-collections", "collection", "account-history", "desktop", "preferences"];
+  const tab = tabs.includes(params.get("tab")) ? params.get("tab") : "continue";
+  libraryTab = tab; const render = ++libraryRenderVersion;
+  const target = el("library-content"), content = make("div", "", "library-section"); content.id = "library-section";
+  target.replaceChildren(libraryTabs(tab === "collection" ? "collections" : tab), content);
+  requestAnimationFrame(() => {
+    const active = target.querySelector('.library-tabs [aria-current="page"]');
+    if (active && currentView === "library") {
+      const rail = active.closest('.library-nav-group');
+      if (rail && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = Math.max(0,active.offsetLeft - rail.offsetLeft - (rail.clientWidth-active.offsetWidth)/2);
+    }
+  });
+  content.setAttribute("aria-busy", "true"); content.append(make("p", t("loading"), "note"));
+  document.title = t("libraryTitle") + " · Mikai Web";
+  try {
+    if (["continue", "history", "recent"].includes(tab)) {
+      await refreshHistory();
+      if (version !== routeVersion || render !== libraryRenderVersion) return;
+      renderHistoryLibrary(content, tab);
+    } else if (tab === "links") {
+      const data = await request("url-history", {}, "GET", signal);
+      if (version !== routeVersion) return;
+      renderLinkHistory(content, rowsOf(data));
+    } else if (tab === "desktop") {
+      renderDesktopPlayer(content);
+    } else if (tab === "preferences") {
+      if (!desktopInfo) { try { desktopInfo = resultOf(await request("desktop", {}, "GET", signal)); } catch { /* Local preferences remain available. */ } }
+      if (version === routeVersion) renderPreferences(content);
+    } else {
+      await renderAccountSection(content, tab, params, version, signal);
+    }
+  } catch (error) { if (version === routeVersion && error.name !== "AbortError") featureFailure(content, () => navigate(true), error); }
+  finally { if (version === routeVersion) content.removeAttribute("aria-busy"); }
+}
+function renderHistoryLibrary(target, tab) {
+  const items = tab === "continue" ? recentItems() : tab === "recent" ? sharedRecent :
+    sharedEntries.length ? sharedEntries : sharedRecent.filter(item => {
+      const h = histories.get(item.ref) || item.history; return h && (h.current || h.watched?.length || Object.keys(h.offsets || {}).length);
+    });
+  const heading = make("div", "", "content-heading");
+  const key = {continue:"continueWatching",history:"history",recent:"recentTitles"}[tab];
+  heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => { await refreshHistory(); renderHistoryLibrary(target, tab); }, "synced"), "text-button"));
+  const grid = make("div", "", "history-grid");
+  for (const item of items) {
+    const history = histories.get(item.ref) || item.history || {};
+    const current = item.episode || history.current;
+    const offset = Number(item.offset ?? history.offsets?.[current]) || 0;
+    const duration = Number(item.duration ?? history.durations?.[current]) || 0;
+    const meta = [current ? t("episode") + " " + current : "", offset >= 30 ? t("continueAt") + " " + clock(offset) : "", history.watched?.length ? history.watched.length + " " + t("watchedEpisodes") : ""].filter(Boolean).join(" · ");
+    const row = make("article", "", "history-card"), card = animeCard({...item, title:item.title || item.ref}, {meta, compact:true});
+    if (offset > 0 && duration > 0) { const progress = make("progress", "", "history-progress"); progress.max = duration; progress.value = offset; progress.setAttribute("aria-label", t("savedPosition") + " " + clock(offset)); card.querySelector(".recent-copy").append(progress); }
+    const actions = make("div", "", "history-actions");
+    if (current && tab !== "recent") {
+      const watched = history.watched?.includes(current);
+      actions.append(actionButton(t(watched ? "markUnwatched" : "markWatched"), event => runAction(event.currentTarget, async () => {
+        await historyAction("watched", {ref:item.ref, episode:current, watched:!watched}); renderHistoryLibrary(target, tab);
+      }, "historyUpdated"), "text-button"));
+    }
+    const remove = actionButton(t(tab === "recent" ? "removeRecent" : "removeHistory"), event => confirmAction(event.currentTarget, async () => {
+      await historyAction(tab === "recent" ? "recent.remove" : "remove-title", {ref:item.ref}); renderHistoryLibrary(target, tab);
+    }), "text-button subtle"); actions.append(remove); row.append(card, actions); grid.append(row);
+  }
+  target.replaceChildren(heading, make("p", t("historyPrivacy"), "note"), grid.children.length ? grid : emptyState("emptyHistory", "emptyHistoryNote", (() => {
+    const link = make("a", t("navBrowse"), "button primary"); link.href = "#browse?"; return link;
+  })()));
+  if (tab === "history") target.append(pageNavigation({pages: sharedHistoryPages}, sharedHistoryPage, page => libraryRoute("history", {page}), 100000));
+}
+function renderLinkHistory(target, items) {
+  const heading = make("div", "", "content-heading"); heading.append(make("h2", t("videoLinks")), actionButton(t("openLink"), openVideoLinkPanel, "primary"));
+  const list = make("div", "", "link-history");
+  for (const item of items) {
+    const url = typeof item === "string" ? item : item.url;
+    if (typeof url !== "string" || url.length > 4096) continue;
+    const row = make("article", "", "link-history-row"), copy = make("div", "", "link-history-copy");
+    let label = url; try { const parsed = new URL(url); label = decodeURIComponent(parsed.pathname.split("/").pop()) || parsed.hostname; } catch { /* Deep-link labels stay plain. */ }
+    copy.append(make("h3", label), make("p", url, "note"));
+    const actions = make("div", "", "actions");
+    actions.append(actionButton(t("open"), () => {
+      const ref = titleFromLink(url); if (ref) { go("#title/" + encodeURIComponent(ref)); return; }
+      el("external-url").value = url; openVideoLinkPanel();
+    }, "primary"));
+    actions.append(actionButton(t("openOnDesktop"), event => runAction(event.currentTarget, () => desktopAction(titleFromLink(url) ? "title" : "media", titleFromLink(url) ? {ref:titleFromLink(url)} : {url}), "")));
+    actions.append(actionButton(t("remove"), event => confirmAction(event.currentTarget, async () => {
+      await request("url-history-action", {action:"remove",url}, "POST"); row.remove();
+      if (!list.children.length) list.append(emptyState("emptyLinks", "emptyLinksNote"));
+    }), "text-button"));
+    row.append(copy, actions); list.append(row);
+  }
+  target.replaceChildren(heading, list.children.length ? list : emptyState("emptyLinks", "emptyLinksNote"));
+}
+async function accountAction(action, values = {}, payload = undefined) {
+  return request("account-action", {action, ...values, ...(payload !== undefined ? {payload} : {})}, "POST");
+}
+async function renderAccountSection(target, tab, params, version, signal) {
+  const section = tab === "account-history" ? "history" : tab === "collection" ? "collection-anime" : tab;
+  const number = Math.max(1, Math.min(100, Number(params.get("page")) || 1));
+  const query = {section, page:number, limit:24};
+  for (const key of ["status", "sort", "order", "id"]) if (params.get(key)) query[key] = params.get(key);
+  if (tab === "notifications") query.unread = params.get("unread") === "true" ? "true" : "false";
+  let data;
+  try { data = await request("account", query, "GET", signal); }
+  catch (error) {
+    if (version !== routeVersion || error.name === "AbortError") return;
+    const state = emptyState("accountAccessFailed", "accountUnavailableNote", actionButton(t("desktopSettings"), event => runAction(event.currentTarget, () => desktopAction("settings"), "")));
+    state.append(actionButton(t("retry"), () => navigate(true))); target.replaceChildren(state); return;
+  }
+  if (version !== routeVersion) return;
+  const label = {list:"accountList",subscriptions:"subscriptions",notifications:"notifications",collections:"accountCollections","saved-collections":"savedCollections","account-history":"accountHistory",collection:"collections"}[tab];
+  const heading = make("div", "", "content-heading"); heading.append(make("h2", t(label)));
+  const toolbar = make("div", "", "filter-row");
+  if (tab === "list") {
+    const choices = metadataOptions("listStatuses", ["planned","watching","completed","paused","dropped"]);
+    const select = selectControl("status", choices, params.get("status") || "", true);
+    select.setAttribute("aria-label", t("listStatus")); select.addEventListener("change", () => go(libraryRoute("list", {status:select.value})));
+    toolbar.append(select);
+  }
+  if (tab === "notifications") {
+    const checkbox = make("input"); checkbox.type = "checkbox"; checkbox.checked = params.get("unread") === "true";
+    const label = make("label", "", "check"); label.append(checkbox, make("span", t("unreadOnly"))); toolbar.append(label);
+    checkbox.addEventListener("change", () => go(libraryRoute("notifications", {unread:checkbox.checked})));
+    toolbar.append(actionButton(t("markAllRead"), event => runAction(event.currentTarget, async () => { await accountAction("notifications.read", {}, {all:true}); navigate(true); }), "quiet"));
+  }
+  if (tab === "collections") heading.append(actionButton(t("newCollection"), () => openCollectionEditor(), "primary"));
+  if (tab === "collection" && params.get("id")) {
+    heading.append(actionButton(t("edit"), () => openCollectionEditor(params.get("id"))));
+    heading.append(actionButton(t("reorderCollection"), () => openCollectionOrder(params.get("id"))));
+  }
+  const rows = rowsOf(data), grid = make("div", "", tab === "notifications" ? "notification-list" : "history-grid");
+  for (const row of rows) {
+    if (["collections", "saved-collections"].includes(tab)) {
+      if(tab==="saved-collections"&&row.available===false){
+        const unavailable=make("article","","collection-card");unavailable.append(make("h3",t("collectionUnavailable")),make("p",t("collectionUnavailableNote"),"note"),make("p",dateLabel(row.savedAt,true),"note"));grid.append(unavailable);continue;
+      }
+      const item = row.collection || row, card = make("article", "", "collection-card"), ref = item.id || item.ref;
+      const title = make("a", rowTitle(item), "collection-title"); title.href = tab === "saved-collections" ? entityRoute("collection", String(ref), "anime") : libraryRoute("collection", {id:ref});
+      card.append(title, make("p", textOf(item.description), "note"), make("p", [item.animeCount ?? item.anime_count ?? "", textOf(item.visibility)].filter(x => x !== "").join(" · "), "note"));
+      if (tab === "collections") card.append(actionButton(t("edit"), () => openCollectionEditor(String(ref), item), "text-button"));
+      grid.append(card);
+    } else if (tab === "notifications") {
+      const card = make("article", "", "notification-card"); card.dataset.unread = String(!(row.read || row.readAt || row.read_at || row.isRead));
+      const title=textOf(row.title)||t(({newEpisode:"notificationEpisode",system:"notificationSystem",collectionComment:"notificationCollection",reply:"notificationReply",vote:"notificationVote",follow:"notificationFollow",badge_granted:"notificationBadge"})[row.type]||"notifications");
+      const episode=row.newEpisode&&typeof row.newEpisode==="object"?row.newEpisode:{};
+      const system=typeof row.system==="string"?row.system:row.system?.text||row.system?.message||row.system?.body;
+      const fragments=[plainArticle(system||row.message||row.text||row.body||"")];
+      const episodeList=value=>Array.isArray(value)?value.map(item=>textOf(item&&typeof item==="object"?item.number??item.episode:item)).filter(Boolean).join(", "):textOf(value);
+      for(const [label,value]of [["episodes",episode.episodes],["hasUaDub",episode.voiceEpisodes??row.voiceEpisodes],["hasUaSubs",episode.subEpisodes??row.subEpisodes]]){const text=episodeList(value);if(text)fragments.push(t(label)+": "+text);}
+      const team=textOf(episode.team?.name||episode.teamName||(typeof episode.team==="string"?episode.team:""));if(team)fragments.push(team);
+      if(episode.waited===true||row.waited===true)fragments.push(t("notificationWaited"));
+      card.append(make("h3",title),make("p",fragments.filter(Boolean).join(" · ")),make("p",dateLabel(row.createdAt||row.created_at,true),"note"));
+      const anime=row.anime||episode.anime,animeRef=referenceOf(anime)||row.animeRef||row.target?.type==="anime"&&String(row.target.id);
+      if(validRef(animeRef)){const link=make("a",rowTitle(anime)||t("open"),"text-button");link.href="#title/"+encodeURIComponent(animeRef);card.append(link);}
+      if(row.entityType==="collection"&&validRef(String(row.entityId||""))){const link=make("a",t("open"),"text-button");link.href=entityRoute("collection",String(row.entityId),"comments");card.append(link);}
+      if (card.dataset.unread === "true" && Number.isInteger(Number(row.id))) card.append(actionButton(t("markRead"), event => runAction(event.currentTarget, async () => { await accountAction("notifications.read", {}, {ids:[Number(row.id)]}); card.dataset.unread = "false"; event.currentTarget?.remove(); }), "text-button"));
+      grid.append(card);
+    } else {
+      const anime = animeOf(row.anime || row.title?.ref && row.title || row);
+      if (!validRef(anime.ref)) continue;
+      const card = make("article", "", "history-card");
+      card.append(animeCard(anime, {compact:true, meta:[row.status ? enumLabel("status",row.status) : "", row.episodes ? row.episodes + " " + t("watchedEpisodes") : "", row.score ? "★ " + row.score : ""].filter(Boolean).join(" · ")}));
+      const actions = make("div", "", "history-actions");
+      if (tab === "list") {
+        actions.append(actionButton(t("edit"), () => openListEditor(anime.ref, row), "text-button"));
+        actions.append(actionButton(t("addToCollection"), () => openCollectionPicker(anime.ref), "text-button"));
+      } else if (tab === "subscriptions") actions.append(actionButton(t("edit"), () => openSubscriptionEditor(anime.ref, row), "text-button"));
+      else if (tab === "collection") actions.append(actionButton(t("remove"), event => confirmAction(event.currentTarget, async () => { await accountAction("collection.remove", {id:params.get("id"),ref:anime.ref}); card.remove(); }), "text-button"));
+      card.append(actions); grid.append(card);
+    }
+  }
+  target.replaceChildren(heading, toolbar, grid.children.length ? grid : emptyState(), pageNavigation(data, number, page => libraryRoute(tab, {...Object.fromEntries(params),page})));
+}
+async function openListEditor(ref, provided = null) {
+  const dialog = openDialog(t("listEntry"), body => body.append(make("p", t("loading"), "note")));
+  const body = dialog.querySelector(".dialog-body");
+  let entry = provided || {};
+  if(!provided){try{entry=resultOf(await request("account",{section:"entry",ref}))||{};}catch(error){
+    if(error.status!==404){editorLoadFailed(dialog,error,()=>openListEditor(ref));return;}
+  }}
+  entry = entry.entry || entry;
+  if (!dialog.isConnected) return;
+  const form = make("form", "", "editor-form"), grid = make("div", "", "filter-grid");
+  const status = selectControl("status", metadataOptions("listStatuses", ["planned","watching","completed","paused","dropped"]), entry.status || "planned");
+  const episodes = textInput("episodes", String(Number(entry.episodes) || 0), "number"); episodes.min = "0"; episodes.max = "100000"; episodes.step = "1"; episodes.inputMode = "numeric";
+  const scores = [{value:"",label:t("unscored")}, ...Array.from({length:20}, (_,index) => ({value:String((index+1)/2),label:String((index+1)/2)}))];
+  const score = selectControl("score", scores, entry.score == null ? "" : String(entry.score));
+  grid.append(field(t("listStatus"), status), field(t("episodesSeen"), episodes), field(t("score"), score));
+  const note = make("textarea"); note.name = "note"; note.maxLength = 10000; note.rows = 4; note.value = textOf(entry.note);
+  const actions = make("div", "", "actions"), save = make("button", t("save"), "primary"); save.type = "submit";
+  actions.append(save, actionButton(t("subscribe"), () => openSubscriptionEditor(ref)), actionButton(t("addToCollection"), () => openCollectionPicker(ref)));
+  const extra = make("details", "", "editor-advanced"); extra.append(make("summary", t("overview")));
+  const dates = make("div", "", "filter-grid");
+  const started = textInput("startedAt", textOf(entry.startedAt).slice(0,10), "date"), finished = textInput("finishedAt", textOf(entry.finishedAt).slice(0,10), "date");
+  started.required = !!started.value; finished.required = !!finished.value;
+  const rewatches = textInput("rewatches", String(Number(entry.rewatches) || 0), "number"); rewatches.min="0"; rewatches.max="100000"; rewatches.step="1";
+  dates.append(field(t("startedAt"),started),field(t("finishedAt"),finished),field(t("rewatches"),rewatches));
+  const more = make("div", "", "actions");
+  more.append(actionButton(t("rewatch"), event => runAction(event.currentTarget, () => accountAction("rewatch.start", {ref})), "text-button"),
+    actionButton(t("clearRewatch"), event => runAction(event.currentTarget, () => accountAction("rewatch.cancel", {ref})), "text-button"),
+    actionButton(t("deleteListEntry"), event => confirmAction(event.currentTarget, async () => { await accountAction("list.delete", {ref}); dialog.close(); if (currentView === "library") navigate(true); }), "text-button danger"));
+  extra.append(dates,more); form.append(grid, field(t("notes"), note), actions, extra);
+  form.addEventListener("submit", event => { event.preventDefault(); runAction(save, async () => {
+    await accountAction("list.put", {ref}, {status:status.value,episodes:Number(episodes.value),score:score.value === "" ? null : Number(score.value),note:note.value,
+      ...(started.value?{startedAt:started.value}:{}),...(finished.value?{finishedAt:finished.value}:{}),
+      ...(Number(rewatches.value)!==(Number(entry.rewatches)||0)?{rewatches:Number(rewatches.value)}:{})});
+    dialog.close(); if (currentView === "library") navigate(true);
+  }); }); body.replaceChildren(form);
+}
+async function openSubscriptionEditor(ref, provided = null) {
+  const dialog = openDialog(t("subscriptions"), body => body.append(make("p", t("loading"), "note")));
+  let value = provided || {};
+  if(!provided){try{value=resultOf(await request("account",{section:"subscription",ref}))||{};}catch(error){
+    if(error.status!==404){editorLoadFailed(dialog,error,()=>openSubscriptionEditor(ref));return;}
+  }}
+  value = value.subscription || value;
+  if (!dialog.isConnected) return;
+  const form = make("form", "", "editor-form"), kind = selectControl("kind", ["all","voice","sub","none"], value.kind || "all");
+  const teams = textInput("teams", Array.isArray(value.teams) ? value.teams.join(", ") : ""); teams.maxLength = 1000;
+  const allTeams = make("input"); allTeams.type = "checkbox"; allTeams.checked = value.allTeams !== false;
+  const all = make("label", "", "check"); all.append(allTeams, make("span", t("all") + " · " + t("teams")));
+  teams.disabled = allTeams.checked; allTeams.addEventListener("change", () => { teams.disabled = allTeams.checked; });
+  const save = make("button", t("save"), "primary"); save.type = "submit";
+  form.append(field(t("release"),kind),all,field(t("teams"),teams),save,
+    actionButton(t("unsubscribe"), event => confirmAction(event.currentTarget, async () => { await accountAction("subscription.delete",{ref}); dialog.close(); if (currentView === "library") navigate(true); }), "text-button danger"));
+  form.addEventListener("submit", event => { event.preventDefault(); runAction(save, async () => {
+    await accountAction("subscription.put",{ref},{kind:kind.value,allTeams:allTeams.checked,teams:allTeams.checked ? [] : teams.value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,50)});
+    dialog.close(); if (currentView === "library") navigate(true);
+  }, "subscriptionSaved"); }); dialog.querySelector(".dialog-body").replaceChildren(form);
+}
+async function openCollectionEditor(id = "", provided = null) {
+  const dialog = openDialog(t(id ? "edit" : "newCollection"), body => body.append(make("p", t("loading"), "note")));
+  let value = provided || {};
+  if (id && !provided) { try { value = resultOf(await request("account",{section:"collection",id})) || {}; } catch { dialog.querySelector(".dialog-body").textContent=t("loadFailed"); return; } }
+  if (!dialog.isConnected) return;
+  const form = make("form", "", "editor-form"), name = textInput("name", value.name || value.title || ""); name.required=true; name.maxLength=80;
+  const description = make("textarea"); description.rows=4; description.maxLength=500; description.value=textOf(value.description);
+  const visibility = selectControl("visibility",[{value:"private",label:t("private")},{value:"friends",label:locale==="uk"?"Для друзів":"Friends"},{value:"public",label:t("public")}],value.visibility||"private");
+  const advanced = make("details","","editor-advanced"); advanced.append(make("summary",t("moreOptions")));
+  const icon = textInput("icon",textOf(value.icon)); icon.maxLength=80;
+  const icons = metadataOptions("collectionIcons",[]);
+  if (icons.length) { const choices=make("datalist"); choices.id="collection-icons"; for(const name of icons)choices.append(processingOption(String(name),String(name))); icon.setAttribute("list",choices.id);advanced.append(choices); }
+  const linkEnabled=make("input"),spoiler=make("input"); linkEnabled.type=spoiler.type="checkbox";linkEnabled.name="linkEnabled";spoiler.name="spoiler";linkEnabled.checked=value.linkEnabled===true;spoiler.checked=value.spoiler===true;
+  const linkLabel=make("label","","check"),spoilerLabel=make("label","","check");linkLabel.append(linkEnabled,make("span",t("collectionLink")));spoilerLabel.append(spoiler,make("span",t("collectionSpoiler")));
+  advanced.append(field(t("collectionIcon"),icon),linkLabel,spoilerLabel);
+  const save=make("button",t(id?"save":"create"),"primary"); save.type="submit";
+  form.append(field(t("collectionTitle"),name),field(t("description"),description),field(t("privacy"),visibility),advanced,save);
+  if (id) form.append(actionButton(t("deleteCollection"),event=>confirmAction(event.currentTarget,async()=>{await accountAction("collection.delete",{id});dialog.close();go(libraryRoute("collections"));}),"text-button danger"));
+  form.addEventListener("submit",event=>{event.preventDefault();runAction(save,async()=>{
+    await accountAction(id?"collection.update":"collection.create",id?{id}:{},{name:name.value.trim(),description:description.value,visibility:visibility.value,
+      ...(icon.value?{icon:icon.value}:{}),linkEnabled:linkEnabled.checked,spoiler:spoiler.checked});
+    dialog.close();if(currentView==="library")navigate(true);
+  },"collectionUpdated");});dialog.querySelector(".dialog-body").replaceChildren(form);
+}
+async function openCollectionPicker(ref) {
+  const dialog = openDialog(t("addToCollection"),body=>body.append(make("p",t("loading"),"note"))),body=dialog.querySelector(".dialog-body");
+  try {
+    const data=await request("account",{section:"collections",page:1,limit:60});if(!dialog.isConnected)return;
+    const rows=rowsOf(data);body.replaceChildren();
+    if(!rows.length){body.append(make("p",t("noCollections")),actionButton(t("newCollection"),()=>{dialog.close();openCollectionEditor();},"primary"));return;}
+    for(const row of rows){const item=row.collection||row;body.append(actionButton(rowTitle(item),event=>runAction(event.currentTarget,async()=>{await accountAction("collection.add",{id:String(item.id||item.ref),ref},{});dialog.close();},"collectionUpdated"),"collection-option"));}
+  }catch{body.textContent=t("accountAccessFailed");}
+}
+
+async function collectionOrder(id) {
+  const rows=[]; let pages=1;
+  for(let page=1;page<=pages;page++) {
+    const data=await request("account",{section:"collection-anime",id,page,limit:60,sort:"position",order:"asc"});
+    const result=resultOf(data), batch=rowsOf(data);
+    pages=Math.max(1,Number(data.pages||result?.pages||result?.pagination?.pages||Math.ceil(Number(result?.total||data.total||batch.length)/60))||1);
+    if(pages>9 || Number(result?.total||data.total)>500)throw new Error("collectionTooLarge");
+    for(const row of batch) {
+      const anime=animeOf(row), numeric=Number((row.anime||row).ids?.mikai??(row.anime||row).id);
+      if(!Number.isSafeInteger(numeric)||numeric<1)throw new Error("apiShape");
+      rows.push({id:numeric,anime});
+    }
+    if(rows.length>500)throw new Error("collectionTooLarge");
+  }
+  if(new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error("apiShape");
+  return rows;
+}
+async function openCollectionOrder(id) {
+  const dialog=openDialog(t("reorderCollection"),body=>body.append(make("p",t("loading"),"note"))),body=dialog.querySelector(".dialog-body");
+  try {
+    const rows=await collectionOrder(id); if(!dialog.isConnected)return;
+    if(!rows.length){body.replaceChildren(emptyState());return;}
+    const original=rows.map(row=>row.id), list=make("div","","link-history"),state=make("p","","note");state.setAttribute("role","status");
+    const save=actionButton(t("save"),event=>runAction(event.currentTarget,async()=>{
+      const current=await collectionOrder(id),members=new Set(current.map(row=>row.id));
+      if(current.length!==original.length||original.some(value=>!members.has(value)))throw new Error("collectionChanged");
+      await accountAction("collection.reorder",{id},{animeIds:rows.map(row=>row.id)});dialog.close();if(currentView==="library")navigate(true);
+    }),"primary");
+    const draw=(focusIndex=-1,focusDirection="")=>{
+      list.replaceChildren(...rows.map((row,index)=>{
+        const item=make("div","","link-history-row"),title=make("span",(index+1)+". "+rowTitle(row.anime),"link-history-copy"),actions=make("div","","actions");
+        for(const [direction,delta] of [["moveUp",-1],["moveDown",1]]) {
+          const button=actionButton(t(direction),()=>{const next=index+delta;[rows[index],rows[next]]=[rows[next],rows[index]];draw(next,direction);state.textContent=rowTitle(row.anime)+" · "+(next+1)+" / "+rows.length;},"quiet");
+          button.dataset.direction=direction;button.disabled=index+delta<0||index+delta>=rows.length;
+          button.setAttribute("aria-label",t(direction)+" · "+rowTitle(row.anime));actions.append(button);
+        }
+        item.append(title,actions);return item;
+      }));
+      if(focusIndex>=0) {
+        const target=list.children[focusIndex],button=target?.querySelector('[data-direction="'+focusDirection+'"]');
+        (button&&!button.disabled?button:target?.querySelector('button:not([disabled])'))?.focus({preventScroll:true});
+      }
+      save.disabled=rows.every((row,index)=>row.id===original[index]);
+    };
+    draw();body.replaceChildren(make("p",t("reorderNote"),"note"),list,state,save);
+  }catch(error){if(dialog.isConnected)body.replaceChildren(make("p",t(localizedErrorKey(error.message)||"loadFailed"),"note"));}
+}
+
+Object.assign(en, {desktopPlayer:"Desktop player",controlDesktop:"Control playback on your PC",desktopIdle:"No video is open on the PC.",
+  desktopIdleNote:"Open a title on your PC to control it from this screen.",desktopShow:"Show PC window",desktopCompare:"Compare on PC",desktopClip:"Export clip on PC",desktopSubtitles:"Subtitles on PC",desktopCast:"Cast from PC",desktopInformation:"Media information on PC",desktopSourceChanged:"The PC switched to another video. Refreshing controls…"});
+Object.assign(uk, {desktopPlayer:"Плеєр на ПК",controlDesktop:"Керуйте відтворенням на вашому ПК",desktopIdle:"На ПК не відкрито відео.",
+  desktopIdleNote:"Відкрийте тайтл на ПК, щоб керувати ним із цього екрана.",desktopShow:"Показати вікно ПК",desktopCompare:"Порівняння на ПК",desktopClip:"Експорт кліпу на ПК",desktopSubtitles:"Субтитри на ПК",desktopCast:"Трансляція з ПК",desktopInformation:"Відомості про медіа на ПК",desktopSourceChanged:"На ПК відкрилося інше відео. Оновлюємо керування…"});
+Object.assign(en, {minimizePlayer:"Minimize player",expandPlayer:"Expand player",builtAt:"Built",titleLanguage:"Title language",followDesktop:"Use PC preference",originalTitle:"Original title"});
+Object.assign(uk, {minimizePlayer:"Згорнути плеєр",expandPlayer:"Розгорнути плеєр",builtAt:"Зібрано",titleLanguage:"Мова назв",followDesktop:"Як на ПК",originalTitle:"Оригінальна назва"});
+Object.assign(en,{moreOptions:"More options",startedAt:"Started on",finishedAt:"Finished on",rewatches:"Completed rewatches",collectionIcon:"Collection icon",collectionLink:"Allow access by shared link",collectionSpoiler:"Contains spoilers",reorderCollection:"Reorder titles",moveUp:"Move up",moveDown:"Move down",reorderNote:"Arrange the complete collection, then save your order.",collectionTooLarge:"Mikai Web can reorder collections of up to 500 titles.",collectionChanged:"Titles were added or removed on another device. Reopen the order editor to include the latest collection."});
+Object.assign(uk,{moreOptions:"Інші параметри",startedAt:"Початок перегляду",finishedAt:"Завершення перегляду",rewatches:"Завершених повторних переглядів",collectionIcon:"Значок колекції",collectionLink:"Дозволити доступ за посиланням",collectionSpoiler:"Містить спойлери",reorderCollection:"Упорядкувати тайтли",moveUp:"Вище",moveDown:"Нижче",reorderNote:"Упорядкуйте всю колекцію, а потім збережіть порядок.",collectionTooLarge:"Mikai Web підтримує впорядкування колекцій до 500 тайтлів.",collectionChanged:"На іншому пристрої додали або видалили тайтли. Відкрийте редактор порядку знову, щоб завантажити актуальну колекцію."});
+Object.assign(en,{collectionUnavailable:"Collection unavailable",collectionUnavailableNote:"This saved collection is private or no longer available.",notificationEpisode:"New episodes",notificationSystem:"Mikai update",notificationCollection:"Collection discussion",notificationReply:"New reply",notificationVote:"New reaction",notificationFollow:"New follower",notificationBadge:"New badge",notificationWaited:"The other requested format has not arrived yet"});
+Object.assign(uk,{collectionUnavailable:"Колекція недоступна",collectionUnavailableNote:"Ця збережена колекція стала приватною або більше не доступна.",notificationEpisode:"Нові серії",notificationSystem:"Повідомлення Mikai",notificationCollection:"Обговорення колекції",notificationReply:"Нова відповідь",notificationVote:"Нова реакція",notificationFollow:"Новий підписник",notificationBadge:"Новий значок",notificationWaited:"Інший запитаний формат ще не з’явився"});
+Object.assign(en,{rateLimited:"Mikai is receiving too many requests. Wait a moment, then try again."});
+Object.assign(uk,{rateLimited:"До Mikai надходить забагато запитів. Зачекайте трохи й спробуйте знову."});
+function editorLoadFailed(dialog,error,retry){
+  if(!dialog.isConnected)return;
+  dialog.querySelector(".dialog-body").replaceChildren(make("p",t(localizedErrorKey(error.message)||"loadFailed"),"note"),
+    actionButton(t("retry"),()=>{dialog.close();retry();}));
+}
+let remoteSnapshot = null;
+let remotePollTimer = 0;
+let remoteCommandPending = false;
+let remoteScrubbing = false;
+let externalSubtitleCues = [];
+let externalSubtitleTrack = null;
+let screenWakeLock = null;
+let screenWakePending = false;
+let screenWakeVersion = 0;
+
+function openVideoLinkPanel() {
+  const panel = el("external"); panel.open = true;
+  el("main").removeAttribute("data-theater");
+  panel.scrollIntoView({block:"start",behavior:motionAllowed()?"smooth":"auto"});
+  el("external-url").focus({preventScroll:true});
+}
+function motionAllowed() { return storage.read("mikai-web-motion") !== "reduced" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+function setPlayerSize(compact, reveal = false) {
+  const dock = el("watch-dock"), button = el("player-minimize");
+  if (!dock) return;
+  dock.dataset.playerSize = compact ? "compact" : "full";
+  document.body.dataset.playerCompact = String(compact);
+  if (button) {
+    const key = compact ? "expandPlayer" : "minimizePlayer";
+    button.title = t(key); button.setAttribute("aria-label",t(key));
+    button.removeAttribute("aria-pressed");
+    button.setAttribute("aria-expanded",String(!compact));
+    const label = button.querySelector("[data-text]"); if (label) { label.dataset.text = key; label.textContent = t(key); }
+    button.querySelector("use")?.setAttribute("href",compact ? "#icon-expand" : "#icon-minimize");
+  }
+  if (compact) {
+    el("main").removeAttribute("data-theater"); el("player-focus")?.setAttribute("aria-pressed","false");
+    if (el("player-more")) el("player-more").open = false;
+  } else if (reveal) dock.scrollIntoView({block:"start",behavior:motionAllowed()?"smooth":"auto"});
+}
+function applyTheme() {
+  const selected = storage.read("mikai-web-theme") || desktopInfo?.defaults?.theme || "system";
+  document.documentElement.dataset.theme = ["dark","light"].includes(String(selected).toLowerCase()) ? String(selected).toLowerCase() : "system";
+  document.documentElement.dataset.motion = storage.read("mikai-web-motion") === "reduced" ? "reduced" : "system";
+}
+function renderPreferences(target) {
+  const theme = selectControl("theme",[{value:"system",label:t("themeSystem")},{value:"dark",label:t("themeDark")},{value:"light",label:t("themeLight")}],storage.read("mikai-web-theme")||"system");
+  theme.addEventListener("change",()=>{storage.write("mikai-web-theme",theme.value);applyTheme();});
+  const language = selectControl("language",[{value:"uk",label:"Українська"},{value:"en",label:"English"}],locale);
+  language.addEventListener("change",()=>{locale=language.value;storage.write("mikai-web-language",locale);applyLocale();renderPreferences(target);});
+  const titles = selectControl("titleLanguage",[{value:"",label:t("followDesktop")},{value:"ua",label:"Українська"},{value:"en",label:"English"},{value:"original",label:t("originalTitle")}],storage.read("mikai-web-title-language")||"");
+  titles.addEventListener("change",()=>{storage.write("mikai-web-title-language",titles.value);});
+  const motion=make("input");motion.type="checkbox";motion.checked=storage.read("mikai-web-motion")==="reduced";
+  motion.addEventListener("change",()=>{storage.write("mikai-web-motion",motion.checked?"reduced":"system");applyTheme();});
+  const motionLabel=make("label","","check");motionLabel.append(motion,make("span",t("reduceMotion")));
+  const appearance=make("div","","filter-grid");appearance.append(field(t("theme"),theme),field(t("language"),language),field(t("titleLanguage"),titles),motionLabel);
+  const native=make("div","","native-tools");native.append(make("p",t("nativeToolsNote"),"note"));
+  const actions=make("div","","actions");
+  for(const [label,section] of [["desktopSettings","customization/general"],["manageModels","processing"],["manageComponents","components"]]) actions.append(actionButton(t(label),event=>runAction(event.currentTarget,()=>desktopAction("settings",{section}),"")));
+  actions.append(actionButton(t("usePcSettings"),event=>runAction(event.currentTarget,async()=>{
+    const fresh=await request("capabilities");
+    if(fresh.schema!=="mikai.companion.capabilities/1"||!fresh.current)throw new Error("capabilitiesFailed");
+    capabilities=fresh;processingChoice={...fresh.current,anime4kId:fresh.current.anime4kId==="off"?"":fresh.current.anime4kId};
+    storage.write("mikai-web-processing",JSON.stringify(processingChoice));renderProcessing();
+  },"pcSettingsApplied")));native.append(actions);
+  const version=desktopInfo?.build&&typeof desktopInfo.build==="object"?[desktopInfo.build.version,desktopInfo.build.revision].filter(Boolean).join(" · "):textOf(desktopInfo?.build);
+  const about=detailRows([[t("build"),version||t("unavailable")],[t("builtAt"),dateLabel(desktopInfo?.build?.stamp,true)],[t("processingBackend"),textOf(desktopInfo?.player?.processing?.backend)],[t("accountList"),desktopInfo?.accountAvailable?t("accountConnected"):t("accountUnavailable")]]);
+  target.replaceChildren(sectionBlock(t("appearance"),appearance),sectionBlock(t("desktopSettings"),native),sectionBlock(t("aboutConnection"),about));
+  const translit=make("details","","content-section translit-panel");translit.append(make("summary",t("transliterate")));
+  const form=make("form","","editor-form"),text=make("textarea");text.maxLength=2000;text.rows=4;text.required=true;
+  const system=selectControl("system",[],"",true),translitLanguage=selectControl("lang",[{value:"ja",label:"日本語 / Japanese"},{value:"zh",label:"中文 / Chinese"},{value:"ko",label:"한국어 / Korean"},{value:"en",label:"English"}],"ja"),result=make("output","","translit-result");result.setAttribute("aria-live","polite");
+  const submit=make("button",t("transliterate"),"primary");submit.type="submit";
+  form.append(make("p",t("transliterateNote"),"note"),field(t("textToConvert"),text),field(t("language"),translitLanguage),field(t("system"),system),submit,result);translit.append(form);
+  let loaded=false;translit.addEventListener("toggle",async()=>{if(!translit.open||loaded)return;loaded=true;try{const data=resultOf(await request("translit-systems"));const rows=Array.isArray(data)?data:rowsOf(data);system.replaceChildren(...selectControl("system",rows,"",true).children);}catch{loaded=false;}});
+  form.addEventListener("submit",event=>{event.preventDefault();runAction(submit,async()=>{const data=resultOf(await request("transliterate",{text:text.value,lang:translitLanguage.value,system:system.value}));result.textContent=textOf(data?.text||data?.result||data?.transliterated||data);},"");});target.append(translit);
+}
+function remoteCommand(command,value=undefined){
+  if(!remoteSnapshot?.sourceToken||remoteCommandPending)return Promise.resolve(false);
+  const token=remoteSnapshot.sourceToken;remoteCommandPending=true;
+  return request("desktop-action",{action:"player",sourceToken:token,command,...(value!==undefined?{value}:{})},"POST")
+    .then(()=>refreshDesktopPlayer()).catch(error=>{showToast(t(localizedErrorKey(error.message)||"desktopActionFailed"),true);return refreshDesktopPlayer();})
+    .finally(()=>{remoteCommandPending=false;});
+}
+async function refreshDesktopPlayer(){
+  if(currentView!=="library"||libraryTab!=="desktop"||document.hidden)return;
+  try{desktopInfo=resultOf(await request("desktop"));remoteSnapshot=desktopInfo.player||null;paintDesktopPlayer();}
+  catch{const node=el("desktop-remote-status");if(node)node.textContent=t("offline");}
+  clearTimeout(remotePollTimer);remotePollTimer=setTimeout(refreshDesktopPlayer,2000);
+}
+function renderDesktopPlayer(target){
+  const panel=make("section","","desktop-player-panel");panel.id="desktop-player-panel";
+  const heading=make("div","","content-heading");heading.append(make("h2",t("desktopPlayer")),actionButton(t("desktopShow"),event=>runAction(event.currentTarget,()=>desktopAction("show"),"")));
+  panel.append(heading,make("p",t("controlDesktop"),"note"));
+  const status=make("p");status.id="desktop-remote-status";status.setAttribute("role","status");panel.append(status);
+  const body=make("div");body.id="desktop-remote-body";panel.append(body);target.replaceChildren(panel);refreshDesktopPlayer();
+}
+function paintDesktopPlayer(){
+  const body=el("desktop-remote-body"),status=el("desktop-remote-status");if(!body)return;
+  if(!remoteSnapshot){body.replaceChildren(emptyState("desktopIdle","desktopIdleNote"));if(status)status.textContent="";return;}
+  const p=remoteSnapshot;
+  if(body.dataset.source!==p.sourceToken){
+    body.dataset.source=p.sourceToken;remoteScrubbing=false;body.replaceChildren();
+    const title=make("h3");title.id="remote-caption";body.append(title);
+    const position=textInput("position","0","range");position.id="remote-position";position.min="0";position.step="0.1";position.setAttribute("aria-label",t("position"));
+    const clockNode=make("output");clockNode.id="remote-clock";
+    position.addEventListener("input",()=>{remoteScrubbing=true;clockNode.textContent=clock(Number(position.value))+" / "+clock(remoteSnapshot?.duration);});
+    position.addEventListener("change",()=>{remoteScrubbing=false;remoteCommand("seek",Number(position.value));});
+    position.addEventListener("pointercancel",()=>{remoteScrubbing=false;paintDesktopPlayer();});body.append(position,clockNode);
+    const actions=make("div","","actions remote-transport");
+    for(const [id,label,command] of [["remote-previous","previousEpisode","previous"],["remote-play","transportPlay","toggle"],["remote-next","nextEpisode","next"],["remote-mute","transportMute","mute"]]){
+      const button=actionButton(t(label),()=>remoteCommand(command==="toggle"?(remoteSnapshot.playing?"pause":"play"):command,command==="mute"?(remoteSnapshot.muted?0:1):undefined));button.id=id;actions.append(button);
+    }
+    const volume=textInput("volume","100","range");volume.id="remote-volume";volume.min="0";volume.max="100";volume.step="1";volume.setAttribute("aria-label",t("transportVolume"));volume.addEventListener("change",()=>remoteCommand("volume",Number(volume.value)));
+    const rate=selectControl("rate",[0.5,0.75,1,1.25,1.5,1.75,2].map(value=>({value,label:value+"×"})),1);rate.id="remote-rate";rate.setAttribute("aria-label",t("speed"));rate.addEventListener("change",()=>remoteCommand("rate",Number(rate.value)));
+    actions.append(volume,rate);body.append(actions);
+    const native=make("div","","actions native-tools");
+    for(const [command,label] of [["fullscreen","fullscreen"],["pip","pip"],["compare","desktopCompare"],["clip","desktopClip"],["subtitles","desktopSubtitles"],["cast","desktopCast"],["information","desktopInformation"]])native.append(actionButton(t(label),()=>remoteCommand(command),"text-button"));
+    body.append(native);
+  }
+  el("remote-caption").textContent=p.caption||t("directVideo");
+  el("remote-play").textContent=t(p.playing?"transportPause":"transportPlay");
+  el("remote-mute").textContent=t(p.muted?"transportUnmute":"transportMute");
+  el("remote-previous").disabled=!p.hasPreviousEpisode;el("remote-next").disabled=!p.hasNextEpisode;
+  const timeline=el("remote-position");timeline.disabled=!(p.duration>0);timeline.max=String(p.duration||1);
+  if(!remoteScrubbing){timeline.value=String(p.position||0);el("remote-clock").textContent=clock(p.position)+" / "+clock(p.duration);}
+  if(document.activeElement!==el("remote-volume"))el("remote-volume").value=String(p.volume??100);
+  if(document.activeElement!==el("remote-rate"))el("remote-rate").value=String(p.rate||1);
+  if(status)status.textContent="";
+}
+
+function subtitleSeconds(value){const parts=value.replace(",",".").split(":").map(Number);return parts.length===3?parts[0]*3600+parts[1]*60+parts[2]:parts[0]*60+parts[1];}
+function parseSubtitle(text){
+  const source=text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n"),cues=[];
+  for(const block of source.split(/\n{2,}/)){
+    const lines=block.split("\n");if(/^(NOTE|STYLE|REGION)(\s|$)/.test(lines[0]))continue;
+    const index=lines.findIndex(line=>/^\s*(?:\d{1,3}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d{1,3}:)?\d{2}:\d{2}[.,]\d{3}/.test(line));if(index<0)continue;
+    const times=lines[index].trim().split(/\s+-->\s+/);const start=subtitleSeconds(times[0]),end=subtitleSeconds(times[1].split(/\s/)[0]);
+    if(Number.isFinite(start)&&Number.isFinite(end)&&end>start&&start>=0&&end<=86400)cues.push({start,end,text:lines.slice(index+1).join("\n")});
+    if(cues.length>50000)throw new Error("subtitleTooLarge");
+  }
+  if(!cues.length)throw new Error("subtitleInvalid");return cues;
+}
+function clearExternalSubtitles() {
+  ++externalSubtitleGeneration;
+  externalSubtitleCues = []; externalSubtitleName = "";
+  if (externalSubtitleTrack) {
+    for (const cue of Array.from(externalSubtitleTrack.cues || [])) externalSubtitleTrack.removeCue(cue);
+    externalSubtitleTrack.mode = "disabled";
+  }
+}
+function applyExternalSubtitles(){
+  if(!externalSubtitleCues.length||!externalSubtitleTrack)return;
+  const visible=externalSubtitleTrack.mode==="showing";
+  const cues=Array.from(externalSubtitleTrack.cues||[]);for(const cue of cues)externalSubtitleTrack.removeCue(cue);
+  const origin=streamOrigin();for(const cue of externalSubtitleCues){if(cue.end<=origin)continue;externalSubtitleTrack.addCue(new VTTCue(Math.max(0,cue.start-origin),cue.end-origin,cue.text));}
+  externalSubtitleTrack.mode=visible?"showing":"hidden";
+}
+async function importSubtitles(file){
+  if(!file)return;if(file.size>5*1024*1024)throw new Error("subtitleTooLarge");
+  const generation=++externalSubtitleGeneration, text=await file.text();
+  if(generation!==externalSubtitleGeneration)return;
+  const cues=parseSubtitle(text);externalSubtitleCues=cues;externalSubtitleName=file.name;
+  if(!externalSubtitleTrack)externalSubtitleTrack=video.addTextTrack("subtitles",t("externalCaptions"),locale);
+  for(const track of video.textTracks)if(track!==externalSubtitleTrack)track.mode="disabled";
+  if(hls)hls.subtitleTrack=-1;externalSubtitleTrack.mode="showing";applyExternalSubtitles();renderTrackControls();
+}
+function renderTrackControls(){
+  const target=el("player-more-content");if(!target)return;
+  const audio=hls?.audioTracks||Array.from(video.audioTracks||[]);
+  const audioSelect=selectControl("audio",audio.map((track,index)=>({value:index,label:track.name||track.label||track.lang||track.language||t("audioDefault")+" "+(index+1)})),hls?hls.audioTrack:audio.findIndex(track=>track.enabled));
+  audioSelect.setAttribute("aria-label",t("audioTrack"));audioSelect.disabled=audio.length<2;
+  if(!audio.length)audioSelect.append(processingOption("0",t("audioDefault")));
+  audioSelect.addEventListener("change",()=>{if(hls)hls.audioTrack=Number(audioSelect.value);else for(let i=0;i<audio.length;i++)audio[i].enabled=i===Number(audioSelect.value);});
+  const options=[{value:"off",label:t("captionsOff")}];let selected="off";
+  if(hls?.subtitleTracks?.length)hls.subtitleTracks.forEach((track,index)=>{options.push({value:"hls:"+index,label:track.name||track.lang||t("captions")+" "+(index+1)});if(hls.subtitleTrack===index&&hls.subtitleDisplay)selected="hls:"+index;});
+  Array.from(video.textTracks||[]).forEach((track,index)=>{if(track===externalSubtitleTrack){if(externalSubtitleCues.length){options.push({value:"external",label:externalSubtitleName||t("externalCaptions")});if(track.mode==="showing")selected="external";}}else if(["subtitles","captions"].includes(track.kind)&&!hls?.subtitleTracks?.length){options.push({value:"native:"+index,label:track.label||track.language||t("captions")+" "+(index+1)});if(track.mode==="showing")selected="native:"+index;}});
+  const subtitles=selectControl("subtitles",options,selected);subtitles.setAttribute("aria-label",t("captions"));
+  subtitles.addEventListener("change",()=>{for(const track of video.textTracks)track.mode="disabled";if(hls)hls.subtitleTrack=-1;const value=subtitles.value;if(value==="external"&&externalSubtitleTrack)externalSubtitleTrack.mode="showing";else if(value.startsWith("hls:")&&hls){hls.subtitleTrack=Number(value.slice(4));hls.subtitleDisplay=true;}else if(value.startsWith("native:")&&video.textTracks[Number(value.slice(7))])video.textTracks[Number(value.slice(7))].mode="showing";});
+  const file=make("input");file.type="file";file.accept=".vtt,.srt,text/vtt,application/x-subrip";file.setAttribute("aria-label",t("externalCaptions"));
+  file.addEventListener("change",()=>importSubtitles(file.files[0]).catch(error=>showToast(t(error.message),true)));
+  const grid=make("div","","filter-grid");grid.append(field(t("audioTrack"),audioSelect),field(t("captions"),subtitles),field(t("externalCaptions"),file,t("subtitleNote")));target.replaceChildren(grid);
+}
+function updateMediaInfo(){
+  const target=el("player-media-info");if(!target)return;
+  const output=effectiveProcessing?.output||{},fps=output.fpsNumerator>0&&output.fpsDenominator>0?output.fpsNumerator/output.fpsDenominator:output.measuredFps;
+  const width=video.videoWidth||output.width,height=video.videoHeight||output.height;
+  target.replaceChildren(detailRows([[t("source"),playing?.ref?playing.title||playing.ref:t("directVideo")],[t("position"),clock(absolutePosition())+" / "+(timelineExtent().known?clock(timelineExtent().total):t("timelineUnknown"))],
+    [t("quality"),width&&height?width+" × "+height:""],["FPS",fps>0?new Intl.NumberFormat(locale,{maximumFractionDigits:3}).format(fps):""],
+    [t("encoderActual"),effectiveProcessing?.videoEncoder?encoderLabel(effectiveProcessing.videoEncoder):""],[t("processingBackend"),effectiveProcessing?.backend||""],
+    [t("streamBitrate"),producerState?.bitrateKbps>0?(producerState.bitrateKbps/1000).toFixed(2)+" Mbps":""]]));
+}
+function updatePlayerLink(){const link=el("player-title-link");if(!link)return;link.href=playing?.ref?"#title/"+encodeURIComponent(playing.ref):"#";link.setAttribute("aria-label",playbackLabel());}
+function updatePresentationControls(){
+  // Re-evaluate media-specific presentation support when each source is ready.
+  el("pip").hidden=!document.pictureInPictureEnabled&&!video.webkitSupportsPresentationMode?.("picture-in-picture");
+  el("fullscreen").hidden=!el("player-frame").requestFullscreen&&!video.webkitEnterFullscreen;
+}
+function rememberPlaybackIntent(paused){
+  // Retired-source pause events must not change the replacement job's intent.
+  if(!currentMedia())return;
+  desiredPlaying=!paused;if(!ownedReceipt)return;
+  ownedReceipt.paused=paused;rememberReceipt(ownedReceipt);
+}
+async function holdScreenAwake(){
+  if(!navigator.wakeLock||document.hidden||video.paused||screenWakeLock||screenWakePending)return;
+  const version=screenWakeVersion;screenWakePending=true;
+  try{
+    const lock=await navigator.wakeLock.request("screen");
+    if(version!==screenWakeVersion||document.hidden||video.paused||!currentMedia()){await lock.release();return;}
+    screenWakeLock=lock;lock.addEventListener("release",()=>{if(screenWakeLock===lock)screenWakeLock=null;},{once:true});
+  }catch{/* Optional; unsupported contexts keep normal playback. */}
+  finally{
+    screenWakePending=false;
+    if(version!==screenWakeVersion&&!document.hidden&&!video.paused&&!screenWakeLock&&currentMedia())holdScreenAwake();
+  }
+}
+function releaseScreenWakeLock(){
+  ++screenWakeVersion;const lock=screenWakeLock;screenWakeLock=null;
+  if(lock)lock.release().catch(()=>{});
+}
+function installFeatureEvents(){
+  el("nav-open-link")?.addEventListener("click",openVideoLinkPanel);
+  el("player-minimize")?.addEventListener("click",()=>{const compact=el("watch-dock").dataset.playerSize!=="compact";setPlayerSize(compact,!compact);});
+  el("player-focus")?.addEventListener("click",()=>{setPlayerSize(false);const active=el("main").dataset.theater!=="true";el("main").dataset.theater=String(active);el("player-focus").setAttribute("aria-pressed",String(active));if(active)el("watch-dock").scrollIntoView({block:"start",behavior:motionAllowed()?"smooth":"auto"});});
+  el("player-more")?.addEventListener("toggle",()=>{if(el("player-more").open){renderTrackControls();updateMediaInfo();}});
+  video.addEventListener("loadedmetadata",()=>{applyExternalSubtitles();renderTrackControls();updateMediaInfo();updatePlayerLink();updatePresentationControls();});
+  video.addEventListener("play",()=>{rememberPlaybackIntent(false);holdScreenAwake();});
+  video.addEventListener("pause",()=>{rememberPlaybackIntent(true);releaseScreenWakeLock();});
+  video.addEventListener("dblclick",()=>{if(!matchMedia("(pointer: coarse)").matches)el("fullscreen").click();});
+  document.addEventListener("pointerdown",event=>{const menu=el("player-more");if(menu?.open&&!menu.contains(event.target))menu.open=false;});
+  document.addEventListener("keydown",event=>{const menu=el("player-more");if(event.key==="Escape"&&menu?.open&&!document.querySelector("dialog[open]")){menu.open=false;menu.querySelector("summary").focus({preventScroll:true});}});
+  video.textTracks?.addEventListener("addtrack",()=>{if(el("player-more")?.open)renderTrackControls();});
+  video.addEventListener("timeupdate",()=>{if(el("player-more")?.open)updateMediaInfo();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseScreenWakeLock();else{holdScreenAwake();if(currentView==="library"&&libraryTab==="desktop")refreshDesktopPlayer();}});
+  document.addEventListener("keydown",event=>{
+    if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest("input,select,textarea,button,a,summary,[contenteditable]")||document.querySelector("dialog[open]"))return;
+    if(event.key==="/"&&!playing){event.preventDefault();if(currentView!=="home"&&currentView!=="browse")go("#browse?");setTimeout(()=>el("query").focus(),0);return;}
+    if(!playing)return;const key=event.key.toLowerCase();
+    if(key==="f"){event.preventDefault();el("fullscreen").click();}
+    else if(key==="m"){event.preventDefault();el("mute").click();}
+    else if(key==="j"||key==="l"){event.preventDefault();seekFromChrome((queuedSeek??absolutePosition())+(key==="j"?-10:10));}
+    else if(/^[0-9]$/.test(key)&&timelineExtent().known){event.preventDefault();seekFromChrome(timelineExtent().total*Number(key)/10);}
+    else if(key==="?"){event.preventDefault();if(el("player-more")){el("player-more").open=true;el("player-more").scrollIntoView({block:"nearest"});}}
+  });
+  applyTheme();renderTrackControls();
+  request("desktop").then(data=>{
+    desktopInfo=resultOf(data);applyTheme();
+    if(!storage.read("mikai-web-language") && ["uk","en"].includes(desktopInfo?.defaults?.language)) {
+      locale=desktopInfo.defaults.language;applyLocale();
+    }
+  }).catch(()=>{});
+}
+
 
 el("search-form").addEventListener("submit", event => {
   event.preventDefault();
@@ -1646,24 +3490,22 @@ el("search-form").addEventListener("submit", event => {
 });
 el("previous").addEventListener("click", () => { if (page > 1) go(browseRoute(query, page - 1)); });
 el("next").addEventListener("click", () => { if (results && page < results.pages) go(browseRoute(query, page + 1)); });
-el("clear-search").addEventListener("click", () => go("#"));
+el("clear-search").addEventListener("click", () => { browseFilters = {}; go("#browse?"); });
 el("retry-catalogue").addEventListener("click", () => navigate(true));
 el("retry-title").addEventListener("click", () => navigate(true));
 el("language").addEventListener("click", () => {
   locale = locale === "uk" ? "en" : "uk";
   storage.write("mikai-web-language", locale);
   applyLocale();
+  if (["library","explore"].includes(currentView)) navigate(true);
 });
-el("clear-recent").addEventListener("click", () => {
-  for (const item of recentItems()) storage.remove(progressKey(item));
-  storage.remove("mikai-web-recent");
-  renderRecent();
-});
+el("clear-recent").addEventListener("click", refreshHistory);
 release.addEventListener("change", () => {
   if (details) storage.write("mikai-release:" + details.ref, release.value);
   renderEpisodes();
+  renderTitleExtras();
 });
-episode.addEventListener("change", () => selectEpisode());
+episode.addEventListener("change", () => { selectEpisode(); renderTitleExtras(); });
 el("processing-family").addEventListener("change", event => changeProcessing("family", event.target.value));
 model.addEventListener("change", event => changeProcessing("selectionId", event.target.value));
 el("processing-backend").addEventListener("change", event => changeProcessing("backend", event.target.value));
@@ -1672,7 +3514,9 @@ el("anime4k-scale").addEventListener("change", event => changeProcessing("anime4
 el("refresh-processing").addEventListener("click", loadCapabilities);
 el("direct-original").addEventListener("change", updateTransport);
 el("configure-processing").addEventListener("click", () => {
-  el("processing-panel").scrollIntoView({behavior: "smooth", block: "center"});
+  if (el("picture-settings")) el("picture-settings").open = true;
+  el("external").open = true;
+  el("processing-panel").scrollIntoView({behavior: motionAllowed() ? "smooth" : "auto", block: "center"});
   el("processing-family").focus({preventScroll: true});
 });
 el("height").addEventListener("change", () => storage.write("mikai-web-quality", el("height").value));
@@ -1697,21 +3541,68 @@ el("airplay").addEventListener("click", () => {
   try { video.webkitShowPlaybackTargetPicker?.(); }
   catch { status("player-status", "presentationFailed", {error: true}); }
 });
-el("pip").hidden = !document.pictureInPictureEnabled;
+updatePresentationControls();
 el("pip").addEventListener("click", async () => {
   try {
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
-    else await video.requestPictureInPicture();
+    else if (video.requestPictureInPicture && document.pictureInPictureEnabled) await video.requestPictureInPicture();
+    else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode(video.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
   } catch { status("player-status", "presentationFailed", {error: true}); }
 });
-el("fullscreen").hidden = !video.requestFullscreen && !video.webkitEnterFullscreen;
 el("fullscreen").addEventListener("click", async () => {
+  setPlayerSize(false);
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else if (video.requestFullscreen) await video.requestFullscreen();
+    else if (el("player-frame").requestFullscreen) await el("player-frame").requestFullscreen();
     else video.webkitEnterFullscreen?.();
   } catch { status("player-status", "presentationFailed", {error: true}); }
 });
+// Keep the native media element (AirPlay, PiP and HLS remain intact), but use
+// one responsive transport for the page and desktop fullscreen.
+video.controls = false;
+el("player-controls").hidden = false;
+el("video-encoder").value = ["cpu", "nvenc"].includes(storage.read("mikai-web-video-encoder")) ? storage.read("mikai-web-video-encoder") : "auto";
+el("video-encoder").addEventListener("change", () => {
+  storage.write("mikai-web-video-encoder", videoEncoderChoice());
+  renderEncoderNote();
+  el("direct-processing-summary").textContent = t("directProcessing") + ": " + processingLabel() + " · " + encoderLabel(videoEncoderChoice());
+});
+for (const [key, [id]] of Object.entries(encodingControls)) {
+  const node = el(id), saved = storage.read("mikai-web-encoding-" + key);
+  if (saved != null && Array.from(node.options).some(option => option.value === String(saved)))
+    node.value = String(saved);
+  node.addEventListener("change", () => { storage.write("mikai-web-encoding-" + key, node.value); renderSettingsSummary(); });
+}
+el("reset-encoding").addEventListener("click", () => {
+  el("video-encoder").value = "auto";
+  storage.remove("mikai-web-video-encoder");
+  const defaults = {preset:"balanced", quality:-1, maxBitrateKbps:0, segmentSeconds:2, cpuThreads:0, delivery:"native"};
+  for (const [key, [id]] of Object.entries(encodingControls)) {
+    el(id).value = String(defaults[key]);
+    storage.remove("mikai-web-encoding-" + key);
+  }
+  renderEncoderNote();
+});
+el("toggle-play").addEventListener("click", () => {
+  if (!mediaUrl) {
+    desiredPlaying = !desiredPlaying;
+    if (ownedReceipt) { ownedReceipt.paused = !desiredPlaying; rememberReceipt(ownedReceipt); }
+    updatePlayerChrome(); return;
+  }
+  if (video.paused || video.ended) tryPlay(); else video.pause();
+});
+video.addEventListener("click", () => { if (video.paused) tryPlay(); else video.pause(); });
+el("seek-back").addEventListener("click", () => seekFromChrome((queuedSeek ?? absolutePosition()) - 10));
+el("seek-forward").addEventListener("click", () => seekFromChrome((queuedSeek ?? absolutePosition()) + 10));
+el("mute").addEventListener("click", () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 1; });
+el("volume").addEventListener("input", event => { video.volume = Number(event.target.value); video.muted = video.volume === 0; });
+el("timeline").addEventListener("input", () => { timelineScrubbing = true; updatePlayerChrome(); });
+el("timeline").addEventListener("change", event => seekFromChrome(Number(event.target.value)));
+el("timeline").addEventListener("pointercancel", () => { timelineScrubbing = false; updatePlayerChrome(); });
+el("timeline").addEventListener("blur", () => { timelineScrubbing = false; updatePlayerChrome(); });
+for (const event of ["loadedmetadata", "durationchange", "progress", "timeupdate", "play", "pause", "ended", "volumechange", "seeking", "seeked", "emptied"]) {
+  video.addEventListener(event, updatePlayerChrome);
+}
 el("speed").addEventListener("change", () => {
   video.playbackRate = Number(el("speed").value) || 1;
   storage.write("mikai-web-speed", el("speed").value);
@@ -1730,8 +3621,15 @@ video.addEventListener("timeupdate", () => {
 });
 video.addEventListener("pause", saveProgress);
 video.addEventListener("ended", finishEpisode);
+video.addEventListener("loadeddata", () => {
+  if (!currentMedia()) return;
+  seekTarget = null;
+  updatePlayerChrome();
+});
 video.addEventListener("playing", () => {
   if (!currentMedia()) return;
+  seekTarget = null;
+  updatePlayerChrome();
   el("retry-playback").hidden = true;
   status("player-status");
 });
@@ -1751,25 +3649,24 @@ document.querySelector(".skip-link").addEventListener("click", event => {
   el("main").focus();
 });
 document.addEventListener("keydown", event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, button, a, summary, [contenteditable]") || !mediaUrl) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, button, a, summary, [contenteditable]") || document.querySelector("dialog[open]") || !playing) return;
   if (event.code === "Space" || event.key.toLowerCase() === "k") {
     event.preventDefault();
-    if (video.paused) tryPlay();
-    else video.pause();
+    el("toggle-play").click();
   } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
-    if (!seekTo(Math.max(0, video.currentTime + (event.key === "ArrowLeft" ? -10 : 10)))) {
-      status("player-status", "waitingForBuffer");
-    }
+    seekFromChrome((queuedSeek ?? absolutePosition()) + (event.key === "ArrowLeft" ? -10 : 10));
   }
 });
 window.addEventListener("hashchange", () => navigate());
 window.addEventListener("pagehide", saveProgress);
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveProgress(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveProgress(); else refreshHistory(); });
+setInterval(() => { if (!document.hidden) refreshHistory(); }, 15000);
 window.addEventListener("offline", () => setConnection("offline"));
 window.addEventListener("online", () => {
   if (connection === "offline") setConnection("connecting");
 });
+installFeatureEvents();
 applyLocale();
 restorePlayback();
 loadCapabilities();

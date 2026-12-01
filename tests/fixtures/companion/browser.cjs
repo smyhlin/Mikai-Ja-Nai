@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const {chromium} = require("playwright-core");
+const verifyPlaybackRestarts = require("./playback.cjs");
 
 const [origin, output, executablePath, upstream] = process.argv.slice(2);
 const completed = [];
@@ -26,11 +27,16 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   });
   const chooseCompatible = async target => {
     await target.waitForFunction(() => !document.querySelector("#processing-family").disabled);
-    const closed = !await target.locator("#processing-family").isVisible();
-    if (closed) await target.locator("#external > summary").click();
+    const external = target.locator("#external");
+    const picture = target.locator("#picture-settings");
+    const externalClosed = !await target.locator("#processing-panel").isVisible();
+    if (externalClosed) await external.locator(":scope > summary").click();
+    const pictureClosed = await picture.count() && !await picture.evaluate(node => node.open);
+    if (pictureClosed) await picture.locator(":scope > summary").click();
     await target.locator("#processing-family").selectOption("none");
     await target.locator("#anime4k").selectOption("");
-    if (closed) await target.locator("#external > summary").click();
+    if (pictureClosed) await picture.locator(":scope > summary").click();
+    if (externalClosed) await external.locator(":scope > summary").click();
   };
   page.on("requestfailed", request => requestFailures.push({
     path: new URL(request.url()).pathname.split("/").pop(), error: request.failure()?.errorText}));
@@ -92,13 +98,14 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       setInterval(watch, 50);
     });
     await page.waitForFunction(() => document.querySelectorAll("#results a.card").length === 5);
-    for (const [name, width, height] of [["desktop", 1440, 1000], ["tablet", 820, 1180], ["phone", 390, 844]]) {
+    for (const [name, width, height] of [["desktop", 1440, 1000], ["ipad-12-9-portrait", 1024, 1366],
+      ["ipad-12-9-landscape", 1366, 1024], ["ipad-split", 694, 1024], ["phone", 390, 844]]) {
       await page.setViewportSize({width, height});
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         "Catalogue overflows at " + width);
       await page.screenshot({path: path.join(output, "catalogue-" + name + ".png"), fullPage: true});
     }
-    check("Catalogue renders without horizontal overflow at desktop, tablet and phone widths");
+    check("Catalogue fits desktop, phone and iPad 12.9-inch CSS viewports in portrait, landscape and split view");
     const capabilityResponse = await api("capabilities");
     assert.equal(capabilityResponse.status(), 200);
     const capabilities = await capabilityResponse.json();
@@ -136,7 +143,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator("#language").click();
     await page.locator("#release").selectOption("dub");
     await page.locator("#episode").selectOption("1");
-    await page.locator("#episode-browser summary").click();
+    if (!await page.locator("#episode-browser").evaluate(element => element.open))
+      await page.locator("#episode-browser summary").click();
     await page.locator("#episode-grid [data-episode='2']").click();
     assert.equal(await page.locator("#episode").inputValue(), "2");
     await page.locator("#episode-grid [data-episode='1']").click();
@@ -161,6 +169,32 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await page.locator("video").evaluate(video => video.playbackRate), 1.25);
     await page.screenshot({path: path.join(output, "player-tablet.png"), fullPage: true});
     check("Actual HLS video starts while FFmpeg is still producing segments; playback speed works");
+
+    await verifyPlaybackRestarts({page, context, origin, output, playRequests, check});
+    await playing();
+    for (const [name, width, height] of [["ipad-12-9-portrait", 1024, 1366],
+      ["ipad-12-9-landscape", 1366, 1024], ["ipad-split", 694, 1024], ["phone", 390, 844]]) {
+      await page.setViewportSize({width, height});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        "Active video layout overflows in " + name);
+      const geometry = await page.locator("#screen").boundingBox();
+      assert.ok(geometry && geometry.width <= width + 1, "The video is contained in " + name);
+      for (const id of ["toggle-play", "seek-back", "seek-forward", "mute", "fullscreen"]) {
+        const control = page.locator("#" + id);
+        if (!await control.isVisible()) continue;
+        assert.ok(await control.getAttribute("aria-label"), "Transport control needs an accessible name: " + id);
+        const box = await control.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44, "Touch target is smaller than 44 CSS pixels: " + id);
+      }
+      await page.screenshot({path: path.join(output, "player-" + name + ".png"), fullPage: true});
+    }
+    await page.setViewportSize({width: 1024, height: 1366});
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("k");
+    assert.equal(await page.locator("video").evaluate(video => video.paused), true);
+    await page.keyboard.press("Space");
+    await playing();
+    check("Real playback fits phone/iPad orientations and split view, with named touch controls and keyboard play/pause");
 
     await page.locator(".back").click();
     await cards().first().waitFor();
@@ -190,11 +224,19 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await playing();
     check("Another tab cannot replace an active session without its ownership token");
 
+    await verifyPlaybackRestarts.importLocalSubtitles(page,
+      "1\n00:00:00,000 --> 00:00:45,000\nfixture-subtitle-episode-one\n", "episode-one.srt");
     const beforeNext = state.url;
+    assert.equal(await page.locator("video").evaluate(video => video.paused), false);
     await page.locator("#next-episode").click();
     await page.waitForFunction(() => document.querySelector("#now-playing").textContent.includes("Episode 2"));
     await playing();
     assert.ok(await revoked(beforeNext), "Replacing the episode revokes its old media URL");
+    assert.equal(await page.locator("video").evaluate(video => video.paused), false,
+      "Replacing an actively playing episode must preserve playing intent");
+    assert.equal(await page.locator("video").evaluate(video => Array.from(video.textTracks)
+      .some(track => Array.from(track.cues || []).some(cue => cue.text.trim() === "fixture-subtitle-episode-one"))), false,
+      "Changing episode must remove the previous episode's local captions");
     assert.equal(await page.locator("#previous-episode").isVisible(), true);
     assert.equal(await page.locator("#next-episode").isVisible(), false);
     await page.setViewportSize({width: 390, height: 844});

@@ -1260,6 +1260,7 @@ QWidget#searchPage QToolButton#homeButton:checked:focus {
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton,
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip,
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton,
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton {
     background: @secondary;
     color: @text;
@@ -1273,22 +1274,26 @@ QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton {
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:hover,
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip:hover,
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton:hover,
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton:hover {
     background: @secondaryHover;
     border-color: @primary;
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:pressed,
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip:pressed,
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton:pressed,
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton:pressed {
     background: @input;
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:focus,
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip:focus,
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton:focus,
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton:focus {
     border-color: @primary;
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:disabled,
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip:disabled,
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton:disabled,
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton:disabled {
     color: @pillText;
     background: @secondary;
@@ -1301,6 +1306,7 @@ QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton::menu-indic
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton[compact="true"],
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip[compact="true"],
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton[compact="true"],
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton[compact="true"] {
     padding: 0;
 }

@@ -1,8 +1,11 @@
 # Mikai Web browser regression fixture
 
-This optional fixture drives the production companion server and web assets against
-a synthetic Mikai catalogue and generated H.264/AAC video. It does not use account
-credentials, real provider URLs, the desktop user's settings, or installed models.
+The base optional fixture drives the production companion server and web assets
+against a synthetic Mikai catalogue and generated H.264/AAC video. It does not use
+account credentials, real provider URLs, the desktop user's settings, or installed
+models. A separate synthetic UI driver covers the catalogue/library/account
+surfaces; an optional native GPU driver requires an explicitly selected isolated
+proof store. These are distinct scopes, not interchangeable acceptance results.
 
 ## Run
 
@@ -34,7 +37,7 @@ Without that argument, the script creates a reproducible 640×480, 24 fps test p
 and tone in the output directory. A shorter clip may complete before the
 progressive-playback assertion, so retain the default duration.
 
-## What the run proves
+## What the real-server run checks
 
 The browser checks catalogue pagination and search history, responsive layouts at
 390, 820 and 1440 pixels, release/episode selection through a language switch,
@@ -47,10 +50,24 @@ active stream, next-episode revocation, rapid Stop → Play, direct links throug
 the PC, explicit browser-original direct playback, retry after a title request
 failure, empty/licensed results and desktop restart.
 
-Screenshots, `results.json` (or failure diagnostics), and `fixture.log` remain in the
-selected output directory. Poster images are synthesized in the browser test;
-no image service is contacted. Screenshots demonstrate layout, not real catalogue
-artwork or rendering on physical iPad/tvOS hardware.
+`browser.cjs` also imports `playback.cjs`; the normal command above runs these
+real seek regressions without another option. `playback.cjs` is a helper, not a
+standalone command. On the bounded 45-second source it seeks beyond the currently
+produced HLS prefix, verifies new accepted playback generations and revoked old
+URLs, coalesces rapid scrubs, and checks both playing and paused intent. It then
+reloads a paused replacement, checks full-source history offsets and near-end
+watched completion, and tests a backward restart. It imports local VTT/SRT
+captions through the actual file control, checks timestamp adjustment after a
+restart and clearing on another episode. Compact/full player DOM identity is
+checked separately by the synthetic feature driver below. Delaying one accepted
+control reply tests ownership recovery; no media or producer response is fabricated.
+
+Screenshots, `results.json`, `playback-restarts.json` (or failure diagnostics),
+`runner.json`, and `fixture.log` remain in the selected output directory. Poster
+images are synthesized in the browser test; no image service is contacted.
+Phone, 12.9-inch-iPad-sized portrait/landscape and split-view cases are Chromium
+viewport tests. They demonstrate layout and actual Chromium playback, not physical
+iPad Safari, AirPlay, tvOS firmware, touch input or hardware-decoder behavior.
 
 Node and Chromium also run through their own isolated launcher invocation, with a
 four-minute process-tree deadline. The Qt fixture has a five-minute deadline. The
@@ -76,6 +93,48 @@ processing, output dimensions/frame rate, early processed frames and audio
 synchronization require a separately isolated, explicitly configured GPU run.
 Physical Safari/AirPlay, VLC on Apple TV and Chromecast checks remain separate
 from this Chromium fixture.
+
+## Synthetic catalogue, library and desktop UI contracts
+
+`features.cjs` serves the current HTML/CSS/JavaScript on loopback and supplies
+controlled API responses. It covers filters and navigation, raw public API data
+shapes, related titles and credits, article sanitization, shared-history and
+favourite actions, account list/subscription/collection/notification requests,
+desktop source-token controls and handoffs, preferences, compact-player DOM
+identity, focus retention, delayed subtitle imports and screen-wake lifecycle.
+It records 20 combinations of viewport and page, plus the Ukrainian phone dialog.
+
+Run it separately from the repository root with an installed Chrome/Chromium:
+
+```bash
+npm install --ignore-scripts --no-audit --no-fund --save-exact \
+  --prefix build/browser-driver playwright-core@1.61.1
+node tests/fixtures/companion/features.cjs \
+  --chrome /absolute/path/to/chrome \
+  --output build/companion-features-check
+```
+
+The current driver resolves Playwright from `build/browser-driver/node_modules`;
+the explicit pinned install above supplies that dependency and does not download
+a browser. `run.py --processing-ui` invokes `processing.cjs`, not this feature
+driver. An offline feature run therefore needs its dependency and browser prepared
+first. On Windows, use Node and an absolute `chrome.exe` path with the same flags.
+
+The feature driver writes `result.json`, `layouts.json`, screenshots and, on
+failure, `failure.txt`/`failure.png`. It closes its local server and browser on
+completion. This direct Node command does not provide the isolated C++ launcher's
+process-tree teardown evidence; use the real-server runner for that gate.
+
+All account replies and accepted writes here are synthetic. They check editor
+behavior, exact fields, numeric collection/anime identities, denied-read handling,
+missing entries, and explicit user actions without authenticating or mutating a
+real account. The typed notification cases test tolerant rendering; the public
+OpenAPI describes their discriminants but does not supply exact inner-payload
+examples. Desktop controls are also simulated in this driver. Real shared-store
+mutation and fixed upstream method/path/body checks belong to `CompanionContracts`
+and `ApiClient` tests; GPU execution and media correctness belong to the separate
+real-server/native fixtures. A screenshot or successful synthetic request is not
+proof of those other layers.
 
 ## Optional native GPU matrix (Linux)
 
@@ -131,6 +190,12 @@ independent runtime receipt. After each Stop, it verifies both server/media
 revocation and retirement of the actual Linux helper process group. Orphaned
 zombies are recorded separately, as they own no running GPU work or open files.
 
+The full native flow also runs `playback.cjs` against the built-in 1001 processed
+stream. Its seek replacements must pass the native output-confirmation and
+observed-output checks, not only resume an unprocessed video. The fixture records
+replacement receipts, old URL revocation, paused reload, source-relative history
+and subtitle behavior separately from the prefix matrix.
+
 A separate six-second 5:2 RIFE case runs to browser completion. It requires output
 ENDLIST, audible decoded browser audio, the expected 60 fps at 640×480, preserved
 playback duration, and audio/video packet start/end drift within 150 ms. Per-case
@@ -168,6 +233,32 @@ short completed-stream proof, use
 `--gpu-case fractional-rife-5-to-2-completion`. It retains the full RIFE cadence,
 browser-ended, decoded-audio, duration and packet-timing assertions, and records
 the omitted prefix matrix and cold-cancellation proof explicitly.
+
+To isolate the native seek-generation regression after the base browser journey
+has passed, use:
+
+```bash
+env -u LD_PRELOAD -u LD_LIBRARY_PATH python3 tests/fixtures/companion/run.py \
+  --build-dir build/linux-release \
+  --output build/companion-native-seek-check \
+  --chrome /absolute/path/to/chrome \
+  --gpu-store /absolute/path/to/isolated-proof-store \
+  --gpu-only \
+  --gpu-case seek-restart
+```
+
+This selects `builtin1001` and the real seek/reload/history/subtitle checks. The
+Linux command clears inherited loader overrides so the launcher and selected
+private runtime determine the loaded libraries. It requires native processing
+confirmation, observed CUDA-to-NVENC hardware frames, output geometry/cadence and
+cleanup. `runner.json` and
+`gpu/scope.json` identify `native-seek-restart-smoke` and explicitly list omitted
+matrix cases, the fractional-RIFE completion/audio-sync proof and cold-builder
+cancellation. Removing `--gpu-only` retains the ordinary browser journeys before
+the targeted native case. Neither form substitutes for the complete native matrix.
+Use a fresh output directory and run only one GPU matrix/smoke at a time against
+a proof store so runtime preparation and teardown observations are attributable
+to the selected run.
 
 To isolate the real builder cancellation and retry after playback coverage is
 already green, use `--gpu-case cold-cancellation-retry`. It records all omitted

@@ -1,6 +1,16 @@
 #include "CompanionSession.hpp"
 
 #include "theme/Theme.hpp"
+#include "state/WatchHistory.hpp"
+#include "state/AppearanceStore.hpp"
+#include "support/I18n.hpp"
+#include "state/FavouriteTeams.hpp"
+#include "state/Feeds.hpp"
+#include "state/SettingsKeys.hpp"
+#include "support/PlaybackLink.hpp"
+#include "companion/CompanionApi.hpp"
+#include "theme/Metrics.hpp"
+#include <QSettings>
 #include "companion/PreparedProcessing.hpp"
 #include <backend/Cancellation.hpp>
 #include <backend/Diagnostics.hpp>
@@ -23,12 +33,21 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScreen>
+#include <QSet>
+#include <QCoreApplication>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QShowEvent>
+#include <QStyle>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QUuid>
 #include <QUrlQuery>
 #include <QVBoxLayout>
+#include <QtMath>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -98,7 +117,10 @@ struct PlayRequest {
     QString directUrl;
     QString legacyPreset;
     int height = 0;
+    double startSeconds = 0;
     cast::ProcessingSelection processing;
+    cast::VideoEncoder videoEncoder = cast::VideoEncoder::Auto;
+    cast::StreamEncoding streamEncoding;
     QByteArray canonical;
     bool version2 = false;
 };
@@ -120,7 +142,7 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
         if (error.error != QJsonParseError::NoError || !document.isObject()) return false;
         const auto object = document.object();
         if (!exactKeys(object, {QStringLiteral("schema"), QStringLiteral("requestId"), QStringLiteral("source"),
-                               QStringLiteral("processing")}, {QStringLiteral("previous")}) ||
+                               QStringLiteral("processing")}, {QStringLiteral("previous"), QStringLiteral("videoEncoder"), QStringLiteral("streamEncoding"), QStringLiteral("startSeconds")}) ||
             object.value(QStringLiteral("schema")).toString() != QLatin1String("mikai.companion.play/2") ||
             !object.value(QStringLiteral("requestId")).isString() ||
             !object.value(QStringLiteral("source")).isObject() ||
@@ -130,6 +152,20 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
         request.previous = object.value(QStringLiteral("previous")).toString();
         if (!isClientRequestId(request.requestId) || request.previous.size() > 128 ||
             !cast::parseProcessingSelection(object.value(QStringLiteral("processing")).toObject(), &request.processing)) return false;
+        if (object.contains(QStringLiteral("videoEncoder"))) {
+            const auto encoder = cast::parseVideoEncoder(object.value(QStringLiteral("videoEncoder")).toString());
+            if (!encoder) return false;
+            request.videoEncoder = *encoder;
+        }
+        if (object.contains(QStringLiteral("streamEncoding")) &&
+            (!object.value(QStringLiteral("streamEncoding")).isObject() ||
+             !cast::parseStreamEncoding(object.value(QStringLiteral("streamEncoding")).toObject(), &request.streamEncoding))) return false;
+        if (object.contains(QStringLiteral("startSeconds"))) {
+            const auto offset = object.value(QStringLiteral("startSeconds"));
+            if (!offset.isDouble() || !std::isfinite(offset.toDouble()) ||
+                offset.toDouble() < 0 || offset.toDouble() > 86400) return false;
+            request.startSeconds = offset.toDouble();
+        }
         auto source = object.value(QStringLiteral("source")).toObject();
         const auto kind = source.value(QStringLiteral("kind")).toString();
         if (kind == QLatin1String("catalogue")) {
@@ -155,7 +191,10 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
         } else return false;
         request.version2 = true;
         request.canonical = QJsonDocument(QJsonObject{{QStringLiteral("source"), source},
-            {QStringLiteral("processing"), cast::processingSelectionToJson(request.processing)}}).toJson(QJsonDocument::Compact);
+            {QStringLiteral("processing"), cast::processingSelectionToJson(request.processing)},
+            {QStringLiteral("videoEncoder"), cast::videoEncoderName(request.videoEncoder)},
+            {QStringLiteral("streamEncoding"), cast::streamEncodingToJson(request.streamEncoding)},
+            {QStringLiteral("startSeconds"), request.startSeconds}}).toJson(QJsonDocument::Compact);
     } else {
         request.ref = value(query, "ref");
         request.releaseId = value(query, "release");
@@ -193,54 +232,125 @@ QJsonValue measuredSeconds(double value) {
     return std::isfinite(value) && value >= 0 ? QJsonValue(value) : QJsonValue(QJsonValue::Null);
 }
 
-QString titleName(const backend::Titles& titles) {
-    if (!titles.ua.isEmpty()) return titles.ua;
-    return titles.english.isEmpty() ? titles.original : titles.english;
+QJsonObject historyValue(const TitleWatchProgress& progress) {
+    QJsonObject offsets, durations;
+    for (auto it = progress.offsets.cbegin(); it != progress.offsets.cend(); ++it)
+        if (!progress.watched.contains(it.key())) offsets.insert(it.key(), it.value());
+    for (auto it = progress.durations.cbegin(); it != progress.durations.cend(); ++it)
+        if (!progress.watched.contains(it.key())) durations.insert(it.key(), it.value());
+    return {{QStringLiteral("current"), progress.current},
+        {QStringLiteral("watched"), QJsonArray::fromStringList(progress.watched)},
+        {QStringLiteral("offsets"), offsets}, {QStringLiteral("durations"), durations}};
 }
 
-QString artwork(const backend::PosterSet& poster) {
-    for (const auto* img : {&poster.medium, &poster.big, &poster.small}) {
-        for (const auto* candidate : {&img->webp, &img->jpg}) {
-            const QUrl url(*candidate);
-            if (url.isValid() && url.scheme() == QLatin1String("https") &&
-                !url.host().isEmpty() && url.userInfo().isEmpty())
-                return url.toString(QUrl::FullyEncoded);
-        }
-    }
-    return {};
+QJsonObject historyFor(const QString& ref) {
+    return historyValue(WatchHistory().progress(ref));
 }
 
-QJsonObject item(const QString& ref, const backend::Titles& titles, const backend::PosterSet& poster) {
-    return {{QStringLiteral("ref"), ref}, {QStringLiteral("title"), titleName(titles)},
-            {QStringLiteral("original"), titles.original}, {QStringLiteral("poster"), artwork(poster)}};
-}
-
-QString friendlyRelease(const backend::Release& release) {
-    QStringList names;
-    for (const auto& team : release.teams)
-        if (!team.name.isEmpty()) names.append(team.name);
-    return names.join(QStringLiteral(" / "));
-}
-
-QJsonArray describeReleases(const QVector<backend::Release>& releases) {
+QJsonArray recentTitlesForWeb() {
+    const auto document = QJsonDocument::fromJson(QSettings().value(
+        QString::fromUtf8(kHomeRecentTitles)).toString().toUtf8());
     QJsonArray result;
-    for (qsizetype i = 0; i < releases.size(); ++i) {
-        const auto& release = releases.at(i);
-        QJsonArray episodes;
-        for (const auto& episode : release.episodes) {
-            if (episode.sources.isEmpty()) continue;
-            const auto number = episode.number.toString();
-            if (number.isEmpty()) continue;
-            episodes.append(QJsonObject{{QStringLiteral("number"), number},
-                                        {QStringLiteral("label"), episode.label}});
-        }
-        if (episodes.isEmpty()) continue;
-        result.append(QJsonObject{{QStringLiteral("id"), release.id},
-                                  {QStringLiteral("name"), friendlyRelease(release)},
-                                  {QStringLiteral("kind"), release.kind},
-                                  {QStringLiteral("episodes"), episodes}});
+    for (const auto& value : document.array()) {
+        const auto row = value.toObject();
+        const auto ref = row.value(QStringLiteral("ref")).toString();
+        if (!validRef(ref)) continue;
+        const QUrl poster(row.value(QStringLiteral("poster")).toString());
+        const auto artwork = poster.isValid() && poster.scheme() == QLatin1String("https") &&
+            !poster.host().isEmpty() && poster.userInfo().isEmpty() ? poster.toString(QUrl::FullyEncoded) : QString();
+        result.append(QJsonObject{{QStringLiteral("ref"), ref},
+            {QStringLiteral("title"), row.value(QStringLiteral("title")).toString().left(300)},
+            {QStringLiteral("poster"), artwork}, {QStringLiteral("history"), historyFor(ref)}});
+        if (result.size() >= theme::kHomeRecentMaxTitles) break;
     }
     return result;
+}
+
+QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 100) {
+    const auto recent = recentTitlesForWeb();
+    QMap<QString, QJsonObject> metadata;
+    for (const auto& value : recent) metadata.insert(value.toObject().value(QStringLiteral("ref")).toString(), value.toObject());
+    const auto progress = WatchHistory().entries();
+    QJsonArray entries;
+    int index = 0;
+    for (auto it = progress.cbegin(); it != progress.cend(); ++it) {
+        if (!validRef(it.key())) continue;
+        const int current = index++;
+        if (current < (page - 1) * limit || current >= page * limit) continue;
+        auto entry = metadata.value(it.key());
+        entry.insert(QStringLiteral("ref"), it.key());
+        entry.insert(QStringLiteral("history"), historyValue(it.value()));
+        entries.append(entry);
+    }
+    QJsonObject result{{QStringLiteral("recent"), recent}, {QStringLiteral("entries"), entries},
+        {QStringLiteral("page"), page}, {QStringLiteral("pages"), qMax(1, (index + limit - 1) / limit)},
+        {QStringLiteral("total"), index}};
+    if (!ref.isEmpty()) result.insert(QStringLiteral("history"), historyValue(progress.value(ref)));
+    return result;
+}
+
+bool onlyObjectKeys(const QJsonObject& object, const QStringList& keys) {
+    for (auto it = object.cbegin(); it != object.cend(); ++it) if (!keys.contains(it.key())) return false;
+    return true;
+}
+
+bool parseObject(const QByteArray& body, QJsonObject* object) {
+    QJsonParseError error;
+    const auto document = QJsonDocument::fromJson(body, &error);
+    if (error.error != QJsonParseError::NoError || !document.isObject()) return false;
+    *object = document.object();
+    return true;
+}
+
+bool validEpisode(const QString& episode) {
+    if (episode.isEmpty() || episode.size() > 80) return false;
+    for (const auto character : episode) if (character.category() == QChar::Other_Control) return false;
+    return true;
+}
+
+QString historyUrl(const QString& raw) {
+    if (raw.size() > 8192) return {};
+    if (isPlaybackLinkUrl(raw)) {
+        const auto link = parsePlaybackLink(raw);
+        return link ? formatPlaybackLink(*link) : QString();
+    }
+    QUrl url(raw, QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || (url.scheme() != QLatin1String("https") && url.scheme() != QLatin1String("http"))) return {};
+    url.setUserInfo({});
+    url.setQuery(QString());
+    url.setFragment({});
+    return url.toString(QUrl::FullyEncoded);
+}
+
+QJsonObject urlHistory() {
+    QJsonArray items;
+    QSet<QString> seen;
+    for (const auto& raw : QSettings().value(QString::fromUtf8(kMediaOpenUrlHistory)).toStringList()) {
+        const auto sanitized = historyUrl(raw);
+        if (sanitized.isEmpty() || seen.contains(sanitized)) continue;
+        seen.insert(sanitized);
+        items.append(sanitized);
+        if (items.size() >= 20) break;
+    }
+    return {{QStringLiteral("items"), items}};
+}
+
+void rememberUrl(const QString& raw) {
+    const auto sanitized = historyUrl(raw);
+    if (sanitized.isEmpty()) return;
+    QSettings settings;
+    auto values = settings.value(QString::fromUtf8(kMediaOpenUrlHistory)).toStringList();
+    values.removeIf([&sanitized](const QString& value) { return historyUrl(value) == sanitized; });
+    values.prepend(sanitized);
+    while (values.size() > 20) values.removeLast();
+    settings.setValue(QString::fromUtf8(kMediaOpenUrlHistory), values);
+}
+
+QJsonObject favouriteFor(const QString& ref) {
+    const auto value = FavouriteTeams().favourite(ref);
+    return {{QStringLiteral("favourite"), value ? QJsonValue(QJsonObject{
+        {QStringLiteral("provider"), value->provider}, {QStringLiteral("teamSlug"), value->teamSlug},
+        {QStringLiteral("releaseId"), value->releaseId}}) : QJsonValue(QJsonValue::Null)}};
 }
 
 QString streamFor(const backend::Release& release, const QString& number, int quality) {
@@ -277,13 +387,19 @@ struct CompanionSession::Playback {
     explicit Playback(const PlayRequest& request)
         : id(request.requestId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces)
                                         : request.requestId),
-          selection(request.canonical), processing(request.processing),
+          selection(request.canonical), processing(request.processing), videoEncoder(request.videoEncoder), streamEncoding(request.streamEncoding), startSeconds(request.startSeconds),
+          ref(request.ref), episode(request.episode),
           processed(!request.legacyPreset.isEmpty() || request.processing.family != cast::ProcessingFamily::None ||
                     !request.processing.anime4kId.isEmpty()) {}
 
     const QString id;
     const QByteArray selection;
     const cast::ProcessingSelection processing;
+    const cast::VideoEncoder videoEncoder;
+    const cast::StreamEncoding streamEncoding;
+    const double startSeconds;
+    const QString ref;
+    const QString episode;
     const bool processed;
     QTemporaryDir files{QDir::temp().filePath(QStringLiteral("mikai-web-XXXXXX"))};
     std::atomic_bool cancelled{false};
@@ -306,11 +422,26 @@ CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent
     setWindowTitle(tr("Mikai Web"));
     setModal(false);
     setMinimumWidth(460);
-    auto* layout = new QVBoxLayout(this);
-    auto* description = new QLabel(tr("Browse Mikai and play episodes on an iPad or another device on this network."), this);
+    auto* outer = new QVBoxLayout(this);
+    outer->setSpacing(10);
+    // The QR arrives asynchronously and can make the body taller than the
+    // available logical screen height at high DPI. Keep the footer outside
+    // that scrollable body; it must never be pushed over the QR or status.
+    content_ = new QScrollArea(this);
+    content_->setObjectName(QStringLiteral("companionContent"));
+    content_->setWidgetResizable(true);
+    content_->setFrameShape(QFrame::NoFrame);
+    content_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    content_->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
+    auto* body = new QWidget(content_);
+    auto* layout = new QVBoxLayout(body);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(8);
+    layout->setSizeConstraint(QLayout::SetMinimumSize);
+    auto* description = new QLabel(tr("Browse Mikai and play episodes on an iPad or another device on this network."), body);
     description->setWordWrap(true);
     layout->addWidget(description);
-    interfaces_ = new QComboBox(this);
+    interfaces_ = new QComboBox(body);
     for (const auto& interface : QNetworkInterface::allInterfaces()) {
         if (!interface.flags().testFlag(QNetworkInterface::IsUp) ||
             !interface.flags().testFlag(QNetworkInterface::IsRunning)) continue;
@@ -322,23 +453,33 @@ CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent
         }
     }
     auto* form = new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     form->addRow(tr("Local network"), interfaces_);
     layout->addLayout(form);
-    link_ = new QLineEdit(this);
+    link_ = new QLineEdit(body);
     link_->setObjectName(QStringLiteral("companionLink"));
     link_->setReadOnly(true);
     link_->setAccessibleName(tr("Mikai Web link"));
     link_->hide();
     layout->addWidget(link_);
-    qr_ = new QLabel(this);
+    qr_ = new QLabel(body);
     qr_->setObjectName(QStringLiteral("companionQr"));
     qr_->setAlignment(Qt::AlignCenter);
+    qr_->setMargin(0);
+    qr_->setScaledContents(false);
+    qr_->setFixedSize(208, 208);
+    qr_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     qr_->setAccessibleName(tr("Mikai Web QR code"));
     qr_->hide();
-    layout->addWidget(qr_);
-    status_ = new QLabel(this);
+    layout->addWidget(qr_, 0, Qt::AlignHCenter);
+    status_ = new QLabel(body);
+    status_->setObjectName(QStringLiteral("companionStatus"));
     status_->setWordWrap(true);
+    status_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     layout->addWidget(status_);
+    layout->addStretch();
+    content_->setWidget(body);
+    outer->addWidget(content_, 1);
     auto* actions = new QHBoxLayout;
     auto* close = new QPushButton(tr("Close"), this);
     copy_ = new QPushButton(tr("Copy link"), this);
@@ -349,11 +490,13 @@ CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent
     actions->addStretch();
     actions->addWidget(copy_);
     actions->addWidget(toggle_);
-    layout->addLayout(actions);
+    outer->addLayout(actions);
     connect(close, &QPushButton::clicked, this, &QDialog::hide);
     connect(copy_, &QPushButton::clicked, this, [this] {
         link_->selectAll();
         link_->copy();
+        link_->deselect();
+        link_->setCursorPosition(0);
     });
     connect(toggle_, &QPushButton::clicked, this, [this] {
         if (server_.isListening()) stop();
@@ -382,9 +525,20 @@ CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent
         if (link_->text().isEmpty()) return;
         if (qrUrl_ != link_->text()) { showQr(link_->text()); return; }
         QPixmap picture;
-        if (picture.loadFromData(bytes, "PNG")) {
-            qr_->setPixmap(picture);
+        if (picture.loadFromData(bytes, "PNG") && picture.width() == picture.height() &&
+            picture.width() > 0 && picture.width() <= 256) {
+            // qrencode emits exactly one pixel per module, including a four-
+            // module quiet zone. Use an integer *physical* pixel multiplier
+            // rather than interpolating modules at fractional DPI.
+            const qreal dpr = qr_->devicePixelRatioF();
+            const int physical = qMax(1, qFloor(qr_->width() * dpr));
+            const int factor = qMax(1, physical / picture.width());
+            auto scaled = picture.scaled(picture.width() * factor, picture.height() * factor,
+                                         Qt::IgnoreAspectRatio, Qt::FastTransformation);
+            scaled.setDevicePixelRatio(dpr);
+            qr_->setPixmap(scaled);
             qr_->show();
+            refreshDialogGeometry();
         }
     });
     poll_.setInterval(200);
@@ -421,12 +575,43 @@ void CompanionSession::start() {
     const auto url = QStringLiteral("http://%1:%2%3")
         .arg(address.toString()).arg(server_.serverPort()).arg(QString::fromLatin1(route_));
     link_->setText(url);
+    link_->setCursorPosition(0);
+    link_->setToolTip(url);
     link_->show();
     copy_->show();
     interfaces_->setEnabled(false);
     toggle_->setText(tr("Stop Mikai Web"));
     status_->setText(tr("Open the link on your device. Mikai Web stays on until you stop it or quit the app."));
+    refreshDialogGeometry();
     showQr(url);
+}
+
+void CompanionSession::refreshDialogGeometry() {
+    if (!content_ || !content_->widget()) return;
+    auto* bodyLayout = content_->widget()->layout();
+    bodyLayout->invalidate();
+    bodyLayout->activate();
+    auto* outer = layout();
+    const auto margins = outer->contentsMargins();
+    const int footerHeight = outer->itemAt(1)->sizeHint().height();
+    const int chrome = margins.top() + margins.bottom() + outer->spacing() + footerHeight;
+    // Leave room for title bar and window-manager decorations. If the body
+    // cannot fit, it scrolls while the action row remains fully accessible.
+    const int available = screen() ? screen()->availableGeometry().height() : 720;
+    const int usableWidth = qMax(208, qMax(width(), minimumWidth()) - margins.left() -
+        margins.right() - content_->style()->pixelMetric(QStyle::PM_ScrollBarExtent));
+    const int preferred = qMax(bodyLayout->minimumSize().height(),
+        bodyLayout->hasHeightForWidth() ? bodyLayout->heightForWidth(usableWidth) : bodyLayout->sizeHint().height());
+    content_->setMinimumHeight(qMin(preferred + 6, qMax(72, available - chrome - 56)));
+    content_->updateGeometry();
+    outer->invalidate();
+    outer->activate();
+    adjustSize();
+}
+
+void CompanionSession::showEvent(QShowEvent* event) {
+    QDialog::showEvent(event);
+    refreshDialogGeometry();
 }
 
 void CompanionSession::showQr(const QString& url) {
@@ -434,7 +619,8 @@ void CompanionSession::showQr(const QString& url) {
     if (qrTool.isEmpty() || qrProcess_.state() != QProcess::NotRunning) return;
     qrUrl_ = url;
     qrProcess_.start(qrTool, {QStringLiteral("-t"), QStringLiteral("PNG"), QStringLiteral("-s"),
-                             QStringLiteral("5"), QStringLiteral("-o"), QStringLiteral("-")});
+                             QStringLiteral("1"), QStringLiteral("-m"), QStringLiteral("4"),
+                             QStringLiteral("-o"), QStringLiteral("-")});
     qrProcess_.write(url.toUtf8());
     qrProcess_.closeWriteChannel();
     QTimer::singleShot(4000, &qrProcess_, [this, url] {
@@ -463,6 +649,7 @@ void CompanionSession::stop() {
     toggle_->setEnabled(interfaces_->count() > 0);
     status_->setText(interfaces_->count() ? tr("Mikai Web is off.")
                                           : tr("No local IPv4 network is available."));
+    refreshDialogGeometry();
 }
 
 void CompanionSession::stopPlayback() {
@@ -548,12 +735,14 @@ void CompanionSession::readRequest(QTcpSocket* socket) {
     const auto name = path.mid(route_.size());
     const bool staticAsset = first[0] == "GET" && (name.isEmpty() || name == "app.js" ||
         name == "app.css" || name == "hls.js" || name == "hls.LICENSE");
-    const bool write = name == "api/play" || name == "api/stop";
+    const bool write = name == "api/play" || name == "api/stop" || name == "api/progress" ||
+        name == "api/history-action" || name == "api/url-history-action" || name == "api/favourite-action" ||
+        name == "api/desktop-action" || name == "api/account-action";
     if (!staticAsset && (!name.startsWith("api/") || first[0] != (write ? "POST" : "GET"))) {
         reject("404 Not Found"); return;
     }
     if (!staticAsset && !client) { reject("403 Forbidden"); return; }
-    if (bodyLength > 0 && (name != "api/play" || contentType != "application/json")) {
+    if (bodyLength > 0 && (!write || name == "api/stop" || name == "api/progress" || contentType != "application/json")) {
         reject("400 Bad Request"); return;
     }
     const QUrl target = QUrl::fromEncoded(first[1], QUrl::StrictMode);
@@ -578,20 +767,72 @@ void CompanionSession::readRequest(QTcpSocket* socket) {
 
 void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, const QUrlQuery& query,
                                 const QByteArray& body) {
+    if (companion::handlesApiRoute(name)) {
+        browse(socket, name, query, body);
+        return;
+    }
+    if (name == "api/history-action" && query.isEmpty()) { historyAction(socket, body); return; }
+    if (name == "api/url-history-action" && query.isEmpty()) { urlHistoryAction(socket, body); return; }
+    if (name == "api/favourite-action" && query.isEmpty()) { favouriteAction(socket, body); return; }
+    if (name == "api/url-history" && query.isEmpty()) { json(socket, urlHistory()); return; }
+    if (name == "api/favourite" && validRef(value(query, "ref"))) { json(socket, favouriteFor(value(query, "ref"))); return; }
+    if (name == "api/desktop" && query.isEmpty()) { json(socket, desktopSnapshot()); return; }
+    if (name == "api/desktop-action" && query.isEmpty()) {
+        QJsonObject action;
+        if (!parseObject(body, &action)) { failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return; }
+        if (!desktopAction_) { failure(socket, QStringLiteral("desktopUnavailable"), "503 Service Unavailable"); return; }
+        if (!desktopAction_(action)) { failure(socket, QStringLiteral("desktopRejected"), "409 Conflict"); return; }
+        json(socket, {{QStringLiteral("accepted"), true}});
+        return;
+    }
     if (name == "api/capabilities") {
         if (query.isEmpty()) { capabilities(socket); return; }
-    } else if (name == "api/search") {
-        bool ok = false;
-        const bool hasPage = query.hasQueryItem(QStringLiteral("page"));
-        const auto page = hasPage ? value(query, "page").toInt(&ok) : 1;
-        const auto search = value(query, "q").trimmed();
-        if (search.size() <= 120 && (!hasPage || ok) && page >= 1 && page <= 100) {
-            browse(socket, name, search, page);
+    } else if (name == "api/history") {
+        const auto ref = value(query, "ref");
+        bool pageOk = true, limitOk = true;
+        const auto page = query.hasQueryItem(QStringLiteral("page")) ? value(query, "page").toInt(&pageOk) : 1;
+        const auto limit = query.hasQueryItem(QStringLiteral("limit")) ? value(query, "limit").toInt(&limitOk) : 100;
+        bool keysOk = true;
+        for (const auto& entry : query.queryItems())
+            if (entry.first != QLatin1String("ref") && entry.first != QLatin1String("page") && entry.first != QLatin1String("limit")) keysOk = false;
+        if ((ref.isEmpty() || validRef(ref)) && pageOk && limitOk && keysOk && page >= 1 && page <= 100000 && limit >= 1 && limit <= 500) {
+            json(socket, historyLibrary(ref, page, limit));
             return;
         }
-    } else if (name == "api/title") {
-        const auto ref = value(query, "ref");
-        if (validRef(ref)) { browse(socket, name, ref, 1); return; }
+    } else if (name == "api/progress") {
+        const auto id = value(query, "id").toLower();
+        if (!playback_ || playback_->id != id || playback_->ref.isEmpty() || playback_->episode.isEmpty()) {
+            failure(socket, QStringLiteral("sessionEnded"), "404 Not Found");
+            return;
+        }
+        bool ok = false;
+        const double position = value(query, "position").toDouble(&ok);
+        const bool finished = value(query, "finished") == QLatin1String("1");
+        const bool reset = value(query, "reset") == QLatin1String("1");
+        cast::ProcessingProgress detail;
+        {
+            const std::lock_guard lock(playback_->detailMutex);
+            detail = playback_->detail;
+        }
+        const auto duration = detail.sourceDurationSeconds > 0 ? detail.sourceDurationSeconds + playback_->startSeconds : 0;
+        const auto produced = detail.producedUntilSeconds >= 0 ? detail.producedUntilSeconds + playback_->startSeconds : playback_->startSeconds;
+        if (!ok || !std::isfinite(position) || position < 0 || position > 86400 ||
+            media_.mediaUrl().isEmpty() || (!reset && (position < playback_->startSeconds - .5 || position > produced + 3)) ||
+            (duration > 0 && position > duration + 3) || (reset && position != 0) ||
+            (finished && (!playback_->finished || duration <= 0 || position < duration - 3))) {
+            failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request");
+            return;
+        }
+        WatchHistory history;
+        history.setCurrent(playback_->ref, playback_->episode);
+        if (reset) history.clearOffset(playback_->ref, playback_->episode);
+        else if (finished) history.setWatched(playback_->ref, playback_->episode, true);
+        else if (position >= 30) history.setOffset(playback_->ref, playback_->episode, position, duration);
+        const auto ref = playback_->ref;
+        const auto episode = playback_->episode;
+        Q_EMIT watchHistoryChanged(ref);
+        json(socket, {{QStringLiteral("history"), historyFor(ref)}, {QStringLiteral("episode"), episode}});
+        return;
     } else if (name == "api/play") {
         play(socket, query, body);
         return;
@@ -634,8 +875,14 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
             QJsonValue(QJsonValue::Null) : QJsonValue(qBound(0, detail.progress, 100));
         QJsonObject producer{{QStringLiteral("stage"), detail.stage.isEmpty() ? preparationStage(phase) : detail.stage},
             {QStringLiteral("progress"), stagePercent},
-            {QStringLiteral("sourceDurationSeconds"), measuredSeconds(detail.sourceDurationSeconds)},
-            {QStringLiteral("producedUntilSeconds"), measuredSeconds(detail.producedUntilSeconds)},
+            {QStringLiteral("sourceDurationSeconds"), measuredSeconds(detail.sourceDurationSeconds < 0 ? -1 :
+                detail.sourceDurationSeconds + playback_->startSeconds)},
+            {QStringLiteral("streamStartSeconds"), playback_->startSeconds},
+            {QStringLiteral("producedUntilSeconds"), measuredSeconds(detail.producedUntilSeconds < 0 ? -1 :
+                detail.producedUntilSeconds + playback_->startSeconds)},
+            {QStringLiteral("processingFps"), measuredSeconds(detail.processingFps)},
+            {QStringLiteral("processingSpeed"), measuredSeconds(detail.processingSpeed)},
+            {QStringLiteral("bitrateKbps"), measuredSeconds(detail.bitrateKbps)},
             {QStringLiteral("sourceFetchComplete"), detail.sourceFetchComplete ? QJsonValue(*detail.sourceFetchComplete) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("processingComplete"), detail.endListCommitted}};
         json(socket, {{QStringLiteral("phase"), phase}, {QStringLiteral("progress"), percent},
@@ -643,11 +890,139 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
             {QStringLiteral("ready"), !media_.mediaUrl().isEmpty()}, {QStringLiteral("finished"), playback_->finished},
             {QStringLiteral("url"), media_.mediaUrl().toString()},
             {QStringLiteral("requestedProcessing"), cast::processingSelectionToJson(playback_->processing)},
+            {QStringLiteral("requestedVideoEncoder"), cast::videoEncoderName(playback_->videoEncoder)},
+            {QStringLiteral("requestedStreamEncoding"), cast::streamEncodingToJson(playback_->streamEncoding)},
             {QStringLiteral("effectiveProcessing"), detail.effectiveProcessing.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(detail.effectiveProcessing)},
             {QStringLiteral("producer"), producer}});
         return;
     }
     failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request");
+}
+
+void CompanionSession::setDesktopBridge(std::function<QJsonObject()> snapshot,
+                                        std::function<bool(const QJsonObject&)> action) {
+    desktopSnapshot_ = std::move(snapshot);
+    desktopAction_ = std::move(action);
+}
+
+QJsonObject CompanionSession::desktopSnapshot() const {
+    QSettings settings;
+    const auto appearance = loadAppearance();
+    QJsonArray enabledFeeds;
+    const auto enabled = feeds::enabled(settings.value(feeds::settingsKey()).toString());
+    for (const auto& feed : feeds::all()) if (enabled.contains(feed)) enabledFeeds.append(feed);
+    const auto quota = client_.rateLimitState();
+    QJsonObject result{{QStringLiteral("available"), bool(desktopSnapshot_ && desktopAction_)},
+        {QStringLiteral("accountAvailable"), !client_.apiKey().isEmpty()},
+        {QStringLiteral("accountScopeVerified"), false},
+        {QStringLiteral("build"), QJsonObject{{QStringLiteral("version"), QCoreApplication::applicationVersion()},
+            {QStringLiteral("revision"), QStringLiteral(MIKAI_BUILD_REVISION)},
+            {QStringLiteral("stamp"), QStringLiteral(MIKAI_BUILD_STAMP)}}},
+        {QStringLiteral("defaults"), QJsonObject{{QStringLiteral("language"), activeInterfaceLanguage()},
+            {QStringLiteral("theme"), theme::themeId(appearance.siteTheme)},
+            {QStringLiteral("titleLanguage"), theme::languageId(appearance.titleLanguage)},
+            {QStringLiteral("nameLanguage"), theme::nameLanguageId(appearance.nameLanguage)},
+            {QStringLiteral("preferredProvider"), settings.value(QString::fromUtf8(kPlaybackPreferredProvider)).toString()},
+            {QStringLiteral("feeds"), enabledFeeds},
+            {QStringLiteral("searchView"), settings.value(QString::fromUtf8(kSearchViewMode), QStringLiteral("grid")).toString()},
+            {QStringLiteral("pageSize"), qBound(20, settings.value(QString::fromUtf8(kSearchPageSize), theme::kSearchResultsPerPage).toInt(), 60)}}},
+        {QStringLiteral("features"), QJsonObject{{QStringLiteral("catalogue"), true}, {QStringLiteral("history"), true},
+            {QStringLiteral("account"), true}, {QStringLiteral("processing"), QStringLiteral("capabilities")},
+            {QStringLiteral("modelEditing"), QStringLiteral("desktop")}, {QStringLiteral("componentInstall"), QStringLiteral("desktop")},
+            {QStringLiteral("compare"), QStringLiteral("desktop")}, {QStringLiteral("clipExport"), QStringLiteral("desktop")}}},
+        {QStringLiteral("quota"), QJsonObject{{QStringLiteral("limit"), quota.limit},
+            {QStringLiteral("remaining"), quota.remaining ? QJsonValue(*quota.remaining) : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("resetIn"), quota.resetIn}, {QStringLiteral("queued"), quota.queued}, {QStringLiteral("inFlight"), quota.inFlight}}},
+        {QStringLiteral("settingsSections"), QJsonArray{}}, {QStringLiteral("player"), QJsonValue(QJsonValue::Null)}};
+    if (desktopSnapshot_) {
+        const auto native = desktopSnapshot_();
+        for (auto it = native.cbegin(); it != native.cend(); ++it) result.insert(it.key(), it.value());
+    }
+    return result;
+}
+
+void CompanionSession::historyAction(QTcpSocket* socket, const QByteArray& body) {
+    QJsonObject request;
+    if (!parseObject(body, &request) || !request.value(QStringLiteral("action")).isString()) {
+        failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return;
+    }
+    const auto action = request.value(QStringLiteral("action")).toString();
+    const auto ref = request.value(QStringLiteral("ref")).toString();
+    const auto episode = request.value(QStringLiteral("episode")).toString();
+    const bool episodeAction = action == QLatin1String("watched") || action == QLatin1String("reset") || action == QLatin1String("current");
+    QStringList keys{QStringLiteral("action")};
+    if (episodeAction || action == QLatin1String("remove-title") || action == QLatin1String("recent.remove")) keys.append(QStringLiteral("ref"));
+    if (episodeAction) keys.append(QStringLiteral("episode"));
+    if (action == QLatin1String("watched")) keys.append(QStringLiteral("watched"));
+    if (!onlyObjectKeys(request, keys) || (keys.contains(QStringLiteral("ref")) && !validRef(ref)) ||
+        (episodeAction && !validEpisode(episode)) ||
+        (action == QLatin1String("watched") && !request.value(QStringLiteral("watched")).isBool())) {
+        failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return;
+    }
+    WatchHistory history;
+    if (action == QLatin1String("watched")) history.setWatched(ref, episode, request.value(QStringLiteral("watched")).toBool());
+    else if (action == QLatin1String("reset")) { history.setWatched(ref, episode, false); history.clearOffset(ref, episode); }
+    else if (action == QLatin1String("current")) history.setCurrent(ref, episode);
+    else if (action == QLatin1String("remove-title")) history.removeTitle(ref);
+    else if (action == QLatin1String("clear")) history.clear();
+    else if (action == QLatin1String("recent.remove") || action == QLatin1String("recent.clear")) {
+        QSettings settings;
+        QJsonArray kept;
+        if (action == QLatin1String("recent.remove")) {
+            const auto stored = QJsonDocument::fromJson(settings.value(QString::fromUtf8(kHomeRecentTitles)).toString().toUtf8()).array();
+            for (const auto& value : stored) if (value.toObject().value(QStringLiteral("ref")).toString() != ref) kept.append(value);
+        }
+        settings.setValue(QString::fromUtf8(kHomeRecentTitles), QString::fromUtf8(QJsonDocument(kept).toJson(QJsonDocument::Compact)));
+        Q_EMIT recentTitlesChanged();
+        json(socket, historyLibrary(ref));
+        return;
+    } else { failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return; }
+    Q_EMIT watchHistoryChanged(ref);
+    json(socket, historyLibrary(ref));
+}
+
+void CompanionSession::urlHistoryAction(QTcpSocket* socket, const QByteArray& body) {
+    QJsonObject request;
+    if (!parseObject(body, &request)) { failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return; }
+    const auto action = request.value(QStringLiteral("action")).toString();
+    const auto raw = request.value(QStringLiteral("url")).toString();
+    const auto target = historyUrl(raw);
+    if ((action != QLatin1String("clear") && action != QLatin1String("remove")) ||
+        !onlyObjectKeys(request, action == QLatin1String("clear") ? QStringList{QStringLiteral("action")} :
+            QStringList{QStringLiteral("action"), QStringLiteral("url")}) ||
+        (action == QLatin1String("remove") && target.isEmpty())) {
+        failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return;
+    }
+    QSettings settings;
+    if (action == QLatin1String("clear")) settings.remove(QString::fromUtf8(kMediaOpenUrlHistory));
+    else {
+        auto values = settings.value(QString::fromUtf8(kMediaOpenUrlHistory)).toStringList();
+        values.removeIf([&target](const QString& value) { return historyUrl(value) == target; });
+        settings.setValue(QString::fromUtf8(kMediaOpenUrlHistory), values);
+    }
+    json(socket, urlHistory());
+}
+
+void CompanionSession::favouriteAction(QTcpSocket* socket, const QByteArray& body) {
+    QJsonObject request;
+    if (!parseObject(body, &request)) { failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return; }
+    const auto action = request.value(QStringLiteral("action")).toString();
+    const auto ref = request.value(QStringLiteral("ref")).toString();
+    const auto provider = request.value(QStringLiteral("provider")).toString();
+    const auto slug = request.value(QStringLiteral("teamSlug")).toString();
+    const auto release = request.value(QStringLiteral("releaseId")).toString();
+    const bool set = action == QLatin1String("set");
+    if (!validRef(ref) || (!set && action != QLatin1String("clear")) ||
+        !onlyObjectKeys(request, set ? QStringList{QStringLiteral("action"), QStringLiteral("ref"), QStringLiteral("provider"),
+            QStringLiteral("teamSlug"), QStringLiteral("releaseId")} : QStringList{QStringLiteral("action"), QStringLiteral("ref")}) ||
+        (set && (!validRef(provider) || !validRef(slug) || release.size() > 160))) {
+        failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return;
+    }
+    FavouriteTeams favourites;
+    if (set) favourites.setFavourite(ref, provider, slug, release);
+    else favourites.clearFavourite(ref);
+    Q_EMIT favouriteTeamsChanged(ref);
+    json(socket, favouriteFor(ref));
 }
 
 void CompanionSession::capabilities(QTcpSocket* socket) {
@@ -673,7 +1048,8 @@ void CompanionSession::capabilities(QTcpSocket* socket) {
     });
 }
 
-void CompanionSession::browse(QTcpSocket* socket, const QByteArray& route, const QString& input, int page) {
+void CompanionSession::browse(QTcpSocket* socket, const QByteArray& route, const QUrlQuery& query,
+                              const QByteArray& body) {
     if (catalogueRequests_ >= 4) {
         failure(socket, QStringLiteral("busy"), "503 Service Unavailable");
         return;
@@ -682,47 +1058,32 @@ void CompanionSession::browse(QTcpSocket* socket, const QByteArray& route, const
     const QPointer<QTcpSocket> guarded(socket);
     const auto cancelled = std::make_shared<std::atomic_bool>(false);
     connect(socket, &QTcpSocket::disconnected, socket, [cancelled] { cancelled->store(true); });
-    runner_->run([client = &client_, route, input, page, cancelled] {
+    runner_->run([client = &client_, route, query, body, cancelled] {
         backend::WorkCancellationScope cancellation(cancelled.get());
-        if (backend::WorkCancellationScope::cancellationRequested()) return QVariant();
-        QJsonObject result;
-        if (route == "api/search") {
-            backend::AnimeQuery query;
-            query.search = input;
-            query.page = page;
-            const auto hits = input.isEmpty() ? client->browsePopular(page, query.limit) : client->search(query);
-            QJsonArray rows;
-            for (const auto& row : hits.items) {
-                if (!validRef(row.ref)) continue;
-                auto entry = item(row.ref, row.titles, row.poster);
-                if (row.year) entry.insert(QStringLiteral("year"), *row.year);
-                rows.append(entry);
-            }
-            result = {{QStringLiteral("items"), rows}, {QStringLiteral("page"), page},
-                      {QStringLiteral("pages"), qMin(100, hits.pages.value_or(page))}};
-        } else {
-            const auto title = client->getAnime(input);
-            result = item(input, title.titles, title.poster);
-            result.insert(QStringLiteral("description"), title.description.left(12000));
-            result.insert(QStringLiteral("format"), title.format);
-            result.insert(QStringLiteral("studio"), title.studio);
-            const auto player = client->getPlayer(input);
-            result.insert(QStringLiteral("licensed"), player.licensed || title.licensed);
-            result.insert(QStringLiteral("releases"), describeReleases(player.releases));
-            auto available = mplayer::native::describeAnimeJanaiInstallation(mplayer::native::Backend::TensorRT).installed;
-#ifdef Q_OS_WIN
-            available = available ||
-                mplayer::native::describeAnimeJanaiInstallation(mplayer::native::Backend::TensorRTRTX).installed;
-#endif
-            result.insert(QStringLiteral("upscale"), available);
-        }
+        const auto result = companion::executeApiRequest(*client, route, query, body);
+        if (QJsonDocument(result).toJson(QJsonDocument::Compact).size() > 4 * 1024 * 1024)
+            throw backend::MikaiApiError{QStringLiteral("responseTooLarge"), QString(), 502};
         return QVariant::fromValue(result);
-    }, [this, guarded](const QVariant& result) {
+    }, [this, guarded, route, ref = value(query, "ref")](const QVariant& result) {
         --catalogueRequests_;
-        json(guarded, result.toJsonObject());
-    }, [this, guarded](const backend::Failure&) {
+        auto object = result.toJsonObject();
+        if (guarded && route == "api/title" && !object.isEmpty()) {
+            Q_EMIT recentTitleLoaded(ref, object.value(QStringLiteral("title")).toString(),
+                object.value(QStringLiteral("poster")).toString());
+            object.insert(QStringLiteral("history"), historyFor(ref));
+            object.insert(QStringLiteral("favourite"), favouriteFor(ref).value(QStringLiteral("favourite")));
+        }
+        json(guarded, object);
+    }, [this, guarded](const backend::Failure& error) {
         --catalogueRequests_;
-        failure(guarded, QStringLiteral("catalogueFailed"), "502 Bad Gateway");
+        const int status = error.status >= 400 && error.status < 500 ? error.status : 502;
+        const QByteArray reason = status == 400 ? "Bad Request" : status == 401 ? "Unauthorized" :
+            status == 403 ? "Forbidden" : status == 404 ? "Not Found" : status == 409 ? "Conflict" :
+            status == 422 ? "Unprocessable Content" : status == 429 ? "Too Many Requests" : "Bad Gateway";
+        const QString code = error.code.isEmpty() ? QStringLiteral("catalogueFailed") : error.code.left(80);
+        json(guarded, {{QStringLiteral("error"), code}, {QStringLiteral("status"), status},
+            {QStringLiteral("message"), status < 500 ? error.message.left(600) : QString()}},
+            QByteArray::number(status) + ' ' + reason);
     });
 }
 
@@ -752,10 +1113,23 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
         failure(socket, QStringLiteral("busy"), "503 Service Unavailable");
         return;
     }
-    if (playbackRequests_ >= 2 ||
-        (playback_ && playback_->error.isEmpty() && request.previous != playback_->id)) {
+    if (playback_ && playback_->error.isEmpty() && request.previous != playback_->id) {
         failure(socket, QStringLiteral("busy"), "409 Conflict");
         return;
+    }
+    if (playbackRequests_ >= 2) {
+        // Only the current owner may retry while a canceled producer retires.
+        failure(socket, playback_ && request.previous == playback_->id ?
+            QStringLiteral("retiring") : QStringLiteral("busy"), "409 Conflict");
+        return;
+    }
+    if (request.startSeconds > 0 && playback_ && request.previous == playback_->id) {
+        const std::lock_guard lock(playback_->detailMutex);
+        const double remaining = playback_->detail.sourceDurationSeconds;
+        if (remaining > 0 && request.startSeconds >= remaining + playback_->startSeconds) {
+            failure(socket, QStringLiteral("seekOutOfRange"), "400 Bad Request");
+            return;
+        }
     }
     auto job = std::make_shared<Playback>(request);
     if (!job->files.isValid()) {
@@ -770,13 +1144,22 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
 
     const auto client = &client_;
     ++playbackRequests_;
-    runner_->runTransfer([client, job, request, runtime] {
+    const auto producerGate = producerGate_;
+    runner_->runTransfer([client, job, request, runtime, producerGate] {
         const auto stopped = [job] { return job->cancelled.load(); };
         const auto resultObject = [](const QString& path, const QString& error, const QString& key = QString()) {
             return QVariant::fromValue(QJsonObject{{QStringLiteral("path"), path},
                 {QStringLiteral("error"), backend::redactDiagnostic(error)}, {QStringLiteral("errorKey"), key}});
         };
         backend::WorkCancellationScope cancellation(&job->cancelled);
+        // Replacement must not instantiate a second decoder/TRT context while
+        // the canceled job is still retiring its process tree. The mutex lives
+        // across listener stop/restart, and the waiting job is cancelable.
+        std::unique_lock gate(*producerGate, std::defer_lock);
+        while (!gate.try_lock()) {
+            if (stopped()) return QVariant();
+            QThread::msleep(20);
+        }
         if (stopped()) return QVariant();
         std::shared_ptr<const mplayer::native::AnimeJanaiConfig> acceptedConfig;
         if (request.version2) {
@@ -797,8 +1180,11 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
         if (input.isEmpty()) return resultObject({}, tr("No playable source was found for this release."), QStringLiteral("sourceUnavailable"));
         cast::Source source;
         source.url = input;
+        source.position = request.startSeconds;
         source.cataloguePreset = request.legacyPreset;
         source.processing = request.processing;
+        source.videoEncoder = request.videoEncoder;
+        source.streamEncoding = request.streamEncoding;
         source.processingRuntime = runtime;
         source.processingConfig = std::move(acceptedConfig);
         source.progressDetail = [job](const cast::ProcessingProgress& detail) {
@@ -844,6 +1230,9 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
         job->errorKey = QStringLiteral("processingFailed");
         job->error = tr("The selected video could not be prepared.");
     });
+    // The producer retains the complete signed URL in its immutable request.
+    // Shared history follows the desktop's credential-free display policy.
+    if (!request.directUrl.isEmpty()) rememberUrl(request.directUrl);
     json(socket, {{QStringLiteral("id"), job->id}}, "202 Accepted");
 }
 

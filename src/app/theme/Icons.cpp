@@ -473,6 +473,21 @@ QPixmap renderClose(int size, const QColor& color) {
     return pixmap;
 }
 
+QPixmap renderWeb(int size, const QColor& color) {
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.scale(size / 24.0, size / 24.0);
+    QPen pen(color, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(QRectF(3, 3, 18, 18));
+    painter.drawEllipse(QRectF(8, 3, 8, 18));
+    painter.drawLine(QPointF(3.2, 12), QPointF(20.8, 12));
+    return pixmap;
+}
+
 enum class Glyph {
     Gear,
     OutlineGear,
@@ -488,7 +503,8 @@ enum class Glyph {
     Home,
     Filter,
     Teams,
-    Play
+    Play,
+    Web
 };
 
 /// The icon box a request asks for, in logical pixels: the glyph is square and
@@ -524,6 +540,7 @@ QPixmap renderGlyph(Glyph glyph, int side, const QColor& color) {
         case Glyph::Filter: return renderFilter(side, color);
         case Glyph::Teams: return renderTeams(side, color);
         case Glyph::Play: return renderPlay(side, color);
+        case Glyph::Web: return renderWeb(side, color);
     }
     return {};
 }
@@ -683,6 +700,11 @@ QIcon teamsIcon(int size, const QString& color, int trailingGap) {
 QIcon playIcon(int size, const QString& color, int trailingGap) {
     const QColor fill(color.isEmpty() ? QApplication::palette().color(QPalette::Text) : QColor(color));
     return glyphIcon(Glyph::Play, size, fill, fill, fill, trailingGap);
+}
+
+QIcon webIcon(int size, const QString& color, int trailingGap) {
+    const QColor fill(color.isEmpty() ? QApplication::palette().color(QPalette::Text) : QColor(color));
+    return glyphIcon(Glyph::Web, size, fill, fill, fill, trailingGap);
 }
 
 QIcon chevronLeftIcon(int size) {

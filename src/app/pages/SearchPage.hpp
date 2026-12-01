@@ -86,6 +86,8 @@ public:
 
     /// Put a title at the head of the "recently opened" carousel and persist it.
     void recordRecentTitle(const QString& ref, const QString& title, const QString& poster);
+    /// Reconcile explicit changes made by another local surface.
+    void refreshSharedRecentTitles();
 
     /// The detail already fetched for `ref`, if any. A card's detail lookup
     /// lands for every title on the page, so opening one usually has the answer

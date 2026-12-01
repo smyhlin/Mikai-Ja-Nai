@@ -222,6 +222,21 @@ void TitlePage::refreshEpisodeStates() {
     updateWatchPanel();
 }
 
+void TitlePage::refreshSharedWatchHistory() {
+    if (!closed_) refreshEpisodeStates();
+}
+
+void TitlePage::refreshSharedFavouriteTeams() {
+    if (closed_) return;
+    const int savedActive = activeRelease_;
+    rebuildReleaseChips();
+    if (savedActive >= 0 && savedActive < releaseChips_.size() && releaseChips_.at(savedActive) != nullptr) {
+        const QSignalBlocker blocker(releaseGroup_);
+        releaseChips_.at(savedActive)->setChecked(true);
+        activeRelease_ = savedActive;
+    }
+}
+
 void TitlePage::noteEpisodeStarted(const QString& number) {
     if (closed_ || number.isEmpty()) {
         return;

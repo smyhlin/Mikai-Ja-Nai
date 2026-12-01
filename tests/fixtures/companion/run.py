@@ -98,7 +98,25 @@ def handler(media: Path, trace: SourceTrace | None = None, completion: Path | No
                 for n, title in enumerate(TITLES)
             ]
             mime = "application/json"
-            if route.path == "/anime":
+            if route.path == "/meta":
+                payload = {"ok": True, "result": {
+                    "version": "fixture", "formats": ["TV", "MOVIE"],
+                    "statuses": ["ONGOING", "FINISHED"], "seasons": ["WINTER", "SPRING", "SUMMER", "FALL"],
+                    "animeSortFields": ["title", "year", "rating", "updatedAt"],
+                    "sortOrders": ["asc", "desc"], "matchModes": ["any", "all"],
+                    "releaseKinds": ["voice", "sub"], "providers": ["direct"],
+                    "ageRatings": ["PG-13"], "characterRoles": ["MAIN", "SUPPORTING"],
+                    "listStatuses": ["planned", "watching", "completed", "paused", "dropped"]}}
+            elif route.path in ("/genres", "/tags"):
+                entries = [("Action", "Екшн"), ("Comedy", "Комедія")] if route.path == "/genres" else [("School", "Школа")]
+                payload = {"ok": True, "result": [{"name": name, "ua": ua} for name, ua in entries]}
+            elif route.path == "/studios":
+                payload = {"ok": True, "result": ["Fixture studio"]}
+            elif route.path in ("/me/list", "/me/history", "/me/subscriptions", "/me/notifications", "/me/collections", "/me/collections/saved"):
+                payload = {"ok": True, "result": [], "page": 1, "pages": 1, "total": 0}
+            elif route.path.startswith(("/me/list/", "/me/subscriptions/")):
+                payload = {"ok": True, "result": {}}
+            elif route.path == "/anime":
                 params = parse_qs(route.query)
                 search = params.get("search", [""])[0].casefold()
                 page = max(1, int(params.get("page", ["1"])[0]))
@@ -235,7 +253,7 @@ def main():
                         help="Explicit marker-guarded isolated native store prepared for the GPU matrix")
     parser.add_argument("--gpu-only", action="store_true",
                         help="Debug the GPU matrix only; explicitly skip the ordinary browser journeys")
-    parser.add_argument("--gpu-case", help="Run one native matrix case, fractional-rife-5-to-2-completion, "
+    parser.add_argument("--gpu-case", help="Run one native matrix case, seek-restart, fractional-rife-5-to-2-completion, "
                         "or cold-cancellation-retry as an explicitly partial smoke proof")
     args = parser.parse_args()
     if args.gpu_only and not args.gpu_store:
@@ -362,7 +380,8 @@ def main():
         "gpu": {"status": "not-requested" if not args.gpu_store else
                 "passed" if gpu_result and gpu_result.returncode == 0 else "failed",
                 "exit": getattr(gpu_result, "returncode", None),
-                "scope": "cold-cancellation-smoke" if args.gpu_case == "cold-cancellation-retry" else
+                "scope": "native-seek-restart-smoke" if args.gpu_case == "seek-restart" else
+                         "cold-cancellation-smoke" if args.gpu_case == "cold-cancellation-retry" else
                          "single-completion-smoke" if args.gpu_case == "fractional-rife-5-to-2-completion" else
                          "single-case-smoke" if args.gpu_case else "full-matrix",
                 "selectedCase": args.gpu_case},
@@ -374,7 +393,8 @@ def main():
         raise RuntimeError(f"Browser exit={getattr(browser_result, 'returncode', None)}, "
                            f"GPU exit={getattr(gpu_result, 'returncode', None)}, "
                            f"isolated fixture exit={fixture_result}; see {output}")
-    gpu_label = ("GPU cold-cancellation smoke" if args.gpu_case == "cold-cancellation-retry" else
+    gpu_label = ("GPU native seek-restart smoke" if args.gpu_case == "seek-restart" else
+                 "GPU cold-cancellation smoke" if args.gpu_case == "cold-cancellation-retry" else
                  "GPU completion smoke" if args.gpu_case == "fractional-rife-5-to-2-completion" else
                  "GPU single-case smoke" if args.gpu_case else "GPU matrix")
     print("PASS: " + (gpu_label if args.gpu_only else "browser journeys") +

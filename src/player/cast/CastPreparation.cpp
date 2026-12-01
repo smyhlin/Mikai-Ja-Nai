@@ -67,7 +67,7 @@ struct StreamCopy {
     bool hdr = false;
 };
 
-QJsonArray inspectStreams(const QString& input, const QProcessEnvironment& environment) {
+QJsonObject inspectStreams(const QString& input, const QProcessEnvironment& environment) {
     const auto probe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
     if (probe.isEmpty()) return {};
     QStringList args{QStringLiteral("-v"), QStringLiteral("error"),
@@ -75,7 +75,7 @@ QJsonArray inspectStreams(const QString& input, const QProcessEnvironment& envir
                      QStringLiteral("-probesize"), QStringLiteral("1048576")};
     if (webSource(input)) args += httpInputOptions();
     args << QStringLiteral("-show_entries") << QStringLiteral(
-        "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,profile,channels,sample_rate,color_transfer:stream_disposition=attached_pic")
+        "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,profile,channels,sample_rate,color_transfer,color_space,color_primaries:stream_disposition=attached_pic:format=duration")
          << QStringLiteral("-of") << QStringLiteral("json") << input;
     QProcess process;
     process.setProcessEnvironment(environment);
@@ -86,8 +86,34 @@ QJsonArray inspectStreams(const QString& input, const QProcessEnvironment& envir
     if (waitForProcessStarted(process, 4000) != ProcessWaitResult::Finished ||
         waitForProcessFinished(process, 8000) != ProcessWaitResult::Finished ||
         process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return {};
-    return QJsonDocument::fromJson(process.readAllStandardOutput()).object()
-        .value(QStringLiteral("streams")).toArray();
+    return QJsonDocument::fromJson(process.readAllStandardOutput()).object();
+}
+
+QJsonObject firstVideoStream(const QJsonObject& metadata) {
+    for (const auto& entry : metadata.value(QStringLiteral("streams")).toArray()) {
+        const auto stream = entry.toObject();
+        if (stream.value(QStringLiteral("codec_type")).toString() == QLatin1String("video") &&
+            !stream.value(QStringLiteral("disposition")).toObject()
+                .value(QStringLiteral("attached_pic")).toInt()) return stream;
+    }
+    return {};
+}
+
+QJsonObject observedVideoOutput(const QJsonObject& metadata) {
+    const auto video = firstVideoStream(metadata);
+    if (video.isEmpty()) return {};
+    auto rate = video.value(QStringLiteral("avg_frame_rate")).toString().split(QLatin1Char('/'));
+    if (rate.value(0).toInt() <= 0 || rate.value(1).toInt() <= 0)
+        rate = video.value(QStringLiteral("r_frame_rate")).toString().split(QLatin1Char('/'));
+    const int numerator = rate.value(0).toInt();
+    const int denominator = rate.value(1).toInt();
+    return {{QStringLiteral("width"), video.value(QStringLiteral("width"))},
+        {QStringLiteral("height"), video.value(QStringLiteral("height"))},
+        {QStringLiteral("fpsNumerator"), numerator > 0 && denominator > 0 ? QJsonValue(numerator) : QJsonValue(QJsonValue::Null)},
+        {QStringLiteral("fpsDenominator"), numerator > 0 && denominator > 0 ? QJsonValue(denominator) : QJsonValue(QJsonValue::Null)},
+        {QStringLiteral("measuredFps"), numerator > 0 && denominator > 0 ? QJsonValue(double(numerator) / denominator) : QJsonValue(QJsonValue::Null)},
+        {QStringLiteral("videoCodec"), video.value(QStringLiteral("codec_name"))},
+        {QStringLiteral("pixelFormat"), video.value(QStringLiteral("pix_fmt"))}};
 }
 
 bool hdrTransfer(const QJsonObject& stream) {
@@ -312,6 +338,99 @@ bool detail::withCachedArchive(const QUrl& url, const QString& name, qint64 expe
     return consume(target);
 }
 
+QString videoEncoderName(VideoEncoder encoder) {
+    switch (encoder) {
+    case VideoEncoder::Cpu: return QStringLiteral("cpu");
+    case VideoEncoder::Nvenc: return QStringLiteral("nvenc");
+    case VideoEncoder::Auto: return QStringLiteral("auto");
+    }
+    return {};
+}
+
+std::optional<VideoEncoder> parseVideoEncoder(const QString& name) {
+    if (name == QLatin1String("auto")) return VideoEncoder::Auto;
+    if (name == QLatin1String("cpu")) return VideoEncoder::Cpu;
+    if (name == QLatin1String("nvenc")) return VideoEncoder::Nvenc;
+    return std::nullopt;
+}
+
+QJsonObject streamEncodingToJson(const StreamEncoding& s) {
+    return {{QStringLiteral("preset"), s.preset}, {QStringLiteral("quality"), s.quality},
+        {QStringLiteral("maxBitrateKbps"), s.maxBitrateKbps}, {QStringLiteral("segmentSeconds"), s.segmentSeconds},
+        {QStringLiteral("cpuThreads"), s.cpuThreads}, {QStringLiteral("delivery"), s.delivery}};
+}
+
+bool parseStreamEncoding(const QJsonObject& o, StreamEncoding* result) {
+    if (!result) return false;
+    const auto defaults = streamEncodingToJson({});
+    for (auto it = o.begin(); it != o.end(); ++it)
+        if (!defaults.contains(it.key())) return false;
+    StreamEncoding s;
+    const auto string = [&](const char* key, QString& target, const QStringList& allowed) {
+        const auto v = o.value(QLatin1String(key));
+        if (v.isUndefined()) return true;
+        if (!v.isString() || !allowed.contains(v.toString())) return false;
+        target = v.toString(); return true;
+    };
+    const auto integer = [&](const char* key, int& target, int low, int high, int special = -999) {
+        const auto v = o.value(QLatin1String(key));
+        if (v.isUndefined()) return true;
+        if (!v.isDouble() || !std::isfinite(v.toDouble()) ||
+            std::floor(v.toDouble()) != v.toDouble() ||
+            (v.toDouble() != special && (v.toDouble() < low || v.toDouble() > high))) return false;
+        target = v.toInt(); return true;
+    };
+    if (!string("preset", s.preset, {QStringLiteral("speed"), QStringLiteral("balanced"), QStringLiteral("quality")}) ||
+        !string("delivery", s.delivery, {QStringLiteral("native"), QStringLiteral("720p30"),
+            QStringLiteral("1080p30"), QStringLiteral("1080p60"), QStringLiteral("4k60")}) ||
+        !integer("quality", s.quality, 14, 35, -1) ||
+        !integer("maxBitrateKbps", s.maxBitrateKbps, 1000, 60000, 0) ||
+        !integer("segmentSeconds", s.segmentSeconds, 1, 4) || s.segmentSeconds == 3 ||
+        !integer("cpuThreads", s.cpuThreads, 0, 64)) return false;
+    *result = s; return true;
+}
+int streamQuality(const StreamEncoding& s) {
+    return s.quality >= 0 ? s.quality : s.preset == QLatin1String("speed") ? 23 :
+        s.preset == QLatin1String("quality") ? 18 : 20;
+}
+int streamGop(double fps, int seconds) {
+    return qBound(1, qRound((std::isfinite(fps) && fps > 0 && fps <= 240 ? fps : 24.0) * seconds), 960);
+}
+int streamBitrate(const StreamEncoding& s, int width, int height, double fps) {
+    if (s.maxBitrateKbps > 0) return s.maxBitrateKbps;
+    if (s.delivery == QLatin1String("720p30")) return 6000;
+    if (s.delivery == QLatin1String("1080p30")) return 12000;
+    if (s.delivery == QLatin1String("1080p60")) return 18000;
+    if (s.delivery == QLatin1String("4k60")) return 25000;
+    // Do not mistake this ceiling for a guaranteed average bitrate.
+    const double load = double(qMax(1, width)) * qMax(1, height) * qBound(1.0, fps, 240.0);
+    return load <= 1280.0*720*30 ? 6000 : load <= 1920.0*1080*30 ? 12000 :
+        load <= 1920.0*1080*60 ? 18000 : 25000;
+}
+QString streamPreset(const StreamEncoding& s, bool nvenc) {
+    if (s.preset == QLatin1String("speed")) return nvenc ? QStringLiteral("p1") : QStringLiteral("ultrafast");
+    if (s.preset == QLatin1String("quality")) return nvenc ? QStringLiteral("p6") : QStringLiteral("fast");
+    return nvenc ? QStringLiteral("p4") : QStringLiteral("veryfast");
+}
+int streamBFrames(const StreamEncoding& s) {
+    return s.preset == QLatin1String("speed") ? 0 : 2;
+}
+QSize streamDeliverySize(const StreamEncoding& s, QSize input) {
+    QSize bound;
+    if (s.delivery == QLatin1String("720p30")) bound = QSize(1280, 720);
+    else if (s.delivery.startsWith(QLatin1String("1080"))) bound = QSize(1920, 1080);
+    else if (s.delivery == QLatin1String("4k60")) bound = QSize(3840, 2160);
+    if (!bound.isValid() || !input.isValid() ||
+        (input.width() <= bound.width() && input.height() <= bound.height())) return input;
+    auto scaled = input.scaled(bound, Qt::KeepAspectRatio);
+    return QSize(qMax(2, scaled.width() & ~1), qMax(2, scaled.height() & ~1));
+}
+int streamDeliveryFps(const StreamEncoding& s) {
+    if (s.delivery.endsWith(QLatin1String("30"))) return 30;
+    if (s.delivery.endsWith(QLatin1String("60"))) return 60;
+    return 0;
+}
+
 QString localMp4(const QString& source) {
     const auto path = sourceArgument(source);
     if (path.isEmpty() || webSource(path) ||
@@ -378,7 +497,12 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
             return {{}, message(QT_TRANSLATE_NOOP("CastPreparation",
                 "Processed sharing requires an SDR video. HDR processing is not yet available.")),
                 QStringLiteral("processing.hdr")};
+        if (selected.position > 0 && (!std::isfinite(observed.duration) ||
+            observed.duration <= selected.position))
+            return {{}, QStringLiteral("The requested position is outside the seekable episode."),
+                QStringLiteral("seekOutOfRange")};
         if (observed.duration > 0) selected.duration = observed.duration;
+        selected.sourceFps = observed.fps;
         auto plan = selected.animeJanai;
         if (selected.processing.family == ProcessingFamily::Standard) {
             const auto backend = selected.processing.backend.value_or(native::Backend::TensorRT);
@@ -408,14 +532,40 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
 
     const bool streaming = mode == VideoMode::Compatible;
     if (streaming) progress(PreparationPhase::Buffering, -1);
-    const StreamCopy copy = streaming ? copyCompatibleTracks(inspectStreams(input, environment), source.hdr)
-                                      : StreamCopy{};
+    const auto metadata = streaming ? inspectStreams(input, environment) : QJsonObject{};
+    auto copy = streaming ? copyCompatibleTracks(metadata.value(QStringLiteral("streams")).toArray(), source.hdr)
+                          : StreamCopy{};
+    // Explicit selection is a contract, not an encoder preference or fallback.
+    const auto& encoding = source.streamEncoding;
+    // Stream copying at a non-keyframe can start before the requested time.
+    // Accurate seek is mandatory for a new web timeline origin.
+    if (source.position > 0) { copy.video = false; copy.audio = false; }
+    if (source.videoEncoder != VideoEncoder::Auto || encoding.delivery != QLatin1String("native") ||
+        encoding.preset != QLatin1String("balanced") || encoding.quality != -1 ||
+        encoding.maxBitrateKbps > 0 || encoding.segmentSeconds != 2 || encoding.cpuThreads > 0)
+        copy.video = false;
+    const bool nvenc = source.videoEncoder == VideoEncoder::Nvenc;
+    const auto encoder = copy.video ? QStringLiteral("copy")
+        : nvenc ? QStringLiteral("h264_nvenc") : QStringLiteral("libx264");
     if (cancelled.load()) return {};
     const double position = streaming && std::isfinite(source.position) && source.position > 0
         ? source.position : 0;
     const auto output = dir.filePath(streaming ? QString::fromLatin1(kStreamPlaylist)
                                                : QStringLiteral("receiver.mp4"));
-    QString filters = QStringLiteral("scale=w=min(1920\\,iw):h=min(1080\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2");
+    // The legacy compatible route defaults to 1080p30. Explicit delivery
+    // profiles share the same bounds as processed HLS and must not be silently
+    // constrained by that compatibility default.
+    auto effectiveEncoding = encoding;
+    if (effectiveEncoding.delivery == QLatin1String("native"))
+        effectiveEncoding.delivery = streaming ? QStringLiteral("1080p30") : QStringLiteral("1080p60");
+    const auto deliveryBound = streamDeliverySize(effectiveEncoding, QSize(3840, 2160));
+    const int deliveryFps = streamDeliveryFps(effectiveEncoding);
+    const auto inputOutput = observedVideoOutput(metadata);
+    const auto deliverySize = streamDeliverySize(effectiveEncoding,
+        QSize(inputOutput.value(QStringLiteral("width")).toInt(), inputOutput.value(QStringLiteral("height")).toInt()));
+    const double inputFps = inputOutput.value(QStringLiteral("measuredFps")).toDouble(deliveryFps);
+    QString filters = QStringLiteral("scale=w=min(%1\\,iw):h=min(%2\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2")
+        .arg(deliveryBound.width()).arg(deliveryBound.height());
     if (copy.hdr) {
         filters.prepend(QStringLiteral("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
                                        "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,"));
@@ -425,7 +575,7 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
                      QStringLiteral("pipe:1")};
     if (webSource(input)) args += httpInputOptions();
     if (streaming) {
-        args << QStringLiteral("-readrate") << QStringLiteral("2");
+        if (webSource(input) || !copy.video) args << QStringLiteral("-readrate") << QStringLiteral("2");
         if (position > 0)
             args << QStringLiteral("-ss") << QString::number(position, 'f', 3);
     }
@@ -433,20 +583,40 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
          << QStringLiteral("-map") << QStringLiteral("0:a:0?") << QStringLiteral("-sn")
          << QStringLiteral("-map_metadata") << QStringLiteral("-1")
          << QStringLiteral("-map_chapters") << QStringLiteral("-1")
-         << QStringLiteral("-c:v") << (copy.video ? QStringLiteral("copy") : QStringLiteral("libx264"));
+         << QStringLiteral("-c:v") << encoder;
     if (!copy.video) {
-        args << QStringLiteral("-preset") << QStringLiteral("veryfast")
-             << QStringLiteral("-crf") << QStringLiteral("19")
-             << QStringLiteral("-vf") << filters
-             << QStringLiteral("-fpsmax") << (streaming ? QStringLiteral("30") : QStringLiteral("60"))
+        const auto rate = streamBitrate(effectiveEncoding, deliverySize.width(), deliverySize.height(),
+            std::min(inputFps, double(deliveryFps)));
+        args << QStringLiteral("-maxrate") << QString::number(rate * 1000)
+             << QStringLiteral("-bufsize") << QString::number(rate * 1000 * 2)
+             << QStringLiteral("-bf") << QString::number(streamBFrames(encoding));
+        if (nvenc)
+            args << QStringLiteral("-preset") << streamPreset(encoding, true)
+                 << QStringLiteral("-rc") << QStringLiteral("vbr")
+                 << QStringLiteral("-cq") << QString::number(streamQuality(encoding))
+                 << QStringLiteral("-b:v") << QStringLiteral("0")
+                 << QStringLiteral("-rc-lookahead") << QStringLiteral("0")
+                 << QStringLiteral("-multipass") << QStringLiteral("disabled")
+                 << QStringLiteral("-forced-idr") << QStringLiteral("1");
+        else {
+            args << QStringLiteral("-preset") << streamPreset(encoding, false)
+                 << QStringLiteral("-crf") << QString::number(streamQuality(encoding))
+                 << QStringLiteral("-sc_threshold") << QStringLiteral("0");
+            if (encoding.cpuThreads > 0)
+                args << QStringLiteral("-threads:v") << QString::number(encoding.cpuThreads);
+            if (encoding.preset == QLatin1String("speed"))
+                args << QStringLiteral("-tune") << QStringLiteral("zerolatency");
+        }
+        args << QStringLiteral("-vf") << filters
+             << QStringLiteral("-fpsmax") << QString::number(deliveryFps)
              << QStringLiteral("-pix_fmt") << QStringLiteral("yuv420p");
         if (streaming)
-            args << QStringLiteral("-force_key_frames") << QStringLiteral("expr:gte(t,n_forced*2)");
+            args << QStringLiteral("-force_key_frames") << QStringLiteral("expr:gte(t,n_forced*%1)").arg(encoding.segmentSeconds);
     }
     args << QStringLiteral("-c:a") << (copy.audio ? QStringLiteral("copy") : QStringLiteral("aac"));
     if (!copy.audio)
         args << QStringLiteral("-ac") << QStringLiteral("2") << QStringLiteral("-b:a") << QStringLiteral("192k");
-    if (source.hdr) {
+    if (copy.hdr) {
         args << QStringLiteral("-colorspace") << QStringLiteral("bt709")
              << QStringLiteral("-color_primaries") << QStringLiteral("bt709")
              << QStringLiteral("-color_trc") << QStringLiteral("bt709");
@@ -454,7 +624,7 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     if (streaming) {
         args << QStringLiteral("-avoid_negative_ts") << QStringLiteral("make_zero")
              << QStringLiteral("-f") << QStringLiteral("hls")
-             << QStringLiteral("-hls_time") << QStringLiteral("2")
+             << QStringLiteral("-hls_time") << QString::number(encoding.segmentSeconds)
              << QStringLiteral("-hls_playlist_type") << QStringLiteral("event")
              << QStringLiteral("-hls_flags") << QStringLiteral("temp_file+independent_segments")
              << QStringLiteral("-hls_segment_filename") << dir.filePath(QString::fromLatin1(kStreamSegmentPattern));
@@ -462,7 +632,12 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
         args << QStringLiteral("-movflags") << QStringLiteral("+faststart");
     }
     args << output;
-    const double expected = source.duration - position;
+    const double probedDuration = metadata.value(QStringLiteral("format")).toObject()
+        .value(QStringLiteral("duration")).toString().toDouble();
+    const double expected = (source.duration > 0 ? source.duration : probedDuration) - position;
+    if (position > 0 && expected <= 0)
+        return {{}, QStringLiteral("The requested position is outside the seekable episode."),
+            QStringLiteral("seekOutOfRange")};
     const bool durationKnown = std::isfinite(expected) && expected > 0;
     if (!streaming) progress(PreparationPhase::Converting, durationKnown ? 0 : -1);
     ProcessingProgress detail;
@@ -470,12 +645,32 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     detail.processingConfirmed = true; // The requested path has no native processing.
     detail.sourceDurationSeconds = durationKnown ? expected : -1;
     detail.effectiveProcessing = {{QStringLiteral("family"), QStringLiteral("none")},
-        {QStringLiteral("videoEncoder"), copy.video ? QStringLiteral("copy") : QStringLiteral("libx264")},
+        {QStringLiteral("videoEncoder"), encoder},
+        {QStringLiteral("streamEncoding"), streamEncodingToJson(effectiveEncoding)},
+        {QStringLiteral("output"), QJsonValue(QJsonValue::Null)},
+        {QStringLiteral("nativeProcessingConfirmed"), false},
         {QStringLiteral("colorPolicy"), copy.hdr ? QStringLiteral("hdr-to-sdr") : QStringLiteral("sdr")}};
+    bool outputInspected = false;
     const auto reportDetail = [&](bool complete) {
         QFile manifest(output);
         if (streaming && manifest.open(QIODevice::ReadOnly) && manifest.size() <= 1024 * 1024) {
             const auto contents = manifest.readAll();
+            if (!outputInspected) {
+                // Probe one atomically closed local segment, never the growing
+                // manifest or the remote source. These are observed encoded
+                // dimensions/cadence, not the requested profile's promises.
+                for (const auto& raw : contents.split('\n')) {
+                    const auto name = QString::fromLatin1(raw.trimmed());
+                    if (!name.startsWith(QLatin1String("segment-")) || !name.endsWith(QLatin1String(".ts")) ||
+                        name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\'))) continue;
+                    const auto path = dir.filePath(name);
+                    if (!QFileInfo(path).isFile() || QFileInfo(path).isSymLink()) continue;
+                    const auto actual = observedVideoOutput(inspectStreams(path, environment));
+                    if (!actual.isEmpty()) detail.effectiveProcessing.insert(QStringLiteral("output"), actual);
+                    outputInspected = true;
+                    break;
+                }
+            }
             double produced = 0;
             for (const auto& line : contents.split('\n')) {
                 if (!line.startsWith("#EXTINF:")) continue;
@@ -506,8 +701,14 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
         }
     });
     if (!converted.ok || converted.error.toLower().contains("failed to open segment") ||
-        (streaming ? !streamHasInitialBuffer(output) : QFileInfo(output).size() <= 0))
+        (streaming ? !streamHasInitialBuffer(output) : QFileInfo(output).size() <= 0)) {
+        const auto diagnostic = converted.error.toLower();
+        if (source.videoEncoder != VideoEncoder::Auto &&
+            (diagnostic.contains("encoder") || diagnostic.contains("nvenc") ||
+             diagnostic.contains("cuda") || diagnostic.contains("libx264")))
+            return {{}, converterError(converted.error), QStringLiteral("processing.encoder")};
         return {{}, converterError(converted.error)};
+    }
     const double tolerance = std::max(2.0, 0.02 * expected);
     if (webSource(input) && durationKnown && lastTimestamp > 0 &&
         double(lastTimestamp) / 1000000.0 + tolerance < expected)

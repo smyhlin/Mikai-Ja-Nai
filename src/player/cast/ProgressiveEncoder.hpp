@@ -61,7 +61,8 @@ private:
 
 // Compile already-admitted canonical stages for the private helper. The same
 // transport boundaries are used during engine preparation and final encoding.
-QString progressiveEncoderFilters(const QJsonArray& stages, int preparing = -1);
+QString progressiveEncoderFilters(const QJsonArray& stages, int preparing = -1,
+                                  bool hardwareOutput = false);
 
 struct ProgressiveSourceInfo {
     QSize size;

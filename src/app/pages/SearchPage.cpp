@@ -193,6 +193,9 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     companionButton_->setText(tr("Mikai Web"));
     companionButton_->setToolTip(tr("Browse and play on another device"));
     companionButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    companionButton_->setIcon(theme::webIcon());
+    companionButton_->setIconSize(sidebarGlyphBox);
+    companionButton_->setAccessibleName(tr("Mikai Web"));
     companionButton_->setFixedHeight(theme::kControlHeight);
     companionButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     theme::applyActionRole(companionButton_, theme::ActionRole::Secondary);
@@ -965,6 +968,7 @@ void SearchPage::refreshHeaderIcons() {
     if (companionButton_ != nullptr) {
         companionButton_->setText(tr("Mikai Web"));
         companionButton_->setToolTip(tr("Browse and play on another device"));
+        companionButton_->setIcon(theme::webIcon(sidebarGlyph, ink.name(), trailing));
     }
     if (settingsButton_ != nullptr) {
         settingsButton_->setIcon(theme::outlineGearIcon(sidebarGlyph, ink.name(), trailing));
@@ -994,7 +998,7 @@ void SearchPage::updateSidebarPresentation(bool force) {
     const Qt::Alignment actionAlignment = expanded ? Qt::Alignment() : Qt::AlignHCenter;
     if (auto* rail = qobject_cast<QVBoxLayout*>(sidebar_->layout())) {
         rail->setContentsMargins(inset, inset, inset, inset);
-        for (QToolButton* action : {mediaButton_, keysButton_, settingsButton_}) {
+        for (QToolButton* action : {mediaButton_, keysButton_, companionButton_, settingsButton_}) {
             if (action == nullptr) continue;
             rail->setAlignment(action, actionAlignment);
         }
@@ -1008,12 +1012,12 @@ void SearchPage::updateSidebarPresentation(bool force) {
                                                          : Qt::AlignHCenter);
     }
     for (QToolButton* button : {homeButton_, filtersButton_, teamsButton_, mediaButton_,
-                                keysButton_, settingsButton_, updatesButton_}) {
+                                keysButton_, companionButton_, settingsButton_, updatesButton_}) {
         if (button == nullptr) continue;
         button->setToolButtonStyle(expanded ? Qt::ToolButtonTextBesideIcon
                                             : Qt::ToolButtonIconOnly);
     }
-    for (QToolButton* action : {mediaButton_, keysButton_, settingsButton_}) {
+    for (QToolButton* action : {mediaButton_, keysButton_, companionButton_, settingsButton_}) {
         if (action == nullptr) continue;
         action->setProperty("compact", !expanded);
         if (expanded) {
@@ -2065,6 +2069,14 @@ void SearchPage::persistRecentTitles() {
     QSettings settings;
     settings.setValue(QString::fromUtf8(kHomeRecentTitles),
                       QString::fromUtf8(QJsonDocument(records).toJson(QJsonDocument::Compact)));
+}
+
+void SearchPage::refreshSharedRecentTitles() {
+    recentItems_ = readRecentTitles();
+    if (auto* section = carouselSection(kRecentKey)) {
+        showCarousel(kRecentKey, recentItems_);
+        section->section->setVisible(!recentItems_.isEmpty());
+    }
 }
 
 void SearchPage::recordRecentTitle(const QString& ref, const QString& title,

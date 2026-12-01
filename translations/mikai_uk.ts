@@ -2130,6 +2130,14 @@
     </message>
 </context>
 <context>
+    <name>CompanionSession</name>
+    <message>
+        <location filename="../src/app/pages/MainWindow.cpp" line="1315"/>
+        <source>Local video</source>
+        <translation>Локальне відео</translation>
+    </message>
+</context>
+<context>
     <name>CompareClip</name>
     <message>
         <location filename="../src/player/compare/CompareClip.cpp" line="113"/>

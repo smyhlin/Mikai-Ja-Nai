@@ -908,6 +908,9 @@ QJsonObject MikaiClient::del(const QString& path, const QJsonObject& body) const
 }
 
 SearchResult MikaiClient::search(const AnimeQuery& query) const {
+    if (!query.license_platforms.isEmpty())
+        throw MikaiApiError{QStringLiteral("featureUnavailable"),
+            QStringLiteral("The current catalogue API does not support filtering by licence platform."), 422};
     QMap<QString, QString> params;
     params.insert(QStringLiteral("page"), QString::number(query.page));
     params.insert(QStringLiteral("limit"), QString::number(query.limit));
@@ -934,11 +937,20 @@ SearchResult MikaiClient::search(const AnimeQuery& query) const {
     if (query.year_to) params.insert(QStringLiteral("yearTo"), QString::number(*query.year_to));
     if (!query.teams.isEmpty()) params.insert(QStringLiteral("teams"), csv(query.teams));
     if (query.licensed.has_value()) {
-        params.insert(QStringLiteral("licensed"),
+        params.insert(QStringLiteral("hasUaLicense"),
                       *query.licensed ? QStringLiteral("true") : QStringLiteral("false"));
     }
-    addList(QStringLiteral("licenseHolders"), query.license_holders);
-    addList(QStringLiteral("licensePlatforms"), query.license_platforms);
+    addList(QStringLiteral("licensedBy"), query.license_holders);
+    const auto addFlag = [&params](const QString& key, std::optional<bool> value) {
+        if (value) params.insert(key, *value ? QStringLiteral("true") : QStringLiteral("false"));
+    };
+    addFlag(QStringLiteral("hasUaManga"), query.has_ua_manga);
+    addFlag(QStringLiteral("hasUaDub"), query.has_ua_dub);
+    addFlag(QStringLiteral("hasUaSubs"), query.has_ua_subs);
+    if (query.licenses_match != QLatin1String("any") && query.licenses_match != QLatin1String("exact"))
+        throw MikaiApiError{QStringLiteral("invalid_parameter"), QStringLiteral("Invalid licences match mode."), 422};
+    if (query.licensed || query.has_ua_manga || query.has_ua_dub || query.has_ua_subs || !query.license_holders.isEmpty())
+        params.insert(QStringLiteral("licensesMatch"), query.licenses_match);
     params.insert(QStringLiteral("genresMatch"), query.genres_match);
     params.insert(QStringLiteral("tagsMatch"), query.tags_match);
     params.insert(QStringLiteral("sort"), query.sort);
@@ -972,6 +984,8 @@ ApiMeta MikaiClient::getMeta() const {
     meta.character_roles = strings(result.value(QStringLiteral("characterRoles")));
     meta.list_statuses = strings(result.value(QStringLiteral("listStatuses")));
     meta.api_key_levels = strings(result.value(QStringLiteral("apiKeyLevels")));
+    meta.collection_icons = strings(result.value(QStringLiteral("collectionIcons")));
+    meta.public_fields = result;
     return meta;
 }
 
@@ -1145,43 +1159,102 @@ AnimeDetail MikaiClient::getRandomAnime(const QStringList& genres,
         get(QStringLiteral("/anime/random"), params).value(QStringLiteral("result")).toObject());
 }
 
-QVector<AnimeDetail> MikaiClient::getAnimeBatch(const QStringList& refs,
-                                                const QStringList& include) const {
-    QVector<AnimeDetail> out;
-    if (refs.isEmpty()) return out;
+namespace {
+struct ReferenceGroup {
+    QString source;
+    QStringList refs;
     QJsonArray ids;
-    for (const QString& ref : refs) ids.append(ref);
-    QJsonObject body;
-    body.insert(QStringLiteral("ids"), ids);
-    if (!include.isEmpty()) {
-        QJsonArray inc;
-        for (const QString& block : include) inc.append(block);
-        body.insert(QStringLiteral("include"), inc);
+};
+
+QVector<ReferenceGroup> groupReferences(const QStringList& refs) {
+    if (refs.size() > 100)
+        throw MikaiApiError{QStringLiteral("too_many_ids"), QStringLiteral("At most 100 references are supported."), 422};
+    QVector<ReferenceGroup> groups;
+    for (const auto& raw : refs) {
+        const auto ref = raw.trimmed();
+        const auto colon = ref.indexOf(QLatin1Char(':'));
+        const auto source = colon < 0 ? QStringLiteral("mikai") : ref.left(colon);
+        const auto id = colon < 0 ? ref : ref.mid(colon + 1);
+        if (id.isEmpty() || id.size() > 256 ||
+            (source != QLatin1String("mikai") && source != QLatin1String("mal") && source != QLatin1String("al") &&
+             source != QLatin1String("hikka") && source != QLatin1String("slug")))
+            throw MikaiApiError{QStringLiteral("invalid_reference"), QStringLiteral("Use a documented Mikai, mal, al, hikka or slug reference."), 422};
+        if (source == QLatin1String("mikai") || source == QLatin1String("mal") || source == QLatin1String("al")) {
+            bool numeric = false;
+            const auto value = id.toLongLong(&numeric);
+            if (!numeric || value < 1)
+                throw MikaiApiError{QStringLiteral("invalid_reference"), QStringLiteral("This reference requires a positive numeric identifier."), 422};
+        }
+        auto found = std::find_if(groups.begin(), groups.end(), [&source](const ReferenceGroup& group) { return group.source == source; });
+        if (found == groups.end()) { groups.append(ReferenceGroup{source, {}, {}}); found = groups.end() - 1; }
+        found->refs.append(ref);
+        found->ids.append(id);
     }
-    const QJsonArray items =
-        post(QStringLiteral("/anime/batch"), body).value(QStringLiteral("result")).toArray();
-    out.reserve(items.size());
-    for (const QJsonValue& item : items) {
-        if (item.isObject()) out.append(parseDetail(item.toObject()));
+    return groups;
+}
+
+QJsonObject pageEmbeddedArray(const QJsonArray& entries, int page, int limit) {
+    if (page < 1 || limit < 1 || limit > 100)
+        throw MikaiApiError{QStringLiteral("invalid_parameter"), QStringLiteral("Invalid page bounds."), 422};
+    QJsonArray selected;
+    const qint64 first = qint64(page - 1) * limit;
+    for (qint64 i = first; i < entries.size() && i < first + limit; ++i) selected.append(entries.at(i));
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("result"), selected}, {QStringLiteral("page"), page},
+        {QStringLiteral("pages"), qMax<qint64>(1, (entries.size() + limit - 1) / limit)}, {QStringLiteral("total"), entries.size()}};
+}
+} // namespace
+
+QVector<AnimeDetail> MikaiClient::getAnimeBatch(const QStringList& refs,
+                                              const QStringList& include) const {
+    if (!include.isEmpty())
+        throw MikaiApiError{QStringLiteral("featureUnavailable"),
+            QStringLiteral("Batch responses use the catalogue summary; request a title to select detail blocks."), 422};
+    const auto groups = groupReferences(refs);
+    QMap<QString, AnimeDetail> byReference;
+    for (const auto& group : groups) {
+        const auto items = post(QStringLiteral("/anime/batch"),
+            {{QStringLiteral("source"), group.source}, {QStringLiteral("ids"), group.ids}}).value(QStringLiteral("result")).toArray();
+        for (const auto& item : items) {
+            if (!item.isObject()) continue;
+            const auto object = item.toObject();
+            const auto observedId = object.value(QStringLiteral("ids")).toObject().value(group.source).toVariant().toString();
+            if (observedId.isEmpty()) continue;
+            for (qsizetype index = 0; index < group.ids.size(); ++index) {
+                // Match source identity, never response order: missing/omitted
+                // entries and a reordered response cannot name the wrong title.
+                if (group.ids.at(index).toString() == observedId)
+                    byReference.insert(group.refs.at(index), parseDetail(object));
+            }
+        }
     }
-    return out;
+    QVector<AnimeDetail> result;
+    result.reserve(refs.size());
+    for (const auto& ref : refs) if (byReference.contains(ref.trimmed())) result.append(byReference.value(ref.trimmed()));
+    return result;
 }
 
 QJsonObject MikaiClient::resolveAnime(const QStringList& refs) const {
-    QJsonArray list;
-    for (const QString& ref : refs) list.append(ref);
-    QJsonObject body;
-    body.insert(QStringLiteral("refs"), list);
-    return post(QStringLiteral("/resolve"), body);
+    QJsonObject result;
+    for (const auto& group : groupReferences(refs)) {
+        const auto values = post(QStringLiteral("/resolve"),
+            {{QStringLiteral("source"), group.source}, {QStringLiteral("ids"), group.ids}}).value(QStringLiteral("result")).toObject();
+        for (qsizetype index = 0; index < group.refs.size(); ++index)
+            result.insert(group.refs.at(index), values.value(group.ids.at(index).toString()));
+    }
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("result"), result}};
 }
 
 QJsonObject MikaiClient::getLicenses(int page, int limit, const QString& since,
-                                     const QString& holder, const QString& platform) const {
+                                     const QString& holder, const QString& platform,
+                                     const QString& type, const QString& order) const {
+    if (!holder.isEmpty() || !platform.isEmpty())
+        throw MikaiApiError{QStringLiteral("featureUnavailable"),
+            QStringLiteral("The licence feed supports type, since and order; use the catalogue for licence holders."), 422};
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
     if (!since.isEmpty()) params.insert(QStringLiteral("since"), since);
-    if (!holder.trimmed().isEmpty()) params.insert(QStringLiteral("holder"), holder.trimmed());
-    if (!platform.trimmed().isEmpty()) params.insert(QStringLiteral("platform"), platform.trimmed());
+    if (!type.isEmpty()) params.insert(QStringLiteral("type"), type);
+    if (!order.isEmpty()) params.insert(QStringLiteral("order"), order);
     return get(QStringLiteral("/licenses"), params);
 }
 
@@ -1212,11 +1285,14 @@ QVector<UaPoster> MikaiClient::getAnimePosters(const QString& ref) const {
 }
 
 QJsonObject MikaiClient::getUaPosters(int page, int limit, const QString& author,
-                                      std::optional<qint64> teamId) const {
+                                      std::optional<qint64> teamId, const QString& since, const QString& order) const {
+    if (!author.isEmpty() || teamId)
+        throw MikaiApiError{QStringLiteral("featureUnavailable"),
+            QStringLiteral("The poster feed supports since and order; author and team are attribution fields."), 422};
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
-    if (!author.trimmed().isEmpty()) params.insert(QStringLiteral("author"), author.trimmed());
-    if (teamId.has_value()) params.insert(QStringLiteral("team"), QString::number(*teamId));
+    if (!since.isEmpty()) params.insert(QStringLiteral("since"), since);
+    if (!order.isEmpty()) params.insert(QStringLiteral("order"), order);
     return get(QStringLiteral("/posters/ua"), params);
 }
 
@@ -1259,6 +1335,8 @@ QJsonObject MikaiClient::revokeMyApiKey() const {
 
 QJsonObject MikaiClient::getMyList(const QString& status, int page, int limit,
                                    const QString& sort, const QString& order) const {
+    if (!sort.isEmpty() || !order.isEmpty())
+        throw MikaiApiError{QStringLiteral("featureUnavailable"), QStringLiteral("Account lists are ordered by status change time by the service."), 422};
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
     if (!status.trimmed().isEmpty()) params.insert(QStringLiteral("status"), status.trimmed());
@@ -1354,9 +1432,12 @@ QJsonObject MikaiClient::deleteMyCollection(const QString& id) const {
     return del(QStringLiteral("/me/collections/") + encodePathSegment(id));
 }
 
-QJsonObject MikaiClient::getMyCollectionAnime(const QString& id, int page, int limit) const {
+QJsonObject MikaiClient::getMyCollectionAnime(const QString& id, int page, int limit,
+                                            const QString& sort, const QString& order) const {
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
+    if (!sort.isEmpty()) params.insert(QStringLiteral("sort"), sort);
+    if (!order.isEmpty()) params.insert(QStringLiteral("order"), order);
     return get(QStringLiteral("/me/collections/") + encodePathSegment(id) + QStringLiteral("/anime"), params);
 }
 
@@ -1377,43 +1458,46 @@ QJsonObject MikaiClient::reorderMyCollection(const QString& id, const QJsonObjec
 // ── API v1.5 Tier 3: Cast, Collections, Comments, Blog & Translit ─────────
 
 QJsonObject MikaiClient::getCharacterAnime(const QString& ref, int page, int limit) const {
-    QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
-                                  {QStringLiteral("limit"), QString::number(limit)}};
-    return get(QStringLiteral("/characters/") + encodePathSegment(ref) + QStringLiteral("/anime"), params);
+    // The public character detail owns its appearances. There is no /anime
+    // subresource; paginate the actual returned array without inventing one.
+    return pageEmbeddedArray(getCharacter(ref).value(QStringLiteral("anime")).toArray(), page, limit);
 }
 
 QJsonObject MikaiClient::getCharacterVoices(const QString& ref, int page, int limit) const {
-    QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
-                                  {QStringLiteral("limit"), QString::number(limit)}};
-    return get(QStringLiteral("/characters/") + encodePathSegment(ref) + QStringLiteral("/voices"), params);
+    const auto voices = get(QStringLiteral("/characters/") + encodePathSegment(ref) + QStringLiteral("/voices"))
+        .value(QStringLiteral("result"));
+    if (!voices.isArray())
+        throw MikaiApiError{QStringLiteral("apiShape"), QStringLiteral("Unexpected character voice response."), 502};
+    return pageEmbeddedArray(voices.toArray(), page, limit);
 }
 
-QJsonObject MikaiClient::getPeople(const QString& search, int page, int limit) const {
-    QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
-                                  {QStringLiteral("limit"), QString::number(limit)}};
-    if (!search.trimmed().isEmpty()) params.insert(QStringLiteral("search"), search.trimmed());
-    return get(QStringLiteral("/people"), params);
+QJsonObject MikaiClient::getPeople(const QString&, int, int) const {
+    throw MikaiApiError{QStringLiteral("featureUnavailable"),
+        QStringLiteral("The public API provides person lookup and credits, but no people search catalogue."), 422};
 }
 
 QJsonObject MikaiClient::getPerson(const QString& ref) const {
     return get(QStringLiteral("/people/") + encodePathSegment(ref)).value(QStringLiteral("result")).toObject();
 }
 
-QJsonObject MikaiClient::getPersonAnime(const QString& ref, int page, int limit) const {
-    QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
-                                  {QStringLiteral("limit"), QString::number(limit)}};
-    return get(QStringLiteral("/people/") + encodePathSegment(ref) + QStringLiteral("/anime"), params);
+QJsonObject MikaiClient::getPersonAnime(const QString&, int, int) const {
+    throw MikaiApiError{QStringLiteral("featureUnavailable"),
+        QStringLiteral("Use the person's voice roles or staff credits; there is no combined anime endpoint."), 422};
 }
 
-QJsonObject MikaiClient::getPersonVoices(const QString& ref, int page, int limit) const {
+QJsonObject MikaiClient::getPersonVoices(const QString& ref, int page, int limit,
+                                       const QString& language, const QString& sort) const {
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
+    if (!language.isEmpty()) params.insert(QStringLiteral("lang"), language);
+    if (!sort.isEmpty()) params.insert(QStringLiteral("sort"), sort);
     return get(QStringLiteral("/people/") + encodePathSegment(ref) + QStringLiteral("/voices"), params);
 }
 
-QJsonObject MikaiClient::getPersonStaff(const QString& ref, int page, int limit) const {
+QJsonObject MikaiClient::getPersonStaff(const QString& ref, int page, int limit, const QString& sort) const {
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
+    if (!sort.isEmpty()) params.insert(QStringLiteral("sort"), sort);
     return get(QStringLiteral("/people/") + encodePathSegment(ref) + QStringLiteral("/staff"), params);
 }
 
@@ -1431,6 +1515,8 @@ QJsonObject MikaiClient::getAnimeStaff(const QString& ref, int page, int limit) 
 
 QJsonObject MikaiClient::getCollections(const QString& search, int page, int limit,
                                         const QString& sort, const QString& order) const {
+    if (!order.isEmpty())
+        throw MikaiApiError{QStringLiteral("featureUnavailable"), QStringLiteral("Collection catalogue ordering is selected by sort."), 422};
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
     if (!search.trimmed().isEmpty()) params.insert(QStringLiteral("search"), search.trimmed());
@@ -1443,9 +1529,12 @@ QJsonObject MikaiClient::getCollection(const QString& ref) const {
     return get(QStringLiteral("/collections/") + encodePathSegment(ref)).value(QStringLiteral("result")).toObject();
 }
 
-QJsonObject MikaiClient::getCollectionAnime(const QString& ref, int page, int limit) const {
+QJsonObject MikaiClient::getCollectionAnime(const QString& ref, int page, int limit,
+                                          const QString& sort, const QString& order) const {
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
+    if (!sort.isEmpty()) params.insert(QStringLiteral("sort"), sort);
+    if (!order.isEmpty()) params.insert(QStringLiteral("order"), order);
     return get(QStringLiteral("/collections/") + encodePathSegment(ref) + QStringLiteral("/anime"), params);
 }
 
@@ -1463,11 +1552,15 @@ QJsonObject MikaiClient::getUserCollections(const QString& username, int page, i
 
 QJsonObject MikaiClient::getComments(const QString& targetType, const QString& targetRef,
                                      int page, int limit) const {
-    QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
-                                  {QStringLiteral("limit"), QString::number(limit)}};
-    if (!targetType.trimmed().isEmpty()) params.insert(QStringLiteral("type"), targetType.trimmed());
-    if (!targetRef.trimmed().isEmpty()) params.insert(QStringLiteral("ref"), targetRef.trimmed());
-    return get(QStringLiteral("/comments"), params);
+    if (!targetType.isEmpty() || !targetRef.isEmpty()) {
+        if (targetRef.isEmpty()) throw MikaiApiError{QStringLiteral("invalid_reference"), QStringLiteral("A comment target is required."), 422};
+        if (targetType == QLatin1String("anime")) return getAnimeComments(targetRef, page, limit);
+        if (targetType == QLatin1String("blog")) return getBlogPostComments(targetRef, page, limit);
+        if (targetType == QLatin1String("collection")) return getCollectionComments(targetRef, page, limit);
+        throw MikaiApiError{QStringLiteral("invalid_parameter"), QStringLiteral("Unknown comment target type."), 422};
+    }
+    return get(QStringLiteral("/comments"), {{QStringLiteral("page"), QString::number(page)},
+                                             {QStringLiteral("limit"), QString::number(limit)}});
 }
 
 QJsonObject MikaiClient::getAnimeComments(const QString& ref, int page, int limit) const {
@@ -1488,10 +1581,14 @@ QJsonObject MikaiClient::getCommentReplies(const QString& id, int page, int limi
     return get(QStringLiteral("/comments/") + encodePathSegment(id) + QStringLiteral("/replies"), params);
 }
 
-QJsonObject MikaiClient::getBlogPosts(int page, int limit, const QString& tag) const {
+QJsonObject MikaiClient::getBlogPosts(int page, int limit, const QString& tag,
+                                     const QString& search, const QString& sort, const QString& order) const {
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
     if (!tag.trimmed().isEmpty()) params.insert(QStringLiteral("tag"), tag.trimmed());
+    if (!search.trimmed().isEmpty()) params.insert(QStringLiteral("q"), search.trimmed());
+    if (!sort.trimmed().isEmpty()) params.insert(QStringLiteral("sort"), sort.trimmed());
+    if (!order.trimmed().isEmpty()) params.insert(QStringLiteral("order"), order.trimmed());
     return get(QStringLiteral("/blog/posts"), params);
 }
 
@@ -1503,10 +1600,13 @@ QJsonArray MikaiClient::getBlogTags() const {
     return get(QStringLiteral("/blog/tags")).value(QStringLiteral("result")).toArray();
 }
 
-QJsonObject MikaiClient::transliterate(const QString& text, const QString& system) const {
-    QJsonObject body;
-    body.insert(QStringLiteral("text"), text);
+QJsonObject MikaiClient::transliterate(const QString& text, const QString& system,
+                                      const QString& language, const QString& mode) const {
+    if (language != QLatin1String("ja") && language != QLatin1String("zh") && language != QLatin1String("ko") && language != QLatin1String("en"))
+        throw MikaiApiError{QStringLiteral("invalid_parameter"), QStringLiteral("Unsupported transliteration language."), 422};
+    QJsonObject body{{QStringLiteral("text"), text}, {QStringLiteral("lang"), language}};
     if (!system.trimmed().isEmpty()) body.insert(QStringLiteral("system"), system.trimmed());
+    if (!mode.trimmed().isEmpty()) body.insert(QStringLiteral("mode"), mode.trimmed());
     return post(QStringLiteral("/translit"), body).value(QStringLiteral("result")).toObject();
 }
 

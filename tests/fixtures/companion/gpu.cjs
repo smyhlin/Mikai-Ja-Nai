@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {spawnSync} = require("node:child_process");
 const {chromium} = require("playwright-core");
+const verifyPlaybackRestarts = require("./playback.cjs");
 
 const [origin, output, executablePath, upstream, reportPath, selectedCase] = process.argv.slice(2);
 const report = JSON.parse(fs.readFileSync(reportPath));
@@ -17,13 +18,16 @@ assert.ok(matrix.some(row => row.name === "rife-4.25-full"), "The matrix must in
 fs.mkdirSync(output, {recursive: true});
 const completionOnly = selectedCase === "fractional-rife-5-to-2-completion";
 const coldOnly = selectedCase === "cold-cancellation-retry";
-const selectedMatrix = completionOnly || coldOnly ? [] : selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
+const seekOnly = selectedCase === "seek-restart";
+const selectedMatrix = completionOnly || coldOnly ? [] : seekOnly ? matrix.filter(row => row.name === "builtin1001") :
+  selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
 assert.ok(!selectedCase || completionOnly || coldOnly || selectedMatrix.length === 1, "Unknown native smoke case: " + selectedCase);
-const scope = {mode: coldOnly ? "cold-cancellation-smoke" : completionOnly ? "single-completion-smoke" :
+const scope = {mode: seekOnly ? "native-seek-restart-smoke" : coldOnly ? "cold-cancellation-smoke" : completionOnly ? "single-completion-smoke" :
     selectedCase ? "single-case-smoke" : "full-matrix",
   selectedCase: selectedCase || null,
-  omittedMatrixCases: selectedCase ? matrix.filter(row => row.name !== selectedCase).map(row => row.name) : [],
-  omittedChecks: selectedCase ? [...(completionOnly ? [] : ["fractional-rife-completion-and-av-sync"]),
+  omittedMatrixCases: selectedCase ? matrix.filter(row => !selectedMatrix.includes(row)).map(row => row.name) : [],
+  omittedChecks: selectedCase ? [...(seekOnly ? [] : ["native-seek-restart-and-paused-reload"]),
+    ...(completionOnly ? [] : ["fractional-rife-completion-and-av-sync"]),
     ...(coldOnly ? [] : ["cold-builder-cancellation-and-retry"])] : []};
 fs.writeFileSync(path.join(output, "scope.json"), JSON.stringify(scope, null, 2));
 if (selectedCase) console.log("SKIP GPU: " + scope.mode + " omits " +
@@ -90,15 +94,17 @@ function nativeProcesses() {
   return {helpers, groups: [...groups], owned};
 }
 
-async function assertReaped(before) {
+async function assertReaped(before, includeCurrent = true) {
   const deadline = Date.now() + 30000;
   let remaining;
   do {
     const table = processTable();
     const related = [...table.values()].filter(row => before.groups.includes(row.group) ||
       before.owned.some(known => known.pid === row.pid && known.start === row.start));
-    const fresh = nativeProcesses();
-    for (const row of fresh.owned) if (!related.some(item => item.pid === row.pid)) related.push(row);
+    if (includeCurrent) {
+      const fresh = nativeProcesses();
+      for (const row of fresh.owned) if (!related.some(item => item.pid === row.pid)) related.push(row);
+    }
     // Orphaned zombies own no execution, GPU context or open files. Only their
     // parent/PID1 can reap them; preserve them as evidence without calling them
     // a surviving native worker (the isolated launcher uses the same rule).
@@ -165,6 +171,11 @@ function timing(metadata, streamIndex) {
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="480"><path fill="#302632" d="M0 0h320v480H0z"/><text x="24" y="432" fill="#f1a1c6" font-family="sans-serif" font-size="24">Native processing proof</text></svg>'
   }));
   const page = await context.newPage();
+  const playRequests = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/api/play"))
+      playRequests.push(request.postDataJSON());
+  });
   page.on("pageerror", error => pageErrors.push(error.message));
   page.on("response", async response => {
     const url = new URL(response.url());
@@ -246,6 +257,11 @@ function timing(metadata, streamIndex) {
   };
 
   async function choose(row) {
+    if (!await page.locator("#processing-panel").isVisible())
+      await page.locator("#external > summary").click();
+    const picture = page.locator("#picture-settings");
+    if (await picture.count() && !await picture.evaluate(node => node.open))
+      await picture.locator(":scope > summary").click();
     await page.locator("#refresh-processing").click();
     await page.waitForFunction(() => !document.querySelector("#refresh-processing").disabled);
     const response = await api("capabilities");
@@ -348,6 +364,11 @@ function timing(metadata, streamIndex) {
     assert.equal(state.effectiveProcessing?.nativeProcessingConfirmed, true,
       "Native processing must be confirmed by the actual full-chain output gate");
     assert.ok(["selected-plan", "source-rule", "fixed-plan"].includes(state.effectiveProcessing.stageIdentity));
+    if (row.name === "builtin1001") {
+      assert.equal(state.effectiveProcessing.videoEncoder, "h264_nvenc");
+      assert.equal(state.effectiveProcessing.hardwareFrames, true,
+        "The isolated NVIDIA fixture must prove direct CUDA-frame NVENC encoding, not merely a requested option");
+    }
     const observed = state.effectiveProcessing.output;
     assert.equal(observed?.width, outputExpected.width);
     assert.equal(observed?.height, outputExpected.height);
@@ -381,6 +402,35 @@ function timing(metadata, streamIndex) {
     await page.locator("#active-processing-details").evaluate(node => { node.open = true; });
     await page.screenshot({path: path.join(directory, "playing.png"), fullPage: true});
 
+    if ((seekOnly || !selectedCase) && row.name === "builtin1001") {
+      // The initial prefix above proved incomplete acquisition. Release the
+      // synthetic middle barrier so real range seeks may fetch their new source
+      // location; no producer/media response is replaced by this harness.
+      await sourceControl({action: "release"});
+      current.restartChecks = [];
+      await verifyPlaybackRestarts({page, context, origin, output: directory, playRequests,
+        check: message => current.restartChecks.push(message),
+        verifyRestart: async replacement => {
+          activeId = playRequests.at(-1).requestId;
+          assert.equal(replacement.effectiveProcessing.nativeProcessingConfirmed, true);
+          assert.equal(replacement.effectiveProcessing.videoEncoder, "h264_nvenc");
+          assert.equal(replacement.effectiveProcessing.hardwareFrames, true);
+          const resumed = await manifest(replacement.url);
+          const resumedFile = path.join(directory, "restart.ts");
+          await downloadSegments(replacement.url, resumed.segments.slice(0, 2), resumedFile);
+          current.restartStreams = verifyStreams(probe(resumedFile), outputExpected);
+          current.restartProducer = replacement.producer;
+        }});
+      current.replacedProcessRetirement = await assertReaped(processes, false);
+      activeId = playRequests.at(-1).requestId;
+      const restored = await stateOf(activeId);
+      current.cleanup = await stop(activeId, restored.url);
+      current.outcome = "pass";
+      fs.writeFileSync(path.join(directory, "result.json"), JSON.stringify(current, null, 2));
+      console.log("PASS GPU: " + name + " direct NVENC frames, unproduced seek/coalescing, paused reload, tail completion and cleanup");
+      current = null;
+      return;
+    }
     if (completion) {
       const deadline = Date.now() + 240000;
       let finalState = state, playback = firstMedia, maximumAudioRms = firstMedia.audioRms;

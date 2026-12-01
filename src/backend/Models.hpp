@@ -211,6 +211,12 @@ struct AnimeQuery {
     std::optional<bool> licensed;
     QStringList license_holders;
     QStringList license_platforms;
+    // Current public API names are hasUaLicense / licensedBy. The existing
+    // members above remain source-compatible with desktop filter state.
+    std::optional<bool> has_ua_manga;
+    std::optional<bool> has_ua_dub;
+    std::optional<bool> has_ua_subs;
+    QString licenses_match = QStringLiteral("any");
     QString sort = QStringLiteral("name");
     QString order;
     int page = 1;
@@ -233,6 +239,9 @@ struct ApiMeta {
     QStringList character_roles;
     QStringList list_statuses;
     QStringList api_key_levels;
+    QStringList collection_icons;
+    /// Public self-description retained for newer facets without duplicating enums.
+    QJsonObject public_fields;
 };
 
 struct TeamProfile {

@@ -265,6 +265,19 @@ TitleWatchProgress WatchHistory::progress(const QString& ref) const {
     return titles.value(ref);
 }
 
+QMap<QString, TitleWatchProgress> WatchHistory::entries() const {
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    return writer.entry(key_).titles;
+}
+
+void WatchHistory::removeTitle(const QString& ref) {
+    if (ref.isEmpty()) return;
+    auto& writer = HistoryWriter::instance();
+    const auto lock = writer.lock();
+    if (writer.entry(key_).titles.remove(ref) > 0) writer.changed(key_);
+}
+
 QString WatchHistory::current(const QString& ref) const {
     auto& writer = HistoryWriter::instance();
     const auto lock = writer.lock();
