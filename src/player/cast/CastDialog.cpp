@@ -1,15 +1,18 @@
 #include "CastDialog.hpp"
 
 #include "../../backend/Downloads.hpp"
+#include "../shell/ShellTheme.hpp"
 #include <QApplication>
+#include <QButtonGroup>
+#include <QFrame>
+#include <QProgressBar>
+#include <QTime>
 #include <QClipboard>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -20,6 +23,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QWindow>
@@ -29,6 +33,15 @@
 
 namespace mplayer::cast {
 namespace {
+
+constexpr int kChromecast = 0;
+constexpr int kIpad = 1;
+
+QString playbackTime(double seconds) {
+    const int value = std::isfinite(seconds) ? int(std::clamp(seconds, 0.0, 86399.0)) : 0;
+    return QTime(0, 0).addSecs(value).toString(value >= 3600 ? QStringLiteral("h:mm:ss")
+                                                             : QStringLiteral("m:ss"));
+}
 
 QString environmentParent() {
     return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
@@ -62,7 +75,8 @@ bool lanAddress(const QHostAddress& address) {
 
 struct CastDialog::Preparation {
     std::atomic_bool cancelled = false;
-    std::atomic_int stage = 0;
+    std::atomic<PreparationPhase> phase = PreparationPhase::Starting;
+    std::atomic_int percent = -1;
     std::shared_ptr<QTemporaryDir> files;
     PreparedMedia result;
 };
@@ -74,97 +88,14 @@ CastDialog::CastDialog(Source source, QWindow* owner)
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
     winId();
     if (owner && windowHandle()) windowHandle()->setTransientParent(owner);
-    setMinimumWidth(530);
+    setMinimumWidth(480);
     source_.position = std::isfinite(source_.position)
         ? std::clamp(source_.position, 0.0, std::max(0.0, source_.duration - 0.1)) : 0;
 
-    auto* layout = new QVBoxLayout(this);
-    auto* form = new QFormLayout;
-    interfaces_ = new QComboBox(this);
-    for (const auto& interface : QNetworkInterface::allInterfaces()) {
-        if (!interface.flags().testFlag(QNetworkInterface::IsUp) ||
-            !interface.flags().testFlag(QNetworkInterface::IsRunning)) continue;
-        for (const auto& entry : interface.addressEntries()) {
-            const auto address = entry.ip();
-            if (lanAddress(address) && interfaces_->findData(address.toString()) < 0)
-                interfaces_->addItem(tr("%1 · %2").arg(interface.humanReadableName(), address.toString()),
-                                     address.toString());
-        }
-    }
-    form->addRow(tr("Local network"), interfaces_);
-    mode_ = new QComboBox(this);
-    if (!localMp4(source_.url).isEmpty())
-        mode_->addItem(tr("Original MP4"), int(VideoMode::OriginalMp4));
-    mode_->addItem(tr("Compatible video · H.264 / AAC"), int(VideoMode::Compatible));
-    if (!source_.hdr && supportsOfflineAnimeJanai(source_.animeJanai) &&
-        (QUrl(source_.url).isLocalFile() || QFileInfo(source_.url).isFile()))
-        mode_->addItem(tr("Apply active AnimeJaNai / RIFE"), int(VideoMode::AnimeJanai));
-    form->addRow(tr("Video"), mode_);
-    layout->addLayout(form);
-
-    auto* actions = new QHBoxLayout;
-    prepare_ = new QPushButton(tr("Start sharing"), this);
-    stop_ = new QPushButton(tr("Stop sharing"), this);
-    actions->addWidget(prepare_);
-    actions->addWidget(stop_);
-    actions->addStretch();
-    layout->addLayout(actions);
-    status_ = new QLabel(interfaces_->count() ? tr("The receiver and PC must use the same local network.")
-                                             : tr("No active private IPv4 network was found."), this);
-    status_->setWordWrap(true);
-    layout->addWidget(status_);
-
-    auto* chromecast = new QGroupBox(QStringLiteral("Chromecast"), this);
-    auto* castLayout = new QVBoxLayout(chromecast);
-    auto* deviceRow = new QHBoxLayout;
-    devices_ = new QComboBox(chromecast);
-    devices_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    devices_->setMinimumContentsLength(18);
-    scan_ = new QPushButton(tr("Find devices"), chromecast);
-    installSupport_ = new QPushButton(tr("Set up Chromecast"), chromecast);
-    deviceRow->addWidget(devices_, 1);
-    deviceRow->addWidget(scan_);
-    deviceRow->addWidget(installSupport_);
-    castLayout->addLayout(deviceRow);
-    auto* castActions = new QHBoxLayout;
-    load_ = new QPushButton(tr("Play on TV"), chromecast);
-    playPause_ = new QPushButton(tr("Pause"), chromecast);
-    stopCast_ = new QPushButton(tr("Stop casting"), chromecast);
-    castActions->addWidget(load_);
-    castActions->addWidget(playPause_);
-    castActions->addWidget(stopCast_);
-    castActions->addStretch();
-    castLayout->addLayout(castActions);
-    seek_ = new QSlider(Qt::Horizontal, chromecast);
-    seek_->setAccessibleName(tr("Seek on Chromecast"));
-    seek_->setRange(0, 1000);
-    castLayout->addWidget(seek_);
-    castStatus_ = new QLabel(chromecast);
-    castStatus_->setWordWrap(true);
-    castLayout->addWidget(castStatus_);
-    layout->addWidget(chromecast);
-
-    auto* airPlay = new QGroupBox(tr("iPad / AirPlay"), this);
-    auto* airLayout = new QVBoxLayout(airPlay);
-    auto* airDescription = new QLabel(tr("Open this link in Safari on your iPad. Use the video’s AirPlay control to select an AirPlay receiver."), airPlay);
-    airDescription->setWordWrap(true);
-    airLayout->addWidget(airDescription);
-    auto* linkRow = new QHBoxLayout;
-    page_ = new QLineEdit(airPlay);
-    page_->setReadOnly(true);
-    page_->setAccessibleName(tr("iPad playback link"));
-    copy_ = new QPushButton(tr("Copy link"), airPlay);
-    linkRow->addWidget(page_, 1);
-    linkRow->addWidget(copy_);
-    airLayout->addLayout(linkRow);
-    qr_ = new QLabel(airPlay);
-    qr_->setAccessibleName(tr("Scan the playback link on iPad"));
-    qr_->hide();
-    airLayout->addWidget(qr_, 0, Qt::AlignHCenter);
-    layout->addWidget(airPlay);
-    auto* close = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(close, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    layout->addWidget(close);
+    buildUi();
+    applyAppearance();
+    connect(&shell::accentNotifier(), &shell::AccentNotifier::changed, this, &CastDialog::applyAppearance);
+    connect(&shell::cornerRadiusNotifier(), &shell::CornerRadiusNotifier::changed, this, &CastDialog::applyAppearance);
 
     connect(prepare_, &QPushButton::clicked, this, &CastDialog::startShare);
     connect(stop_, &QPushButton::clicked, this, &CastDialog::stopShare);
@@ -175,26 +106,20 @@ CastDialog::CastDialog(Source source, QWindow* owner)
     connect(scan_, &QPushButton::clicked, this, &CastDialog::scan);
     connect(interfaces_, &QComboBox::currentIndexChanged, this, [this] {
         stopSender();
+        if (destinations_->checkedId() == kChromecast && !python().isEmpty()) scan();
         updateControls();
     });
     connect(installSupport_, &QPushButton::clicked, this, &CastDialog::installCastSupport);
     connect(devices_, &QComboBox::currentIndexChanged, this, [this] { updateControls(); });
-    connect(load_, &QPushButton::clicked, this, [this] {
-        if (lan_.mediaUrl().isEmpty() || devices_->currentIndex() < 0) return;
-        loading_ = true;
-        castStatus_->setText(tr("Opening the video on the receiver…"));
-        send({{QStringLiteral("action"), QStringLiteral("load")},
-              {QStringLiteral("device"), devices_->currentData().toString()},
-              {QStringLiteral("url"), lan_.mediaUrl().toString()},
-              {QStringLiteral("title"), source_.title.left(200)},
-              {QStringLiteral("position"), source_.position}});
+    connect(destinations_, &QButtonGroup::idClicked, this, [this](int route) {
+        if (route == kChromecast && !python().isEmpty()) scan();
+        if (route == kIpad && qr_->pixmap().isNull() && !page_->text().isEmpty())
+            updateQr(page_->text());
         updateControls();
+        resize(width(), sizeHint().height());
     });
     connect(playPause_, &QPushButton::clicked, this, [this] {
         send({{QStringLiteral("action"), playing_ ? QStringLiteral("pause") : QStringLiteral("play")}});
-    });
-    connect(stopCast_, &QPushButton::clicked, this, [this] {
-        send({{QStringLiteral("action"), QStringLiteral("stop")}});
     });
     const auto requestSeek = [this] {
         const double duration = seek_->property("duration").toDouble();
@@ -211,12 +136,13 @@ CastDialog::CastDialog(Source source, QWindow* owner)
     qrProcess_.setStandardErrorFile(QProcess::nullDevice());
     connect(&qrProcess_, &QProcess::finished, this, [this](int result, QProcess::ExitStatus exit) {
         const auto png = qrProcess_.readAllStandardOutput();
-        if (result == 0 && exit == QProcess::NormalExit && !page_->text().isEmpty() &&
-            png.size() < 64 * 1024) {
+        if (result == 0 && exit == QProcess::NormalExit && !qrUrl_.isEmpty() &&
+            qrUrl_ == page_->text() && png.size() < 64 * 1024) {
             QPixmap image;
             if (image.loadFromData(png, "PNG")) {
                 qr_->setPixmap(image);
-                qr_->show();
+                updateControls();
+                resize(width(), sizeHint().height());
             }
         }
     });
@@ -234,22 +160,219 @@ CastDialog::CastDialog(Source source, QWindow* owner)
         updateControls();
     });
     connect(&sender_, &QProcess::errorOccurred, this, [this] {
-        if (!closing_) castStatus_->setText(tr("The Chromecast sender could not be started."));
+        if (!closing_) {
+            castStatus_->setText(tr("The Chromecast sender could not be started."));
+            updateControls();
+        }
     });
 
     refresh_.setInterval(900);
     connect(&refresh_, &QTimer::timeout, this, [this] {
         if (preparation_ && !preparation_->cancelled.load()) {
-            const int stage = preparation_->stage.load();
-            if (stage == 1) status_->setText(tr("Downloading the verified encoder…"));
-            if (stage == 2) status_->setText(tr("Applying AnimeJaNai / RIFE…"));
-            if (stage == 3) status_->setText(tr("Preparing the complete video for the receiver…"));
+            const auto phase = preparation_->phase.load();
+            const int percent = preparation_->percent.load();
+            if (phase == PreparationPhase::Downloading) status_->setText(tr("Downloading the verified encoder…"));
+            if (phase == PreparationPhase::ApplyingAnimeJanai) status_->setText(tr("Applying AnimeJaNai / RIFE…"));
+            if (phase == PreparationPhase::Converting) status_->setText(tr("Preparing a compatible video…"));
+            progress_->setRange(0, percent < 0 ? 0 : 100);
+            if (percent >= 0) progress_->setValue(percent);
         }
-        if (!senderReady_ || loading_) return;
+        if (!senderReady_ || loading_ || destinations_->checkedId() != kChromecast) return;
         send({{QStringLiteral("action"), casting_ ? QStringLiteral("status") : QStringLiteral("devices")}});
     });
     refresh_.start();
     updateControls();
+    resize(525, sizeHint().height());
+    if (interfaces_->count() && !python().isEmpty())
+        QTimer::singleShot(0, this, &CastDialog::scan);
+}
+
+void CastDialog::buildUi() {
+    setObjectName(QStringLiteral("castDialog"));
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(22, 20, 22, 18);
+    layout->setSpacing(12);
+
+    auto* title = new QLabel(tr("Play on another device"), this);
+    title->setObjectName(QStringLiteral("castTitle"));
+    layout->addWidget(title);
+
+    if (!source_.title.isEmpty()) {
+        auto* media = new QLabel(this);
+        media->setTextFormat(Qt::PlainText);
+        media->setObjectName(QStringLiteral("castSecondary"));
+        media->setText(media->fontMetrics().elidedText(source_.title, Qt::ElideMiddle, 420));
+        media->setToolTip(source_.title.toHtmlEscaped());
+        layout->addWidget(media);
+    }
+
+    destinations_ = new QButtonGroup(this);
+    auto* tabs = new QHBoxLayout;
+    tabs->setSpacing(8);
+    auto* television = new QPushButton(QStringLiteral("Chromecast"), this);
+    auto* ipad = new QPushButton(tr("iPad / AirPlay"), this);
+    for (auto* tab : {television, ipad}) {
+        tab->setObjectName(QStringLiteral("castTab"));
+        tab->setCheckable(true);
+        tabs->addWidget(tab, 1);
+    }
+    destinations_->addButton(television, kChromecast);
+    destinations_->addButton(ipad, kIpad);
+    television->setChecked(true);
+    layout->addLayout(tabs);
+
+    auto* televisionCard = new QFrame(this);
+    televisionCard->setObjectName(QStringLiteral("castCard"));
+    receiverPanel_ = televisionCard;
+    auto* castLayout = new QVBoxLayout(televisionCard);
+    castLayout->setContentsMargins(14, 14, 14, 14);
+    castLayout->setSpacing(8);
+    auto* deviceRow = new QHBoxLayout;
+    devices_ = new QComboBox(receiverPanel_);
+    devices_->setAccessibleName(tr("Chromecast receiver"));
+    devices_->setPlaceholderText(tr("Choose a Chromecast"));
+    devices_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    devices_->setMinimumContentsLength(14);
+    scan_ = new QPushButton(tr("Find devices"), receiverPanel_);
+    installSupport_ = new QPushButton(tr("Set up Chromecast"), receiverPanel_);
+    deviceRow->addWidget(devices_, 1);
+    deviceRow->addWidget(scan_);
+    deviceRow->addWidget(installSupport_);
+    castLayout->addLayout(deviceRow);
+
+    castStatus_ = new QLabel(receiverPanel_);
+    castStatus_->setWordWrap(true);
+    castStatus_->setObjectName(QStringLiteral("castSecondary"));
+    castLayout->addWidget(castStatus_);
+
+    transport_ = new QWidget(receiverPanel_);
+    auto* transportLayout = new QVBoxLayout(transport_);
+    transportLayout->setContentsMargins(0, 0, 0, 0);
+    transportLayout->setSpacing(6);
+    seek_ = new QSlider(Qt::Horizontal, transport_);
+    seek_->setAccessibleName(tr("Seek on Chromecast"));
+    seek_->setRange(0, 1000);
+    transportLayout->addWidget(seek_);
+    auto* transportRow = new QHBoxLayout;
+    playbackTime_ = new QLabel(transport_);
+    playbackTime_->setObjectName(QStringLiteral("castSecondary"));
+    transportRow->addWidget(playbackTime_, 1);
+    playPause_ = new QPushButton(tr("Pause"), transport_);
+    transportRow->addWidget(playPause_);
+    transportLayout->addLayout(transportRow);
+    castLayout->addWidget(transport_);
+    layout->addWidget(receiverPanel_);
+
+    auto* ipadCard = new QFrame(this);
+    ipadCard->setObjectName(QStringLiteral("castCard"));
+    ipadPanel_ = ipadCard;
+    auto* ipadLayout = new QVBoxLayout(ipadPanel_);
+    ipadLayout->setContentsMargins(14, 14, 14, 14);
+    auto* instruction = new QLabel(tr("Open Safari on your iPad and scan the QR code or open the link. Use AirPlay in the video controls to choose a screen."), ipadPanel_);
+    instruction->setWordWrap(true);
+    ipadLayout->addWidget(instruction);
+
+    linkPanel_ = new QWidget(ipadPanel_);
+    auto* linkLayout = new QHBoxLayout(linkPanel_);
+    linkLayout->setContentsMargins(0, 0, 0, 0);
+    qr_ = new QLabel(linkPanel_);
+    qr_->setAccessibleName(tr("Scan the playback link on iPad"));
+    linkLayout->addWidget(qr_, 0, Qt::AlignVCenter);
+    auto* linkFields = new QVBoxLayout;
+    page_ = new QLineEdit(linkPanel_);
+    page_->setReadOnly(true);
+    page_->setAccessibleName(tr("iPad playback link"));
+    copy_ = new QPushButton(tr("Copy link"), linkPanel_);
+    linkFields->addWidget(page_);
+    linkFields->addWidget(copy_, 0, Qt::AlignLeft);
+    linkLayout->addLayout(linkFields, 1);
+    ipadLayout->addWidget(linkPanel_);
+    layout->addWidget(ipadPanel_);
+
+    options_ = new QPushButton(tr("Sharing settings"), this);
+    options_->setCheckable(true);
+    layout->addWidget(options_, 0, Qt::AlignLeft);
+    auto* settings = new QWidget(this);
+    auto* form = new QFormLayout(settings);
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    interfaces_ = new QComboBox(settings);
+    for (const auto& interface : QNetworkInterface::allInterfaces()) {
+        if (!interface.flags().testFlag(QNetworkInterface::IsUp) ||
+            !interface.flags().testFlag(QNetworkInterface::IsRunning)) continue;
+        for (const auto& entry : interface.addressEntries()) {
+            const auto address = entry.ip();
+            if (lanAddress(address) && interfaces_->findData(address.toString()) < 0)
+                interfaces_->addItem(tr("%1 · %2").arg(interface.humanReadableName(), address.toString()),
+                                     address.toString());
+        }
+    }
+    form->addRow(tr("Local network"), interfaces_);
+    mode_ = new QComboBox(settings);
+    if (!localMp4(source_.url).isEmpty())
+        mode_->addItem(tr("Original MP4"), int(VideoMode::OriginalMp4));
+    mode_->addItem(tr("Compatible video · H.264 / AAC"), int(VideoMode::Compatible));
+    if (!source_.hdr && supportsOfflineAnimeJanai(source_.animeJanai) &&
+        (QUrl(source_.url).isLocalFile() || QFileInfo(source_.url).isFile()))
+        mode_->addItem(tr("Apply active AnimeJaNai / RIFE"), int(VideoMode::AnimeJanai));
+    form->addRow(tr("Video"), mode_);
+    settings->hide();
+    layout->addWidget(settings);
+    connect(options_, &QPushButton::toggled, this, [this, settings](bool expanded) {
+        settings->setVisible(expanded);
+        resize(width(), sizeHint().height());
+    });
+
+    status_ = new QLabel(interfaces_->count() ? QString()
+                                             : tr("No active private IPv4 network was found."), this);
+    status_->setTextFormat(Qt::PlainText);
+    status_->setObjectName(QStringLiteral("castSecondary"));
+    status_->setWordWrap(true);
+    layout->addWidget(status_);
+    progress_ = new QProgressBar(this);
+    progress_->setAccessibleName(tr("Video preparation"));
+    layout->addWidget(progress_);
+
+    auto* actions = new QHBoxLayout;
+    auto* close = new QPushButton(tr("Close"), this);
+    stop_ = new QPushButton(tr("Stop sharing"), this);
+    prepare_ = new QPushButton(tr("Play on TV"), this);
+    prepare_->setObjectName(QStringLiteral("castPrimary"));
+    prepare_->setDefault(true);
+    actions->addWidget(close);
+    actions->addStretch();
+    actions->addWidget(stop_);
+    actions->addWidget(prepare_);
+    layout->addLayout(actions);
+    connect(close, &QPushButton::clicked, this, &QDialog::reject);
+}
+
+void CastDialog::applyAppearance() {
+    const QPalette colors = QApplication::palette();
+    const QString accent = shell::accent().name();
+    const QString base = colors.color(QPalette::Base).name();
+    const QString text = colors.color(QPalette::WindowText).name();
+    const QString muted = colors.color(QPalette::PlaceholderText).name();
+    const QString border = colors.color(QPalette::Mid).name();
+    const QString ink = colors.color(QPalette::HighlightedText).name();
+    const bool dark = colors.color(QPalette::Window).lightness() < 128;
+    const QString error = (dark ? shell::red().lighter(152) : shell::red().darker(165)).name();
+    const QString radius = QString::number(std::clamp(shell::cornerRadius(), 7.0, 15.0), 'f', 0);
+    setStyleSheet(QStringLiteral(
+        "QLabel#castTitle { color: %5; font-size: 20px; font-weight: 700; background: transparent; }"
+        "QFrame#castCard { background: %1; border: 1px solid %2; border-radius: %3px; }"
+        "QLabel#castSecondary { color: %4; background: transparent; }"
+        "QLabel#castError { color: %8; background: transparent; }"
+        "QPushButton#castTab { padding: 9px 14px; border: 1px solid %2;"
+            "border-radius: %3px; background: %1; color: %4; }"
+        "QPushButton#castTab:checked { border-color: %6; color: %5; font-weight: 600; }"
+        "QPushButton#castTab:focus { border-color: %6; }"
+        "QPushButton#castPrimary:enabled { color: %7; background: %6; border: 1px solid %6;"
+            "border-radius: %3px; padding: 9px 19px; font-weight: 600; }"
+        "QPushButton#castPrimary:enabled:hover { border-color: %5; }"
+        "QProgressBar { border: 1px solid %2; border-radius: 7px; text-align: center; min-height: 15px; }"
+        "QProgressBar::chunk { background: %6; border-radius: 5px; }"
+    ).arg(base, border, radius, muted, text, accent, ink, error));
 }
 
 CastDialog::~CastDialog() {
@@ -268,23 +391,48 @@ CastDialog::~CastDialog() {
     if (!partialEnvironment_.isEmpty()) QDir(partialEnvironment_).removeRecursively();
 }
 
+void CastDialog::loadReceiver() {
+    if (lan_.mediaUrl().isEmpty() || devices_->currentIndex() < 0) return;
+    loading_ = true;
+    castStatus_->setText(tr("Opening the video on the receiver…"));
+    send({{QStringLiteral("action"), QStringLiteral("load")},
+          {QStringLiteral("device"), devices_->currentData().toString()},
+          {QStringLiteral("url"), lan_.mediaUrl().toString()},
+          {QStringLiteral("title"), source_.title.left(200)},
+          {QStringLiteral("position"), source_.position}});
+    updateControls();
+}
+
 void CastDialog::startShare() {
-    if (preparation_ || interfaces_->currentIndex() < 0) return;
+    const bool television = destinations_->checkedId() == kChromecast;
+    if (preparation_ || interfaces_->currentIndex() < 0 ||
+        (television && (!senderReady_ || devices_->currentIndex() < 0))) return;
+    if (!lan_.mediaUrl().isEmpty()) {
+        if (television) loadReceiver();
+        return;
+    }
+    preparationFailed_ = false;
     auto request = std::make_shared<Preparation>();
     request->files = std::make_shared<QTemporaryDir>();
     if (!request->files->isValid()) {
         status_->setText(tr("A temporary media directory could not be created."));
+        preparationFailed_ = true;
+        updateControls();
         return;
     }
     preparation_ = request;
     status_->setText(tr("Preparing to share…"));
+    progress_->setRange(0, 0);
     const auto address = QHostAddress(interfaces_->currentData().toString());
     const auto mode = VideoMode(mode_->currentData().toInt());
     auto* worker = QThread::create([request, source = source_, mode] {
         request->result = prepareMedia(source, mode, request->files->path(),
-            request->cancelled, [request](int stage) { request->stage.store(stage); });
+            request->cancelled, [request](PreparationPhase phase, int percent) {
+                request->percent.store(percent);
+                request->phase.store(phase);
+            });
     });
-    connect(worker, &QThread::finished, this, [this, request, address] {
+    connect(worker, &QThread::finished, this, [this, request, address, television] {
         if (request != preparation_) return;
         preparation_.reset();
         if (!request->cancelled.load()) {
@@ -292,13 +440,16 @@ void CastDialog::startShare() {
             if (!request->result.path.isEmpty() && lan_.start(address, request->result.path, &error)) {
                 currentFiles_ = request->files;
                 page_->setText(lan_.pageUrl(source_.position).toString());
-                updateQr(page_->text());
-                status_->setText(tr("Ready to play on Chromecast or iPad."));
+                if (!television) updateQr(page_->text());
+                status_->setText(television ? QString() : tr("Link ready. Open it on your iPad."));
+                if (television) loadReceiver();
             } else {
+                preparationFailed_ = true;
                 status_->setText(error);
             }
         }
         updateControls();
+        resize(width(), sizeHint().height());
     });
     connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     worker->start();
@@ -308,6 +459,7 @@ void CastDialog::startShare() {
 void CastDialog::updateQr(const QString& url) {
     const auto program = QStandardPaths::findExecutable(QStringLiteral("qrencode"));
     if (program.isEmpty() || qrProcess_.state() != QProcess::NotRunning) return;
+    qrUrl_ = url;
     qrProcess_.start(program, {QStringLiteral("-t"), QStringLiteral("PNG"),
                                QStringLiteral("-s"), QStringLiteral("4"),
                                QStringLiteral("-o"), QStringLiteral("-")});
@@ -323,13 +475,22 @@ void CastDialog::stopShare() {
     if (preparation_) {
         preparation_->cancelled.store(true);
     }
-    stopSender();
+    const bool restartDiscovery = loading_;
+    if (loading_) stopSender();
+    else if (casting_) send({{QStringLiteral("action"), QStringLiteral("stop")}});
+    casting_ = false;
+    playing_ = false;
+    preparationFailed_ = false;
     lan_.stop();
     currentFiles_.reset();
     page_->clear();
-    qr_->hide();
+    qrUrl_.clear();
+    if (qrProcess_.state() != QProcess::NotRunning) qrProcess_.kill();
+    qr_->clear();
     status_->setText(tr("Sharing stopped."));
     updateControls();
+    resize(width(), sizeHint().height());
+    if (restartDiscovery) scan();
 }
 
 QString CastDialog::python() const {
@@ -421,6 +582,7 @@ void CastDialog::startSender() {
         return;
     }
     castStatus_->setText(tr("Looking for Chromecast devices…"));
+    updateControls();
     senderBuffer_.clear();
     sender_.start(python(), {QStringLiteral("-I"), QStringLiteral("-u"), QStringLiteral("-c"),
                              QString::fromUtf8(script.readAll()), interfaces_->currentData().toString()});
@@ -449,8 +611,17 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
         senderReady_ = true;
         scan();
     } else if (kind == QLatin1String("devices")) {
-        const auto remembered = devices_->currentData();
         const auto available = event.value(QStringLiteral("devices")).toArray();
+        if (available == knownDevices_) {
+            const auto empty = tr("No Chromecast receivers found yet.");
+            if (available.isEmpty() && castStatus_->text() != empty) {
+                castStatus_->setText(empty);
+                updateControls();
+            }
+            return;
+        }
+        knownDevices_ = available;
+        const auto remembered = devices_->currentData();
         devices_->blockSignals(true);
         devices_->clear();
         for (const auto& value : available) {
@@ -459,18 +630,19 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
                               device.value(QStringLiteral("id")).toString());
         }
         int index = devices_->findData(remembered);
-        if (index >= 0) devices_->setCurrentIndex(index);
+        devices_->setCurrentIndex(index >= 0 ? index : available.size() == 1 ? 0 : -1);
         devices_->blockSignals(false);
         if (!casting_ && !loading_)
-            castStatus_->setText(devices_->count() ? tr("Select a Chromecast receiver.")
-                                                  : tr("No Chromecast receivers found yet."));
+            castStatus_->setText(devices_->count() ? QString() : tr("No Chromecast receivers found yet."));
     } else if (kind == QLatin1String("status") || kind == QLatin1String("loaded")) {
-        casting_ = event.value(QStringLiteral("active")).toBool();
+        const bool wasCasting = casting_;
+        casting_ = !lan_.mediaUrl().isEmpty() && event.value(QStringLiteral("active")).toBool();
         playing_ = event.value(QStringLiteral("state")).toString() != QLatin1String("PAUSED");
         const double duration = event.value(QStringLiteral("duration")).toDouble();
         seek_->setProperty("duration", duration);
         if (duration > 0 && !seek_->isSliderDown()) {
             const double position = event.value(QStringLiteral("position")).toDouble();
+            playbackTime_->setText(tr("%1 / %2").arg(playbackTime(position), playbackTime(duration)));
             const QSignalBlocker block(seek_);
             seek_->setValue(int(std::clamp(position / duration, 0.0, 1.0) * seek_->maximum()));
         }
@@ -478,7 +650,8 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
             loading_ = false;
             if (casting_) emit chromecastStarted();
         }
-        castStatus_->setText(casting_ ? (playing_ ? tr("Playing on Chromecast.")
+        if (casting_ || wasCasting || kind == QLatin1String("loaded"))
+            castStatus_->setText(casting_ ? (playing_ ? tr("Playing on Chromecast.")
                                                  : tr("Chromecast paused."))
                                      : tr("Chromecast playback ended."));
     } else if (kind == QLatin1String("error")) {
@@ -508,25 +681,55 @@ void CastDialog::stopSender() {
     senderReady_ = false;
     casting_ = false;
     loading_ = false;
+    knownDevices_ = {};
     devices_->clear();
 }
 
 void CastDialog::updateControls() {
+    const bool television = destinations_->checkedId() == kChromecast;
     const bool ready = !lan_.mediaUrl().isEmpty();
-    const bool busy = preparation_ || ready;
-    prepare_->setEnabled(!busy && interfaces_->count());
-    mode_->setEnabled(!busy);
-    interfaces_->setEnabled(!busy);
-    stop_->setEnabled(ready || (preparation_ && !preparation_->cancelled.load()));
-    copy_->setEnabled(ready);
-    installSupport_->setVisible(python().isEmpty());
-    installSupport_->setEnabled(!settingUp_);
-    scan_->setEnabled(interfaces_->count() && !settingUp_ && !loading_);
-    load_->setEnabled(senderReady_ && ready && devices_->count() && !loading_);
+    const bool preparing = bool(preparation_);
+    const bool busy = preparing || loading_ || casting_;
+    const bool haveSender = !python().isEmpty();
+
+    receiverPanel_->setVisible(television);
+    ipadPanel_->setVisible(!television);
+    linkPanel_->setVisible(!television && ready);
+    qr_->setVisible(ready && !qr_->pixmap().isNull());
+    transport_->setVisible(television && casting_);
+    for (auto* tab : destinations_->buttons()) tab->setEnabled(!busy);
+
+    mode_->setEnabled(!busy && !ready);
+    interfaces_->setEnabled(!busy && !ready);
+    options_->setEnabled(!busy && !ready);
+    devices_->setVisible(haveSender);
+    devices_->setEnabled(!busy && devices_->count());
+    scan_->setVisible(haveSender && !casting_);
+    scan_->setEnabled(interfaces_->count() && !settingUp_ && !busy);
+    installSupport_->setVisible(!haveSender);
+    installSupport_->setEnabled(!settingUp_ && !busy);
+    castStatus_->setVisible(television && !castStatus_->text().isEmpty());
     playPause_->setEnabled(casting_ && !loading_);
     playPause_->setText(playing_ ? tr("Pause") : tr("Resume"));
-    stopCast_->setEnabled(casting_ && !loading_);
     seek_->setEnabled(casting_ && !loading_ && seek_->property("duration").toDouble() > 0);
+    copy_->setEnabled(ready);
+
+    prepare_->setText(preparationFailed_ ? tr("Try again") : television ? tr("Play on TV") : tr("Create iPad link"));
+    prepare_->setMinimumWidth(prepare_->fontMetrics().horizontalAdvance(prepare_->text()) + 44);
+    prepare_->setVisible(!casting_ && (television || !ready));
+    prepare_->setEnabled(!busy && interfaces_->count() &&
+                         (television ? senderReady_ && devices_->currentIndex() >= 0 : !ready));
+    stop_->setText(preparing || loading_ ? tr("Cancel") : tr("Stop sharing"));
+    stop_->setVisible(ready || preparing || loading_);
+    stop_->setEnabled(!preparing || !preparation_->cancelled.load());
+    progress_->setVisible(preparing && !preparation_->cancelled.load());
+    status_->setVisible(!status_->text().isEmpty());
+    const QString statusRole = preparationFailed_ ? QStringLiteral("castError") : QStringLiteral("castSecondary");
+    if (status_->objectName() != statusRole) {
+        status_->setObjectName(statusRole);
+        status_->style()->unpolish(status_);
+        status_->style()->polish(status_);
+    }
 }
 
 } // namespace mplayer::cast

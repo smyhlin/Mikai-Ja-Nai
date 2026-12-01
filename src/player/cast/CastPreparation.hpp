@@ -23,7 +23,9 @@ struct PreparedMedia {
     QString error;
 };
 
-using Progress = std::function<void(int)>;
+enum class PreparationPhase { Starting, Downloading, ApplyingAnimeJanai, Converting };
+
+using Progress = std::function<void(PreparationPhase, int percent)>;
 
 QString localMp4(const QString& source);
 bool supportsOfflineAnimeJanai(const native::AnimeJanaiPlan& plan);

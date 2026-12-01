@@ -15195,6 +15195,30 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>CastPreparation</name>
     <message>
+        <source>FFmpeg could not start. Check the FFmpeg installation.</source>
+        <translation>Не вдалося запустити FFmpeg. Перевірте, чи його встановлено.</translation>
+    </message>
+    <message>
+        <source>This FFmpeg build needs the H.264 (libx264) and AAC encoders.</source>
+        <translation>Для цього режиму FFmpeg має підтримувати енкодери H.264 (libx264) та AAC.</translation>
+    </message>
+    <message>
+        <source>HDR conversion needs an FFmpeg build with the zscale filter.</source>
+        <translation>Для конвертації HDR потрібен FFmpeg із фільтром zscale.</translation>
+    </message>
+    <message>
+        <source>The disk is full. Free up space and try again.</source>
+        <translation>Диск заповнено. Звільніть місце й повторіть спробу.</translation>
+    </message>
+    <message>
+        <source>The video server refused the request. Reopen the episode and try again.</source>
+        <translation>Відеосервер відхилив запит. Відкрийте серію знову й повторіть спробу.</translation>
+    </message>
+    <message>
+        <source>The video connection broke during preparation. Try again.</source>
+        <translation>Під час підготовки відео з’єднання перервалося. Повторіть спробу.</translation>
+    </message>
+    <message>
         <source>This source cannot be shared.</source>
         <translation>Це джерело недоступне для трансляції.</translation>
     </message>
@@ -15245,6 +15269,54 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::cast::CastDialog</name>
+    <message>
+        <source>Preparing a compatible video…</source>
+        <translation>Готуємо сумісне відео…</translation>
+    </message>
+    <message>
+        <source>Chromecast receiver</source>
+        <translation>Приймач Chromecast</translation>
+    </message>
+    <message>
+        <source>Choose a Chromecast</source>
+        <translation>Виберіть Chromecast</translation>
+    </message>
+    <message>
+        <source>Open Safari on your iPad and scan the QR code or open the link. Use AirPlay in the video controls to choose a screen.</source>
+        <translation>Відскануйте QR-код або відкрийте посилання в Safari на iPad. Вибрати екран можна кнопкою AirPlay у плеєрі.</translation>
+    </message>
+    <message>
+        <source>Sharing settings</source>
+        <translation>Налаштування трансляції</translation>
+    </message>
+    <message>
+        <source>Video preparation</source>
+        <translation>Підготовка відео</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрити</translation>
+    </message>
+    <message>
+        <source>Link ready. Open it on your iPad.</source>
+        <translation>Посилання готове. Відкрийте його на iPad.</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Повторити</translation>
+    </message>
+    <message>
+        <source>Create iPad link</source>
+        <translation>Створити посилання для iPad</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
     <message>
         <source>Play on another device</source>
         <translation>Відтворити на іншому пристрої</translation>

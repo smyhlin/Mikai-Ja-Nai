@@ -3,6 +3,7 @@
 #include "../../backend/Downloads.hpp"
 #include "../../backend/Cancellation.hpp"
 #include "../native/bundle/NativePaths.hpp"
+#include "../core/PlaybackHttp.hpp"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -10,6 +11,9 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
+#include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace mplayer::cast {
 namespace {
@@ -71,22 +75,71 @@ bool obtain(const Archive& pin, const QDir& dir, const QString& folder, const QS
            mikai::backend::extractArchive(sevenZip, archive, destination, &error);
 }
 
-bool run(const QString& tool, const QStringList& args, const QProcessEnvironment& environment,
-         const QString& directory, const std::atomic_bool& cancelled) {
-    if (cancelled.load()) return false;
-    // FFmpeg error output can include a signed input URL. Keep it out of
-    // application logs. The casting dialog reports the stage and tool.
+struct ProcessResult {
+    bool ok = false;
+    QByteArray error;
+};
+
+ProcessResult run(const QString& tool, const QStringList& args, const QProcessEnvironment& environment,
+                  const QString& directory, const std::atomic_bool& cancelled,
+                  const std::function<void(qint64)>& timestamp = {}) {
+    if (cancelled.load()) return {};
+    constexpr qsizetype kOutputLimit = 8192;
+    // A diagnostic can contain a signed URL. Classify the bounded output in
+    // memory and return a fixed, translated message to the dialog.
+    QByteArray error;
+    QByteArray progressBuffer;
     QProcess child;
     child.setWorkingDirectory(directory);
     child.setProcessEnvironment(environment);
-    child.setStandardOutputFile(QProcess::nullDevice());
-    child.setStandardErrorFile(QProcess::nullDevice());
     child.setStandardInputFile(QProcess::nullDevice());
+    if (!timestamp) child.setStandardOutputFile(QProcess::nullDevice());
+    QObject::connect(&child, &QProcess::readyReadStandardError, &child, [&] {
+        error = (error + child.readAllStandardError()).right(kOutputLimit);
+    });
+    if (timestamp) {
+        QObject::connect(&child, &QProcess::readyReadStandardOutput, &child, [&] {
+            progressBuffer += child.readAllStandardOutput();
+            for (auto end = progressBuffer.indexOf('\n'); end >= 0; end = progressBuffer.indexOf('\n')) {
+                const auto line = progressBuffer.first(end).trimmed();
+                progressBuffer.remove(0, end + 1);
+                if (!line.startsWith("out_time_us=")) continue;
+                bool ok = false;
+                const auto value = line.mid(12).toLongLong(&ok);
+                if (ok && value >= 0) timestamp(value);
+            }
+            if (progressBuffer.size() > kOutputLimit) progressBuffer.clear();
+        });
+    }
     child.start(tool, args);
     using namespace mikai::backend;
-    return waitForProcessStarted(child, 8000) == ProcessWaitResult::Finished &&
-           waitForProcessFinished(child, 2 * 60 * 60 * 1000) == ProcessWaitResult::Finished &&
-           child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0;
+    const auto started = waitForProcessStarted(child, 8000);
+    if (started != ProcessWaitResult::Finished)
+        return {false, started == ProcessWaitResult::StartFailed ? QByteArray("tool start failed") : QByteArray()};
+    const auto finished = waitForProcessFinished(child, 2 * 60 * 60 * 1000);
+    if (finished == ProcessWaitResult::TimedOut) return {false, QByteArray("conversion timed out")};
+    return {finished == ProcessWaitResult::Finished && child.exitStatus() == QProcess::NormalExit &&
+            child.exitCode() == 0, std::move(error)};
+}
+
+QString converterError(const QByteArray& diagnostic) {
+    const auto error = diagnostic.toLower();
+    if (error.contains("tool start failed"))
+        return message(QT_TRANSLATE_NOOP("CastPreparation", "FFmpeg could not start. Check the FFmpeg installation."));
+    if (error.contains("unknown encoder") || error.contains("encoder not found"))
+        return message(QT_TRANSLATE_NOOP("CastPreparation", "This FFmpeg build needs the H.264 (libx264) and AAC encoders."));
+    if (error.contains("no such filter") && error.contains("zscale"))
+        return message(QT_TRANSLATE_NOOP("CastPreparation", "HDR conversion needs an FFmpeg build with the zscale filter."));
+    if (error.contains("no space left"))
+        return message(QT_TRANSLATE_NOOP("CastPreparation", "The disk is full. Free up space and try again."));
+    if (error.contains("http error 4") || error.contains("server returned 4"))
+        return message(QT_TRANSLATE_NOOP("CastPreparation", "The video server refused the request. Reopen the episode and try again."));
+    if (error.contains("conversion timed out") || error.contains("connection ended early") ||
+        error.contains("timed out") ||
+        error.contains("connection reset") || error.contains("tls:") ||
+        error.contains("failed to open segment") || error.contains("server returned 5"))
+        return message(QT_TRANSLATE_NOOP("CastPreparation", "The video connection broke during preparation. Try again."));
+    return message(QT_TRANSLATE_NOOP("CastPreparation", "FFmpeg could not prepare a video for the receiver."));
 }
 
 } // namespace
@@ -134,7 +187,7 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
         if (webSource(input))
             return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai encoding requires a local video."))};
 
-        progress(1);
+        progress(PreparationPhase::Downloading, -1);
         QString sevenZip;
         try {
             sevenZip = mikai::backend::ensureSevenZip(native::nativeToolsDirectory());
@@ -191,8 +244,8 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
                          QStringLiteral("--no-subs")};
         if (!plan.rifeModelDir.isEmpty()) args << QStringLiteral("--rife-model-dir") << plan.rifeModelDir;
         if (!plan.trtexecPath.isEmpty()) args << QStringLiteral("--trtexec") << plan.trtexecPath;
-        progress(2);
-        if (!run(stagedProgram, args, encoderEnvironment, directory, cancelled) ||
+        progress(PreparationPhase::ApplyingAnimeJanai, -1);
+        if (!run(stagedProgram, args, encoderEnvironment, directory, cancelled).ok ||
             QFileInfo(stage).size() <= 0)
             return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai could not encode the selected video."))};
         input = stage;
@@ -207,12 +260,20 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
                                        "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,"));
     }
     QStringList args{QStringLiteral("-nostdin"), QStringLiteral("-hide_banner"), QStringLiteral("-v"),
-                     QStringLiteral("error")};
+                     QStringLiteral("error"), QStringLiteral("-nostats"), QStringLiteral("-progress"),
+                     QStringLiteral("pipe:1")};
     if (webSource(input)) {
         args << QStringLiteral("-rw_timeout") << QStringLiteral("15000000")
-             << QStringLiteral("-protocol_whitelist") << QStringLiteral("http,https,tcp,tls,crypto");
+             << QStringLiteral("-protocol_whitelist") << QStringLiteral("http,https,tcp,tls,crypto")
+             << QStringLiteral("-user_agent") << QString::fromLatin1(playbackHttp::kUserAgent)
+             << QStringLiteral("-headers") << (QString::fromLatin1(playbackHttp::kAcceptLanguage) + QStringLiteral("\r\n"))
+             << QStringLiteral("-reconnect") << QStringLiteral("1")
+             << QStringLiteral("-reconnect_streamed") << QStringLiteral("1")
+             << QStringLiteral("-reconnect_on_network_error") << QStringLiteral("1")
+             << QStringLiteral("-reconnect_on_http_error") << QStringLiteral("408,429,5xx")
+             << QStringLiteral("-reconnect_delay_max") << QStringLiteral("4");
     }
-    args << QStringLiteral("-i") << input << QStringLiteral("-map") << QStringLiteral("0:v:0")
+    args << QStringLiteral("-i") << input << QStringLiteral("-map") << QStringLiteral("0:V:0")
          << QStringLiteral("-map") << QStringLiteral("0:a:0?") << QStringLiteral("-sn")
          << QStringLiteral("-map_metadata") << QStringLiteral("-1")
          << QStringLiteral("-map_chapters") << QStringLiteral("-1")
@@ -231,9 +292,23 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
              << QStringLiteral("-color_trc") << QStringLiteral("bt709");
     }
     args << output;
-    progress(3);
-    if (!run(converter, args, environment, directory, cancelled) || QFileInfo(output).size() <= 0)
-        return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "FFmpeg could not prepare a video for the receiver."))};
+    const bool durationKnown = std::isfinite(source.duration) && source.duration > 0;
+    progress(PreparationPhase::Converting, durationKnown ? 0 : -1);
+    qint64 lastTimestamp = 0;
+    const auto converted = run(converter, args, environment, directory, cancelled, [&](qint64 timestamp) {
+        lastTimestamp = std::max(lastTimestamp, timestamp);
+        if (durationKnown) {
+            const double percent = 100.0 * (double(timestamp) / 1000000.0) / source.duration;
+            progress(PreparationPhase::Converting, int(std::clamp(percent, 0.0, 99.0)));
+        }
+    });
+    if (!converted.ok || converted.error.toLower().contains("failed to open segment") ||
+        QFileInfo(output).size() <= 0)
+        return {{}, converterError(converted.error)};
+    const double tolerance = std::max(2.0, 0.02 * source.duration);
+    if (webSource(input) && durationKnown && lastTimestamp > 0 &&
+        double(lastTimestamp) / 1000000.0 + tolerance < source.duration)
+        return {{}, converterError("connection ended early")};
     return {output, {}};
 }
 

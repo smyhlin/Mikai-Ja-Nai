@@ -1,7 +1,10 @@
 #include "cast/CastPreparation.hpp"
 #include "cast/LanMediaSession.hpp"
 
+#include <QDir>
 #include <QFile>
+#include <QTcpSocket>
+#include <QThread>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QProcess>
@@ -19,6 +22,7 @@ private slots:
     void stoppedSessionsCannotBeReopened();
     void originalModeAcceptsLocalMp4Only();
     void compatibleModeProducesH264AndAac();
+    void compatibleHlsUsesPlaybackHeaders();
 };
 
 namespace {
@@ -116,7 +120,7 @@ void TestCast::originalModeAcceptsLocalMp4Only() {
     QVERIFY(mplayer::cast::localMp4(QStringLiteral("https://example.test/fake.mp4")).isEmpty());
     const std::atomic_bool cancelled = false;
     const auto media = mplayer::cast::prepareMedia({url}, mplayer::cast::VideoMode::OriginalMp4,
-        directory.path(), cancelled, [](int) {});
+        directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
     QCOMPARE(media.path, path);
     QVERIFY(media.error.isEmpty());
 }
@@ -140,7 +144,7 @@ void TestCast::compatibleModeProducesH264AndAac() {
 
     const std::atomic_bool cancelled = false;
     const auto media = mplayer::cast::prepareMedia({QUrl::fromLocalFile(input).toString()},
-        mplayer::cast::VideoMode::Compatible, directory.path(), cancelled, [](int) {});
+        mplayer::cast::VideoMode::Compatible, directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
     QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
     QProcess probe;
     probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-show_entries"),
@@ -153,6 +157,71 @@ void TestCast::compatibleModeProducesH264AndAac() {
     QVERIFY(observed.contains("codec_name=aac"));
     QVERIFY(observed.contains("r_frame_rate=30/1"));
     QVERIFY(observed.contains("pix_fmt=yuv420p"));
+}
+
+void TestCast::compatibleHlsUsesPlaybackHeaders() {
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg is unavailable.");
+
+    QTemporaryDir directory;
+    const auto manifest = directory.filePath(QStringLiteral("master.m3u8"));
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+        QStringLiteral("testsrc2=size=320x240:rate=24"), QStringLiteral("-t"), QStringLiteral("1"),
+        QStringLiteral("-c:v"), QStringLiteral("mpeg2video"), QStringLiteral("-f"),
+        QStringLiteral("hls"), manifest});
+    QVERIFY(generate.waitForFinished(10000));
+    QCOMPARE(generate.exitCode(), 0);
+
+    QTcpServer origin;
+    QVERIFY(origin.listen(QHostAddress::LocalHost));
+    int rejected = 0;
+    int playlists = 0;
+    int segments = 0;
+    connect(&origin, &QTcpServer::newConnection, &origin, [&] {
+        auto* socket = origin.nextPendingConnection();
+        auto header = std::make_shared<QByteArray>();
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        connect(socket, &QTcpSocket::readyRead, socket, [&, socket, header] {
+            *header += socket->readAll();
+            if (!header->contains("\r\n\r\n")) return;
+            const auto path = header->split(' ').value(1);
+            if (!header->toLower().contains("\r\naccept-language: uk-ua\r\n") ||
+                !header->contains("User-Agent: Mozilla/5.0")) {
+                ++rejected;
+                socket->write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            } else if (path == "/master.m3u8" || path == "/master0.ts") {
+                const bool isManifest = path.endsWith(".m3u8");
+                isManifest ? ++playlists : ++segments;
+                QFile file(directory.filePath(QString::fromLatin1(path.mid(1))));
+                const auto opened = file.open(QIODevice::ReadOnly);
+                const auto bytes = opened ? file.readAll() : QByteArray();
+                const QByteArray type = isManifest ? "application/vnd.apple.mpegurl" : "video/mp2t";
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: " + type +
+                              "\r\nContent-Length: " + QByteArray::number(bytes.size()) +
+                              "\r\nConnection: close\r\n\r\n" + bytes);
+            } else {
+                socket->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+            socket->disconnectFromHost();
+        });
+    });
+    const auto url = QStringLiteral("http://127.0.0.1:%1/master.m3u8").arg(origin.serverPort());
+    const std::atomic_bool cancelled = false;
+    mplayer::cast::PreparedMedia media;
+    std::unique_ptr<QThread> worker(QThread::create([&] {
+        media = mplayer::cast::prepareMedia({url, {}, 1.0}, mplayer::cast::VideoMode::Compatible,
+            directory.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+    }));
+    QSignalSpy done(worker.get(), &QThread::finished);
+    worker->start();
+    QVERIFY(done.wait(10000));
+    QVERIFY(worker->wait(5000));
+    QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
+    QCOMPARE(rejected, 0);
+    QVERIFY(playlists > 0);
+    QVERIFY(segments > 0);
 }
 
 QTEST_GUILESS_MAIN(TestCast)

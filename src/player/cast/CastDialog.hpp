@@ -3,12 +3,15 @@
 #include "CastPreparation.hpp"
 #include "LanMediaSession.hpp"
 #include <QDialog>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QProcess>
 #include <QTimer>
 #include <memory>
 
+class QButtonGroup;
 class QComboBox;
+class QProgressBar;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -30,7 +33,10 @@ signals:
 private:
     struct Preparation;
 
+    void buildUi();
+    void applyAppearance();
     void startShare();
+    void loadReceiver();
     void stopShare();
     void updateQr(const QString& url);
     void updateControls();
@@ -48,6 +54,14 @@ private:
     std::shared_ptr<QTemporaryDir> currentFiles_;
     std::shared_ptr<Preparation> preparation_;
 
+    QButtonGroup* destinations_;
+    QWidget* receiverPanel_;
+    QWidget* ipadPanel_;
+    QWidget* linkPanel_;
+    QWidget* transport_;
+    QPushButton* options_;
+    QLabel* playbackTime_;
+    QProgressBar* progress_;
     QComboBox* interfaces_;
     QComboBox* mode_;
     QPushButton* prepare_;
@@ -59,9 +73,7 @@ private:
     QComboBox* devices_;
     QPushButton* scan_;
     QPushButton* installSupport_;
-    QPushButton* load_;
     QPushButton* playPause_;
-    QPushButton* stopCast_;
     QSlider* seek_;
     QLabel* castStatus_;
 
@@ -70,13 +82,16 @@ private:
     QProcess qrProcess_;
     QTimer refresh_;
     QByteArray senderBuffer_;
+    QJsonArray knownDevices_;
     QString partialEnvironment_;
+    QString qrUrl_;
     bool settingUp_ = false;
     bool senderReady_ = false;
     bool loading_ = false;
     bool casting_ = false;
     bool playing_ = false;
     bool closing_ = false;
+    bool preparationFailed_ = false;
 };
 
 } // namespace mplayer::cast
