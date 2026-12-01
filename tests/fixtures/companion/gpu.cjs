@@ -295,7 +295,7 @@ function timing(metadata, streamIndex) {
   }
 
   async function runCase(row, completion = false) {
-    assert.match(row.name, /^[a-z0-9-]+$/);
+    assert.match(row.name, /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/);
     const name = row.name + (completion ? "-completion" : "");
     const directory = path.join(output, name);
     fs.mkdirSync(directory, {recursive: true});
