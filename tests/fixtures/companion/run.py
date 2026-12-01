@@ -235,7 +235,8 @@ def main():
                         help="Explicit marker-guarded isolated native store prepared for the GPU matrix")
     parser.add_argument("--gpu-only", action="store_true",
                         help="Debug the GPU matrix only; explicitly skip the ordinary browser journeys")
-    parser.add_argument("--gpu-case", help="Run one native matrix case or fractional-rife-5-to-2-completion as an explicitly partial smoke proof")
+    parser.add_argument("--gpu-case", help="Run one native matrix case, fractional-rife-5-to-2-completion, "
+                        "or cold-cancellation-retry as an explicitly partial smoke proof")
     args = parser.parse_args()
     if args.gpu_only and not args.gpu_store:
         parser.error("--gpu-only requires --gpu-store")
@@ -361,7 +362,8 @@ def main():
         "gpu": {"status": "not-requested" if not args.gpu_store else
                 "passed" if gpu_result and gpu_result.returncode == 0 else "failed",
                 "exit": getattr(gpu_result, "returncode", None),
-                "scope": "single-completion-smoke" if args.gpu_case == "fractional-rife-5-to-2-completion" else
+                "scope": "cold-cancellation-smoke" if args.gpu_case == "cold-cancellation-retry" else
+                         "single-completion-smoke" if args.gpu_case == "fractional-rife-5-to-2-completion" else
                          "single-case-smoke" if args.gpu_case else "full-matrix",
                 "selectedCase": args.gpu_case},
         "fixtureExit": fixture_result,
@@ -372,8 +374,9 @@ def main():
         raise RuntimeError(f"Browser exit={getattr(browser_result, 'returncode', None)}, "
                            f"GPU exit={getattr(gpu_result, 'returncode', None)}, "
                            f"isolated fixture exit={fixture_result}; see {output}")
-    gpu_label = "GPU completion smoke" if args.gpu_case == "fractional-rife-5-to-2-completion" else \
-                "GPU single-case smoke" if args.gpu_case else "GPU matrix"
+    gpu_label = ("GPU cold-cancellation smoke" if args.gpu_case == "cold-cancellation-retry" else
+                 "GPU completion smoke" if args.gpu_case == "fractional-rife-5-to-2-completion" else
+                 "GPU single-case smoke" if args.gpu_case else "GPU matrix")
     print("PASS: " + (gpu_label if args.gpu_only else "browser journeys") +
           " and isolated fixture teardown (no surviving descendants)")
     if args.processing_ui:

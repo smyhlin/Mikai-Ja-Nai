@@ -16,13 +16,15 @@ assert.ok(Array.isArray(matrix) && matrix.length >= 15, "The native fixture must
 assert.ok(matrix.some(row => row.name === "rife-4.25-full"), "The matrix must include the installed RIFE 4.25 Full selection");
 fs.mkdirSync(output, {recursive: true});
 const completionOnly = selectedCase === "fractional-rife-5-to-2-completion";
-const selectedMatrix = completionOnly ? [] : selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
-assert.ok(!selectedCase || completionOnly || selectedMatrix.length === 1, "Unknown native smoke case: " + selectedCase);
-const scope = {mode: completionOnly ? "single-completion-smoke" : selectedCase ? "single-case-smoke" : "full-matrix",
+const coldOnly = selectedCase === "cold-cancellation-retry";
+const selectedMatrix = completionOnly || coldOnly ? [] : selectedCase ? matrix.filter(row => row.name === selectedCase) : matrix;
+assert.ok(!selectedCase || completionOnly || coldOnly || selectedMatrix.length === 1, "Unknown native smoke case: " + selectedCase);
+const scope = {mode: coldOnly ? "cold-cancellation-smoke" : completionOnly ? "single-completion-smoke" :
+    selectedCase ? "single-case-smoke" : "full-matrix",
   selectedCase: selectedCase || null,
   omittedMatrixCases: selectedCase ? matrix.filter(row => row.name !== selectedCase).map(row => row.name) : [],
   omittedChecks: selectedCase ? [...(completionOnly ? [] : ["fractional-rife-completion-and-av-sync"]),
-    "cold-builder-cancellation-and-retry"] : []};
+    ...(coldOnly ? [] : ["cold-builder-cancellation-and-retry"])] : []};
 fs.writeFileSync(path.join(output, "scope.json"), JSON.stringify(scope, null, 2));
 if (selectedCase) console.log("SKIP GPU: " + scope.mode + " omits " +
   scope.omittedMatrixCases.join(", ") + "; " + scope.omittedChecks.join(", "));
@@ -530,7 +532,9 @@ function timing(metadata, streamIndex) {
       assert.ok(fractional, "The completion proof requires the exact 5:2 RIFE recipe");
       await runCase(fractional, true);
     }
-    if (!selectedCase) await runColdCancellation();
+    if (!selectedCase || coldOnly) await runColdCancellation();
+    if (!selectedCase || coldOnly) assert.equal(coldCancellation?.outcome, "pass",
+      "The requested cold-build proof requires an observed real builder, successful Stop and successful retry");
     assert.deepEqual(pageErrors, []);
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({scope, cases: results, pageErrors, coldCancellation,
       fixturePid: report.fixturePid,

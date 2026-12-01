@@ -246,29 +246,61 @@ QVariant prepareColdCancellationCase() {
     config.customSlots.erase(std::remove_if(config.customSlots.begin(), config.customSlots.end(),
         [](const auto& entry) { return entry.number == 7; }), config.customSlots.end());
     config.customSlots.append(profile);
+    // This graph is supported by the native CUDA kernels, which need no
+    // TensorRT engine even in a fresh directory. Use the real manager setting
+    // for the isolated cold phase so an actual trtexec build is required.
+    config.useNativeKernels = false;
     if (!native::AnimeJanaiConfigStore::save(config, &error)) return fail(error);
     const auto resolver = [](const QString& id, QString* reason) {
         return mplayer::anime4k::filterShaderProgramForCandidate(id, {}, reason);
     };
     // Canonical plan preparation stages verified graph bytes and determines the
-    // exact namespace, but does not run trtexec or execute GPU processing.
+    // actual model/engine namespace, but does not build or run GPU processing.
     const auto plan = native::prepareAnimeJanaiPlan(config, QStringLiteral("builtin_slot:7"),
         native::Backend::TensorRT, {}, {640, 480, 24.0}, resolver);
-    if (!plan.available || plan.cacheKeys.isEmpty()) return fail(plan.reason);
+    if (!plan.available) return fail(plan.reason);
+    const auto ajiStages = std::count_if(plan.stages.cbegin(), plan.stages.cend(),
+        [](const auto& stage) { return stage.kind == native::AnimeJanaiPlanStage::Kind::Aji; });
+    if (!plan.requiresAji || ajiStages != 1 || plan.modelDir.isEmpty())
+        return fail(QStringLiteral("The cold proof requires exactly one canonical AJI engine stage."));
+
+    QFile stagedConfig(plan.configPath);
+    if (!native::pathWithinRoot(native::nativeRoot(), plan.configPath) ||
+        !native::pathHasNoReparsePoints(native::nativeRoot(), plan.configPath) ||
+        !stagedConfig.open(QIODevice::ReadOnly) || stagedConfig.size() > 1024 * 1024 ||
+        !stagedConfig.readAll().split('\n').contains(QByteArrayLiteral("native=no")))
+        return fail(QStringLiteral("The canonical cold-stage configuration did not disable native kernels."));
+
+    // cacheKeys are lease identities, not necessarily filesystem directories.
+    // For this single-AJI mixed plan the canonical modelDir/rifeModelDir are
+    // the paths passed to the filter and used by the runtime for engine files.
     QJsonArray directories;
-    for (const auto& directory : plan.cacheKeys) {
+    QJsonArray stagedGraphs;
+    const QStringList candidates{plan.modelDir, plan.rifeModelDir};
+    for (const auto& directory : candidates) {
+        if (directory.isEmpty()) continue;
         if (!native::pathWithinRoot(native::nativeRoot(), directory) ||
             !native::pathHasNoReparsePoints(native::nativeRoot(), directory))
-            return fail(QStringLiteral("The cold-case cache namespace is not owned by this proof store."));
-        const auto entries = QDir(directory).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+            return fail(QStringLiteral("The cold-case engine directory is not owned by this proof store."));
+        const QFileInfo directoryInfo(directory);
+        if (!directoryInfo.exists() && !directoryInfo.isSymLink() && directory != plan.modelDir)
+            continue; // This template has no RIFE stage or RIFE engine directory.
+        if (!directoryInfo.isDir() || directoryInfo.isSymLink())
+            return fail(QStringLiteral("The actual cold-case model directory is missing or redirected."));
+        const auto entries = QDir(directory).entryInfoList(
+            QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
         for (const auto& entry : entries) {
             if (!entry.isFile() || entry.isSymLink() ||
                 (!entry.fileName().endsWith(QLatin1String(".onnx")) &&
                  !entry.fileName().endsWith(QLatin1String(".onnx.source.json"))))
-                return fail(QStringLiteral("The fresh cold-case namespace already contains a cache artifact."));
+                return fail(QStringLiteral("The fresh cold-case engine directory already contains a cache artifact."));
+            if (entry.fileName().endsWith(QLatin1String(".onnx")))
+                stagedGraphs.append(entry.absoluteFilePath());
         }
         directories.append(directory);
     }
+    if (directories.isEmpty() || stagedGraphs.isEmpty())
+        return fail(QStringLiteral("The cold-case engine namespace has no staged model graph."));
     cast::ProcessingSelection selection;
     selection.family = cast::ProcessingFamily::Standard;
     selection.selectionId = QStringLiteral("builtin_slot:7");
@@ -276,7 +308,9 @@ QVariant prepareColdCancellationCase() {
     return QVariant::fromValue(QJsonObject{{QStringLiteral("name"), QStringLiteral("cold-cancellation-retry")},
         {QStringLiteral("processing"), cast::processingSelectionToJson(selection)},
         {QStringLiteral("expectedBuilderExecutable"), builder}, {QStringLiteral("coldCacheDirectories"), directories},
-        {QStringLiteral("cacheWasEmpty"), true}, {QStringLiteral("profileIdentity"), profile.profileName},
+        {QStringLiteral("stagedModelGraphs"), stagedGraphs}, {QStringLiteral("stageConfig"), plan.configPath},
+        {QStringLiteral("nativeKernels"), false}, {QStringLiteral("cacheWasEmpty"), true},
+        {QStringLiteral("profileIdentity"), profile.profileName},
         {QStringLiteral("expect"), QJsonObject{{QStringLiteral("scale"), 4}, {QStringLiteral("fpsFactorNumerator"), 1},
             {QStringLiteral("fpsFactorDenominator"), 1}}}});
 }

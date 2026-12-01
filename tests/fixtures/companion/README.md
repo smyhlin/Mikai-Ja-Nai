@@ -141,14 +141,17 @@ and supervised process trees to finish cleanly.
 
 After the main matrix, the fixture can prepare a dedicated cold-cancellation
 case by cloning its owned leading-Anime4K profile into a fresh, uniquely named
-slot/cache namespace. It does not delete an existing cache. The driver must
+slot/cache namespace. This isolated phase disables native CUDA kernels through
+the canonical manager setting so the selected graph actually requires a
+TensorRT build. It checks the emitted stage model/RIFE directories and does not
+delete an existing cache. The driver must
 observe the exact verified TensorRT builder executable under the native helper
 while media is still unready, stop it, verify that no live owned descendant
 remains, and retry the same profile with a fresh request identity. The retry must
 produce the expected processed stream. This evidence is recorded separately in
 `cold-cancellation.json`; if the exact builder is not observed, the optional
-proof is explicitly marked untested rather than treating a warm-cache stop as
-cold-build cancellation.
+proof is explicitly marked untested and the requested GPU run fails rather than
+treating a warm-cache stop as cold-build cancellation.
 
 For a bounded debugging rerun after the ordinary journeys are already green,
 `--gpu-only` requires `--gpu-store` and skips those ordinary journeys explicitly.
@@ -165,3 +168,11 @@ short completed-stream proof, use
 `--gpu-case fractional-rife-5-to-2-completion`. It retains the full RIFE cadence,
 browser-ended, decoded-audio, duration and packet-timing assertions, and records
 the omitted prefix matrix and cold-cancellation proof explicitly.
+
+To isolate the real builder cancellation and retry after playback coverage is
+already green, use `--gpu-case cold-cancellation-retry`. It records all omitted
+matrix/completion checks and retains exact builder identity, live process
+retirement, unchanged-selection retry and processed-prefix assertions. Both
+the full matrix and this targeted smoke require the actual builder to be
+observed, stopped and successfully retried; unavailable or unobserved evidence
+is recorded and causes failure.
