@@ -99,7 +99,7 @@ public:
         if (retired_) return true;
         if (pid_ <= 0 && child_.processId() > 0) pid_ = child_.processId();
 #ifdef Q_OS_WIN
-        if (job_) ::TerminateJobObject(job_, 125);
+        if (job_) retireJobMembers();
 #else
         if (pid_ > 0) ::kill(-static_cast<pid_t>(pid_), SIGKILL);
 #endif
@@ -115,19 +115,7 @@ public:
             child_.kill();
             child_.waitForFinished(kPollMs);
         }
-#ifdef Q_OS_WIN
-        if (job_) {
-            for (;;) {
-                bool live = false;
-                // Job accounting retains exited processes while another
-                // observer holds a HANDLE. Wait on live members, not references
-                // to objects that can no longer touch the model/cache paths.
-                if (scanLiveJobMembers(&live) && !live) break;
-                ::TerminateJobObject(job_, 125);
-                QThread::msleep(kPollMs);
-            }
-        }
-#elif defined(Q_OS_LINUX)
+#if defined(Q_OS_LINUX)
         // Orphaned zombies have relinquished files/GPU resources and cannot
         // mutate a cache; PID 1 owns their final wait. Live descendants must
         // disappear before the caller may release its cache lease.
@@ -142,8 +130,34 @@ public:
 
 private:
 #ifdef Q_OS_WIN
-    bool scanLiveJobMembers(bool* found) const {
-        *found = false;
+    void retireJobMembers() {
+        for (;;) {
+            std::vector<HANDLE> processes;
+            const bool scanned = captureLiveJobMembers(&processes);
+            // Windows termination is asynchronous, and a job PID snapshot can
+            // stop listing a terminated member before its process is signaled.
+            // Retain verified handles BEFORE requesting termination, and never
+            // use a later membership/count snapshot to release those handles.
+            //
+            // Terminate only the captured members instead of blanket-killing
+            // the job: a child created during this snapshot must remain visible
+            // for the next scan, so it too gets its own actual-exit wait.
+            for (HANDLE process : processes) ::TerminateProcess(process, 125);
+            for (HANDLE process : processes) {
+                for (;;) {
+                    const DWORD state = ::WaitForSingleObject(process, kPollMs);
+                    if (state == WAIT_OBJECT_0) break;
+                    ::TerminateProcess(process, 125);
+                    if (state != WAIT_TIMEOUT) QThread::msleep(kPollMs);
+                }
+                ::CloseHandle(process);
+            }
+            if (scanned && processes.empty()) return;
+            if (!scanned) QThread::msleep(kPollMs);
+        }
+    }
+
+    bool captureLiveJobMembers(std::vector<HANDLE>* processes) const {
         size_t capacity = 1;
         std::vector<unsigned char> storage;
         JOBOBJECT_BASIC_PROCESS_ID_LIST* list = nullptr;
@@ -166,7 +180,8 @@ private:
         if (!listed) return false;
         for (ULONG index = 0; index < list->NumberOfProcessIdsInList; ++index) {
             const DWORD pid = static_cast<DWORD>(list->ProcessIdList[index]);
-            HANDLE process = ::OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            HANDLE process = ::OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE |
+                                               PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
             if (!process) {
                 if (::GetLastError() == ERROR_INVALID_PARAMETER) continue; // already gone
                 return false;
@@ -186,12 +201,17 @@ private:
                 return false;
             }
             const DWORD finalWait = ::WaitForSingleObject(process, 0);
-            ::CloseHandle(process);
             // The PID list is a snapshot. A reused PID outside our job is
             // unrelated; a signaled process has finished even if referenced.
-            if (!member || finalWait == WAIT_OBJECT_0) continue;
-            if (finalWait != WAIT_TIMEOUT) return false;
-            *found = true;
+            if (!member || finalWait == WAIT_OBJECT_0) {
+                ::CloseHandle(process);
+                continue;
+            }
+            if (finalWait != WAIT_TIMEOUT) {
+                ::CloseHandle(process);
+                return false;
+            }
+            processes->push_back(process);
         }
         return true;
     }

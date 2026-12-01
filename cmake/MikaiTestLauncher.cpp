@@ -385,54 +385,71 @@ public:
     // member snapshot and verify each non-root PID against this job.
     void killTree(bool forceTermination = false) {
         if (!job_) return;
-        if (childProcess_ && !memberJoined_ &&
-            !::TerminateProcess(childProcess_, kTerminatedExitCode)) {
-            activeMemberCountKnown_ = false;
-            activeMemberCountError_ = ::GetLastError();
-        }
+        QElapsedTimer elapsed;
+        elapsed.start();
+        const auto waitForExit = [&](HANDLE process) {
+            const qint64 remaining = std::max<qint64>(0, kKillGraceMs - elapsed.elapsed());
+            const DWORD state = ::WaitForSingleObject(process, static_cast<DWORD>(remaining));
+            if (state == WAIT_OBJECT_0) return true;
+            if (state != WAIT_TIMEOUT) {
+                activeMemberCountKnown_ = false;
+                activeMemberCountError_ = ::GetLastError();
+            }
+            return false;
+        };
 
         if (memberJoined_) {
-            hadActiveMembers_ = false;
-            if (!scanLiveDescendants(&hadActiveMembers_)) {
-                activeMemberCountKnown_ = false;
-            }
-            if (forceTermination || !activeMemberCountKnown_ || hadActiveMembers_) {
-                if (!::TerminateJobObject(job_, kTerminatedExitCode)) {
+            for (;;) {
+                std::vector<HANDLE> descendants;
+                const bool scanned = captureLiveDescendants(&descendants);
+                if (!scanned) activeMemberCountKnown_ = false;
+                hadActiveMembers_ = hadActiveMembers_ || !descendants.empty();
+                const DWORD mainState = childProcess_ ?
+                    ::WaitForSingleObject(childProcess_, 0) : WAIT_OBJECT_0;
+                const bool directChildAlive = mainState == WAIT_TIMEOUT;
+                if (mainState != WAIT_OBJECT_0 && !directChildAlive) {
                     activeMemberCountKnown_ = false;
                     activeMemberCountError_ = ::GetLastError();
                 }
-            }
 
-            QElapsedTimer elapsed;
-            elapsed.start();
-            while (activeMemberCountKnown_) {
-                bool liveDescendant = false;
-                if (!scanLiveDescendants(&liveDescendant)) {
-                    activeMemberCountKnown_ = false;
-                    break;
+                // Capture every owned HANDLE before requesting termination.
+                // A job PID snapshot can stop listing a terminating process
+                // before that process is signaled. Kill only captured members;
+                // children created during this snapshot remain discoverable on
+                // the next pass instead of being killed before we can join them.
+                for (HANDLE process : descendants)
+                    ::TerminateProcess(process, kTerminatedExitCode);
+                if (directChildAlive &&
+                    (forceTermination || hadActiveMembers_ || !scanned)) {
+                    ::TerminateProcess(childProcess_, kTerminatedExitCode);
                 }
-                bool directChildAlive = false;
-                if (childProcess_) {
-                    const DWORD result = ::WaitForSingleObject(childProcess_, 0);
-                    if (result == WAIT_TIMEOUT) {
-                        directChildAlive = true;
-                    } else if (result != WAIT_OBJECT_0) {
-                        activeMemberCountKnown_ = false;
-                        activeMemberCountError_ = ::GetLastError();
-                        break;
-                    }
+                bool drained = true;
+                for (HANDLE process : descendants) {
+                    if (!waitForExit(process)) drained = false;
+                    ::CloseHandle(process);
                 }
-                if (!liveDescendant && !directChildAlive) {
+                if (childProcess_ && !waitForExit(childProcess_)) drained = false;
+                if (!scanned || !drained || !activeMemberCountKnown_) break;
+                // Rescan after retiring any captured process, including the
+                // root: it could have spawned a child after the prior snapshot.
+                if (descendants.empty() && !directChildAlive) {
                     killedAndDrained_ = true;
                     break;
                 }
                 if (elapsed.elapsed() >= kKillGraceMs) break;
-                ::Sleep(10);
             }
         } else if (childProcess_) {
-            killedAndDrained_ =
-                ::WaitForSingleObject(childProcess_, static_cast<DWORD>(kKillGraceMs)) ==
-                WAIT_OBJECT_0;
+            // Assignment failed while the only child thread was still suspended.
+            ::TerminateProcess(childProcess_, kTerminatedExitCode);
+            killedAndDrained_ = waitForExit(childProcess_);
+        }
+        if (memberJoined_ && !killedAndDrained_) {
+            // Preserve the bounded error/deadline fallback, without claiming
+            // that this asynchronous job-wide request proves completed cleanup.
+            if (!::TerminateJobObject(job_, kTerminatedExitCode)) {
+                activeMemberCountKnown_ = false;
+                activeMemberCountError_ = ::GetLastError();
+            }
         }
         close();
     }
@@ -445,8 +462,7 @@ public:
     bool hadActiveMembers() const { return hadActiveMembers_; }
 
 private:
-    bool scanLiveDescendants(bool* found) {
-        *found = false;
+    bool captureLiveDescendants(std::vector<HANDLE>* processes) {
         size_t capacity = 1;
         std::vector<unsigned char> storage;
         JOBOBJECT_BASIC_PROCESS_ID_LIST* list = nullptr;
@@ -483,7 +499,8 @@ private:
             const DWORD pid = static_cast<DWORD>(list->ProcessIdList[i]);
             if (pid == childPid_) continue;
             HANDLE process =
-                ::OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+                ::OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE |
+                                  PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
             if (process == nullptr) {
                 const DWORD error = ::GetLastError();
                 if (error == ERROR_INVALID_PARAMETER) continue;
@@ -507,13 +524,16 @@ private:
                 return false;
             }
             const DWORD finalWait = ::WaitForSingleObject(process, 0);
-            ::CloseHandle(process);
-            if (finalWait == WAIT_OBJECT_0 || !stillInJob) continue;
+            if (finalWait == WAIT_OBJECT_0 || !stillInJob) {
+                ::CloseHandle(process);
+                continue;
+            }
             if (finalWait != WAIT_TIMEOUT) {
                 activeMemberCountError_ = ::GetLastError();
+                ::CloseHandle(process);
                 return false;
             }
-            *found = true;
+            processes->push_back(process);
         }
         return true;
     }
