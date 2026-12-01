@@ -59,6 +59,7 @@ QStringList httpInputOptions() {
 struct StreamCopy {
     bool video = false;
     bool audio = false;
+    bool hdr = false;
 };
 
 QJsonArray inspectStreams(const QString& input, const QProcessEnvironment& environment) {
@@ -84,6 +85,11 @@ QJsonArray inspectStreams(const QString& input, const QProcessEnvironment& envir
         .value(QStringLiteral("streams")).toArray();
 }
 
+bool hdrTransfer(const QJsonObject& stream) {
+    const auto transfer = stream.value(QStringLiteral("color_transfer")).toString();
+    return transfer == QLatin1String("smpte2084") || transfer == QLatin1String("arib-std-b67");
+}
+
 StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
     QJsonObject video, audio;
     for (const auto& entry : streams) {
@@ -100,16 +106,17 @@ StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
     const double hz = denominator > 0 ? fps.value(0).toDouble() / denominator : 0;
     const int width = video.value(QStringLiteral("width")).toInt();
     const int height = video.value(QStringLiteral("height")).toInt();
-    const auto transfer = video.value(QStringLiteral("color_transfer")).toString();
+    hdr = hdr || hdrTransfer(video);
     return {
-        !hdr && transfer != QLatin1String("smpte2084") && transfer != QLatin1String("arib-std-b67") &&
+        !hdr &&
         video.value(QStringLiteral("codec_name")) == QLatin1String("h264") &&
         video.value(QStringLiteral("pix_fmt")) == QLatin1String("yuv420p") &&
         width > 0 && width <= 1920 && height > 0 && height <= 1080 && hz > 0 && hz <= 30,
         audio.value(QStringLiteral("codec_name")) == QLatin1String("aac") &&
         audio.value(QStringLiteral("profile")) == QLatin1String("LC") &&
         audio.value(QStringLiteral("channels")).toInt() > 0 && audio.value(QStringLiteral("channels")).toInt() <= 2 &&
-        audio.value(QStringLiteral("sample_rate")).toString().toInt() <= 48000
+        audio.value(QStringLiteral("sample_rate")).toString().toInt() <= 48000,
+        hdr
     };
 }
 
@@ -282,8 +289,7 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
             for (const auto& value : inspectStreams(input, environment)) {
                 const auto stream = value.toObject();
                 if (stream.value(QStringLiteral("codec_type")) != QLatin1String("video")) continue;
-                const auto transfer = stream.value(QStringLiteral("color_transfer")).toString();
-                if (transfer == QLatin1String("smpte2084") || transfer == QLatin1String("arib-std-b67"))
+                if (hdrTransfer(stream))
                     return {{}, message(QT_TRANSLATE_NOOP("CastPreparation", "AnimeJaNai sharing requires an SDR video."))};
                 context.width = stream.value(QStringLiteral("width")).toInt();
                 context.height = stream.value(QStringLiteral("height")).toInt();
@@ -380,7 +386,7 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     const auto output = dir.filePath(streaming ? QString::fromLatin1(kStreamPlaylist)
                                                : QStringLiteral("receiver.mp4"));
     QString filters = QStringLiteral("scale=w=min(1920\\,iw):h=min(1080\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2");
-    if (source.hdr) {
+    if (copy.hdr) {
         filters.prepend(QStringLiteral("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
                                        "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,"));
     }
