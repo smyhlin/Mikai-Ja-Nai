@@ -57,15 +57,20 @@ QJsonObject processingEffectiveDescription(const ProcessingSelection& selection,
 // install components, write preferences, or execute inference.
 QJsonObject processingCapabilities(const ProcessingRuntime& runtime);
 
-// Worker-only static admission/revision check. The source-aware native planner
-// and the encoder still prove the actual selected chain and activation later.
 // Pinned AJI streaming-policy admission, independent of source-rule selection.
-// Call again with the canonical plan's actual requiresAji before any producer
-// starts; a conditional profile may have admitted a shader-only alternative.
+// Catalogue enumeration checks each conditional alternative independently.
 bool validateProcessingStreamBackend(native::Backend backend, bool requiresAji,
                                      QString* reasonKey = nullptr,
                                      QString* reason = nullptr);
 
+// Recheck the canonical source-selected stages before any producer starts.
+// This includes required software-to-hardware bridges after shader stages;
+// a conditional profile may have admitted a different, valid alternative.
+bool validateProcessingStreamPlan(const native::AnimeJanaiPlan& plan,
+                                  QString* reasonKey = nullptr, QString* reason = nullptr);
+
+// Worker-only static admission/revision check. The source-aware native planner
+// and the encoder still prove the actual selected chain and activation later.
 bool validateProcessingSelection(const ProcessingSelection& selection,
                                  const ProcessingRuntime& runtime,
                                  QString* reasonKey = nullptr, QString* reason = nullptr,

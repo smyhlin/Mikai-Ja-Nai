@@ -54,6 +54,7 @@ private slots:
     void compatibleModeProducesH264AndAac();
     void compatibleHlsUsesPlaybackHeaders();
     void cachedArchivesAreVerifiedReusableAndCancellable();
+    void progressiveUploadPreservesStageBoundaries();
     void processedPublicationRequiresConfirmedH264();
     void unsupportedProcessingRefusesBeforeSourceAccess();
     void compatibleVideoCanStartBeforeFfmpegFinishes();
@@ -488,6 +489,56 @@ void TestCast::compatibleHlsUsesPlaybackHeaders() {
     QCOMPARE(rejected, 0);
     QVERIFY(playlists > 0);
     QVERIFY(segments > 0);
+}
+
+void TestCast::progressiveUploadPreservesStageBoundaries() {
+    using mplayer::cast::detail::progressiveEncoderFilters;
+    const QString shaderFilter = QStringLiteral("@shader:libplacebo=w=iw*2:h=ih*2:format=nv12");
+    const QString firstFilter = QStringLiteral("@first:animejanai=slot=1");
+    const QString secondFilter = QStringLiteral("@second:animejanai=slot=2");
+    const QJsonObject shader{{QStringLiteral("filter"), shaderFilter},
+                             {QStringLiteral("aji"), false}};
+    const QJsonObject first{{QStringLiteral("filter"), firstFilter},
+                            {QStringLiteral("aji"), true}};
+    const QJsonObject second{{QStringLiteral("filter"), secondFilter},
+                             {QStringLiteral("aji"), true}};
+
+    // A shader-only chain or a final shader never needs a new inference device.
+    for (const auto& stages : {QJsonArray{shader}, QJsonArray{first, shader},
+                               QJsonArray{first, second}}) {
+        const auto filters = progressiveEncoderFilters(stages);
+        QVERIFY(!filters.contains(QStringLiteral("hwupload_cuda")));
+        QVERIFY(filters.endsWith(QStringLiteral("format=fmt=yuv420p")));
+    }
+
+    // The exact leading-shader failure: preserve the shader output and upload
+    // it before AJI, rather than changing either stage or adding a final upload.
+    const auto leading = progressiveEncoderFilters({shader, first});
+    QVERIFY(leading.startsWith(shaderFilter + QLatin1Char(',')));
+    const auto upload = leading.indexOf(QStringLiteral("hwupload_cuda=device=0"));
+    QVERIFY(upload > leading.indexOf(shaderFilter));
+    QVERIFY(upload < leading.indexOf(firstFilter));
+    QCOMPARE(leading.count(QStringLiteral("hwupload_cuda")), 1);
+    QVERIFY(leading.contains(firstFilter + QStringLiteral(":stream-mode=required")));
+
+    const QJsonArray interleaved{first, shader, second, shader};
+    const auto complete = progressiveEncoderFilters(interleaved);
+    QVERIFY(complete.startsWith(firstFilter + QStringLiteral(":stream-mode=required,")));
+    QVERIFY(complete.endsWith(shaderFilter + QStringLiteral(",format=fmt=yuv420p")));
+    QCOMPARE(complete.count(QStringLiteral("hwupload_cuda")), 1);
+    QVERIFY(complete.indexOf(firstFilter) < complete.indexOf(shaderFilter));
+    QVERIFY(complete.indexOf(shaderFilter) < complete.indexOf(QStringLiteral("hwupload_cuda")));
+    QVERIFY(complete.indexOf(QStringLiteral("hwupload_cuda")) < complete.indexOf(secondFilter));
+    QVERIFY(complete.indexOf(secondFilter) < complete.lastIndexOf(shaderFilter));
+
+    // Preparing the later stage must use the same boundary, preserve the prior
+    // required AI stage, and never run the following finishing shader.
+    const auto preparing = progressiveEncoderFilters(interleaved, 2);
+    QCOMPARE(preparing.count(QStringLiteral("hwupload_cuda")), 1);
+    QCOMPARE(preparing.count(shaderFilter), 1);
+    QVERIFY(preparing.contains(firstFilter + QStringLiteral(":stream-mode=required")));
+    QVERIFY(preparing.endsWith(secondFilter + QStringLiteral(":stream-mode=prepare")));
+    QVERIFY(!preparing.contains(QStringLiteral("format=fmt=yuv420p")));
 }
 
 void TestCast::processedPublicationRequiresConfirmedH264() {

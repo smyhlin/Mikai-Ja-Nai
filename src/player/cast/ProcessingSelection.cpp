@@ -111,9 +111,37 @@ QJsonObject chainDescription(const native::AnimeJanaiChain& chain) {
             {QStringLiteral("sceneDetectEnhanced"), chain.rifeSceneDetectEnhanced}}}};
 }
 
+// Metadata may identify a required upload without loading or hashing a graph.
+// RIFE can move after temporal models during canonical preparation, so the
+// selected plan is checked again after those source/model-dependent decisions.
+bool chainRequiresShaderUpload(const native::AnimeJanaiChain& chain) {
+    bool shaderSeen = false;
+    for (const auto& step : chain.steps) {
+        if (step.kind == native::AnimeJanaiStepKind::Anime4K) shaderSeen = true;
+        else if (shaderSeen && chain.upscaleEnabled &&
+                 step.kind == native::AnimeJanaiStepKind::OnnxModel) return true;
+    }
+    return shaderSeen &&
+        ((!chain.temporalFixModel.trimmed().isEmpty() && !chain.temporalFixBeforeUpscale) ||
+         (chain.rifeEnabled && !chain.rifeBeforeUpscale &&
+          !native::isLowGainRifeFactor(chain.rifeFactorNumerator, chain.rifeFactorDenominator)));
+}
+
+bool validateShaderUpload(native::Backend backend, bool required,
+                          QString* reasonKey, QString* reason) {
+    if (backend != native::Backend::DirectML || !required) return true;
+    // The pinned headless VO has no hwdec device registry for mpv's uploader.
+    // FFmpeg's generic hwupload also requires that supplied device; unlike
+    // hwupload_cuda, it cannot create its own D3D11 device from filter options.
+    if (reasonKey) *reasonKey = QStringLiteral("processing.shaderUploadUnavailable");
+    if (reason) *reason = QStringLiteral("This DirectML runtime cannot pass Anime4K output to a later AI stage in a web stream. Select TensorRT, or place Anime4K after the AI stages.");
+    return false;
+}
+
 struct Requirements {
     bool aji = true;
     bool shaders = false;
+    bool shaderUpload = false;
 };
 
 QJsonArray standardBackends(const ProcessingRuntime& runtime,
@@ -133,6 +161,9 @@ QJsonArray standardBackends(const ProcessingRuntime& runtime,
             else if (!validateProcessingStreamBackend(backend, requirement.aji, &blockedKey, &blockedReason)) {
                 // The pinned dispatcher refuses this backend's required stream
                 // policy. An independent shader-only alternative may still win.
+            } else if (!validateShaderUpload(backend, requirement.shaderUpload, &blockedKey, &blockedReason)) {
+                // Preserve valid alternate chains. The selected canonical plan
+                // is checked again before a headless producer is launched.
             } else if (!platformBackend(backend)) {
                 blockedKey = QStringLiteral("animejanai.provision.platformUnsupported");
                 blockedReason = QStringLiteral("This backend is only available on Windows.");
@@ -348,7 +379,7 @@ static QJsonObject capabilitiesForConfig(const ProcessingRuntime& runtime,
         if ((category == QLatin1String("profile") || category == QLatin1String("builtin")) && slot != profileChoices.cend()) {
             for (const auto& chain : slot->chains) {
                 chains.append(chainDescription(chain));
-                requirements.append(Requirements{chainNeedsAji(chain), chainUsesShaders(chain)});
+                requirements.append(Requirements{chainNeedsAji(chain), chainUsesShaders(chain), chainRequiresShaderUpload(chain)});
             }
             if (chains.size() == 1) stages = chains.first().toObject().value(QStringLiteral("stages")).toArray();
         } else {
@@ -372,6 +403,12 @@ static QJsonObject capabilitiesForConfig(const ProcessingRuntime& runtime,
                 stages.replace(0, stage);
                 break;
             }
+        }
+        for (qsizetype i = 0; i < chains.size(); ++i) {
+            auto chain = chains[i].toObject();
+            chain.insert(QStringLiteral("backends"), standardBackends(runtime, installations,
+                {requirements.at(i)}, supported, intrinsicReason, heavy));
+            chains.replace(i, chain);
         }
         selections.append(QJsonObject{{QStringLiteral("family"), QStringLiteral("standard")},
             {QStringLiteral("id"), preset.id}, {QStringLiteral("label"), preset.label}, {QStringLiteral("category"), category},
@@ -527,6 +564,19 @@ bool validateProcessingStreamBackend(native::Backend backend, bool requiresAji,
     if (reasonKey) *reasonKey = QStringLiteral("processing.streamingBackendUnsupported");
     if (reason) *reason = QStringLiteral("This TensorRT for RTX runtime does not support progressive web processing. Select TensorRT or DirectML, or use a shader-only native chain.");
     return false;
+}
+
+bool validateProcessingStreamPlan(const native::AnimeJanaiPlan& plan,
+                                  QString* reasonKey, QString* reason) {
+    if (!validateProcessingStreamBackend(plan.backend, plan.requiresAji, reasonKey, reason)) return false;
+    if (!plan.enabled || !plan.requiresAji) return true;
+    bool shaderSeen = false;
+    for (const auto& stage : plan.stages) {
+        if (stage.kind == native::AnimeJanaiPlanStage::Kind::Anime4K) shaderSeen = true;
+        else if (shaderSeen && stage.kind == native::AnimeJanaiPlanStage::Kind::Aji)
+            return validateShaderUpload(plan.backend, true, reasonKey, reason);
+    }
+    return true;
 }
 
 bool validateProcessingSelection(const ProcessingSelection& selection, const ProcessingRuntime& runtime,

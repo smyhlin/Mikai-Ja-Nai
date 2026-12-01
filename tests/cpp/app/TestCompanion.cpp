@@ -130,7 +130,20 @@ void TestCompanion::processingSelectionsRetainNativeIdentity() {
     ajiOnly.number = 2;
     ajiOnly.profileName = QStringLiteral("Mandatory native inference");
     ajiOnly.chains = {aji};
-    config.customSlots = {slot, ajiOnly};
+    auto leadingShader = aji;
+    leadingShader.temporalFixModel.clear();
+    leadingShader.rifeEnabled = false;
+    leadingShader.steps = {shader.steps.first(), aji.steps.first()};
+    leadingShader.steps[1].number = 2;
+    auto uploadOnly = slot;
+    uploadOnly.number = 3;
+    uploadOnly.profileName = QStringLiteral("Shader before native inference");
+    uploadOnly.chains = {leadingShader};
+    auto conditionalUpload = slot;
+    conditionalUpload.number = 4;
+    conditionalUpload.profileName = QStringLiteral("Conditional shader upload");
+    conditionalUpload.chains = {leadingShader, shader};
+    config.customSlots = {slot, ajiOnly, uploadOnly, conditionalUpload};
     QString error;
     QVERIFY2(native::AnimeJanaiConfigStore::save(config, &error), qPrintable(error));
     cast::ProcessingRuntime runtime;
@@ -210,6 +223,62 @@ void TestCompanion::processingSelectionsRetainNativeIdentity() {
     QVERIFY2(cast::validateProcessingSelection(blocked, runtime, &streamingKey, &streamingReason),
              qPrintable(streamingReason));
 #endif
+    // Hardware-decoded DirectML and AI-then-shader remain valid. Only a
+    // software shader followed by another AJI stage needs the missing headless
+    // D3D11 upload bridge; actual source selection must enforce that boundary.
+    native::AnimeJanaiPlan uploadPlan;
+    uploadPlan.enabled = true;
+    uploadPlan.available = true;
+    uploadPlan.requiresAji = true;
+    uploadPlan.backend = native::Backend::DirectML;
+    native::AnimeJanaiPlanStage shaderStage, ajiStage;
+    shaderStage.kind = native::AnimeJanaiPlanStage::Kind::Anime4K;
+    ajiStage.kind = native::AnimeJanaiPlanStage::Kind::Aji;
+    uploadPlan.stages = {shaderStage, ajiStage};
+    QVERIFY(!cast::validateProcessingStreamPlan(uploadPlan, &streamingKey, &streamingReason));
+    QCOMPARE(streamingKey, QStringLiteral("processing.shaderUploadUnavailable"));
+    QVERIFY(!streamingReason.isEmpty());
+    uploadPlan.backend = native::Backend::TensorRT;
+    QVERIFY(cast::validateProcessingStreamPlan(uploadPlan, &streamingKey, &streamingReason));
+    QVERIFY(streamingKey.isEmpty() && streamingReason.isEmpty());
+    uploadPlan.backend = native::Backend::DirectML;
+    uploadPlan.stages = {ajiStage, shaderStage};
+    QVERIFY(cast::validateProcessingStreamPlan(uploadPlan));
+    uploadPlan.stages.append(ajiStage);
+    QVERIFY(!cast::validateProcessingStreamPlan(uploadPlan));
+    uploadPlan.requiresAji = false;
+    uploadPlan.stages = {shaderStage};
+    QVERIFY(cast::validateProcessingStreamPlan(uploadPlan));
+    const auto backendRow = [](const QJsonObject& entry, const QString& id) {
+        for (const auto& item : entry.value(QStringLiteral("backends")).toArray()) {
+            const auto row = item.toObject();
+            if (row.value(QStringLiteral("id")).toString() == id) return row;
+        }
+        return QJsonObject{};
+    };
+    const auto mandatoryUpload = find(QStringLiteral("standard"), QStringLiteral("builtin_slot:3"));
+    const auto dmlUpload = backendRow(mandatoryUpload, QStringLiteral("directml"));
+    QCOMPARE(dmlUpload.value(QStringLiteral("status")).toString(), QStringLiteral("unavailable"));
+    QCOMPARE(dmlUpload.value(QStringLiteral("reasonKey")).toString(), QStringLiteral("processing.shaderUploadUnavailable"));
+    const auto alternateUpload = find(QStringLiteral("standard"), QStringLiteral("builtin_slot:4"));
+    const auto alternateChains = alternateUpload.value(QStringLiteral("chains")).toArray();
+    QCOMPARE(alternateChains.size(), 2);
+    QCOMPARE(backendRow(alternateChains[0].toObject(), QStringLiteral("directml"))
+                 .value(QStringLiteral("reasonKey")).toString(), QStringLiteral("processing.shaderUploadUnavailable"));
+    QVERIFY(backendRow(alternateChains[1].toObject(), QStringLiteral("directml"))
+                .value(QStringLiteral("reasonKey")).toString() != QLatin1String("processing.shaderUploadUnavailable"));
+#ifdef Q_OS_WIN
+    QCOMPARE(backendRow(alternateUpload, QStringLiteral("directml"))
+                 .value(QStringLiteral("status")).toString(), QStringLiteral("selectable"));
+    blocked.selectionId = QStringLiteral("builtin_slot:4");
+    blocked.backend = native::Backend::DirectML;
+    QVERIFY2(cast::validateProcessingSelection(blocked, runtime, &streamingKey, &streamingReason),
+             qPrintable(streamingReason));
+#endif
+    blocked.selectionId = QStringLiteral("builtin_slot:3");
+    blocked.backend = native::Backend::DirectML;
+    QVERIFY(!cast::validateProcessingSelection(blocked, runtime, &streamingKey, &streamingReason));
+    QCOMPARE(streamingKey, QStringLiteral("processing.shaderUploadUnavailable"));
     selected.anime4kId.clear();
     selected.anime4kScale = 1;
     selected.selectionRevision = revision;

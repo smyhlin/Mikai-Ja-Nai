@@ -3,6 +3,7 @@
 #include "CastPreparation.hpp"
 #include "native/prepare/NativePreparationContext.hpp"
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QSize>
 #include <memory>
@@ -40,6 +41,10 @@ PreparedMedia prepareProgressiveMedia(
 int runProgressiveEncoderHelper();
 
 namespace detail {
+// Compile already-admitted canonical stages for the private helper. The same
+// transport boundaries are used during engine preparation and final encoding.
+QString progressiveEncoderFilters(const QJsonArray& stages, int preparing = -1);
+
 struct ProgressiveSourceInfo {
     QSize size;
     double fps = 0;

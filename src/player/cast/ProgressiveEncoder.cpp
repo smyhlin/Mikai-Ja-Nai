@@ -402,6 +402,34 @@ void setPreparedProcessingResolver(PreparedProcessingResolver resolver) {
 
 namespace detail {
 
+QString progressiveEncoderFilters(const QJsonArray& stages, int preparing) {
+    QStringList filters;
+    bool previousShader = false;
+    for (qsizetype i = 0; i < stages.size(); ++i) {
+        const auto stage = stages.at(i).toObject();
+        const bool aji = stage.value(QStringLiteral("aji")).toBool();
+        QString filter = stage.value(QStringLiteral("filter")).toString();
+        if (aji && previousShader) {
+            // libplacebo returns the exact configured NV12 shader output in
+            // system memory. Unlike a display VO, lavc supplies no upload
+            // device registry. Restore CUDA frames without changing those
+            // pixels before the next native stage adopts their device.
+            // The pinned forced-headless nvdec path also creates ordinal 0;
+            // config/user scripts cannot substitute another device here.
+            filters.append(QStringLiteral("@mikai_cast_upload_%1:lavfi=graph=").arg(i) +
+                escapedOption(QStringLiteral("hwupload_cuda=device=0")));
+        }
+        if (aji)
+            filter += i == preparing ? QStringLiteral(":stream-mode=prepare")
+                                     : QStringLiteral(":stream-mode=required");
+        filters.append(filter);
+        previousShader = !aji;
+        if (i == preparing) break;
+    }
+    if (preparing < 0) filters.append(QStringLiteral("format=fmt=yuv420p"));
+    return filters.join(QLatin1Char(','));
+}
+
 bool segmentHasH264Video(const QString& path) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return false;
@@ -537,8 +565,7 @@ PreparedMedia prepareProgressiveMedia(
         return {{}, plan.reason.isEmpty() ? failureText(QStringLiteral("processing")) : plan.reason,
                 plan.reasonKey};
     QString backendReasonKey, backendReason;
-    if (!validateProcessingStreamBackend(plan.backend, plan.requiresAji,
-                                         &backendReasonKey, &backendReason))
+    if (!validateProcessingStreamPlan(plan, &backendReasonKey, &backendReason))
         return {{}, backendReason, backendReasonKey};
     const auto runtime = runtimeRequest();
     if (runtime.isEmpty()) return {{}, failureText(QStringLiteral("runtime")), QStringLiteral("processing.runtime")};
@@ -717,36 +744,27 @@ bool decodePlan(const QJsonObject& request, HelperPlan* plan) {
         QFileInfo(plan->directory).canonicalFilePath() != QFileInfo(QDir::currentPath()).canonicalFilePath())
         return false;
     int nativeStages = 0;
+    bool previousShader = false;
     for (const auto& entry : plan->stages) {
         if (!entry.isObject()) return false;
         const auto object = entry.toObject();
         const auto filter = object.value(QStringLiteral("filter")).toString();
         if (filter.isEmpty() || filter.contains(QLatin1Char('\n')) ||
             filter.contains(QStringLiteral(":stream-mode="))) return false;
-        if (object.value(QStringLiteral("aji")).toBool()) {
+        const bool aji = object.value(QStringLiteral("aji")).toBool();
+        if (aji) {
+            // No cross-backend substitution at a software/hardware boundary.
+            // The selected pinned runtime has no standalone D3D11 upload path.
+            if (previousShader && !native::isTensorRtFamily(plan->backend)) return false;
             ++nativeStages;
             if (object.value(QStringLiteral("label")).toString().isEmpty()) return false;
         }
+        previousShader = !aji;
     }
     if (plan->requiresAji != (nativeStages > 0)) return false;
     return plan->hwdec == (plan->requiresAji
-        ? (native::isTensorRtFamily(plan->backend) ? QStringLiteral("nvdec") : QStringLiteral("d3d11"))
+        ? (native::isTensorRtFamily(plan->backend) ? QStringLiteral("nvdec") : QStringLiteral("d3d11va"))
         : QStringLiteral("no"));
-}
-
-QString pipeline(const HelperPlan& plan, int preparing = -1) {
-    QStringList filters;
-    for (qsizetype i = 0; i < plan.stages.size(); ++i) {
-        const auto stage = plan.stages.at(i).toObject();
-        QString filter = stage.value(QStringLiteral("filter")).toString();
-        if (stage.value(QStringLiteral("aji")).toBool())
-            filter += i == preparing ? QStringLiteral(":stream-mode=prepare")
-                                     : QStringLiteral(":stream-mode=required");
-        filters.append(filter);
-        if (i == preparing) break;
-    }
-    if (preparing < 0) filters.append(QStringLiteral("format=fmt=yuv420p"));
-    return filters.join(QLatin1Char(','));
 }
 
 struct NativeSignals {
@@ -852,7 +870,7 @@ bool prepareStage(const HelperPlan& plan, int index, QString* failure) {
     // preparation output can enter the job's public media namespace.
     options.insert(options.end(), {{"audio", "no"}, {"hwdec", option(plan.hwdec)},
         {"hwdec-codecs", "all"}, {"o", option(QProcess::nullDevice())}, {"of", "null"},
-        {"ovc", "rawvideo"}, {"vf", option(pipeline(plan, index))}});
+        {"ovc", "rawvideo"}, {"vf", option(detail::progressiveEncoderFilters(plan.stages, index))}});
     if (plan.position > 0) options.emplace_back("start", option(QString::number(plan.position, 'f', 6)));
     MpvHandle handle(options);
     const auto api = MpvApi::instance().functions();
@@ -912,7 +930,7 @@ Attempt encodeAttempt(const HelperPlan& plan, const QString& encoder,
         {"ovcopts", encoder == QLatin1String("h264_nvenc")
             ? "preset=p4,cq=20,g=48,bf=0" : "preset=veryfast,crf=20,g=48,bf=0"},
         {"oac", "aac"}, {"oacopts", "b=192000"}, {"audio-channels", "stereo"},
-        {"vf", option(pipeline(plan))}});
+        {"vf", option(detail::progressiveEncoderFilters(plan.stages))}});
     if (plan.position > 0) options.emplace_back("start", option(QString::number(plan.position, 'f', 6)));
     auto handleOwner = std::make_unique<MpvHandle>(options);
     auto& handle = *handleOwner;

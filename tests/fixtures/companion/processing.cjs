@@ -29,7 +29,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
   const errors = [], checks = [], attempts = [];
   page.on("pageerror", error => errors.push(error.message));
   let revision = "fixture-r1", installed = false, active = null, losePlay = false, failStop = false;
-  let backendId = "tensorrt", hlsMedia = false;
+  let backendId = "tensorrt", hlsMedia = false, rejectLeadingShader = false;
   const backend = (requiresAji = true) => ({
     id: backendId, installed, requiresAji, validationRequired: true,
     status: !requiresAji || installed ? "selectable" : "unavailable",
@@ -58,6 +58,19 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
           stages: [{index: 1, kind: "anime4k", id: "hq_a", label: "A (High Quality)", scale: 2,
             preResizeHeight: 0, preResizePercent: 100, frames: 0}]
         }]},
+      {family: "standard", id: "conditional-shaders", revision, label: "Conditional shader and AI profile",
+        category: "Custom profiles", sourceDependent: true, requiresAji: false, backends: [backend(false)],
+        chains: [
+          {number: 1, maxResolution: "1280x720", requiresAji: true,
+            stages: [{kind: "anime4k", id: "hq_a", label: "A (High Quality)", scale: 2},
+              {kind: "onnx", id: "test-model", label: "Quality model", scale: 2}],
+            backends: [{...backend(), ...(backendId === "directml" ? {status: "unavailable",
+              reasonKey: "processing.shaderUploadUnavailable",
+              reason: "This DirectML runtime cannot pass Anime4K output to a later AI stage in a web stream. Select TensorRT, or place Anime4K after the AI stages."} : {})}]},
+          {number: 2, minResolution: "1281x721", requiresAji: false,
+            stages: [{kind: "anime4k", id: "hq_a", label: "A (High Quality)", scale: 1}],
+            backends: [backend(false)]}
+        ]},
       {family: "standard", id: "rife:fixture", revision, label: "RIFE 4.26 · 2×",
         category: "Interpolation", sourceDependent: true, requiresAji: true,
         backends: [backend()], chains: [{
@@ -118,6 +131,11 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
       active.polls++;
       if (active.stale) return route.fulfill({json: {
         ready: false, finished: true, error: "The selected pipeline changed.", errorKey: "selectionChanged",
+        producer: {stage: "preparing", progress: null, processingComplete: false}
+      }});
+      if (rejectLeadingShader) return route.fulfill({json: {
+        ready: false, finished: true, errorKey: "processing.shaderUploadUnavailable",
+        error: "This DirectML runtime cannot pass Anime4K output to a later AI stage in a web stream. Select TensorRT, or place Anime4K after the AI stages.",
         producer: {stage: "preparing", progress: null, processingComplete: false}
       }});
       return route.fulfill({json: {
@@ -297,6 +315,29 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     await page.locator("#processing-backend").selectOption("directml");
     assert.equal(await page.locator("#link-form button").isEnabled(), true);
     check("A refreshed inventory never silently substitutes a different native backend");
+    await page.locator("#model").selectOption("conditional-shaders");
+    await page.locator("#processing-details").evaluate(node => { node.open = true; });
+    assert.equal(await page.locator("#link-form button").isEnabled(), true,
+      "A source-dependent profile with a valid alternative must stay requestable");
+    const blockedChain = page.locator("#processing-stages .processing-chain[data-available=\"false\"]");
+    assert.equal(await blockedChain.count(), 1);
+    assert.match(await blockedChain.innerText(), /DirectML runtime cannot pass Anime4K output/);
+    assert.equal(await page.locator("#processing-stages .processing-chain[data-available=\"true\"]").count(), 1);
+    await page.locator("#language").click();
+    assert.match(await blockedChain.innerText(), /DirectML не може передати результат Anime4K/);
+    rejectLeadingShader = true;
+    await page.locator("#link-form button").click();
+    await page.locator("#player-status[data-key=\"reasonShaderUpload\"]").waitFor();
+    assert.match(await page.locator("#player-status").innerText(), /DirectML не може передати результат Anime4K/);
+    assert.equal(await page.locator("#screen").isVisible(), false);
+    await stop();
+    rejectLeadingShader = false;
+    await page.locator("#model").selectOption("custom-shaders");
+    await page.locator("#anime4k").selectOption("hq_a");
+    assert.equal(await page.locator("#link-form button").isEnabled(), true,
+      "Shader-only and finishing Anime4K must remain requestable with DirectML selected");
+    await page.locator("#language").click();
+    check("DirectML rejects only the matched leading-shader AI branch, with English/Ukrainian reasons and valid alternatives retained");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({checks, pageErrors: errors}, null, 2));

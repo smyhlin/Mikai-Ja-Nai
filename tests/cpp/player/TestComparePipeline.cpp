@@ -192,8 +192,10 @@ void TestComparePipeline::pipelineSpecMatchesThePlayersDecoderAndFilter() {
 
     mplayer::native::AnimeJanaiPlan directMl = plan;
     directMl.backend = mplayer::native::Backend::DirectML;
+    // The pinned mpv/FFmpeg decoder method is d3d11va; d3d11 is a pixel
+    // format name and cannot select the DirectML hardware decoder.
     QCOMPARE(mplayer::native::nativePipelineFor(directMl, QSize(480, 360)).hwdec,
-             QStringLiteral("d3d11"));
+             QStringLiteral("d3d11va"));
 }
 
 void TestComparePipeline::pipelineSpecIsEmptyForADisabledPlan() {
@@ -214,8 +216,11 @@ void TestComparePipeline::decoderVerdictRequiresADeviceFramesDecoder() {
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("nvdec-copy"), Backend::TensorRT));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("no"), Backend::TensorRT));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("auto-safe"), Backend::TensorRT));
+    QVERIFY(decoderFeedsNativeBackend(QStringLiteral("d3d11va"), Backend::DirectML));
+    // Preserve compatibility with previously recorded frame-format statuses.
     QVERIFY(decoderFeedsNativeBackend(QStringLiteral("d3d11"), Backend::DirectML));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("d3d11va-copy"), Backend::DirectML));
+    QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("d3d11-copy"), Backend::DirectML));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("nvdec"), Backend::DirectML));
 }
 void TestComparePipeline::controllerDestructionClosesAuxiliariesBeforeReleasingSession() {

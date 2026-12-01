@@ -106,6 +106,7 @@ Object.assign(en, {
   reasonStandardRuntime: "This selection requires the Standard AnimeJaNai runtime on the PC.",
   reasonShaderFilter: "The selected runtime cannot encode this Anime4K shader chain.",
   reasonStreamingBackend: "This TensorRT for RTX runtime does not support progressive web processing. Select TensorRT or DirectML, or use a shader-only native chain.",
+  reasonShaderUpload: "This DirectML runtime cannot pass Anime4K output to a later AI stage in a web stream. Select TensorRT, or place Anime4K after the AI stages.",
   reasonPreparedStreaming: "This Prepared Native runtime cannot yet stream processed frames from the beginning.",
   reasonRecipeBackend: "This recipe requires a different backend. Select the backend stored in its definition.",
   reasonBackend: "The selected backend cannot run this native selection.",
@@ -170,6 +171,7 @@ Object.assign(uk, {
   reasonStandardRuntime: "Для цього варіанта потрібен рушій Standard AnimeJaNai на ПК.",
   reasonShaderFilter: "Вибраний рушій не може закодувати цей ланцюжок шейдерів Anime4K.",
   reasonStreamingBackend: "Цей рушій TensorRT for RTX не підтримує потокову обробку для браузера. Виберіть TensorRT або DirectML чи скористайтеся ланцюжком лише з шейдерами.",
+  reasonShaderUpload: "Цей рушій DirectML не може передати результат Anime4K наступному етапу ШІ у вебпотоці. Виберіть TensorRT або розмістіть Anime4K після етапів ШІ.",
   reasonPreparedStreaming: "Цей рушій Prepared Native ще не може передавати оброблені кадри від початку потоку.",
   reasonRecipeBackend: "Рецепт потребує іншого рушія. Виберіть рушій, збережений у його визначенні.",
   reasonBackend: "Вибраний рушій не може виконати цю нативну обробку.",
@@ -235,6 +237,7 @@ const processingReasonKeys = {
   "native.runtimeUnavailable": "reasonRuntime", "processing.standardRuntimeRequired": "reasonStandardRuntime",
   "processing.shaderFilterUnavailable": "reasonShaderFilter",
   "processing.streamingBackendUnsupported": "reasonStreamingBackend",
+  "processing.shaderUploadUnavailable": "reasonShaderUpload",
   "processing.preparedStreamingUnavailable": "reasonPreparedStreaming", "processing.preparedNative": "reasonPreparedStreaming",
   "processing.recipeBackendMismatch": "reasonRecipeBackend", "processing.backendUnavailable": "reasonBackend",
   "native.backendUnsupported": "reasonBackend", "processing.unknownShader": "reasonUnknownShader",
@@ -895,6 +898,20 @@ function renderProcessingStages(selection) {
     if (chain.maxFps > 0) conditions.push("≤ " + chain.maxFps + " FPS");
     section.append(make("p", (chains.length > 1 ? t("chain") + " " + (chain.number || index + 1) + " · " : "") +
       (conditions.length ? t("sourceConditions") + ": " + conditions.join(", ") : translated(selection?.label, ""))));
+    const admission = Array.isArray(chain.backends) ?
+      chain.backends.find(backend => backend.id === processingChoice?.backend) : null;
+    if (admission) section.dataset.available = String(admission.status === "selectable");
+    if (admission?.status === "unavailable") {
+      const issue = processingIssue(admission, "processingUnavailable");
+      const note = make("p", t("unavailableChoice") + ": " + issue.reason, "processing-chain-availability");
+      note.dataset.unavailable = "true";
+      section.append(note);
+      if (issue.detail) {
+        const details = make("details");
+        details.append(make("summary", t("technicalDetails")), make("p", issue.detail));
+        section.append(details);
+      }
+    }
     const list = make("ol");
     const steps = Array.isArray(chain.stages) ? chain.stages : [];
     const rife = chain.rife;
