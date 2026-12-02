@@ -45,6 +45,28 @@ command -v readelf >/dev/null 2>&1 || { printf 'readelf (binutils) is required\n
 work="$(mktemp -d /var/tmp/mikai-mpv-tls.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 
+# The minimal Ubuntu image may not have ca-certificates yet. Borrow the host
+# trust bundle only for authenticated package acquisition; it never enters the
+# resulting runtime archive and does not overlay a package-managed file.
+trusted_ca="${CURL_CA_BUNDLE:-${SSL_CERT_FILE:-}}"
+if [[ -z "$trusted_ca" ]]; then
+  for candidate in /etc/ssl/certs/ca-certificates.crt \
+      /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
+    if [[ -f "$candidate" && -r "$candidate" && -s "$candidate" ]]; then
+      trusted_ca="$candidate"
+      break
+    fi
+  done
+fi
+if [[ -z "$trusted_ca" || ! -f "$trusted_ca" || ! -r "$trusted_ca" || ! -s "$trusted_ca" ]]; then
+  printf 'A readable host CA bundle is required to bootstrap Ubuntu HTTPS; set CURL_CA_BUNDLE or SSL_CERT_FILE.\n' >&2
+  exit 2
+fi
+cp -L -- "$trusted_ca" "$work/ubuntu-bootstrap-ca.pem"
+# APT drops network acquisition to _apt; a restrictive caller umask must not
+# make these public trust anchors unreadable inside the container.
+chmod 0644 -- "$work/ubuntu-bootstrap-ca.pem"
+
 curl -fsSL -o "$work/$upstream_name" "$upstream_url"
 printf '%s  %s\n' "$upstream_sha" "$work/$upstream_name" | sha256sum -c -
 
@@ -54,9 +76,8 @@ tar --zstd -xf "$work/$upstream_name" -C "$work/base"
 cat > "$work/ffmpeg-build.sh" <<'FFMPEG'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq --no-install-recommends \
-  build-essential pkg-config libssl-dev libx264-dev nasm git ca-certificates python3 >/dev/null
+bash /run/mikai-ubuntu-dependencies.sh --ca-file /run/mikai-bootstrap-ca.pem \
+  build-essential pkg-config libssl-dev libx264-dev nasm git ca-certificates python3
 git clone --depth 1 -b "${FFNVCODEC_TAG}" https://github.com/FFmpeg/nv-codec-headers.git /work/nv
 test "$(git -C /work/nv rev-parse HEAD)" = "${FFNVCODEC_COMMIT}"
 make -C /work/nv PREFIX=/opt/ff install >/dev/null
@@ -126,6 +147,8 @@ docker run --rm --network host \
   -e VULKAN_HEADERS_TAG="$vulkan_headers_tag" -e VULKAN_HEADERS_COMMIT="$vulkan_headers_commit" \
   -v "$work/base:/work/base:ro" -v "$work/fflibs:/work/out/fflibs" \
   -v "$work/ffmpeg-build.sh:/build.sh:ro" \
+  -v "$repo_root/packaging/ci/ubuntu-dependencies.sh:/run/mikai-ubuntu-dependencies.sh:ro" \
+  -v "$work/ubuntu-bootstrap-ca.pem:/run/mikai-bootstrap-ca.pem:ro" \
   ubuntu:22.04 bash /build.sh
 
 cp -a "$work/base" "$work/bundle"
