@@ -659,12 +659,9 @@ void TestRunner::deletingAnOwnerReturnsPromptlyWhileWorkIsStillRunning() {
            qPrintable(QStringLiteral("deleting an owner with work outstanding took %1 ms")
                           .arg(elapsed)));
 
-  // The work outlives the deleted owner: ~Runner removed it from the shutdown
-  // registry, so shutdownAll would drain nothing here. The last task's own
-  // shared_ptr keeps the pools and the completions alive until it really ends,
-  // which is exactly what is being proved - the two parked bodies still finish
-  // after their owner is gone, so the thread exits on its own and this case's
-  // stack locals cannot outlive it.
+  // The work outlives the deleted owner. Its weak shutdown registration and
+  // the last task's shared_ptr remain until it really ends. Release the two
+  // parked bodies here so this case's stack locals outlive their last use.
   hold.release();
   QVERIFY2(spinUntil([&ledger] { return ledger.workCompletions.load() == 2; }, kBudgetMs),
            "the work outlived the deleted owner and ran to completion");
@@ -839,6 +836,38 @@ void TestRunner::shutdownAllRunsItsFinishCallbackOnceTheWorkIsReallyGone() {
            "the finish callback ran after the held work finished");
   QCOMPARE(finishCalls.load(), 1);
   QCOMPARE(ledger.deliveries.load(), 0);
+}
+
+void TestRunner::shutdownAllDrainsWorkAfterItsOwnerWasDeleted() {
+  // Closing Mikai Web destroys its Runner before application shutdown drains
+  // the borrowed API client. The drain must still observe that retired work.
+  auto probe = std::make_shared<RunnerLifetimeProbeState>();
+  RunnerLifetimeProbeScope scope{probe};
+  probe->runner.store(new Runner());
+  probe->runner.load()->run([probe]() -> QVariant {
+    probe->captureEntered.store(true);
+    probe->gate.waitUntilReleased();
+    probe->workerFinished.store(true);
+    return QVariant::fromValue(1);
+  }, [probe](const QVariant&) { ++probe->deliveries; },
+     [probe](const backend::Failure&) { ++probe->deliveries; });
+  QVERIFY2(spinUntil([probe] { return probe->captureEntered.load(); }),
+           "the task entered before its owner was deleted");
+  delete probe->runner.exchange(nullptr);
+
+  auto drained = std::make_shared<std::atomic_bool>(false);
+  Heartbeat heartbeat;
+  Runner::shutdownAll([drained] { drained->store(true); });
+  const int before = heartbeat.ticks();
+  spinFor(150);
+  QVERIFY(heartbeat.ticks() > before);
+  QVERIFY2(!drained->load(), "shutdown cannot retire the borrowed client while old work is held");
+
+  probe->gate.release();
+  QVERIFY2(spinUntil([drained] { return drained->load(); }),
+           "the retired owner's work was drained");
+  QVERIFY(probe->workerFinished.load());
+  QCOMPARE(probe->deliveries.load(), 0);
 }
 
 void TestRunner::shutdownAllTimesOutInsteadOfBlockingForever() {

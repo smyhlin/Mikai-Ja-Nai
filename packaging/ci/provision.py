@@ -73,6 +73,14 @@ WINDOWS_SDK = (
         'into': 'qt',
     },
     {
+        'url': WINDOWS_QT_ROOT + '/qt6_6120/qt6_6120_mingw/qt.qt6.6120.addons.'
+               'qtwebsockets.win64_mingw/6.12.0-0-202609280346qtwebsockets-Windows-'
+               'Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z',
+        'bytes': 132668,
+        'sha256': '61abd2e1cdce57b9cd41afdf6be73e9621b1f402840a6c3b35947858daeb7de4',
+        'into': 'qt',
+    },
+    {
         'url': WINDOWS_QT_ROOT + '/tools_mingw1310/qt.tools.win64_mingw1310/'
                '13.1.0-202407240918mingw1310.7z',
         'bytes': 112089140,
@@ -253,7 +261,7 @@ def main():
         vulkan = install_windows_vulkan_runtime(args.evidence)
     else:
         install('install-qt', host, 'desktop', '6.12.0', arch, '-O', str(args.root),
-                '-m', 'qtimageformats')
+                '-m', 'qtimageformats', 'qtwebsockets')
     prefixes = list((args.root / '6.12.0').glob('*/lib/cmake/Qt6/Qt6Config.cmake'))
     if len(prefixes) != 1:
         raise RuntimeError(f'Expected exactly one Qt6 SDK under {args.root}, found {prefixes}')

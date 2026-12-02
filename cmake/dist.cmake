@@ -310,6 +310,9 @@ if(MIKAI_PUBLIC_RELEASE)
     Qt6QuickControls2.dll Qt6QuickControls2Basic.dll
     Qt6QuickControls2BasicStyleImpl.dll Qt6QuickTemplates2.dll
     Qt6QuickLayouts.dll)
+  if(EXISTS "${qt_bin_dir}/Qt6WebSockets.dll")
+    list(APPEND dist_qt_runtime_modules Qt6WebSockets.dll)
+  endif()
   # QML can load modules that are absent from the executable's PE imports.
   foreach(module IN LISTS dist_qt_runtime_modules)
     if(NOT EXISTS "${qt_bin_dir}/${module}")
@@ -650,7 +653,7 @@ if(MIKAI_PUBLIC_RELEASE)
       get_filename_component(dependency_name "${dependency}" NAME)
       # Only known runtime families are redistributable inputs to this package.
       # An unknown mpv import needs provenance review, not a directory-wide copy.
-      if(NOT dependency_name MATCHES "^(Qt6(Core|Gui|Widgets|Network|OpenGL|OpenGLWidgets|Svg|Qml|QmlCore|QmlModels|QmlWorkerScript|QmlMeta|Quick|QuickControls2|QuickControls2Impl|QuickControls2Basic|QuickControls2BasicStyleImpl|QuickTemplates2|QuickLayouts|QuickDialogs2|QuickDialogs2QuickImpl|QuickDialogs2Utils|QuickShapes|LabsFolderListModel|LabsQmlModels)|libgcc_s_seh-1|libstdc\\+\\+-6|libwinpthread-1|libmpv-2)\\.dll$")
+      if(NOT dependency_name MATCHES "^(Qt6(Core|Gui|Widgets|Network|WebSockets|OpenGL|OpenGLWidgets|Svg|Qml|QmlCore|QmlModels|QmlWorkerScript|QmlMeta|Quick|QuickControls2|QuickControls2Impl|QuickControls2Basic|QuickControls2BasicStyleImpl|QuickTemplates2|QuickLayouts|QuickDialogs2|QuickDialogs2QuickImpl|QuickDialogs2Utils|QuickShapes|LabsFolderListModel|LabsQmlModels)|libgcc_s_seh-1|libstdc\\+\\+-6|libwinpthread-1|libmpv-2)\\.dll$")
         message(FATAL_ERROR "dist: dependency outside the reviewed runtime allowlist: ${dependency_name}")
       endif()
       if(NOT dependency_name STREQUAL "libmpv-2.dll")
@@ -695,7 +698,7 @@ if(MIKAI_PUBLIC_RELEASE)
     endif()
     if(entry MATCHES "^(mikai\\.exe|run\\.bat|VERSION|qt\\.conf|LICENSE|third-party\\.json)$")
       set(owner mikai)
-    elseif(entry MATCHES "^Qt6(Core|Gui|Widgets|Network|OpenGL|OpenGLWidgets|Svg|Qml|QmlCore|QmlModels|QmlWorkerScript|QmlMeta|Quick|QuickControls2|QuickControls2Impl|QuickControls2Basic|QuickControls2BasicStyleImpl|QuickTemplates2|QuickLayouts|QuickDialogs2|QuickDialogs2QuickImpl|QuickDialogs2Utils|QuickShapes|LabsFolderListModel|LabsQmlModels)\\.dll$"
+    elseif(entry MATCHES "^Qt6(Core|Gui|Widgets|Network|WebSockets|OpenGL|OpenGLWidgets|Svg|Qml|QmlCore|QmlModels|QmlWorkerScript|QmlMeta|Quick|QuickControls2|QuickControls2Impl|QuickControls2Basic|QuickControls2BasicStyleImpl|QuickTemplates2|QuickLayouts|QuickDialogs2|QuickDialogs2QuickImpl|QuickDialogs2Utils|QuickShapes|LabsFolderListModel|LabsQmlModels)\\.dll$"
         OR entry MATCHES "^(platforms/qwindows|styles/q(modernwindowsstyle|windowsvistastyle)|iconengines/qsvgicon|networkinformation/qnetworklistmanager|tls/q(schannelbackend|certonlybackend)|imageformats/q(gif|ico|jpeg|svg|tga|tiff|wbmp|webp|icns))\\.dll$"
         OR entry MATCHES "^qml/[A-Za-z0-9_./+-]+$"
         OR entry MATCHES "^translations/(qt|qtbase)_uk\\.qm$")

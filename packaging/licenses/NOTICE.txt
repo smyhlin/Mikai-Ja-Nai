@@ -56,6 +56,14 @@ where offered. See qt/LGPL-3.0-only.txt together with qt/GPL-3.0-only.txt.
 No Qt commercial grant is asserted. Verify each actual selected module/plugin:
 a Qt SDK includes tools and optional components with different licenses.
 
+The Apple TV controller can use the Qt WebSockets module from the same
+Qt 6.12.0 SDK, under the Qt LGPL-3.0 option. Its corresponding module
+sources are in qtwebsockets/ in the Qt source archive.
+
+Mikai Web includes hls.js 1.6.15 (Apache-2.0), distributed as the upstream
+hls.light.min.js build. See hls.js-1.6.15-NOTICE.txt and qt/Apache-2.0.txt.
+Source: https://github.com/video-dev/hls.js/tree/v1.6.15
+
 The Qt-6.12.0-*-attributions.txt files preserve publisher SPDX package
 attribution/source fields and extracted custom license texts from the local
 SDK (qtbase, qtdeclarative, qtimageformats, qtsvg, qttranslations). They are

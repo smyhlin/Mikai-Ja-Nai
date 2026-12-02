@@ -1,4 +1,5 @@
 #include "VideoSession.hpp"
+#include "PlaybackHttp.hpp"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -684,13 +685,8 @@ void VideoSession::ensureEngine() {
     std::vector<std::pair<std::string, std::string>> options{
         // Routes decoded frames into the presenter's render context.
         {"vo", "libmpv"},
-        // MoonAnime's CDN answers 400 to a playlist that arrives without an
-        // Accept-Language header. The value is never inspected, only its
-        // presence, and mpv splits this option on commas so it stays comma-free.
-        {"user-agent",
-         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-         "Chrome/142.0.0.0 Safari/537.36"},
-        {"http-header-fields", "Accept-Language: uk-UA"},
+        {"user-agent", playbackHttp::kUserAgent},
+        {"http-header-fields", playbackHttp::kAcceptLanguage},
         {"hwdec", "auto-safe"},
         {"volume", mpvNumber(requestedVolume_)},
         {"mute", requestedMuted_ ? "yes" : "no"},

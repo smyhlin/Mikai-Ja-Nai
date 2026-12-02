@@ -63,7 +63,7 @@ class QuickSdkReadinessTests(unittest.TestCase):
         def aqt_repository(*command):
             install = command[command.index('install-qt'):]
             addons = install[install.index('-m') + 1:]
-            if set(addons) != {'qtimageformats'}:
+            if set(addons) != {'qtimageformats', 'qtwebsockets'}:
                 raise AssertionError(f'Qt repository does not provide these addons: {addons}')
             return 'SDK installed'
 

@@ -45,12 +45,13 @@ endfunction()
 
 # The published archive at this commit was configured without an FFmpeg TLS
 # backend, so it cannot open any https URL. This pin is the same runtime with a
-# same-tag FFmpeg rebuilt with --enable-openssl; packaging/mpv/build-tls-archive.sh
+# same-tag FFmpeg rebuilt with TLS, libplacebo filters and software H.264;
+# packaging/mpv/build-tls-archive.sh
 # produces it and release-artifacts/ carries the result.
-set(MIKAI_LINUX_MPV_ARCHIVE_NAME "mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst")
+set(MIKAI_LINUX_MPV_ARCHIVE_NAME "mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst")
 set(MIKAI_LINUX_MPV_ARCHIVE_SHA256
-  "acfed9f617df487a69d879b4439e9dd3faaf00ccefe9ef5cfc0ce5a6eed71647")
-set(MIKAI_LINUX_MPV_ARCHIVE_SIZE "42564982")
+  "ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92")
+set(MIKAI_LINUX_MPV_ARCHIVE_SIZE "43506313")
 
 set(MIKAI_LINUX_MPV_ARCHIVE "" CACHE FILEPATH
   "Optional local copy of the pinned Linux mpv archive (its published SHA-256 is always checked)")
@@ -132,7 +133,10 @@ if(IS_SYMLINK "${MIKAI_LINUX_MPV_EXTRACTED_DIR}")
   message(FATAL_ERROR "Refusing a symlink Linux mpv extraction directory: ${MIKAI_LINUX_MPV_EXTRACTED_DIR}")
 endif()
 set(MIKAI_LINUX_MPV_STAMP "${MIKAI_LINUX_MPV_EXTRACTED_DIR}/.mikai-linux-mpv.sha256")
-set(_mikai_linux_mpv_stamp_identity "mikai-linux-mpv-v3 ${MIKAI_LINUX_MPV_ARCHIVE_SHA256}")
+# A locally rebuilt archive is a distinct input too. Reusing a cache stamped
+# only with the release pin would silently keep the previous filter/codec bytes
+# when the caller explicitly selected a different verified rebuild.
+set(_mikai_linux_mpv_stamp_identity "mikai-linux-mpv-v4 ${MIKAI_LINUX_MPV_BUNDLE_ARCHIVE_SHA256}")
 
 function(mikai_linux_mpv_cache_valid result)
   set(${result} FALSE PARENT_SCOPE)
@@ -262,7 +266,7 @@ endif()
 set(MIKAI_LINUX_MPV_BUNDLE ON)
 set(MIKAI_LINUX_MPV_BUNDLE_ROOT "${MIKAI_LINUX_MPV_EXTRACTED_DIR}")
 set(MIKAI_LINUX_MPV_BUNDLE_MODE "bundled")
-set(MIKAI_LINUX_MPV_RUNTIME_IDENTITY "mpv-linux-x64-2026-11-11-5bbd4c16181f30b729cdff9b9a81725cc8efa38d+tls")
+set(MIKAI_LINUX_MPV_RUNTIME_IDENTITY "mpv-linux-x64-2026-11-15-41868e1757bea768b07b0e020aa11b9654772c22+tls+streaming")
 set(MIKAI_LINUX_MPV_PATCHED_RUNPATH "$ORIGIN")
 
 # HTTPS needs a TLS backend inside the bundled FFmpeg; without one every
@@ -298,6 +302,26 @@ if(NOT MIKAI_LINUX_MPV_TLS)
     "streams (every provider stream and HLS URL over https) cannot be opened by "
     "this bundle. Playback of local files still works. Use a runtime with TLS "
     "(for example the distribution libmpv) if https playback is required.")
+endif()
+
+# Encoded Anime4K uses libavfilter, not mpv's display-only shader renderer.
+# A same-name older TLS archive can play locally while failing every mixed
+# shader stream. Require the dependency closure that this runtime pin promises.
+foreach(_mikai_stream_library IN ITEMS libavfilter.so.12 libplacebo.so.387 libavcodec.so.63 libx264.so.163)
+  if(NOT EXISTS "${MIKAI_LINUX_MPV_BUNDLE_ROOT}/${_mikai_stream_library}")
+    message(FATAL_ERROR "The selected Linux runtime lacks ${_mikai_stream_library}; rebuild it with packaging/mpv/build-tls-archive.sh for progressive native streaming.")
+  endif()
+endforeach()
+if(CMAKE_READELF)
+  execute_process(COMMAND "${CMAKE_READELF}" -d "${MIKAI_LINUX_MPV_BUNDLE_ROOT}/libavfilter.so.12"
+    OUTPUT_VARIABLE _mikai_stream_filter_deps ERROR_QUIET RESULT_VARIABLE _mikai_stream_filter_status)
+  execute_process(COMMAND "${CMAKE_READELF}" -d "${MIKAI_LINUX_MPV_BUNDLE_ROOT}/libavcodec.so.63"
+    OUTPUT_VARIABLE _mikai_stream_codec_deps ERROR_QUIET RESULT_VARIABLE _mikai_stream_codec_status)
+  if(NOT _mikai_stream_filter_status EQUAL 0 OR NOT _mikai_stream_codec_status EQUAL 0
+      OR NOT _mikai_stream_filter_deps MATCHES "libplacebo[.]so[.]387"
+      OR NOT _mikai_stream_codec_deps MATCHES "libx264[.]so[.]163")
+    message(FATAL_ERROR "The selected Linux runtime lacks encoded libplacebo or software H.264 support; rebuild it with packaging/mpv/build-tls-archive.sh.")
+  endif()
 endif()
 
 message(STATUS "Linux libmpv bundle enabled: ${MIKAI_LINUX_MPV_BUNDLE_ROOT} (https/TLS: ${MIKAI_LINUX_MPV_TLS})")

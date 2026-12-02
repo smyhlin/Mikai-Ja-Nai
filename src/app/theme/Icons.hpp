@@ -31,6 +31,7 @@ QIcon homeIcon(int size = 0, const QString& color = {}, int trailingGap = 0);
 QIcon filterIcon(int size = 0, const QString& color = {}, int trailingGap = 0);
 QIcon teamsIcon(int size = 0, const QString& color = {}, int trailingGap = 0);
 QIcon playIcon(int size = 0, const QString& color = {}, int trailingGap = 0);
+QIcon webIcon(int size = 0, const QString& color = {}, int trailingGap = 0);
 
 /// Crisp vector left/right chevrons for carousel navigation buttons.
 QIcon chevronLeftIcon(int size = 0);

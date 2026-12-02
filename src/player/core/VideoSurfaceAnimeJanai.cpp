@@ -1277,13 +1277,13 @@ void VideoSession::applyAnimeJanaiFilterPlan() {
             if (animeJanaiPreviousHwdec_.isEmpty()) {
                 animeJanaiPreviousHwdec_ = QString::fromStdString(prior.text);
             }
-            // T-413: `d3d11`, the canonical mpv spelling, everywhere a core is
-            // aligned for DirectML - the probe path (backendHwdec) spells it the
-            // same way, so the write/readback comparison cannot drift on the
-            // legacy `d3d11va` alias.
+            // Request mpv's decoder method, not the D3D11 frame-format name.
+            // The pinned core matches `d3d11va` literally; `d3d11` is not a
+            // decoder alias. Keep this aligned with NativePipelineSpec and
+            // the native preparation probe.
             const QString required = native::isTensorRtFamily(animeJanaiPlan_.backend)
                                          ? QStringLiteral("nvdec")
-                                         : QStringLiteral("d3d11");
+                                         : QStringLiteral("d3d11va");
             const auto write = mpv_->commandAsync(
                 {"set", "hwdec", required.toStdString()},
                 [this, epoch, generation, required](const AsyncReply& written) {

@@ -451,10 +451,33 @@ block()
       src/player/quick/ClipControllerEstimate.cpp
       src/player/quick/ClipWindow.hpp
       src/player/quick/ClipWindow.cpp
+      src/player/cast/CastDialog.hpp
+      src/player/cast/CastDialog.cpp
+      src/player/cast/CastPreparation.hpp
+      src/player/cast/CastPreparation.cpp
+      src/player/cast/ProcessingSelection.hpp
+      src/player/cast/ProcessingSelection.cpp
+      src/player/cast/EncoderProcess.hpp
+      src/player/cast/EncoderProcess.cpp
+      src/player/cast/ProgressiveEncoder.hpp
+      src/player/cast/ProgressiveEncoder.cpp
+      src/player/cast/LanMediaSession.hpp
+      src/player/cast/LanMediaSession.cpp
     QML_FILES ${MIKAI_PLAYER_QML_FILES}
     IMPORTS QtQuick
   )
 endblock()
+find_package(Qt6 6.12 QUIET COMPONENTS WebSockets)
+if(TARGET Qt6::WebSockets)
+  target_sources(mikai_player_quick PRIVATE
+    src/player/cast/VlcReceiver.hpp src/player/cast/VlcReceiver.cpp)
+  target_link_libraries(mikai_player_quick PUBLIC Qt6::WebSockets)
+  target_compile_definitions(mikai_player_quick PUBLIC MIKAI_CAST_VLC_WEBSOCKETS)
+endif()
+qt_add_resources(mikai_player_quick "mikai_cast"
+  PREFIX "/mikai/cast"
+  BASE "src/player/cast"
+  FILES src/player/cast/receiver.html src/player/cast/chromecast.py)
 set_target_properties(mikai_player_quick PROPERTIES
   POSITION_INDEPENDENT_CODE ON
 )
@@ -557,6 +580,8 @@ set(APP_SOURCES
   src/app/state/Feeds.cpp
   src/app/state/NativeComponentProvisioner.cpp
   src/app/state/NativePlaybackAssembly.cpp
+  src/app/companion/PreparedProcessing.cpp
+  src/app/companion/CompanionApi.cpp
   src/app/state/FavouriteTeams.cpp
   src/app/state/QualityCache.cpp
   src/app/state/WatchHistory.cpp
@@ -593,6 +618,7 @@ set(APP_SOURCES
   src/app/dialogs/settings/SettingsPresetsTab.cpp
   src/app/dialogs/settings/SettingsProcessingTab.cpp
   src/app/dialogs/settings/SettingsUi.cpp
+  src/app/pages/CompanionSession.cpp
   src/app/pages/MainWindow.cpp
   src/app/pages/SearchPage.cpp
   src/app/pages/SearchPageFilters.cpp
@@ -648,12 +674,19 @@ set(APP_HEADERS
   src/app/dialogs/settings/SettingsHelpers.hpp
   src/app/dialogs/settings/SettingsUi.hpp
   src/app/pages/EpisodeGrid.hpp
+  src/app/companion/CompanionApi.hpp
+  src/app/pages/CompanionSession.hpp
   src/app/pages/MainWindow.hpp
   src/app/pages/SearchPage.hpp
   src/app/pages/TitlePage.hpp
 )
 
 add_library(mikai_app STATIC ${APP_SOURCES} ${APP_HEADERS})
+qt_add_resources(mikai_app "mikai_companion"
+  PREFIX "/mikai/companion"
+  BASE src/app/companion
+  FILES src/app/companion/index.html src/app/companion/app.css src/app/companion/app.js
+    src/app/companion/hls.js src/app/companion/hls.LICENSE)
 qt_add_resources(mikai_app "mikai_assets"
   PREFIX "/icons"
   BASE resources
@@ -724,7 +757,8 @@ target_compile_definitions(mikai PRIVATE
   MIKAI_BUILD_STAMP="${MIKAI_BUILD_STAMP}")
 target_compile_definitions(mikai_app PUBLIC
   MIKAI_PROJECT_VERSION="${PROJECT_VERSION}"
-  MIKAI_BUILD_REVISION="${MIKAI_BUILD_REVISION}")
+  MIKAI_BUILD_REVISION="${MIKAI_BUILD_REVISION}"
+  MIKAI_BUILD_STAMP="${MIKAI_BUILD_STAMP}")
 qt_add_resources(mikai "mikai_brand"
   PREFIX "/app"
   BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources/app"

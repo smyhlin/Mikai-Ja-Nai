@@ -133,14 +133,14 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12+/gcc_64 \
   -DCMAKE_CXX_COMPILER=/path/to/Qt/6.12+/gcc_64/bin/g++ \
   -DMIKAI_LINUX_BUNDLE_MPV=ON \
-  -DMIKAI_LINUX_MPV_ARCHIVE=/path/to/mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst
+  -DMIKAI_LINUX_MPV_ARCHIVE=/path/to/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst
 cmake --build build --parallel 2 --target mikai
 ```
 
-The pinned Linux runtime is `mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst`, 42,564,982 bytes, SHA-256 prefix `acfed9f617df`; full digest: `../packaging/provenance/linux-runtime.json`. Its mpv source is `41868e1757bea768b07b0e020aa11b9654772c22`; the live runtime reports `v0.42.0-dev-g41868e175`.
+The pinned Linux runtime is `mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst`, 43,506,313 bytes, SHA-256 prefix `ffd16f82b846`; full digest: `../packaging/provenance/linux-runtime.json`. Its mpv source is `41868e1757bea768b07b0e020aa11b9654772c22`; the live runtime reports `v0.42.0-dev-g41868e175`.
 
 - It is produced by `packaging/mpv/build-tls-archive.sh` from the archive published at that commit: the published archive was configured without an FFmpeg TLS backend, so every https URL failed with "No protocol handler found".
-- The script rebuilds FFmpeg at the same tag with the same flags plus `--enable-openssl`, replaces that family inside the archive and adds OpenSSL 3.0 from the Ubuntu 22.04 baseline.
+- The script rebuilds the pinned FFmpeg source with `--enable-openssl`, `--enable-libplacebo` and `--enable-libx264`, replaces that library family inside the archive, and adds OpenSSL 3.0 and libx264 from the Ubuntu 22.04 baseline. It uses the matching pinned libplacebo and Vulkan headers while retaining the verified upstream libplacebo binary. Encoded Anime4K requires the libavfilter filter; display-only shader support is insufficient. The software H.264 encoder keeps processed sharing available when NVENC cannot encode the selected output.
 - Everything else — the mpv fork, `ajn-mvtools.so`, libplacebo, shaderc, libass and the Vulkan loader — retains the verified upstream archive's bytes before the normal RUNPATH postprocessing.
 - The companion's GPL-2.0-or-later `LICENSE` and `UPSTREAM.md` install to `share/licenses/mikai/mpv/mvtools/`.
 
@@ -151,7 +151,7 @@ The pinned Linux runtime is `mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst`, 42,5
 - Its developer build still uses system development headers; the archive is a runtime bundle, not a Linux development SDK.
 
 - The archive carries OpenSSL 3.0, not a CA bundle. `MpvHandle` supplies a host CA file; `MIKAI_TLS_CA_FILE` overrides discovery. A missing host trust store still prevents certificate verification.
-- The new TLS rebuild passed actual local and certificate-verified HTTPS HEVC decoding, and the scene-detector ABI 1 context initialized. These checks do not establish GPU inference or Qt fullscreen/VRR behavior.
+- The prior TLS rebuild passed local and certificate-verified HTTPS HEVC decoding and scene-detector ABI 1 initialization. The streaming rebuild additionally produced H.264/AAC HLS with encoded Anime4K on the GPU and with libx264 software encoding. End-to-end native processing and browser playback are checked separately by the isolated companion fixture; these checks do not establish physical receiver or Qt fullscreen/VRR behavior.
 - A rebuild of the TLS runtime is not byte-reproducible — `packaging/mpv/build-tls-archive.sh` compiles FFmpeg inside a distribution image whose package set drifts — so CI builds its own, passes `-DMIKAI_LINUX_MPV_EXPECTED_SHA256=<digest of that build>` and records the digest in `evidence/linux-mpv-runtime.json`.
 - The runtime receipt then reports `archivePinnedRelease: false`, and configure still refuses any archive that does not match the digest it was given.
 - Without the override the shipped pin applies, so an ordinary configure cannot bundle a different runtime.

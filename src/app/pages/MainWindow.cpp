@@ -1,4 +1,5 @@
 #include "pages/MainWindow.hpp"
+#include "pages/CompanionSession.hpp"
 #include "gui/VideoDropTarget.hpp"
 
 #include "dialogs/SettingsDialog.hpp"
@@ -19,6 +20,13 @@
 #include "workers/Runner.hpp"
 
 #include <backend/MikaiClient.hpp>
+#include <backend/Streams.hpp>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QUuid>
+#include <cmath>
+#include <limits>
 #include <backend/UpdateCheck.hpp>
 #include <native/prepare/NativePreparationContext.hpp>
 #include <native/bundle/NativeRuntimeSelection.hpp>
@@ -272,6 +280,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
     connect(search_, &SearchPage::openRequested, this,
             [this](const QString& ref, const QString& poster) { openTitle(ref, poster); });
     connect(search_, &SearchPage::settingsRequested, this, &MainWindow::openSettings);
+    connect(search_, &SearchPage::companionRequested, this, &MainWindow::openCompanion);
     connect(search_, &SearchPage::checkForUpdatesRequested, this,
             [this] { checkForUpdates(true); });
     connect(search_, &SearchPage::accessSettingsRequested, this,
@@ -288,6 +297,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
 
 MainWindow::~MainWindow() {
     destroying_ = true;
+    delete companion_;
     updateCheckAlive_->store(false);
     delete videoDrop_;
     videoDrop_ = nullptr;
@@ -417,6 +427,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     // interval cannot swallow the last write.
     QSettings().setValue(QStringLiteral("window/mainGeometry"), saveGeometry());
     qualityCache_->flushNow();
+    delete std::exchange(companion_, nullptr);
     QWidget::closeEvent(event);
 }
 
@@ -1262,6 +1273,184 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
             if (!alive->load()) return;
             QMessageBox::warning(this, tr("Update failed"), failure.message);
         });
+}
+
+void MainWindow::openCompanion() {
+    if (!companion_) {
+        companion_ = new CompanionSession(client_, this);
+        connect(companion_, &CompanionSession::recentTitleLoaded, search_, &SearchPage::recordRecentTitle);
+        connect(companion_, &CompanionSession::recentTitlesChanged, search_, &SearchPage::refreshSharedRecentTitles);
+        connect(companion_, &CompanionSession::watchHistoryChanged, this, [this](const QString& ref) {
+            if (title_ && (ref.isEmpty() || titleRef_ == ref)) title_->refreshSharedWatchHistory();
+        });
+        connect(companion_, &CompanionSession::favouriteTeamsChanged, this, [this](const QString& ref) {
+            if (title_ && titleRef_ == ref) title_->refreshSharedFavouriteTeams();
+        });
+        // The token identifies one observed native source without exposing its
+        // URL, local filename, pointer or epoch. All access is on the GUI thread.
+        struct NativeSource {
+            QPointer<mplayer::quick::PlayerController> player;
+            quint64 epoch = 0;
+            QString token;
+        };
+        const auto source = std::make_shared<NativeSource>();
+        const auto currentPlayer = [this, source]() -> mplayer::quick::PlayerController* {
+            auto* player = destroying_ ? nullptr : owningPlaybackPlayer(stack_ != nullptr ? stack_->currentWidget() : nullptr, mediaPlayer_.data());
+            const auto epoch = player && player->session() ? player->session()->sourceEpoch() : 0;
+            if (source->player != player || source->epoch != epoch) {
+                source->player = player;
+                source->epoch = epoch;
+                source->token = player ? QUuid::createUuid().toString(QUuid::WithoutBraces) : QString();
+            }
+            return player;
+        };
+        const QStringList sections{QStringLiteral("customization/general"), QStringLiteral("customization/appearance"),
+            QStringLiteral("access"), QStringLiteral("shortcuts"), QStringLiteral("processing"), QStringLiteral("upscalers"),
+            QStringLiteral("components"), QStringLiteral("benchmark")};
+        companion_->setDesktopBridge([currentPlayer, source, sections] {
+            QJsonObject result{{QStringLiteral("settingsSections"), QJsonArray::fromStringList(sections)},
+                {QStringLiteral("player"), QJsonValue(QJsonValue::Null)}};
+            if (auto* player = currentPlayer()) {
+                result.insert(QStringLiteral("player"), QJsonObject{{QStringLiteral("sourceToken"), source->token},
+                    {QStringLiteral("caption"), player->localMedia() ? QCoreApplication::translate("CompanionSession", "Local video") : player->caption().left(300)},
+                    {QStringLiteral("episode"), player->episodeLabel().left(100)}, {QStringLiteral("playing"), player->playing()},
+                    {QStringLiteral("position"), player->position()}, {QStringLiteral("duration"), player->duration()},
+                    {QStringLiteral("volume"), player->volume()}, {QStringLiteral("muted"), player->muted()},
+                    {QStringLiteral("rate"), player->rate()}, {QStringLiteral("hasVideo"), player->hasVideo()},
+                    {QStringLiteral("hasPreviousEpisode"), player->hasPreviousEpisode()},
+                    {QStringLiteral("hasNextEpisode"), player->hasNextEpisode()},
+                    {QStringLiteral("fullscreen"), player->fullscreen()}, {QStringLiteral("pip"), player->isPipActive()},
+                    {QStringLiteral("processing"), QJsonObject{{QStringLiteral("presetId"), player->animeJanaiPresetId()},
+                        {QStringLiteral("backend"), player->animeJanaiBackendName()}, {QStringLiteral("anime4kId"), player->anime4kChainId()}}}});
+            }
+            return result;
+        }, [this, currentPlayer, source, sections](const QJsonObject& request) {
+            if (destroying_) return false;
+            const auto action = request.value(QStringLiteral("action")).toString();
+            const auto keys = [&request](const QStringList& required, const QStringList& optional = {}) {
+                for (const auto& key : required) if (!request.contains(key)) return false;
+                for (auto it = request.cbegin(); it != request.cend(); ++it)
+                    if (!required.contains(it.key()) && !optional.contains(it.key())) return false;
+                return true;
+            };
+            const auto reveal = [this] {
+                if (destroying_) return;
+                if (isMinimized()) showNormal(); else show();
+                raise();
+                activateWindow();
+            };
+            if (action == QLatin1String("show") && keys({QStringLiteral("action")})) {
+                QTimer::singleShot(0, this, reveal);
+                return true;
+            }
+            if (action == QLatin1String("settings")) {
+                const auto section = request.value(QStringLiteral("section")).toString();
+                if (!keys({QStringLiteral("action"), QStringLiteral("section")}) || !sections.contains(section)) return false;
+                QTimer::singleShot(0, this, [this, reveal, section] {
+                    if (destroying_) return;
+                    reveal();
+                    openSettingsImpl(std::nullopt, {}, section == QLatin1String("components"), false, section);
+                });
+                return true;
+            }
+            if (action == QLatin1String("title")) {
+                if (!keys({QStringLiteral("action"), QStringLiteral("ref")}, {QStringLiteral("provider"), QStringLiteral("team"),
+                    QStringLiteral("episode"), QStringLiteral("timeSeconds")})) return false;
+                static const QRegularExpression reference(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9_~.:-]{0,127}\\z"));
+                PlaybackLink link;
+                link.ref = request.value(QStringLiteral("ref")).toString();
+                if (!reference.match(link.ref).hasMatch()) return false;
+                for (const auto* name : {"provider", "team", "episode"})
+                    if (request.contains(QString::fromLatin1(name)) && !request.value(QString::fromLatin1(name)).isString()) return false;
+                link.provider = request.value(QStringLiteral("provider")).toString();
+                link.teamSlug = request.value(QStringLiteral("team")).toString();
+                link.episode = request.value(QStringLiteral("episode")).toString();
+                if (request.contains(QStringLiteral("timeSeconds"))) {
+                    const auto seconds = request.value(QStringLiteral("timeSeconds")).toDouble(-1);
+                    if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400 || std::floor(seconds) != seconds) return false;
+                    link.timeSec = int(seconds);
+                }
+                const auto encoded = formatPlaybackLink(link);
+                if (encoded.isEmpty()) return false;
+                // Reuse the desktop deep-link validator and canonical provider.
+                const auto parsed = parsePlaybackLink(encoded);
+                if (!parsed) return false;
+                QTimer::singleShot(0, this, [this, reveal, link = *parsed] {
+                    if (destroying_) return;
+                    reveal();
+                    openTitle(link.ref, {}, false, link.hasPlaybackTarget() ? std::optional<PlaybackLink>(link) : std::nullopt);
+                });
+                return true;
+            }
+            if (action == QLatin1String("media")) {
+                const auto raw = request.value(QStringLiteral("url")).toString();
+                const QUrl url(raw, QUrl::StrictMode);
+                if (!keys({QStringLiteral("action"), QStringLiteral("url")}) || raw.size() > 8192 || raw.contains(QChar::Null) ||
+                    !url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() || url.hasFragment() || !backend::isSafeStreamUrl(raw)) return false;
+                QTimer::singleShot(0, this, [this, reveal, url] {
+                    if (destroying_) return;
+                    reveal();
+                    if (!openMedia(url.toString(QUrl::FullyEncoded))) return;
+                    QUrl saved = url;
+                    saved.setQuery(QString());
+                    saved.setUserInfo({});
+                    const auto value = saved.toString(QUrl::FullyEncoded);
+                    QSettings settings;
+                    auto history = settings.value(QString::fromUtf8(kMediaOpenUrlHistory)).toStringList();
+                    history.removeAll(value);
+                    history.prepend(value);
+                    while (history.size() > 20) history.removeLast();
+                    settings.setValue(QString::fromUtf8(kMediaOpenUrlHistory), history);
+                });
+                return true;
+            }
+            if (action != QLatin1String("player") ||
+                !keys({QStringLiteral("action"), QStringLiteral("sourceToken"), QStringLiteral("command")}, {QStringLiteral("value")})) return false;
+            auto* player = currentPlayer();
+            if (!player || request.value(QStringLiteral("sourceToken")).toString() != source->token) return false;
+            const auto command = request.value(QStringLiteral("command")).toString();
+            const QStringList commands{QStringLiteral("show"), QStringLiteral("play"), QStringLiteral("pause"),
+                QStringLiteral("seek"), QStringLiteral("volume"), QStringLiteral("mute"), QStringLiteral("rate"),
+                QStringLiteral("previous"), QStringLiteral("next"), QStringLiteral("fullscreen"), QStringLiteral("pip"),
+                QStringLiteral("compare"), QStringLiteral("clip"), QStringLiteral("information"), QStringLiteral("subtitles"), QStringLiteral("cast")};
+            if (!commands.contains(command)) return false;
+            const bool numeric = command == QLatin1String("seek") || command == QLatin1String("volume") || command == QLatin1String("rate");
+            const auto amount = request.value(QStringLiteral("value")).toDouble(std::numeric_limits<double>::quiet_NaN());
+            if (numeric && (!request.value(QStringLiteral("value")).isDouble() || !std::isfinite(amount))) return false;
+            if (!numeric && request.contains(QStringLiteral("value"))) return false;
+            if (command == QLatin1String("seek") && (player->duration() <= 0 || amount < 0 || amount > player->duration())) return false;
+            if (command == QLatin1String("volume") && (amount < 0 || amount > 100)) return false;
+            if (command == QLatin1String("rate") && (amount < .25 || amount > 4)) return false;
+            if (command == QLatin1String("previous") && !player->hasPreviousEpisode()) return false;
+            if (command == QLatin1String("next") && !player->hasNextEpisode()) return false;
+            if ((command == QLatin1String("compare") || command == QLatin1String("clip") || command == QLatin1String("cast")) && !player->hasVideo()) return false;
+            const auto token = source->token;
+            QTimer::singleShot(0, this, [currentPlayer, source, token, command, amount] {
+                auto* target = currentPlayer();
+                if (!target || source->token != token) return;
+                if (command == QLatin1String("show")) target->showWindow();
+                else if (command == QLatin1String("play")) { if (!target->playing()) target->togglePlayPause(); }
+                else if (command == QLatin1String("pause")) target->pauseIfPlaying();
+                else if (command == QLatin1String("seek")) target->seekTo(amount);
+                else if (command == QLatin1String("volume")) target->setVolume(amount);
+                else if (command == QLatin1String("mute")) target->toggleMute();
+                else if (command == QLatin1String("rate")) target->setRate(amount);
+                else if (command == QLatin1String("previous")) target->goToPreviousEpisode();
+                else if (command == QLatin1String("next")) target->goToNextEpisode();
+                else if (command == QLatin1String("fullscreen")) target->toggleFullscreen();
+                else if (command == QLatin1String("pip")) target->togglePip();
+                else if (command == QLatin1String("compare")) target->openCompare();
+                else if (command == QLatin1String("clip")) target->openClipWindow();
+                else if (command == QLatin1String("information")) target->openMediaInformation();
+                else if (command == QLatin1String("subtitles")) target->openSubtitleSearch();
+                else if (command == QLatin1String("cast")) target->openCastDialog();
+            });
+            return true;
+        });
+    }
+    companion_->show();
+    companion_->raise();
+    companion_->activateWindow();
 }
 
 void MainWindow::openSettings() {

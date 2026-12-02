@@ -205,6 +205,13 @@ QVector<PlayerMenuModel::Row> PlayerController::capturePictureRows() const {
     clip.action = Action::OpenClipWindow;
     rows.append(clip);
 
+    Row cast;
+    cast.id = QStringLiteral("picture.cast");
+    cast.label = tr("Play on another device…");
+    cast.icon = QStringLiteral("cast");
+    cast.action = Action::OpenCastDialog;
+    rows.append(cast);
+
     Row scale;
     scale.id = QStringLiteral("picture.scale");
     scale.label = tr("Video scaling");
@@ -1308,6 +1315,9 @@ void PlayerController::publishMenuAction(PlayerMenuModel::Action action, const Q
             return;
         case Action::OpenClipWindow:
             openClipWindow();
+            return;
+        case Action::OpenCastDialog:
+            openCastDialog();
             return;
         case Action::OpenSubtitleSearch:
             openSubtitleSearch();

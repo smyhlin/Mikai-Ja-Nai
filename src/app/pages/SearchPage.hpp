@@ -86,6 +86,8 @@ public:
 
     /// Put a title at the head of the "recently opened" carousel and persist it.
     void recordRecentTitle(const QString& ref, const QString& title, const QString& poster);
+    /// Reconcile explicit changes made by another local surface.
+    void refreshSharedRecentTitles();
 
     /// The detail already fetched for `ref`, if any. A card's detail lookup
     /// lands for every title on the page, so opening one usually has the answer
@@ -103,6 +105,7 @@ Q_SIGNALS:
     void catalogueDictionariesLoaded(bool success);
     void openRequested(const QString& ref, const QString& poster);
     void settingsRequested();
+    void companionRequested();
     void checkForUpdatesRequested();
     /// The quota chip was activated: open Settings on its Access page.
     void accessSettingsRequested();
@@ -464,6 +467,7 @@ private:
     QAction* openUrlAction_ = nullptr;
     QToolButton* keysButton_ = nullptr;
     QToolButton* settingsButton_ = nullptr;
+    QToolButton* companionButton_ = nullptr;
     QToolButton* updatesButton_ = nullptr;
     QPushButton* searchButton_ = nullptr;
     QLineEdit* query_ = nullptr;

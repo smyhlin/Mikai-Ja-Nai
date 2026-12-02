@@ -1,4 +1,5 @@
 #include "PlayerController.hpp"
+#include "../cast/CastDialog.hpp"
 
 #include "PlayerMenuModel.hpp"
 #include "DownloadedSubtitleStore.hpp"
@@ -1066,6 +1067,30 @@ void PlayerController::openClipWindow() {
         clip->deleteLater();
         flashStatus(tr("The clip editor could not be opened."), true);
     }
+}
+
+void PlayerController::openCastDialog() {
+    if (closed_ || !session_ || !session_->hasVideo() || session_->sourceUrl().isEmpty() ||
+        !std::isfinite(session_->duration()) || session_->duration() <= 0.0) {
+        flashStatus(tr("A video with a seekable timeline is required to share."), true);
+        return;
+    }
+    closeMenus();
+    if (!castDialog_) {
+        auto* dialog = new cast::CastDialog({session_->sourceUrl(), windowTitle(), session_->duration(),
+                                            session_->position(), session_->animeJanaiPlan(),
+                                            session_->sourceColorProfile().isHdr()}, window_.get());
+        castDialog_ = dialog;
+        connect(dialog, &QDialog::finished, this, [this, dialog] {
+            if (castDialog_ == dialog) castDialog_.clear();
+        });
+        connect(dialog, &cast::CastDialog::receiverStarted, this, [this] {
+            if (!closed_ && session_) session_->setPaused(true);
+        });
+    }
+    castDialog_->show();
+    castDialog_->raise();
+    castDialog_->activateWindow();
 }
 
 // ── tracks ───────────────────────────────────────────────────────────────

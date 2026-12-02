@@ -40,7 +40,7 @@ inline NativePipelineSpec nativePipelineFor(const AnimeJanaiPlan& plan, const QS
     // DirectML binds D3D11 textures. A `-copy` variant would download the frame,
     // so the method - not its availability - is what the backend needs.
     spec.hwdec = isTensorRtFamily(plan.backend) ? QStringLiteral("nvdec")
-                                                : QStringLiteral("d3d11");
+                                                : QStringLiteral("d3d11va");
     spec.vf = QString::fromUtf8(plan.filterSpec);
     for (const AnimeJanaiPlanStage& stage : plan.stages) {
         if (stage.kind == AnimeJanaiPlanStage::Kind::Aji && !stage.filterLabel.isEmpty() &&

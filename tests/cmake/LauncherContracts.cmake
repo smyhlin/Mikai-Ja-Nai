@@ -518,6 +518,27 @@ if(WIN32)
 endif()
 
 # ===========================================================================
+# The system Qt directory must not override the selected private mpv closure.
+# Load real bytes through the launcher, with no preload shim and no GPU core.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND DEFINED MPV_RUNTIME_DIR
+    AND NOT MPV_RUNTIME_DIR STREQUAL "")
+  set(_mpv_loader_parent "${_workspace}/private-mpv-loader")
+  file(MAKE_DIRECTORY "${_mpv_loader_parent}")
+  if(DEFINED ENV{LD_PRELOAD})
+    set(_had_loader_preload TRUE)
+    set(_loader_preload "$ENV{LD_PRELOAD}")
+  else()
+    set(_had_loader_preload FALSE)
+  endif()
+  unset(ENV{LD_PRELOAD})
+  run_launcher(_rc _out _err "${_mpv_loader_parent}" --load-staged-mpv)
+  if(_had_loader_preload)
+    set(ENV{LD_PRELOAD} "${_loader_preload}")
+  endif()
+  check(_rc EQUAL 0 "the actual private mpv dependency closure loads without a shim: ${_err}")
+  check(_out MATCHES "staged mpv dependency closure loaded" "the isolated child resolved the real mpv API")
+endif()
+
 # Scenario 4: a normal child, with and without an explicit deadline
 # ===========================================================================
 
@@ -540,6 +561,50 @@ process_alive_matching(_normal_alive "${_normal_pid}" "${_normal_creation}" "${_
 check(NOT _normal_alive "the successful child is gone after it returned")
 collect_leaks(_normal_leftover "${_normal_parent}")
 check(NOT _normal_leftover "a successful child still removes its owned scratch")
+
+# A Linux subreaper also adopts children that have already exited. They must
+# be reaped, but cannot change a normal/nonzero direct child's exit verdict.
+# The fixture uses waitid(WNOWAIT), so this is an observed zombie, not a timing
+# assumption that a short-lived subprocess ought to have exited by now.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  foreach(_zombie_exit_code 0 5)
+    set(_zombie_parent "${_workspace}/exited-descendant-${_zombie_exit_code}")
+    set(_zombie_id "${_workspace}/exited-descendant-${_zombie_exit_code}.id")
+    run_launcher(_rc _out _err "${_zombie_parent}"
+      --exit-code ${_zombie_exit_code}
+      --exited-descendant-id "${_zombie_id}")
+    check(_rc EQUAL ${_zombie_exit_code}
+          "an already-exited adopted descendant preserves direct exit ${_zombie_exit_code}")
+    check(_out MATCHES "already-exited descendant"
+          "the exited-descendant fixture observed a zombie before returning")
+    check(NOT _err MATCHES "live descendants"
+          "an already-exited adopted descendant is not reported as a live leak")
+    read_identity_file(_zombie_pid _zombie_creation "${_zombie_id}")
+    check(_zombie_pid MATCHES "^[0-9]+$" "the exited descendant recorded its PID")
+    check(_zombie_creation MATCHES "^[0-9]+$" "the exited descendant recorded its start token")
+    set(_same_zombie_remains FALSE)
+    if(EXISTS "/proc/${_zombie_pid}/stat")
+      file(READ "/proc/${_zombie_pid}/stat" _zombie_stat)
+      string(FIND "${_zombie_stat}" ")" _zombie_command_end REVERSE)
+      if(NOT _zombie_command_end EQUAL -1)
+        math(EXPR _zombie_fields_start "${_zombie_command_end} + 2")
+        string(SUBSTRING "${_zombie_stat}" ${_zombie_fields_start} -1 _zombie_fields)
+        string(REGEX REPLACE " +" ";" _zombie_fields "${_zombie_fields}")
+        list(LENGTH _zombie_fields _zombie_field_count)
+        if(_zombie_field_count GREATER 19)
+          list(GET _zombie_fields 19 _zombie_actual_start)
+          if(_zombie_actual_start STREQUAL "${_zombie_creation}")
+            set(_same_zombie_remains TRUE)
+          endif()
+        endif()
+      endif()
+    endif()
+    check(NOT _same_zombie_remains "the adopted zombie was actually reaped by identity")
+    collect_leaks(_zombie_leftover "${_zombie_parent}")
+    check(NOT _zombie_leftover "the exited-descendant run cleans its owned scratch")
+    cleanup("${_zombie_parent}")
+  endforeach()
+endif()
 
 # A direct child can return while its genuinely detached descendant is still
 # running. Linux must identify, kill and reap that adopted child; Windows must

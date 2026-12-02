@@ -60,15 +60,15 @@
     },
     {
       "id": "pinned-mpv-bundle-and-private-closure",
-      "version": "mpv source commit 41868e1757bea768b07b0e020aa11b9654772c22; release 2026-11-15-41868e1 plus local TLS rebuild",
-      "provider": "the-database mpv fork and private closure; locally rebuilt FFmpeg TLS family",
+      "version": "mpv source commit 41868e1757bea768b07b0e020aa11b9654772c22; release 2026-11-15-41868e1 plus TLS and streaming-filter rebuild",
+      "provider": "the-database mpv fork and private closure; locally rebuilt FFmpeg TLS/libplacebo/libx264 family",
       "sourceUrl": "https://github.com/the-database/mpv/releases/tag/2026-11-15-41868e1",
       "archive": {
-        "file": "mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst",
-        "bytes": 42564982,
-        "sha256": "acfed9f617df487a69d879b4439e9dd3faaf00ccefe9ef5cfc0ce5a6eed71647",
-        "runtimeIdentity": "mpv-linux-x64-2026-11-15-41868e1757bea768b07b0e020aa11b9654772c22+tls",
-        "regularMemberCount": 82,
+        "file": "mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst",
+        "bytes": 43506313,
+        "sha256": "ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92",
+        "runtimeIdentity": "mpv-linux-x64-2026-11-15-41868e1757bea768b07b0e020aa11b9654772c22+tls+streaming",
+        "regularMemberCount": 83,
         "retainedLocalInput": "built by packaging/mpv/build-tls-archive.sh into release-artifacts/; cmake/MikaiLinuxMpv.cmake re-verifies the pinned SHA-256 on every configure",
         "derivedFrom": {
           "file": "mpv-linux-x64-2026-11-15-41868e1.tar.zst",
@@ -76,17 +76,28 @@
           "sha256": "361f4340546bedc302ceeb7dbef33807e3e903d8c8b10df99ab1a7f22c6ed58c"
         },
         "bundledVulkanLoader": "1.4.363 (vkEnumerateInstanceVersion); upstream mpv requires >= 1.4.309 at build time, and the loader is bundled because the runtime links it and an older host loader would disable mpv's Vulkan path",
-        "modification": "Only the FFmpeg family is replaced (same tag n9.0.2, the same configure flags plus --enable-openssl) and OpenSSL 3.0 from the Ubuntu 22.04 baseline is added; the published archive was configured without a TLS backend, so https streams could not be opened. The mpv fork, libplacebo, shaderc, libass and libvulkan bytes are the upstream archive's.",
+        "modification": "The FFmpeg n9.0.2 family is rebuilt with OpenSSL, libplacebo filters and libx264. OpenSSL 3.0 and libx264.so.163 come from the Ubuntu 22.04 baseline. The mpv fork, libplacebo 7.387.0, shaderc, libass and Vulkan loader bytes remain the verified upstream archive members. Matching pinned libplacebo and Vulkan public headers enable the filter without replacing the renderer library.",
         "tlsBuild": {
           "ffmpegTag": "n9.0.2",
           "ffmpegCommit": "946fcce07b6dcd0331c8cc609192aeff5e1924f8",
           "ffnvcodecTag": "n13.0.19.0",
           "ffnvcodecCommit": "e844e5b26f46bb77479f063029595293aa8f812d",
           "baseline": "Ubuntu 22.04",
-          "buildEnvironment": "Isolated Ubuntu 22.04 rootfs under WSL chroot; equivalent FFmpeg build body from packaging/mpv/build-tls-archive.sh, four compiler jobs. Docker was unavailable.",
-          "rootfsSha256": "6de757b9cbe07c53664e8e75f635f6ccc68b82d6f3d0c000993fcbd27c2d477c",
+          "buildEnvironment": "Docker Ubuntu 22.04, packaging/mpv/build-tls-archive.sh, eight compiler jobs; exact log retained with the local progressive-runtime build.",
           "reproducible": false,
           "tlsEvidence": "libavformat NEEDED includes libssl.so.3 and libcrypto.so.3; actual certificate-verified HTTPS HEVC playback succeeded."
+        },
+        "streamingBuild": {
+          "libplaceboTag": "v7.387.0",
+          "libplaceboHeaderCommit": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
+          "vulkanHeadersTag": "v1.4.363",
+          "vulkanHeadersCommit": "6802bb4733b63ed5efd3adb308a6c885ef180ea1",
+          "extraConfigureFlags": [
+            "--enable-libplacebo",
+            "--enable-libx264"
+          ],
+          "softwareH264Library": "libx264.so.163",
+          "gpuEvidence": "A native six-shader Anime4K chain emitted a two-second H.264 1280x960/24 fps plus AAC HLS segment at 1.604 seconds; 45-second source completed in 3.520 seconds. Evidence in build/progressive-mpv-a4k-fixed. This proves this Linux/GPU case, not all device or method combinations."
         }
       },
       "workflow": null,
@@ -142,9 +153,9 @@
   "privateBundleObservedMembers": [
     {
       "soname": "libmpv.so.2",
-      "versionEvidence": "Current upstream archive member libmpv.so.2.6.0; source 5bbd4c16181f30b729cdff9b9a81725cc8efa38d, unchanged by the TLS rebuild.",
-      "originalMemberBytes": 3742816,
-      "originalMemberSha256": "4d4af731f1f52fc0951853298e49ca982c25515bffe031fbc442cb7510e09484",
+      "versionEvidence": "Hash-verified upstream libmpv.so.2 from source 41868e1757bea768b07b0e020aa11b9654772c22; unchanged by the FFmpeg TLS/streaming rebuild before RUNPATH postprocessing.",
+      "originalMemberBytes": 3747296,
+      "originalMemberSha256": "ec593eb3b733ff9a1e179a6aee002cdbf0505af46c43f5a45d6ca601044790a6",
       "licenseStatus": "unresolved as above"
     },
     {

@@ -26,6 +26,7 @@ Download `SHA256SUMS` from the same release as your package. Follow the [platfor
 
 - **Watch a file.** Choose **Open video → Video file…** or drop a video onto the app. Local playback works without an API key or optional AI components.
 - **Find a series.** Press **Ctrl+K**, search by title, then choose a release, provider and episode. Catalogue browsing works anonymously within the service's quota.
+- **Watch on another device.** Share the current video to Chromecast or Apple TV, or open Mikai Web on an iPad to browse the catalogue and play episodes with optional AnimeJaNai processing on the PC. See [Casting and Mikai Web](docs/cast.md).
 - **Compare a picture.** Right-click the video and select **Compare quality**. Inspect two renders at the same source position or export a Flicker comparison.
 
 ## What you can do

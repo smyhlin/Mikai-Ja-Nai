@@ -766,3 +766,43 @@ if(MIKAI_BUILD_PROBES)
     )
   endif()
 endif()
+
+if(MIKAI_BUILD_PROBES)
+  qt_add_executable(mikai_cast_tests tests/cpp/player/TestCast.cpp)
+  set_target_properties(mikai_cast_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(mikai_cast_tests PRIVATE mikai_player_quick Qt6::Test)
+  add_dependencies(mikai_tests mikai_cast_tests)
+  qt_add_executable(mikai_encoder_process_tests tests/cpp/player/TestEncoderProcess.cpp)
+  set_target_properties(mikai_encoder_process_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(mikai_encoder_process_tests PRIVATE mikai_player_quick Qt6::Test)
+  add_dependencies(mikai_tests mikai_encoder_process_tests)
+  qt_add_executable(mikai_companion_tests tests/cpp/app/TestCompanion.cpp)
+  set_target_properties(mikai_companion_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(mikai_companion_tests PRIVATE mikai_app Qt6::Test)
+  add_dependencies(mikai_tests mikai_companion_tests)
+  # Optional offline end-to-end fixture, launched with the same runtime isolation.
+  qt_add_executable(companion_browser_fixture EXCLUDE_FROM_ALL
+    tests/fixtures/companion/CompanionBrowserFixture.cpp)
+  target_link_libraries(companion_browser_fixture PRIVATE mikai_app)
+  # The optional native-transition proof hosts the same Quick player as the app.
+  mikai_add_player_app_module(companion_browser_fixture)
+  # These standalone contracts need the same Qt/MinGW loader isolation as the
+  # individual mikai_tests suites. Reuse their sandbox arguments without the
+  # suite executable, then launch each target with its own QTest entry point.
+  list(SUBLIST _mikai_tests_launcher_args 1 -1 _mikai_contracts_launcher_args)
+  add_test(NAME CastContracts COMMAND mikai_test_launcher
+    "$<TARGET_FILE:mikai_cast_tests>" ${_mikai_contracts_launcher_args})
+  add_test(NAME CompanionContracts COMMAND mikai_test_launcher
+    "$<TARGET_FILE:mikai_companion_tests>" ${_mikai_contracts_launcher_args})
+  add_test(NAME EncoderProcessContracts COMMAND mikai_test_launcher
+    "$<TARGET_FILE:mikai_encoder_process_tests>" ${_mikai_contracts_launcher_args})
+  set_tests_properties(CastContracts CompanionContracts EncoderProcessContracts PROPERTIES TIMEOUT 90
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+  if(MIKAI_PYTHON3_EXECUTABLE)
+    add_test(NAME ChromecastSenderContracts
+      COMMAND "${MIKAI_PYTHON3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/python/cast_controller_test.py"
+        "${CMAKE_SOURCE_DIR}/src/player/cast/chromecast.py")
+    set_tests_properties(ChromecastSenderContracts PROPERTIES TIMEOUT 25)
+  endif()
+endif()

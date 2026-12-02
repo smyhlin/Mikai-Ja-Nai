@@ -34,6 +34,7 @@ class VideoDropTarget;
 
 namespace mikai::app {
 
+class CompanionSession;
 class SettingsDialog;
 class ComponentStoreTab;
 class NativeComponentProvisioner;
@@ -110,6 +111,7 @@ private:
     void startUpdateDownload(const QString& version, const QUrl& releaseUrl,
                              bool forceChannelSwitch = false);
     void openSettings();
+    void openCompanion();
     /// Opens Settings on the Components tab, landing on the element the startup
     /// prompt warned about. Plain dialog, no intent: nothing is armed.
     void openComponentSettings();
@@ -201,6 +203,7 @@ private:
     void answerMediaRuntimeResolved();
 
     backend::MikaiClient& client_;
+    CompanionSession* companion_ = nullptr;
     /// Native teardown may process queued calls before QObject disconnects us.
     bool destroying_ = false;
     gui::VideoDropTarget* videoDrop_ = nullptr;
