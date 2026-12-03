@@ -2,6 +2,7 @@
 // Integration checks use the real Companion server and decoded HLS. Control
 // responses may be held after acceptance; media/producer results are never mocked.
 const assert = require("node:assert/strict");
+const {assertControls} = require("./responsive.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {createHash} = require("node:crypto");
@@ -287,8 +288,10 @@ async function verifyIntegratedPlayer({page, context, origin, output, playReques
 
   const stableRequestCount = playRequests.length;
   const stableId = (await receipt()).id;
-  for (const [name, width, height] of [["ipad-12-9-portrait", 1024, 1366],
-    ["ipad-12-9-landscape", 1366, 1024], ["ipad-split", 694, 1024], ["phone", 390, 844]]) {
+  for (const [name, width, height] of [["narrow-foldable", 280, 653], ["compact-phone", 320, 568],
+    ["short-landscape", 667, 375], ["ipad-12-9-portrait", 1024, 1366],
+    ["ipad-12-9-landscape", 1366, 1024], ["tablet-16-10", 1280, 800], ["tablet-16-9", 1280, 720],
+    ["ultrawide", 3440, 1440], ["ipad-split", 694, 1024], ["phone", 390, 844]]) {
     await page.setViewportSize({width, height});
     await revealPlayer(page);
     for (const id of ["toggle-play", "seek-back", "seek-forward", "mute", "fullscreen"]) {
@@ -298,9 +301,12 @@ async function verifyIntegratedPlayer({page, context, origin, output, playReques
       const box = await control.boundingBox();
       assert.ok(box.width >= 44 && box.height >= 44, name + ": touch target is at least 44 CSS pixels: " + id);
     }
+    await page.locator("#fullscreen").evaluate(node => node.scrollIntoView({block:"center"}));
+    await assertControls(page, ["#toggle-play", "#seek-back", "#seek-forward", "#mute", "#fullscreen", "#player-more > summary"], "#player-frame");
     await openPlayerPanel(page, "tracks");
     evidence.layouts.push({name, geometry: await assertDrawerBounds(name)});
-    await page.screenshot({path: path.join(output, "player-drawer-" + name + ".png"), fullPage: true});
+    if (["narrow-foldable", "short-landscape", "ipad-12-9-landscape", "ultrawide"].includes(name))
+      await page.screenshot({path: path.join(output, "player-drawer-" + name + ".png")});
     await closePlayerDrawer(page);
     await sameVideo(false);
   }

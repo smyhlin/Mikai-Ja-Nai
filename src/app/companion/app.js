@@ -3783,6 +3783,7 @@ function setPlayerPanel(name, focusTab = false) {
   } else if (playerPanel === "tracks") renderTrackControls();
   else if (playerPanel === "information") { updateMediaInfo(); renderActiveProcessing(); }
   else if (playerPanel === "desktop") renderPlayerDesktop();
+  placeResponsivePlayerControls();
   showPlayerChrome();
 }
 function openPlayerPanel(name = playerPanel, opener = null) {
@@ -3798,8 +3799,9 @@ function openPlayerPanel(name = playerPanel, opener = null) {
 function closePlayerPanel(restoreFocus = true) {
   const menu = el("player-more"); if (!menu) return;
   const wasOpen = menu.open; menu.open = false;
+  placeResponsivePlayerControls();
   if (wasOpen && restoreFocus) {
-    const target = playerPanelOpener?.isConnected ? playerPanelOpener : menu.querySelector("summary");
+    const target = playerPanelOpener?.getClientRects().length ? playerPanelOpener : menu.querySelector("summary");
     target?.focus({preventScroll:true});
   }
   if (currentView === "library" && libraryTab === "desktop" && el("library-section") && el("desktop-player-panel")?.closest("#player-desktop-content"))
@@ -4003,13 +4005,33 @@ function installIntegratedPlayer() {
   });
   menu.querySelector("summary")?.addEventListener("click",()=>{playerPanelOpener=menu.querySelector("summary");});
   frame.addEventListener("pointermove",event=>{if(event.pointerType!=="touch")showPlayerChrome();});
-  frame.addEventListener("pointerdown",event=>{playerPointerType=event.pointerType||"mouse";playerDismissedPointer=false;showPlayerChrome();});
-  frame.addEventListener("pointerleave",showPlayerChrome);
-  frame.addEventListener("focusin",showPlayerChrome);
+  frame.addEventListener("pointerdown", event => {
+    playerPointerType = event.pointerType || "mouse";
+    playerDismissedPointer = false;
+    // Let the video click reveal the chrome after a touch on the picture.
+    // Showing the timeline on pointerdown can put it under the release point.
+    if (playerPointerType !== "touch" || event.target !== video) showPlayerChrome();
+  });
+  frame.addEventListener("pointerleave", event => {
+    if (event.pointerType !== "touch") showPlayerChrome();
+  });
+  frame.addEventListener("focusin", event => {
+    if (playerPointerType !== "touch" || event.target !== video) showPlayerChrome();
+  });
   frame.addEventListener("focusout",()=>setTimeout(showPlayerChrome,0));
   for(const name of ["play","pause","playing","waiting","seeking","seeked","ended"])video.addEventListener(name,showPlayerChrome);
   for(const name of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(name,()=>{updateFullscreenLabel();showPlayerChrome();});
-  if(typeof ResizeObserver==="function")new ResizeObserver(placeResponsivePlayerControls).observe(frame);
+  if (typeof ResizeObserver === "function") {
+    const layout = new ResizeObserver(placeResponsivePlayerControls);
+    layout.observe(frame);
+    layout.observe(el("player-controls"));
+  }
+  window.addEventListener("resize", placeResponsivePlayerControls);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", updateVisibleViewport);
+    window.visualViewport.addEventListener("scroll", updateVisibleViewport);
+    updateVisibleViewport();
+  }
   placeResponsivePlayerControls();
   document.addEventListener("pointerdown",event=>{
     if(menu.open&&!menu.contains(event.target)&&!event.target.closest("#player-episodes-toggle,#player-tracks-toggle,#player-settings-toggle")){
@@ -4024,11 +4046,39 @@ function installIntegratedPlayer() {
   showPlayerChrome();
 }
 
+function updateVisibleViewport() {
+  const viewport = window.visualViewport;
+  const css = document.documentElement.style;
+  // Pinch zoom keeps the browser's own pan/zoom behavior.
+  if (!viewport || Math.abs(viewport.scale - 1) > .01) {
+    for (const name of ["--viewport-height", "--viewport-top", "--viewport-bottom"]) css.removeProperty(name);
+    return;
+  }
+  css.setProperty("--viewport-height", viewport.height + "px");
+  css.setProperty("--viewport-top", Math.max(0, viewport.offsetTop) + "px");
+  css.setProperty("--viewport-bottom", Math.max(0, innerHeight - viewport.offsetTop - viewport.height) + "px");
+}
+
 function placeResponsivePlayerControls() {
-  const frame=el("player-frame"),inline=el("player-inline-tools"),tracks=el("player-track-adjustments");
-  if(!frame||!inline||!tracks)return;
-  const bounds=frame.getBoundingClientRect(),target=bounds.width>=900&&bounds.height>=360?inline:tracks;
-  for(const id of ["player-volume-control","player-speed-control"]){const node=el(id);if(node&&node.parentElement!==target)target.append(node);}
+  const frame = el("player-frame"), inline = el("player-inline-tools"), tracks = el("player-track-adjustments");
+  if (!frame || !inline || !tracks) return;
+  const {width, height} = frame.getBoundingClientRect();
+  frame.dataset.short = String(height > 0 && height < 350);
+  const target = width >= 900 && height >= 360 && !playerPanelIsOpen("tracks") ? inline : tracks;
+  const active = document.activeElement;
+  const activeAdjustment = active?.closest("#player-volume-control,#player-speed-control");
+  for (const id of ["player-volume-control", "player-speed-control"]) {
+    const node = el(id);
+    if (node && node.parentElement !== target) target.append(node);
+  }
+  if (activeAdjustment && active !== document.activeElement) {
+    const tracksToggle = el("player-tracks-toggle");
+    const fallback = tracksToggle.getClientRects().length ? tracksToggle : el("player-more").querySelector("summary");
+    (active.getClientRects().length ? active : fallback).focus({preventScroll:true});
+  }
+  const chromeHeight = el("player-controls").offsetHeight + "px";
+  if (frame.style.getPropertyValue("--player-controls-height") !== chromeHeight)
+    frame.style.setProperty("--player-controls-height", chromeHeight);
 }
 function updateIntegratedPlayerLabels() {
   for(const [id,key] of [["player-episodes-toggle","playerSource"],["player-tracks-toggle","playerTracks"],["player-settings-toggle","playerProcessing"],["player-back","playerBack"],["player-drawer-close","closePlayerControls"]]){

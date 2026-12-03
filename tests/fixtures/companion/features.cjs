@@ -9,7 +9,8 @@ const http = require('node:http');
 const {createHash} = require('node:crypto');
 const assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../../..');
-const {chromium} = require(path.join(repo, 'build/browser-driver/node_modules/playwright-core'));
+const {chromium, webkit} = require(path.join(repo, 'build/browser-driver/node_modules/playwright-core'));
+const {verifyResponsive} = require('./responsive.cjs');
 const option = (name, fallback) => { const index = process.argv.indexOf(name); return index < 0 ? fallback : process.argv[index + 1]; };
 const output = path.resolve(option('--output', path.join(repo, 'build/web-overhaul-features')));
 const chrome = option('--chrome', '/opt/google/chrome/chrome');
@@ -511,12 +512,19 @@ async function fullscreenContracts(page) {
 
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
-  const browser=await chromium.launch({executablePath:chrome,headless:true,args:['--no-sandbox']});
+  const engine = option('--engine', 'chromium');
+  const browser = engine === 'webkit' ? await webkit.launch({headless:true}) :
+    await chromium.launch({executablePath:chrome,headless:true,args:['--no-sandbox']});
   const context=await browser.newContext({viewport:{width:1366,height:1024},deviceScaleFactor:1,locale:'en-GB'});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   const navigate=async route=>{await page.goto(origin+base+route);await page.locator('#connection[data-state="ready"]').waitFor();};
   const assertVisible=async selector=>assert.equal(await page.locator(selector).isVisible(),true,selector+' should be visible');
   try{
+    if (process.argv.includes('--responsive-only')) {
+      await verifyResponsive(page, navigate, output, record);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await navigate('#');await page.locator('#results .card').first().waitFor();await assertVisible('#recent');assert.equal(await page.locator('#nav-home').getAttribute('aria-current'),'page');record('home and real asset initialization');
     await page.waitForFunction(()=>capabilities&&!capabilitiesLoading);
     assert.deepEqual(await page.evaluate(()=>processingSnapshot()),balancedDefault);
@@ -612,6 +620,7 @@ async function run(){
       }
     }
     fs.writeFileSync(path.join(output,'layouts.json'),JSON.stringify(layouts,null,2));record('20 phone/split-view/iPad functional page layouts',{count:layouts.length});
+    await verifyResponsive(page, navigate, output, record);
     await page.setViewportSize({width:390,height:844});await navigate('#title/anime-1');await page.locator('#title-content:not([hidden])').waitFor();await page.locator('#language').click();await page.waitForTimeout(60);assert.equal(await page.locator('html').getAttribute('lang'),'uk');await page.screenshot({path:path.join(output,'phone-uk-title.png'),fullPage:true});
     await page.getByRole('button',{name:'До мого списку',exact:true}).click();await page.locator('dialog select[name="status"]').waitFor();const dialogGeometry=await page.locator('dialog').evaluate(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,scroll:node.scrollHeight,window:innerHeight}));assert(dialogGeometry.width<=390);assert(dialogGeometry.height<=844);await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'detached'});record('Ukrainian phone dialog fits viewport and closes by keyboard');
     assert.deepEqual(errors,[]);
