@@ -3429,6 +3429,7 @@ let screenWakeVersion = 0;
 
 function openVideoLinkPanel() {
   const panel = el("external"); panel.open = true;
+  tvRemote?.syncLayers();
   el("main").removeAttribute("data-theater");
   panel.scrollIntoView({block:"start",behavior:!tvMode&&motionAllowed()?"smooth":"auto"});
   el("external-url").focus({preventScroll:true});
@@ -3735,7 +3736,12 @@ async function togglePlayerFullscreen() {
   setPlayerSize(false); showPlayerChrome();
   const enter = frame.requestFullscreen || frame.webkitRequestFullscreen;
   if (enter) {
-    try { await enter.call(frame); updateFullscreenLabel(); return; }
+    try {
+      await enter.call(frame);
+      updateFullscreenLabel();
+      tvRemote?.syncLayers();
+      return;
+    }
     catch { /* Keep the integrated shell usable when element fullscreen is denied. */ }
   }
   playerImmersiveScroll = window.scrollY;
@@ -3784,6 +3790,7 @@ function openPlayerPanel(name = playerPanel, opener = null) {
   const menu = el("player-more");
   playerPanelOpener = opener || (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : menu.querySelector("summary"));
   setPlayerSize(false); menu.open = true; setPlayerPanel(name);
+  tvRemote?.syncLayers();
   // Focus after making the details content available, before another keyboard
   // interaction can move focus. A deferred callback could steal it from a tab.
   el("player-drawer-close")?.focus({preventScroll:true});

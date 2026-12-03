@@ -166,8 +166,9 @@ async function verifyTvRemote(browser, origin, output, upstream) {
     await focusOn("#player-drawer-close");
     await press("ArrowDown");
     assert.ok(await page.evaluate(() => document.activeElement.closest(".player-menu")));
+    await page.waitForFunction(() => history.state?.mikaiTvTransient === true);
     await page.evaluate(() => history.back());
-    await page.waitForFunction(() => !document.getElementById("player-more").open && playerIsFullscreen());
+    await page.waitForFunction(() => document.getElementById("player-more")?.open === false && playerIsFullscreen());
     await focusOn("#player-settings-toggle");
     await lgKey(461);
     await page.waitForFunction(() => !playerIsFullscreen());
