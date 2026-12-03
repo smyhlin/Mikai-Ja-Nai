@@ -686,7 +686,7 @@ qt_add_resources(mikai_app "mikai_companion"
   PREFIX "/mikai/companion"
   BASE src/app/companion
   FILES src/app/companion/index.html src/app/companion/app.css src/app/companion/app.js
-    src/app/companion/hls.js src/app/companion/hls.LICENSE)
+    src/app/companion/tv-remote.js src/app/companion/hls.js src/app/companion/hls.LICENSE)
 qt_add_resources(mikai_app "mikai_assets"
   PREFIX "/icons"
   BASE resources

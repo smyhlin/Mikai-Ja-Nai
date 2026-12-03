@@ -74,6 +74,15 @@ keep the recovery decision and cancel controls usable. No recovery request is
 sent merely by opening another tab, and no media response is mocked. Evidence is
 written to `playback-recovery.json` and the recovery screenshots.
 
+The same journey also runs `tv.cjs` against the production Companion server.
+It checks automatic TV mode, HD/FHD/UHD geometry, directional focus, pointer
+clicks, catalogue Back and focus restoration, URL entry, explicit select and
+timeline edits, fullscreen drawer Back order and playback keys. The browser
+intentionally rejects a native HLS open so the fixture can verify that fallback
+decodes the actual PC stream without a second Play request. `tv-remote.json`
+records the assertions. This covers a Chromium client with LG-style inputs.
+Physical TV firmware and native TV HLS decoding need separate hardware checks.
+
 Screenshots, `results.json`, `playback-restarts.json` (or failure diagnostics),
 `runner.json`, and `fixture.log` remain in the selected output directory. Poster
 images are synthesized in the browser test; no image service is contacted.

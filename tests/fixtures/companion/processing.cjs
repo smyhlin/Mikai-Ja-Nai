@@ -99,7 +99,7 @@ fs.writeFileSync(hlsManifest, fs.readFileSync(hlsManifest, "utf8").replace(/^#EX
     });
     if (!url.pathname.includes("/api/")) {
       const asset = name || "index.html";
-      if (!["index.html", "app.js", "app.css", "hls.js"].includes(asset)) return route.fulfill({status: 404, body: ""});
+      if (!["index.html", "app.js", "app.css", "tv-remote.js", "hls.js"].includes(asset)) return route.fulfill({status: 404, body: ""});
       return route.fulfill({contentType: asset.endsWith(".css") ? "text/css" :
         asset.endsWith(".js") ? "text/javascript" : "text/html",
         body: fs.readFileSync(path.join(root, "src/app/companion", asset))});

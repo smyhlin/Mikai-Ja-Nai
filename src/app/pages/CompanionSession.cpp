@@ -787,7 +787,7 @@ void CompanionSession::readRequest(QTcpSocket* socket) {
     if (route_.isEmpty() || !path.startsWith(route_)) { reject("404 Not Found"); return; }
     const auto name = path.mid(route_.size());
     const bool staticAsset = first[0] == "GET" && (name.isEmpty() || name == "app.js" ||
-        name == "app.css" || name == "hls.js" || name == "hls.LICENSE");
+        name == "app.css" || name == "tv-remote.js" || name == "hls.js" || name == "hls.LICENSE");
     const bool write = name == "api/play" || name == "api/stop" || name == "api/stop-active" || name == "api/progress" ||
         name == "api/history-action" || name == "api/url-history-action" || name == "api/favourite-action" ||
         name == "api/desktop-action" || name == "api/account-action";

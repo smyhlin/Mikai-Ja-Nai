@@ -8,7 +8,7 @@ const {createHash} = require("node:crypto");
 
 async function verifyServedAssets(context, origin, output) {
   const assets = {};
-  for (const name of ["index.html", "app.js", "app.css"]) {
+  for (const name of ["index.html", "app.js", "app.css", "tv-remote.js"]) {
     const response = await context.request.get(new URL(name === "index.html" ? "" : name, origin).href,
       {timeout: 8000});
     const served = await response.body();

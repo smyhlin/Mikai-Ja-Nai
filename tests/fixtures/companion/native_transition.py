@@ -80,7 +80,7 @@ if not args.inside:
         XDG_CONFIG_HOME=str(output/"config"),XDG_CONFIG_DIRS=str(output/"system-config"),
         XDG_DATA_HOME=str(output/"data"),XDG_CACHE_HOME=str(output/"cache"),TMPDIR=str(output/"tmp"))
     for name in ("config","system-config","data","cache","tmp"): (output/name).mkdir()
-    source_files=["src/app/companion/"+name for name in ("app.js","app.css","index.html")]
+    source_files=["src/app/companion/"+name for name in ("app.js","app.css","index.html","tv-remote.js")]
     source_files += ["tests/fixtures/companion/CompanionBrowserFixture.cpp",
         "src/app/pages/CompanionSession.cpp", "src/app/pages/CompanionSession.hpp",
         "src/player/cast/ProgressiveEncoder.cpp", "src/player/cast/CastPreparation.cpp",

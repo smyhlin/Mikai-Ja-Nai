@@ -7,6 +7,7 @@ Mikai offers three ways to watch away from the PC. Use the player’s picture me
 | Chromecast or a TV with Google Cast | **Play on another device… → Chromecast** in the player |
 | Apple TV directly from the PC | **Play on another device… → Apple TV** in the player, with **Remote Playback** open in VLC on Apple TV |
 | iPad in Safari | **Play on another device… → iPad** for the current video, or **Mikai Web** for the catalogue |
+| Smart TV with a compatible browser | Open the **Mikai Web** sharing link in the TV browser and use its remote |
 | Apple TV using AirPlay from an iPad | Open either iPad link in Safari and use the AirPlay button in the video |
 
 Keep the devices on a network that lets them reach one another. Under **Sharing settings**, select the PC’s address on that network if it has multiple interfaces. A desktop firewall may ask you to allow Mikai to accept local connections. Guest Wi-Fi can isolate devices even when they share an access point.
@@ -51,6 +52,15 @@ AnimeJaNai/RIFE sharing uses the selected bundled native runtime and its install
 6. Use **Stop** or **Cancel** in the browser to end that playback. Select **Stop Mikai Web** on the PC to revoke the entire session. Closing the small desktop control window leaves Mikai Web running; quitting Mikai cancels preparation and closes its links.
 
 The layout adapts to phones, tablets and desktop browsers, with English and Ukrainian controls. Safari uses its native HLS player and can require a tap to begin playback. Its AirPlay button sends the video to Apple TV. Chrome and Firefox use the bundled `hls.js` player when Media Source Extensions are available, even if the browser advertises partial native HLS support. Native-only browsers use their own HLS player. H.264/AAC decoding must be available in the browser. No player script is loaded from a third-party CDN. Picture in picture and AirPlay controls appear according to browser capabilities. Fullscreen expands the complete player, including its controls and menus. If element fullscreen is unavailable or denied, a viewport-sized player keeps these controls available rather than entering a video-only system player. On a keyboard, **Space** or **K** toggles playback and **← / →** seeks ten seconds using the timeline behavior below, unless a form control or link has focus.
+
+### Watch on a Smart TV
+
+1. Start **Mikai Web** on the PC. Open the generated sharing link in the TV's browser on the same network.
+2. Detected TV browsers start in TV mode and focus **Open video link**. If detection misses your TV, add `?tv=1` at the end of the sharing link. Use `?tv=0` to return to the ordinary layout.
+3. Open a title or enter an MP4/HLS URL in **Open video link**. With an LG Magic Remote, point and click or use the arrow keys and **OK**. The wheel scrolls. In a selector or on the timeline, press **OK** to adjust, use the arrows, then press **OK** to apply or **Back** to cancel.
+4. Use the on-screen controls for play/pause, seek, episodes, fullscreen and stop. The player also handles media keys when the TV browser forwards them. **Back** dismisses the current editor, drawer, fullscreen player or link panel before returning to a previous page.
+
+A fresh TV session uses a **1080p · 30 FPS** delivery budget. You can change it under **Stream encoding**. The PC still applies your chosen picture processing. For HLS, TV mode tries the browser's native decoder if it advertises support and retries a failed initial open with the bundled MSE player when available. Playback needs a recent browser with H.264/AAC decoding. LG lists Chromium 87 for the webOS TV 22 app runtime. Browser functionality and forwarded keys can vary by model and firmware. [LG Magic Remote](https://webostv.developer.lge.com/develop/guides/magic-remote) · [LG web engine versions](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
 
 ### Controls inside the player
 
