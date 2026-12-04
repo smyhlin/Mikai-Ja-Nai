@@ -2770,6 +2770,45 @@ void TestPublicApiUi::settingsPagesFitTheDialogMinimum() {
                qPrintable(QStringLiteral("%1 in %2: %3").arg(id, language, overflow)));
     }
   };
+  const auto auditBusyComponents = [&](const QString& language, const QString& progress,
+                                       const QString& failure) {
+    QVERIFY(dialog.showPage(QStringLiteral("components")));
+    auto* cancel = dialog.findChild<QPushButton*>(QStringLiteral("nativeComponentTabCancelButton"));
+    auto* save = dialog.findChild<QPushButton*>(QStringLiteral("settingsSaveButton"));
+    auto* status = dialog.findChild<QLabel*>(QStringLiteral("nativeComponentStatus"));
+    QVERIFY(cancel && save && status);
+    const auto stored = status->text();
+    const auto restore = qScopeGuard([&] {
+      status->setText(stored);
+      cancel->setEnabled(false);
+      cancel->hide();
+    });
+    cancel->setVisible(true);
+    cancel->setEnabled(true);
+    status->setText(progress);
+    settleLayout(stack->currentWidget());
+    const auto overflow = horizontalOverflow(stack->currentWidget());
+    QVERIFY2(overflow.isEmpty(), qPrintable(language + QStringLiteral(": ") + overflow));
+    QVERIFY(status->height() >= status->heightForWidth(status->width()));
+
+    auto* focus = static_cast<QWidget*>(save);
+    bool reachedCancel = false;
+    do {
+      focus = focus->nextInFocusChain();
+      reachedCancel |= focus == cancel && focus->isVisible() && focus->isEnabled() &&
+                       (focus->focusPolicy() & Qt::TabFocus);
+    } while (focus != save);
+    QVERIFY(reachedCancel);
+    QVERIFY(save->isEnabled() && save->isVisible() && (save->focusPolicy() & Qt::TabFocus));
+    cancel->hide();
+    status->setText(failure);
+    settleLayout(stack->currentWidget());
+    QVERIFY(horizontalOverflow(stack->currentWidget()).isEmpty());
+    QVERIFY(status->height() >= status->heightForWidth(status->width()));
+  };
+  auditBusyComponents(QStringLiteral("en"),
+    QStringLiteral("Downloading and verifying the selected component archive and runtime dependencies (96 MiB of 202 MiB)"),
+    QStringLiteral("The transfer failed before verification. Select Install again to retry this component."));
   auditPages(QStringLiteral("en"));
 
   // The five component actions used to be one equal width wider than the page
@@ -2817,22 +2856,10 @@ void TestPublicApiUi::settingsPagesFitTheDialogMinimum() {
   QCoreApplication::processEvents();
   auditPages(QStringLiteral("uk"));
 
-  // Active-download state: Cancel becomes visible beside Install selected on
-  // the Components tab. The FlowLayout must wrap cleanly without horizontal
-  // overflow even in Ukrainian at the dialog's minimum width.
-  QVERIFY(dialog.showPage(QStringLiteral("components")));
-  QCoreApplication::processEvents();
-  auto* cancelButton =
-      dialog.findChild<QPushButton*>(QStringLiteral("nativeComponentTabCancelButton"));
-  QVERIFY2(cancelButton != nullptr, "nativeComponentTabCancelButton is missing");
-  cancelButton->setVisible(true);
-  cancelButton->setEnabled(true);
-  QWidget* componentsHost = stack->currentWidget();
-  QVERIFY(componentsHost != nullptr);
-  settleLayout(componentsHost);
-  const QString activeOverflow = horizontalOverflow(componentsHost);
-  QVERIFY2(activeOverflow.isEmpty(),
-           qPrintable(QStringLiteral("components (uk active download): %1").arg(activeOverflow)));
+  auditBusyComponents(QStringLiteral("uk"),
+    QStringLiteral("Завантаження та перевірка вибраного архіву компонентів і залежностей середовища виконання (96 МіБ із 202 МіБ)"),
+    QStringLiteral("Передавання перервано до завершення перевірки. Виберіть установлення ще раз, щоб повторити спробу."));
+
 }
 
 void TestPublicApiUi::managerActionRowsShareOneWidth() {
