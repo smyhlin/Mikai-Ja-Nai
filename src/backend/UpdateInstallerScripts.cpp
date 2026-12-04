@@ -140,6 +140,7 @@ while IFS= read -r member; do
     case "$member" in ''|/*|..|../*|*/../*|*/..|*\\*) die 'Unsafe archive member.' ;; esac
 done < "$WORK/members"
 tar -xpzf "$PACKAGE" --no-same-owner -C "$WORK/extract"
+rm -- "$PACKAGE"
 PAYLOAD=
 for entry in "$WORK/extract"/* "$WORK/extract"/.[!.]* "$WORK/extract"/..?*; do
     exists "$entry" || continue
@@ -319,6 +320,7 @@ try {
         }
     } finally { $archive.Dispose() }
     [IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $extract)
+    [IO.File]::Delete($ZipPath)
     $roots = @(Get-ChildItem -LiteralPath $extract -Force)
     if ($roots.Count -ne 1 -or -not $roots[0].PSIsContainer -or
         $roots[0].Name -notlike 'mikai-*') {
