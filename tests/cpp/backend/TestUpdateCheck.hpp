@@ -5,6 +5,8 @@
 class TestUpdateCheck : public QObject {
     Q_OBJECT
 private slots:
+  void abandonsOnlyOwnedInactiveUpdateStages();
+  void rejectsAStagedPackageWithSameSizeCorruption();
     void comparesNumericVersionComponents();
     void rejectsMalformedAndUnsafeResponses();
     void ignoresPrereleaseAndDrafts();

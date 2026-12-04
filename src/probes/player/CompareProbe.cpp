@@ -789,10 +789,9 @@ struct NativeWindowIdentity {
     QString ownerClass;
 };
 
-NativeWindowIdentity nativeWindowIdentity(QWidget* widget) {
+NativeWindowIdentity nativeWindowIdentity(WId wid) {
     NativeWindowIdentity identity;
-    if (widget == nullptr) return identity;
-    const WId wid = widget->winId();
+    if (wid == 0) return identity;
     identity.windowId = static_cast<quintptr>(wid);
 #ifdef Q_OS_WIN
     const HWND hwnd = reinterpret_cast<HWND>(wid);
@@ -1367,8 +1366,6 @@ int main(int argc, char** argv) {
     // never disturbs playback; the plain run starts paused and cannot.
     const bool pinContinuity = ajiMode || pinContinuityMode;
     static StubHost host;
-    const QString url =
-    static StubHost host;
     {
         mplayer::quick::PlayerController idleController(
             QStringLiteral("compare no-video guard"), QString(), {}, 0, &host);
@@ -1395,7 +1392,6 @@ int main(int argc, char** argv) {
     auto* controller = new mplayer::quick::PlayerController(
         QStringLiteral("compare probe"), url, qualities, 720, &host);
     auto* window = controller->window();
-    auto* surface = controller->session();
     controller->setVariants({QVariantMap{{"label", QStringLiteral("v")}, {"embed", QStringLiteral("e1")}}},
                             QStringLiteral("e1"));
     controller->startPlayer();
@@ -1848,8 +1844,8 @@ int main(int argc, char** argv) {
         const auto samplePinState = [&](const char* phase) {
             PinContinuitySample sample;
             sample.phase = phase;
-            const NativeWindowIdentity compareIdentity = nativeWindowIdentity(compare);
-            const NativeWindowIdentity playerIdentity = nativeWindowIdentity(surface);
+            const NativeWindowIdentity compareIdentity = nativeWindowIdentity(compare->winId());
+            const NativeWindowIdentity playerIdentity = nativeWindowIdentity(window->winId());
             sample.compareWindowId = compareIdentity.windowId;
             sample.playerWindowId = playerIdentity.windowId;
             sample.compareAlive = compareIdentity.windowAlive;
@@ -2627,6 +2623,10 @@ int main(int argc, char** argv) {
             const QString cancellableModel = publicSpatialIds.last();
             check(triggerChoice(compare, 0, cancellableModel),
                   "a real spatial choice exercises cached-or-building engine ownership");
+            QElapsedTimer cancelDeadline;
+            cancelDeadline.start();
+            while (!cancelledRealBuild && compare->comparisonPending() && cancelDeadline.elapsed() < 5000)
+                QTest::qWait(20);
             cancelRealBuild.stop();
             if (cancelledRealBuild) {
                 check(honestBuildUi && elapsedAdvanced && !compare->comparisonPending() &&
@@ -3083,11 +3083,15 @@ int main(int argc, char** argv) {
                 if (!compare->comparisonPending()) return;
                 closedPending = true;
                 closeTimer.stop();
-                compare->close();
+                QTest::keyClick(compare, Qt::Key_Escape);
             });
             closeTimer.start();
             const bool pendingSelected =
                 triggerChoice(compare, 0, publicSpatialIds.first());
+            QElapsedTimer closeDeadline;
+            closeDeadline.start();
+            while (!closedPending && compare->comparisonPending() && closeDeadline.elapsed() < 3000)
+                QTest::qWait(20);
             closeTimer.stop();
             check(pendingSelected,
                   "the visible menu starts a cancellable spatial comparison");
@@ -3129,6 +3133,10 @@ int main(int argc, char** argv) {
             replacePendingSource.start();
             check(triggerChoice(compare, 0, publicSpatialIds.last()),
                   "a real spatial selection begins before pending source replacement");
+            QElapsedTimer replacementDeadline;
+            replacementDeadline.start();
+            while (!sourceReplacedPending && compare->comparisonPending() && replacementDeadline.elapsed() < 3000)
+                QTest::qWait(20);
             replacePendingSource.stop();
             QTest::qWait(1000);
             check(sourceReplacedPending && surface->sourceEpoch() != pendingSourceEpoch &&

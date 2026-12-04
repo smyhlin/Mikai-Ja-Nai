@@ -638,7 +638,7 @@ body[data-player-immersive="true"] #main > :not(#watch-dock) { visibility: hidde
    Covers 1366 × 1024 iPad landscape without shrinking portrait playback. */
 @media (min-width: 75rem) and (min-aspect-ratio: 6/5) {
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1.75rem; align-items: start; }
-  .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) > #watch-dock { grid-column: 1; grid-row: 1; position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top) + 1.5rem); margin: 0; }
+  .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) > #watch-dock { grid-column: 1; grid-row: 1; margin: 0; }
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])) > #title-view { grid-column: 2; grid-row: 1; }
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) > .external,
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) > .footer { grid-column: 1 / -1; margin-top: .5rem; }
@@ -659,6 +659,14 @@ body[data-player-immersive="true"] #main > :not(#watch-dock) { visibility: hidde
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])) #title-view .setting-label { flex: 1 1 70%; }
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])) #title-view .setting-summary strong { order: 2; flex: 1 0 100%; max-width: 100%; text-align: left; margin-left: 1.65rem; }
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])) #title-view .processing-heading { flex-wrap: wrap; }
+}
+
+/* Keep inline controls scrollable when the side-by-side view is too short
+   for the player and the header to fit together. */
+@media (min-width: 75rem) and (min-aspect-ratio: 6/5) and (min-height: 45rem) {
+  .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) > #watch-dock {
+    position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top) + 1.5rem);
+  }
 }
 /* iPad split view, compact tablet and small laptops. */
 @media (max-width: 59.99rem) {

@@ -55,7 +55,7 @@ public:
     static void flushHistoryWrites();
 
 private:
-    static bool setWatchedLocked(QMap<QString, TitleWatchProgress>& titles,
+    static void setWatchedLocked(QMap<QString, TitleWatchProgress>& titles,
                                  const QString& ref, const QString& episode, bool watched);
 
     QString key_;

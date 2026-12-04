@@ -2,7 +2,32 @@
 
 Published packages, release-specific changes and checksums are available on the [GitHub releases page](https://github.com/smyhlin/Mikai-Ja-Nai/releases). The original [v0.1.0](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.1.0) was followed by the [player and usability update](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.1.0-update-20261101). Local rebuilds produce their own `SHA256SUMS`; a rebuild alone does not require a documentation update.
 
-## Current source verification
+<a id="current-source-verification"></a>
+
+## Development and audit verification
+
+Recorded 4 December 2026. The latest published stable is [v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2).
+
+| Scope | Recorded result |
+| --- | --- |
+| Development | TV remote navigation and responsive Web layouts landed through [#363](https://github.com/smyhlin/Mikai-Ja-Nai/pull/363) and [#364](https://github.com/smyhlin/Mikai-Ja-Nai/pull/364) at `b31daf6777bca67393753fd11c48a53a2c5ba63c`. [Integration CI](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/47251158328) |
+| Audit candidate | [Draft #365](https://github.com/smyhlin/Mikai-Ja-Nai/pull/365) ran at merge revision `63a4e17629d7a92c7b5530996f49f4a9ef2dd522`, tree `b837a4172540033138d788d0caa1682e3af1794f`. [CI run 47256487477](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/47256487477) |
+| Linux and browsers | 86/86 CTest. Chromium exercised catalogue and TV controls plus real HLS playback from the C++ server. WebKit exercised responsive layouts. The exact AppImage rendered 90 frames, served four matching embedded Web assets, revoked the listener and exited with code 0. |
+| Windows | 87/87 CTest, renderer smoke and native installer install, upgrade and removal passed. The renderer's three MinGW DLL hashes matched the package inventory. The portable and installed GUI both opened and exited with code 0 separately under Wine 11.22. |
+| Hardware coverage | A scoped Linux RTX 5090 TensorRT playback check passed. Physical LG Magic Remote, iPad Safari, AirPlay, Chromecast, Windows DirectML and Apple TV VLC verification remain open. The physical Android test was skipped for this candidate. |
+| Publication | **HOLD** for `0.2.4.2 (63a4e176)`. Both redistribution profiles have `publicReleaseReady=false`. Completing the corresponding-source records and obtaining platform approval are required before a separately authorized release. [Redistribution evidence](redistribution.md) |
+
+The hashes below identify the audited artifacts. The stable assets have their own hashes in the published-release section. The AppImage used the pinned Linux mpv archive. The CI tarball used a fresh runtime build that CI recorded in `linux-mpv-runtime.json`.
+
+| Candidate artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Local Linux AppImage | 178,539,000 | `2fce3d9bec02c46883391017f4ede37db0edebd8d9d4e02628038343a4237584` |
+| [CI Linux tar.gz](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/47256487477/artifacts/15804134715) | 102,250,452 | `e6f8ca1e926df4f6e16cce59ffefcb83265d6573cabc2cd439d64cf25849fe38` |
+| [CI Windows portable ZIP](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/47256487477/artifacts/15805193665) | 86,178,537 | `22389718413d7dedd3c81324db5dc28582e5391110373cbccae8cabb85d3634d` |
+| [CI Windows setup EXE](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/47256487477/artifacts/15805193665) | 63,808,506 | `dd6108426e8ada5c59d37b95a1a16a43766ac2e3942cc8fc3d9ff83c73f6472e` |
+
+
+## Previous main source verification
 
 | Scope | Recorded result |
 | --- | --- |

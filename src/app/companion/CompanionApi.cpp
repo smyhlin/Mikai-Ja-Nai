@@ -1,3 +1,4 @@
+#include "app/support/Labels.hpp"
 #include "CompanionApi.hpp"
 
 #include <backend/Cancellation.hpp>
@@ -239,13 +240,17 @@ QJsonArray releases(const QVector<backend::Release>& values) {
         QStringList names, providers;
         for (const auto& entry : release.teams) { teams.append(team(entry)); names.append(entry.name); }
         for (const auto& episode : release.episodes) {
-            if (episode.sources.isEmpty() || episode.number.toString().isEmpty()) continue;
+            const auto identifier = labels::episodeIdentifier(episode);
+            if (episode.sources.isEmpty() ||
+                (episode.number.toString().trimmed().isEmpty() && episode.label.trimmed().isEmpty())) continue;
             QStringList sources;
             for (const auto& source : episode.sources) {
-                if (!sources.contains(source.provider)) sources.append(source.provider);
-                if (!providers.contains(source.provider)) providers.append(source.provider);
+                if (source.embed_url.trimmed().isEmpty()) continue;
+                const auto provider = labels::providerFor(source);
+                if (!sources.contains(provider)) sources.append(provider);
+                if (!providers.contains(provider)) providers.append(provider);
             }
-            episodes.append(QJsonObject{{QStringLiteral("number"), episode.number.toString()},
+            episodes.append(QJsonObject{{QStringLiteral("number"), identifier},
                 {QStringLiteral("label"), episode.label}, {QStringLiteral("kind"), episode.kind},
                 {QStringLiteral("providers"), QJsonArray::fromStringList(sources)}});
         }

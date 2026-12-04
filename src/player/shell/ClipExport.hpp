@@ -15,6 +15,9 @@ namespace mplayer::shell {
 
 inline constexpr double kMaximumClipDuration = 60.0;
 
+/// Whether a local media path or file URL resolves to the output file.
+bool clipOutputIsSource(const QString& source, const QString& outputPath);
+
 struct ClipExportRequest {
     QString source;
     QString outputPath;

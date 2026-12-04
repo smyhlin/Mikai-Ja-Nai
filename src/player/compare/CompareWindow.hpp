@@ -159,6 +159,7 @@ private:
     void renderOnce();
     QImage renderIsolated(const QString& id);
     void abandonIsolatedRenderer();
+    void finishPreparationWhenReady();
     void finishIsolatedRetry();
     void dismissCandidateMenus();
     void updateInfo();

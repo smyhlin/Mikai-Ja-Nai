@@ -106,6 +106,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     for (const [name, width, height] of [["desktop", 1440, 1000], ["ipad-12-9-portrait", 1024, 1366],
       ["ipad-12-9-landscape", 1366, 1024], ["ipad-split", 694, 1024], ["phone", 390, 844]]) {
       await page.setViewportSize({width, height});
+      // Chromium can acknowledge the viewport before producing its first
+      // composited frame at the new size.
+      await page.evaluate(() => new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         "Catalogue overflows at " + width);
       await page.screenshot({path: path.join(output, "catalogue-" + name + ".png"), fullPage: true});

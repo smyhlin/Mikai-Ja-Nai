@@ -88,7 +88,7 @@ private:
     QSlider* seek_;
     QLabel* castStatus_;
 
-    QProcess sender_;
+    QProcess* sender_ = nullptr;
     QProcess setup_;
     QProcess qrProcess_;
     QTimer refresh_;

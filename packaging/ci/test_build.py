@@ -72,6 +72,49 @@ class FailedBuildEvidenceTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'failed')
 
 
+class WindowsRendererRuntimeTests(unittest.TestCase):
+    def test_renderer_stages_the_configured_compiler_dlls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            compiler = root / 'compiler'
+            compiler.mkdir()
+            stage = root / 'renderer'
+            stage.mkdir()
+            names = ('libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll')
+            for name in names:
+                (compiler / name).write_bytes(name.encode())
+                (stage / name).write_bytes(b'alternate DLL')
+            pins = build_ci.stage_windows_renderer_runtime(compiler, stage)
+            self.assertEqual(set(pins), set(names))
+            for name in names:
+                self.assertEqual((stage / name).read_bytes(), name.encode())
+                self.assertEqual(pins[name]['sha256'], build_ci.digest(compiler / name))
+            (compiler / names[-1]).unlink()
+            with self.assertRaisesRegex(RuntimeError, 'Configured MinGW renderer runtime is missing'):
+                build_ci.stage_windows_renderer_runtime(compiler, stage)
+
+
+class RuntimeDocumentationTests(unittest.TestCase):
+    def test_current_sections_agree_with_platform_manifests(self):
+        root = SCRIPT.resolve().parents[2]
+        docs = (root / 'docs/redistribution.md').read_text(encoding='utf-8')
+        provenance = root / 'packaging/provenance'
+        linux = json.loads((provenance / 'linux-runtime.json').read_text(encoding='utf-8'))
+        windows = json.loads((provenance / 'windows-runtime.json').read_text(encoding='utf-8'))
+        linux_archive = next(component['archive'] for component in linux['components']
+                             if component.get('archive', {}).get('file', '').startswith('mpv-linux-'))
+        windows_mpv = windows['build']['mpv']
+        for platform, assets in {
+            'Linux': [linux_archive, linux_archive['derivedFrom']],
+            'Windows': [windows_mpv['asset'], windows_mpv['ffmpeg']['siblingCliArchive']],
+        }.items():
+            current = docs.split(f'### Current {platform} mpv input', 1)[1].split('### Superseded', 1)[0]
+            self.assertIn(windows_mpv['sourceCommit'], current)
+            for asset in assets:
+                filename = asset['file'] if 'file' in asset else asset['url'].rsplit('/', 1)[1]
+                self.assertIn(f'| {filename} | {asset["bytes"]:,} | {asset["sha256"]} |', current)
+
+
 class RuntimeAcquisitionFailureTests(unittest.TestCase):
     def test_runtime_dependency_failure_records_failure_before_configure(self):
         with tempfile.TemporaryDirectory() as directory:

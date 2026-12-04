@@ -79,13 +79,21 @@ The API client sends an application/version identity (`Mikai Wrapper/<version>`)
 
 The client keeps a bounded in-memory JSON cache keyed by request URL and credential generation. Fresh cache directives can satisfy a request; stale entries can be revalidated with ETag, and `304` reuses the cached body. `no-store`, errors and designated endpoints are not retained. The client's own quota estimate before headers arrive is 299 requests/minute without a key and 599 with one; the API's rate-limit and retry headers remain authoritative, and cached requests do not change server-side semantics. A credential change starts a new generation, so a reply from a superseded key's window cannot describe the new key's quota.
 
-Recent updates are paged and merged before publishing a new watermark. Local watch history and recently opened titles are application settings and are not synchronized to the Mikai service; extracted stream URLs live in a separate TTL-bounded cache because provider URLs are signed and expire, and an empty result is cached briefly and the episode offers a retry. Provider stream extraction is a separate provider-facing transport path. For API details, endpoint schemas and authentication, use the [Public API reference](https://api.mikai.me/public/docs) rather than inferring them from this client description.
+JSON responses have explicit byte budgets at the transport boundary, including account changes and key validation. A response that exceeds its budget returns `response_too_large` before JSON parsing or caching. Recent updates are paged and merged before publishing a new watermark. Local watch history and recently opened titles are application settings and are not synchronized to the Mikai service; extracted stream URLs live in a separate TTL-bounded cache because provider URLs are signed and expire, and an empty result is cached briefly and the episode offers a retry. Provider stream extraction is a separate provider-facing transport path. For API details, endpoint schemas and authentication, use the [Public API reference](https://api.mikai.me/public/docs) rather than inferring them from this client description.
+
+Watch-history flushes serialize by profile and apply pending edits to the latest stored history. This preserves unrelated edits across processes and keeps failed writes retryable. The Companion server filters unfinished titles before pagination.
+
+Browser progress is tied to the active playback receipt, and the latest queued update is sent before that receipt is retired.
 
 Application settings retain the QSettings identity `Mikai` / `Mikai Wrapper`. Native/model data resolves to `MIKAI_NATIVE_ROOT`, else an executable-adjacent `native/` that accepts a write, else `AppLocalDataLocation/native`; logs and crash reports are written beside the executable when writable, otherwise they use Qt's `AppLocalDataLocation`.
 
 Startup removes eligible abandoned scratch and staging work. Interrupted install recovery copies (`*.previous` and `*.previous-*`) are preserved until recovery can establish a verified canonical tree. Build, probe and packaging paths use owned scratch or staging directories so their output is isolated from user state.
 
 Episode range pagers use height-for-width and wrap their caption group instead of imposing its one-line minimum on the page. Title-page grids derive their column cap from the scroll viewport and the tab style's `CT_TabWidget` sizing contract, not the grid's previous allocation or pane paint geometry. Hidden provider pages must not retain a wider grid minimum after the viewport shrinks.
+
+## Browser companion
+
+The Qt desktop session owns the local listener, library access and media production. It serves the bundled browser assets and gives each accepted playback request a receipt. Browser Stop, replacement and recovery act on the corresponding playback generation. The browser selects native HLS or bundled `hls.js` according to capability and playback mode. TV remote input and responsive layout stay in the browser. [Mikai Web behavior and checks](cast.md)
 
 ## Playback and rendering
 

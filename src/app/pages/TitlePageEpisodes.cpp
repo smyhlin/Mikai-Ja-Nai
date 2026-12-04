@@ -793,17 +793,16 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
             if (!ordered.isEmpty()) prov = ordered.first();
         }
         if (!teamSlug.isEmpty()) {
-            const auto fav = favouriteTeams_.favourite(ref_);
-            const bool isFav =
-                fav.has_value() && fav->teamSlug.compare(teamSlug, Qt::CaseInsensitive) == 0;
+            const bool isFav = favouriteTeams_.isFavourite(ref_, prov, teamSlug);
             QAction* favAction = menu.addAction(
                 isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
             connect(favAction, &QAction::triggered, this,
                     [this, isFav, prov, teamSlug, releaseId] {
-                        if (isFav) {
-                            favouriteTeams_.clearFavourite(ref_);
-                        } else {
-                            favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        const bool saved = isFav ? favouriteTeams_.clearFavourite(ref_)
+                                                 : favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        if (!saved) {
+                            flashStatus(tr("Could not save the favourite team."), true);
+                            return;
                         }
                         const int savedActive = activeRelease_;
                         rebuildReleaseChips();
@@ -1838,17 +1837,16 @@ void TitlePage::episodeContextMenu(EpisodeEntryPtr entry, const QPoint& globalPo
         const QString teamSlug = releases_.at(activeRelease_).teams.first().slug.trimmed();
         const QString releaseId = releases_.at(activeRelease_).id;
         if (!teamSlug.isEmpty()) {
-            const auto fav = favouriteTeams_.favourite(ref_);
-            const bool isFav =
-                fav.has_value() && fav->teamSlug.compare(teamSlug, Qt::CaseInsensitive) == 0;
+            const bool isFav = favouriteTeams_.isFavourite(ref_, entryProvider, teamSlug);
             QAction* favAction = menu.addAction(
                 isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
             connect(favAction, &QAction::triggered, this,
                     [this, isFav, prov = entryProvider, teamSlug, releaseId] {
-                        if (isFav) {
-                            favouriteTeams_.clearFavourite(ref_);
-                        } else {
-                            favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        const bool saved = isFav ? favouriteTeams_.clearFavourite(ref_)
+                                                 : favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        if (!saved) {
+                            flashStatus(tr("Could not save the favourite team."), true);
+                            return;
                         }
                         const int savedActive = activeRelease_;
                         rebuildReleaseChips();

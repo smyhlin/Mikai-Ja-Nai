@@ -191,25 +191,9 @@ CastDialog::CastDialog(Source source, QWindow* owner)
             }
         }
     });
-    sender_.setProcessEnvironment(mikai::backend::hostToolEnvironment());
-    sender_.setStandardErrorFile(QProcess::nullDevice());
     setup_.setProcessEnvironment(mikai::backend::hostToolEnvironment());
     setup_.setStandardOutputFile(QProcess::nullDevice());
     setup_.setStandardErrorFile(QProcess::nullDevice());
-    connect(&sender_, &QProcess::readyReadStandardOutput, this, &CastDialog::readSender);
-    connect(&sender_, &QProcess::finished, this, [this] {
-        senderReady_ = false;
-        loading_ = false;
-        casting_ = false;
-        if (!closing_) castStatus_->setText(tr("Chromecast discovery ended. Find devices again to reconnect."));
-        updateControls();
-    });
-    connect(&sender_, &QProcess::errorOccurred, this, [this] {
-        if (!closing_) {
-            castStatus_->setText(tr("The Chromecast sender could not be started."));
-            updateControls();
-        }
-    });
 
     refresh_.setInterval(900);
     connect(&refresh_, &QTimer::timeout, this, [this] {
@@ -758,7 +742,7 @@ void CastDialog::scan() {
         send({{QStringLiteral("action"), QStringLiteral("devices")}});
         return;
     }
-    if (sender_.state() != QProcess::NotRunning) return;
+    if (sender_) return;
     if (python().isEmpty()) {
         castStatus_->setText(tr("Set up Chromecast support to find devices."));
         return;
@@ -775,18 +759,34 @@ void CastDialog::startSender() {
     castStatus_->setText(tr("Looking for Chromecast devices…"));
     updateControls();
     senderBuffer_.clear();
-    sender_.start(python(), {QStringLiteral("-I"), QStringLiteral("-u"), QStringLiteral("-c"),
-                             QString::fromUtf8(script.readAll()), interfaces_->currentData().toString()});
+    sender_ = new QProcess(this);
+    sender_->setProcessEnvironment(mikai::backend::hostToolEnvironment());
+    sender_->setStandardErrorFile(QProcess::nullDevice());
+    connect(sender_, &QProcess::readyReadStandardOutput, this, &CastDialog::readSender);
+    connect(sender_, &QProcess::finished, this, [this] {
+        stopSender();
+        castStatus_->setText(tr("Chromecast discovery ended. Find devices again to reconnect."));
+        updateControls();
+    });
+    connect(sender_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) return;
+        stopSender();
+        castStatus_->setText(tr("The Chromecast sender could not be started."));
+        updateControls();
+    });
+    sender_->start(python(), {QStringLiteral("-I"), QStringLiteral("-u"), QStringLiteral("-c"),
+                              QString::fromUtf8(script.readAll()), interfaces_->currentData().toString()});
 }
 
 void CastDialog::send(const QJsonObject& command) {
-    if (sender_.state() != QProcess::Running || sender_.bytesToWrite() > 16384) return;
-    sender_.write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
+    if (!sender_ || sender_->state() != QProcess::Running || sender_->bytesToWrite() > 16384) return;
+    sender_->write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
 }
 
 void CastDialog::readSender() {
-    senderBuffer_ += sender_.readAllStandardOutput();
-    if (senderBuffer_.size() > 256 * 1024) { sender_.kill(); return; }
+    if (!sender_) return;
+    senderBuffer_ += sender_->readAllStandardOutput();
+    if (senderBuffer_.size() > 256 * 1024) { sender_->kill(); return; }
     auto lineEnd = senderBuffer_.indexOf('\n');
     while (lineEnd >= 0) {
         const auto event = QJsonDocument::fromJson(senderBuffer_.first(lineEnd)).object();
@@ -858,16 +858,25 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
 }
 
 void CastDialog::stopSender() {
-    if (sender_.state() == QProcess::Running) {
+    if (auto* retiring = sender_) {
         send({{QStringLiteral("action"), QStringLiteral("quit")}});
-        sender_.closeWriteChannel();
-        if (!sender_.waitForFinished(650)) {
-            sender_.kill();
-            sender_.waitForFinished(350);
+        retiring->closeWriteChannel();
+        sender_ = nullptr;
+        retiring->disconnect(this);
+        if (retiring->state() == QProcess::NotRunning) {
+            retiring->deleteLater();
+        } else {
+            // Allow the helper to retire its owned media after the dialog
+            // closes. A deadline reaps only the helper owned by this dialog.
+            retiring->setParent(QCoreApplication::instance());
+            connect(retiring, &QProcess::finished, retiring, &QObject::deleteLater);
+            connect(retiring, &QProcess::errorOccurred, retiring, [retiring](QProcess::ProcessError error) {
+                if (error == QProcess::FailedToStart) retiring->deleteLater();
+            });
+            QTimer::singleShot(650, retiring, [retiring] {
+                if (retiring->state() != QProcess::NotRunning) retiring->kill();
+            });
         }
-    } else if (sender_.state() != QProcess::NotRunning) {
-        sender_.kill();
-        sender_.waitForFinished(350);
     }
     senderReady_ = false;
     casting_ = false;

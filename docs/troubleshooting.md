@@ -32,6 +32,17 @@ Open **Open video → Video file…** and try a familiar local file in **Origina
 | PiP will not move, resize or stay on top | Use **Restore full player**. PiP behavior depends on the compositor or window manager, especially on Wayland. [PiP controls](player-guide.md#picture-in-picture) |
 | Clip or Compare export is unavailable | Clip needs a seekable source of known duration. Compare export needs two ready renders in **Flicker**. [Clip eligibility](player-guide.md#cut-a-moment) · [Compare export](compare-guide.md#export-a-flicker-comparison) |
 
+## Mikai Web and casting
+
+| Symptom | Check |
+| --- | --- |
+| The browser cannot open Mikai Web | Confirm sharing is running on the PC, the link is current and both devices can reach the selected PC network address. Check the local firewall and guest-network isolation. |
+| Library sync fails | In the audit candidate, the last confirmed Library view remains visible. Check that Mikai Web is still running and press **Sync now** to retry. |
+| A TV browser opens the standard layout | Add `?tv=1` to the sharing link if TV mode was missed. Check the browser and firmware version when reporting focus or playback behavior. |
+| A Cast connection or load is pending | In the audit candidate, select **Stop sharing** or close the sharing dialog. Retry after it ends. If the first frame still fails, record the receiver firmware and whether the source used original MP4 or compatible HLS. |
+
+[TV, browser and casting controls](cast.md)
+
 ## Optional processing
 
 1. Confirm the source works in **Original**. Record the effect, model or profile, execution backend, and whether this is Standard or Prepared Native.
@@ -44,7 +55,7 @@ Standard TensorRT can use runtime libraries and GPU builder files from the share
 
 ## Updates
 
-Check the channel and package type before retrying. An unavailable or unverifiable release asset should be downloaded and verified directly from [Releases](https://github.com/smyhlin/Mikai-Ja-Nai/releases) if updating manually. If Linux AppImage replacement or restart fails, record the error and the image path, keep any recovery copy, and compare the version printed by each executable before removing files. [Installing and updating](installing.md#first-launch-and-updates)
+Check the channel and package type before retrying. An unavailable or unverifiable release asset should be downloaded and verified directly from [Releases](https://github.com/smyhlin/Mikai-Ja-Nai/releases) if updating manually. If an update reports a verification failure, obtain a fresh package from the selected release. The audit candidate checks the expected size and SHA-256 at installation handoff. If Linux AppImage replacement or restart fails, record the error and the image path, keep any recovery copy, and compare the version printed by each executable before removing files. [Installing and updating](installing.md#first-launch-and-updates)
 
 ## Report a reproducible problem
 

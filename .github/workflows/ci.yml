@@ -56,7 +56,7 @@ jobs:
             libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
             libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 \
             libxcb-xkb1 libx11-xcb1 libfontconfig1 libdbus-1-3 \
-            xvfb xauth openbox \
+            xvfb xauth openbox ffmpeg \
             2>&1 | tee ci-artifacts/evidence/ubuntu-dependencies.log
       - name: Ensure Windows installer compiler is available
         if: runner.os == 'Windows'
@@ -80,6 +80,30 @@ jobs:
           --build-dir "$RUNNER_TEMP/mikai-build"
           --output-dir ci-artifacts/packages
           --evidence ci-artifacts/evidence
+      - name: Provision locked Chromium and WebKit browsers
+        id: companion-browsers
+        if: runner.os == 'Linux' && (github.event_name == 'pull_request' || github.event_name == 'push')
+        working-directory: tests/fixtures/companion
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          node node_modules/playwright-core/cli.js install --with-deps chromium webkit
+      - name: Run Mikai Web Chromium contracts and real companion playback
+        if: runner.os == 'Linux' && steps.companion-browsers.outcome == 'success'
+        run: |
+          set -euo pipefail
+          driver=tests/fixtures/companion
+          chrome="$(node -p "require('./$driver/node_modules/playwright-core').chromium.executablePath()")"
+          cmake --build "$RUNNER_TEMP/mikai-build" --target companion_browser_fixture mikai_test_launcher --parallel 2
+          mkdir -p ci-artifacts/evidence/companion-chromium
+          node "$driver/features.cjs" --chrome "$chrome" --output ci-artifacts/evidence/companion-chromium/synthetic
+          python "$driver/run.py" --build-dir "$RUNNER_TEMP/mikai-build" --chrome "$chrome" \
+            --processing-ui --output ci-artifacts/evidence/companion-chromium/real
+      - name: Run Mikai Web responsive contracts in WebKit
+        if: "!cancelled() && runner.os == 'Linux' && steps.companion-browsers.outcome == 'success'"
+        run: |
+          node tests/fixtures/companion/features.cjs --engine webkit --responsive-only \
+            --output ci-artifacts/evidence/companion-webkit
       - name: Preserve prepared packages and actual verification logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

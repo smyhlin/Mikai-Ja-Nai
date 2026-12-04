@@ -195,7 +195,8 @@ void TestQualityCache::loadingPrunesExpiredEntriesBeforePersisting() {
   };
   const QJsonObject entries{
       {expired, record(stamp(-kQualityCacheTtlMs - 1), urlFor(0))},
-      {fresh, record(stamp(), urlFor(1))}};
+      {fresh, record(stamp(), urlFor(1))},
+      {embedFor(2), record(stamp(kQualityCacheTtlMs), urlFor(2))}};
   const QJsonObject root{{QStringLiteral("entries"), entries}};
   {
     QSettings settings;
@@ -207,8 +208,13 @@ void TestQualityCache::loadingPrunesExpiredEntriesBeforePersisting() {
   QualityCache cache(QString::fromLatin1(kTestSettingsKey));
   cache.load();
   QVERIFY(cache.qualities(expired).isEmpty());
+  QVERIFY(cache.qualities(embedFor(2)).isEmpty());
   QCOMPARE(cache.qualities(fresh).value(720), urlFor(1));
   cache.flushNow();
+
+  const auto persisted = QJsonDocument::fromJson(
+      QSettings().value(QString::fromLatin1(kTestSettingsKey)).toString().toUtf8());
+  QVERIFY(!persisted.object().value(QStringLiteral("entries")).toObject().contains(embedFor(2)));
 
   QualityCache reloaded(QString::fromLatin1(kTestSettingsKey));
   reloaded.load();

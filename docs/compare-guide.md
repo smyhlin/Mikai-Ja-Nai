@@ -9,7 +9,7 @@ Use Compare to inspect two renders of one source frame. Start with a difference 
 3. Use the same zoom and viewing filter throughout a comparison. Try **Nearest Neighbor** when examining individual pixels and **Bilinear** when judging a scaled presentation. Hold **Space** to peek at A. Swap A and B with **S** when you want to check a difference without relying on which side you expect to look better.
 4. Repeat on a second frame before drawing a conclusion. Use **R** to recapture the current player frame, or close Compare and seek to another shot. Compare holds the player paused and restores playback on close if it was originally playing and you have not requested a pause in the meantime.
 
-Available spatial candidates depend on shaders, compatible backends, and installed models. An AnimeJaNai candidate may have to build an engine for the source geometry before its pane can render. Wait for that candidate's status or select a different one. [Processing and components](processing-guide.md)
+Available spatial candidates depend on shaders, compatible backends, and installed models. An AnimeJaNai candidate may have to build an engine for the source geometry before its pane can render. In the audit candidate, you can select a different candidate while preparation is pending, use **Cancel** on the pending work, or close Compare. Closing restores the original player according to its prior play or pause state. [Processing and components](processing-guide.md)
 
 ![Quality Comparison showing Original and Anime4K A Fast on the same fixture frame](images/gallery-2026-11-24/compare.png)
 

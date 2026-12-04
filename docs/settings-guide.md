@@ -110,7 +110,7 @@ Under **Application → Access**, the **Playback** card contains **Debanding** a
 | **Download verified updates automatically** | The app can fetch and verify supported update assets after a background check. Applying an update still requires the install prompt. |
 | **Stable** / **Nightly** | Selects the published stable or pre-release feed. Saving a changed channel initiates a check. Nightly prefers the newest complete versioned prerelease available from GitHub. |
 
-Keep **Stable** unless you intend to use a pre-release build. In-app installation depends on platform and package. Use the [manual upgrade steps](installing.md#first-launch-and-updates) for a portable copy or system-managed package when appropriate. A failed asset or checksum check stops the in-app install. The release workflow can promote a nightly only after package verification and redistribution clearance. The release list may therefore contain only an older nightly. [Release status](release-status.md)
+Keep **Stable** unless you intend to use a pre-release build. In-app installation depends on platform and package. Use the [manual upgrade steps](installing.md#first-launch-and-updates) for a portable copy or system-managed package when appropriate. A failed asset or checksum check stops the in-app install. In the audit candidate, the installer handoff checks the expected size and checksum again before applying the staged package. The release workflow can promote a nightly only after package verification and redistribution clearance. The release list may therefore contain only an older nightly. [Release status](release-status.md)
 
 ## Video scaling
 
@@ -193,7 +193,7 @@ The application keeps the existing Qt settings identity: organization **Mikai**,
 
 The Mikai key is stored in `.env` as described above. The OpenSubtitles key uses a separate `opensubtitles-api-key.bin` credential file under Qt's application-data directory. It is protected by Windows DPAPI or owner-only file permissions on Linux. Clearing the OpenSubtitles key and saving removes the stored credential. An error keeps the dialog open.
 
-Catalogue history, recent videos, watch state and preferences are machine-local. A catalogue request goes to Mikai, video retrieval can contact a provider, and OpenSubtitles receives the terms and language of an explicit subtitle search.
+Catalogue history, recent videos, watch state and preferences are machine-local. Mikai Web reads and updates the PC's shared watch history while sharing is active. The audit candidate retains unrelated history edits made by two desktop processes using the same profile. A catalogue request goes to Mikai, video retrieval can contact a provider, and OpenSubtitles receives the terms and language of an explicit subtitle search.
 
 The app session log is `mikai.log`: it is written beside the executable when that directory is writable, otherwise under Qt's application-local-data directory (including read-only AppImage cases). At startup, an existing log at or above 2 MiB is rotated to `mikai.log.1` before the new session is appended. Crash reports are written beside the log. There is no in-app log-location setting.
 

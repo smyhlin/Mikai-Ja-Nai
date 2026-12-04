@@ -18,10 +18,18 @@ QJsonObject loadAll(const QString& key) {
     return doc.isObject() ? doc.object() : QJsonObject{};
 }
 
-void saveAll(const QString& key, const QJsonObject& obj) {
+bool saveAll(const QString& key, const QJsonObject& obj) {
     QSettings settings;
+    const QVariant previous = settings.value(key);
     settings.setValue(key, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     settings.sync();
+    if (settings.status() == QSettings::NoError) return true;
+
+    // Other QSettings instances can see an uncommitted value after a failed
+    // sync. Restore the last confirmed value in the process cache.
+    if (previous.isValid()) settings.setValue(key, previous);
+    else settings.remove(key);
+    return false;
 }
 
 }  // namespace
@@ -56,12 +64,12 @@ bool FavouriteTeams::isFavourite(const QString& ref, const QString& provider,
            fav->teamSlug.compare(teamSlug.trimmed(), Qt::CaseInsensitive) == 0;
 }
 
-void FavouriteTeams::setFavourite(const QString& ref, const QString& provider,
+bool FavouriteTeams::setFavourite(const QString& ref, const QString& provider,
                                   const QString& teamSlug, const QString& releaseId) {
     const QString trimmedRef = ref.trimmed();
     const QString normProv = labels::providerKey(provider);
     const QString trimmedTeam = teamSlug.trimmed();
-    if (trimmedRef.isEmpty() || normProv.isEmpty() || trimmedTeam.isEmpty()) return;
+    if (trimmedRef.isEmpty() || normProv.isEmpty() || trimmedTeam.isEmpty()) return false;
 
     QJsonObject root = loadAll(key_);
     QJsonObject entry;
@@ -71,16 +79,16 @@ void FavouriteTeams::setFavourite(const QString& ref, const QString& provider,
         entry.insert(QStringLiteral("release"), releaseId.trimmed());
     }
     root.insert(trimmedRef, entry);
-    saveAll(key_, root);
+    return saveAll(key_, root);
 }
 
-void FavouriteTeams::clearFavourite(const QString& ref) {
+bool FavouriteTeams::clearFavourite(const QString& ref) {
     const QString trimmedRef = ref.trimmed();
-    if (trimmedRef.isEmpty()) return;
+    if (trimmedRef.isEmpty()) return false;
     QJsonObject root = loadAll(key_);
-    if (!root.contains(trimmedRef)) return;
+    if (!root.contains(trimmedRef)) return true;
     root.remove(trimmedRef);
-    saveAll(key_, root);
+    return saveAll(key_, root);
 }
 
 }  // namespace mikai::app

@@ -79,6 +79,7 @@ private:
 
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
+    QTimer m_watchRetry;
     QVector<ObservedEntry> m_snapshot;
     QString m_externalOverride;
     bool m_externalOverrideSet = false;

@@ -80,7 +80,7 @@ async function verifyResponsive(page, navigate, output, record) {
   for (const [name, width, height] of viewports) {
     await page.setViewportSize({width,height});
     // Scroll the transport clear of fixed navigation even in short inline views.
-    await page.locator("#fullscreen").evaluate(node => node.scrollIntoView({block:"center"}));
+    await page.locator("#fullscreen").evaluate(node => node.scrollIntoView({block:"center",behavior:"instant"}));
     await assertControls(page, core, "#player-frame");
     await page.locator("#player-minimize").click();
     await page.locator("#watch-dock[data-player-size=compact]").waitFor();
@@ -97,7 +97,7 @@ async function verifyResponsive(page, navigate, output, record) {
     const advanced = page.locator("#encoding-settings .encoding-advanced");
     if (await advanced.getAttribute("open") === null) await advanced.locator("summary").click();
     for (const id of ["reset-encoding", "player-apply-settings"]) {
-      await page.locator("#" + id).evaluate(node => node.scrollIntoView({block:"nearest"}));
+      await page.locator("#" + id).evaluate(node => node.scrollIntoView({block:"nearest",behavior:"instant"}));
       const visible = await page.locator("#" + id).evaluate(node => {
         const box = node.getBoundingClientRect();
         const pane = node.closest(".player-menu").getBoundingClientRect();

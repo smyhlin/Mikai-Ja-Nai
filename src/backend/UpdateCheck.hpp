@@ -1,5 +1,10 @@
 #pragma once
 
+#include <QMetaType>
+#include <memory>
+
+class QLockFile;
+
 #include <QByteArray>
 #include <QString>
 #include <QUrl>
@@ -59,7 +64,10 @@ struct StagedUpdate {
     QString stagingDir;
     QString assetName;
     QString version;
+    qint64 expectedBytes = 0;
+    QString expectedSha256;
     InstallKind installKind = InstallKind::Unknown;
+    std::shared_ptr<QLockFile> lease;
 };
 
 // Blocking network access: call only from a worker thread.
@@ -102,6 +110,9 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
 
 // Launch a detached platform updater helper that waits for `currentPid`, backs
 // up the previous binary/tree for rollback, applies `staged`, and relaunches.
+bool verifyStagedUpdate(const StagedUpdate& staged, QString* error = nullptr);
+
+// Verifies and launches the package. Run outside the GUI thread.
 bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QString* error);
 
 // Remove stale staged update directories under AppDataLocation/updates/ older
@@ -109,3 +120,5 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
 QStringList pruneStagedUpdates(qint64 maxAgeSeconds = 24 * 3600);
 
 }  // namespace mikai::backend
+
+Q_DECLARE_METATYPE(mikai::backend::StagedUpdate)

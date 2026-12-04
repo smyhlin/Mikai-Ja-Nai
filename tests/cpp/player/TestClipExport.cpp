@@ -18,6 +18,7 @@
 #include <QThread>
 #include <QtEndian>
 #include <QVector>
+#include <QUrl>
 
 #include <cmath>
 #include <cstring>
@@ -788,6 +789,34 @@ void TestClipExport::sourceFailurePreservesExistingDestination() {
     QVERIFY(finishExport(finished));
     QVERIFY(!finished.constFirst().at(0).toBool());
     QCOMPARE(existingBytes(path), QByteArray("keep-existing-bytes"));
+}
+
+void TestClipExport::inputAndDestinationCannotBeTheSameFile() {
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString source = temp.filePath(QStringLiteral("original clip.mp4"));
+    const QByteArray original("disposable local media bytes");
+    {
+        QFile file(source);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(original), original.size());
+    }
+    for (const QString& input : {source, QUrl::fromLocalFile(source).toString(QUrl::FullyEncoded)}) {
+        ClipExport exporter;
+        QSignalSpy finished(&exporter, &ClipExport::finished);
+        ClipExportRequest request;
+        request.source = input;
+        request.outputPath = source;
+        request.sourceSize = QSize(320, 180);
+        request.startSeconds = 1;
+        request.endSeconds = 2;
+        request.replaceExisting = true;
+        exporter.start(request);
+        QVERIFY(finishExport(finished));
+        QVERIFY(!finished.first().at(0).toBool());
+        QVERIFY(finished.first().at(2).toString().contains(QStringLiteral("other than the source video")));
+        QCOMPARE(existingBytes(source), original);
+    }
 }
 
 void TestClipExport::noConsentPreservesExistingDestination() {

@@ -70,6 +70,6 @@ Keep the package tree intact. The v0.2.4.2 tarball deploys Qt 6.12 and a private
 
 ## Stable builds and source builds
 
-Published binaries stay as they were built, even when the source tree moves ahead. The newer updater and release-preparation workflow in [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) have their own verification record. They are not changes to the packages already attached to v0.2.4.2. [Release and source status](release-status.md)
+The published v0.2.4.2 packages have their own checksums and build identities. The development branch includes Mikai Web TV and responsive layouts. The audit candidate still reports version 0.2.4.2, so use the revision from `--version` to identify it. Use the stable downloads for a published installation and the candidate checksums for development testing. [Release and source status](release-status.md#development-and-audit-verification)
 
 If a new installation fails to launch, see [Troubleshooting](troubleshooting.md#installation-and-startup). To configure Qt and compile this checkout, see [Building from source](building.md).

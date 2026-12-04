@@ -6,6 +6,7 @@
 #include "UpdateInstallerScripts.hpp"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -21,9 +22,18 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QTemporaryDir>
+#include <QLockFile>
 #include <QStandardPaths>
 #include <QUrl>
+
 #include <limits>
+
+#if defined(Q_OS_WIN)
+#include <windows.h>
+#elif defined(Q_OS_UNIX)
+#include <cerrno>
+#include <csignal>
+#endif
 
 namespace mikai::backend {
 namespace {
@@ -468,6 +478,38 @@ QString parseSha256Sums(const QByteArray& content, const QString& assetName) {
     return readChecksums(content).value(assetName);
 }
 
+namespace {
+
+constexpr auto kStageMarkerName = ".mikai-stage";
+constexpr auto kStageMarkerSchema = "mikai.update.stage/1";
+
+QString stageLeasePath(const QString& path) { return path + QStringLiteral(".lock"); }
+
+bool writeStageMarker(const QString& folder, qint64 installerPid = 0) {
+    QSaveFile marker(QDir(folder).filePath(QString::fromLatin1(kStageMarkerName)));
+    const QByteArray data = QByteArray(kStageMarkerSchema) + '\n' + QByteArray::number(installerPid) + '\n';
+    return marker.open(QIODevice::WriteOnly) && marker.write(data) == data.size() && marker.commit();
+}
+
+bool processMayBeRunning(qint64 pid) {
+    if (pid <= 0) return false;
+#ifdef Q_OS_WIN
+    if (pid > (std::numeric_limits<DWORD>::max)()) return false;
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(pid));
+    if (!process) return GetLastError() == ERROR_ACCESS_DENIED;
+    const bool live = WaitForSingleObject(process, 0) != WAIT_OBJECT_0;
+    CloseHandle(process);
+    return live;
+#elif defined(Q_OS_UNIX)
+    if (pid > std::numeric_limits<pid_t>::max()) return false;
+    return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM;
+#else
+    return true;
+#endif
+}
+
+} // namespace
+
 bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
                              const std::function<void(qint64 received, qint64 total)>& progress,
                              StagedUpdate* out, QString* error,
@@ -513,19 +555,23 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
     const QString expectedSha = parseSha256Sums(sumFetch.body, asset->name);
 
     const QString baseData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    static const QRegularExpression kSafeVersionRe(QStringLiteral("[^A-Za-z0-9._+-]"));
-    const QString safeVersion = QString(release.version).replace(kSafeVersionRe, QStringLiteral("_"));
     const QString updatesRoot = QDir(baseData).filePath(QStringLiteral("updates"));
     if (baseData.isEmpty() || !QDir().mkpath(updatesRoot)) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not create update staging directory."));
     }
-    QTemporaryDir stage(QDir(updatesRoot).filePath(safeVersion + QStringLiteral("-XXXXXX")));
+    QTemporaryDir stage(QDir(updatesRoot).filePath(QStringLiteral("mikai-stage-XXXXXX")));
     if (!stage.isValid()) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not create update staging directory."));
     }
     const QString stagingDir = stage.path();
+    auto lease = std::make_shared<QLockFile>(stageLeasePath(stagingDir));
+    lease->setStaleLockTime(0);
+    if (!lease->tryLock() || !writeStageMarker(stagingDir)) {
+        return fail(QCoreApplication::translate(
+            "UpdateCheck", "Could not create update staging directory."));
+    }
     const QString destPath = QDir(stagingDir).filePath(asset->name);
 
     QString dlReason;
@@ -539,15 +585,32 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
                         : dlReason);
     }
 
-    stage.setAutoRemove(false);
     if (out != nullptr) {
+        stage.setAutoRemove(false);
+        out->lease = std::move(lease);
         out->stagedPath = destPath;
         out->stagingDir = stagingDir;
         out->assetName = asset->name;
         out->version = release.version;
+        out->expectedBytes = asset->size;
+        out->expectedSha256 = expectedSha;
         out->installKind = kind;
     }
     return true;
+}
+
+bool verifyStagedUpdate(const StagedUpdate& staged, QString* error) {
+    const QFileInfo package(staged.stagedPath);
+    QFile file(staged.stagedPath);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    const bool verified = staged.expectedBytes > 0 && staged.expectedSha256.size() == 64 &&
+        package.isFile() && !package.isSymLink() &&
+        file.open(QIODevice::ReadOnly) && file.size() == staged.expectedBytes && hash.addData(&file) &&
+        QString::fromLatin1(hash.result().toHex()).compare(staged.expectedSha256, Qt::CaseInsensitive) == 0;
+    if (!verified && error) {
+        *error = QCoreApplication::translate("UpdateCheck", "The staged update failed its integrity check.");
+    }
+    return verified;
 }
 
 bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QString* error) {
@@ -555,10 +618,10 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
         if (error != nullptr) *error = msg;
         return false;
     };
-    const QFileInfo package(staged.stagedPath);
-    if (!package.isFile() || package.isSymLink()) {
+    if (!verifyStagedUpdate(staged, error)) return false;
+    if (!staged.lease || !staged.lease->isLocked() || !writeStageMarker(staged.stagingDir)) {
         return fail(QCoreApplication::translate(
-            "UpdateCheck", "Staged update file no longer exists."));
+            "UpdateCheck", "Could not create update staging directory."));
     }
     if (currentPid <= 0) {
         return fail(QCoreApplication::translate("UpdateCheck", "Invalid application process identifier."));
@@ -571,10 +634,12 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
         proc.setArguments({QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS"),
                            QStringLiteral("/RESTARTAPPLICATIONS")});
         proc.setWorkingDirectory(staged.stagingDir);
-        if (!proc.startDetached()) {
+        qint64 installerPid = 0;
+        if (!proc.startDetached(&installerPid)) {
             return fail(QCoreApplication::translate(
                 "UpdateCheck", "Could not start the Windows update installer."));
         }
+        writeStageMarker(staged.stagingDir, installerPid);
         return true;
     }
     if (staged.installKind != InstallKind::WindowsPortable) {
@@ -621,6 +686,7 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
     }
     arguments << scriptPath << QString::number(currentPid) << staged.stagedPath << target;
     if (staged.installKind != InstallKind::LinuxAppImage) arguments << relativeExecutable;
+    arguments << QStringLiteral("30") << QString::number(staged.expectedBytes) << staged.expectedSha256;
     QProcess process;
     process.setProgram(program);
     process.setArguments(arguments);
@@ -631,9 +697,11 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
     const QString logPath = QDir(staged.stagingDir).filePath(QStringLiteral("apply-update.log"));
     process.setStandardOutputFile(logPath, QIODevice::Append);
     process.setStandardErrorFile(logPath, QIODevice::Append);
-    if (!process.startDetached()) {
+    qint64 installerPid = 0;
+    if (!process.startDetached(&installerPid)) {
         return fail(QCoreApplication::translate("UpdateCheck", "Could not launch updater helper."));
     }
+    writeStageMarker(staged.stagingDir, installerPid);
     return true;
 #endif
 }
@@ -643,15 +711,27 @@ QStringList pruneStagedUpdates(qint64 maxAgeSeconds) {
     const QString baseData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (baseData.isEmpty()) return removed;
     QDir updatesDir(QDir(baseData).filePath(QStringLiteral("updates")));
-    if (!updatesDir.exists()) return removed;
+    if (!updatesDir.exists() || QFileInfo(updatesDir.absolutePath()).isSymLink()) return removed;
     const QDateTime cutoff = QDateTime::currentDateTimeUtc().addSecs(-qMax<qint64>(0, maxAgeSeconds));
-    const QFileInfoList entries =
-        updatesDir.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot);
+    const auto entries = updatesDir.entryInfoList({QStringLiteral("mikai-stage-*")},
+        QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
     for (const QFileInfo& info : entries) {
-        if (info.lastModified().toUTC() > cutoff) continue;
         const QString path = info.absoluteFilePath();
-        const bool ok = (info.isDir() && !info.isSymLink()) ? QDir(path).removeRecursively() : QFile::remove(path);
-        if (ok) removed.append(info.fileName());
+        const QString markerPath = QDir(path).filePath(QString::fromLatin1(kStageMarkerName));
+        if (!QFileInfo::exists(markerPath)) continue;
+        QLockFile lease(stageLeasePath(path));
+        lease.setStaleLockTime(0);
+        if (!lease.tryLock()) continue;
+        const QFileInfo markerInfo(markerPath);
+        if (!markerInfo.isFile() || markerInfo.isSymLink() || markerInfo.lastModified().toUTC() > cutoff) continue;
+        QFile marker(markerPath);
+        if (!marker.open(QIODevice::ReadOnly) || marker.readLine(64).trimmed() != QByteArray(kStageMarkerSchema)) continue;
+        bool ok = false;
+        const qint64 installer = marker.readLine(32).trimmed().toLongLong(&ok);
+        const bool complete = marker.atEnd();
+        marker.close();
+        if (!ok || !complete || installer < 0 || processMayBeRunning(installer)) continue;
+        if (QDir(path).removeRecursively()) removed.append(info.fileName());
     }
     return removed;
 }
