@@ -592,6 +592,13 @@ void TestCompanion::inactiveHistoryUsesTheSharedDesktopStore() {
     const auto olderPage = get(browser, base.resolved(QUrl(QStringLiteral("api/history?limit=100&page=2")))).object();
     QCOMPARE(olderPage.value(QStringLiteral("entries")).toArray().size(), 6);
     QCOMPARE(olderPage.value(QStringLiteral("pages")).toInt(), 2);
+    const auto continuePage = [&] {
+        return get(browser, base.resolved(QUrl(QStringLiteral("api/history?view=continue&limit=1")))).object();
+    };
+    auto unfinished = continuePage();
+    QCOMPARE(unfinished.value(QStringLiteral("total")).toInt(), 1);
+    QCOMPARE(unfinished.value(QStringLiteral("entries")).toArray().first().toObject()
+        .value(QStringLiteral("ref")).toString(), QStringLiteral("older-title"));
     QCOMPARE(get(browser, historyUrl).object().value(QStringLiteral("history")).toObject()
         .value(QStringLiteral("offsets")).toObject().value(QStringLiteral("2")).toDouble(), 80.0);
     const QJsonObject watched{{QStringLiteral("action"), QStringLiteral("watched")},
@@ -604,6 +611,7 @@ void TestCompanion::inactiveHistoryUsesTheSharedDesktopStore() {
     QCOMPARE(desktopHistory.offset(QStringLiteral("older-title"), QStringLiteral("2")), 80.0);
     QCOMPARE(post(watched).status, 200);
     QVERIFY(desktopHistory.isWatched(QStringLiteral("older-title"), QStringLiteral("2")));
+    QVERIFY(continuePage().value(QStringLiteral("entries")).toArray().isEmpty());
     QCOMPARE(desktopHistory.offset(QStringLiteral("older-title"), QStringLiteral("2")), 0.0);
     auto invalid = watched;
     invalid.insert(QStringLiteral("watched"), QStringLiteral("true"));
