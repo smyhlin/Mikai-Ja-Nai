@@ -387,7 +387,7 @@ let seekTarget = null;
 let desiredPlaying = true;
 let rememberedDuration = 0;
 let sharedRecent = [];
-let sharedHistoryReady = false;
+let sharedContinue = null;
 const histories = new Map();
 let historyVersion = 0;
 let manualHistoryRefresh = false;
@@ -1910,10 +1910,8 @@ function localRecentItems() {
 }
 
 function recentItems() {
-  if (!sharedHistoryReady) return localRecentItems();
-  const recentRefs = new Set(sharedRecent.map(item => item.ref));
-  const entries = [...sharedRecent, ...sharedEntries.filter(item => !recentRefs.has(item.ref))];
-  return entries.flatMap(item => {
+  if (!sharedContinue) return localRecentItems();
+  return sharedContinue.entries.flatMap(item => {
     const h = histories.get(item.ref) || item.history || {};
     const episode = h.current;
     const offset = Number(h.offsets?.[episode]);
@@ -1936,21 +1934,27 @@ async function refreshHistory({manual = false} = {}) {
   if (manual) manualHistoryRefresh = true;
   const version = ++historyVersion;
   const ref = details?.ref || "";
+  const route = routeVersion;
+  const historyTab = currentView === "library" && libraryTab === "history";
+  const continueTab = currentView === "library" && libraryTab === "continue";
+  const rawPage = Number(new URLSearchParams(location.hash.split("?")[1]).get("page"));
+  const libraryPage = (historyTab || continueTab) && Number.isInteger(rawPage)
+    ? Math.min(100000, Math.max(1, rawPage)) : 1;
   try {
-    const libraryPage = currentView === "library" && libraryTab === "history" ? Math.max(1, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1) : 1;
-    const data = await request("history", {...(ref ? {ref} : {}), page: libraryPage, limit: 100});
-    if (version !== historyVersion || !Array.isArray(data.recent)) return false;
+    const data = await request("history", {...(ref ? {ref} : {}), page: libraryPage,
+      limit: historyTab ? 100 : continueTab ? 24 : 8, ...(!historyTab ? {view: "continue"} : {})});
+    if (version !== historyVersion || route !== routeVersion || !Array.isArray(data.recent)) return false;
     sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
-    sharedHistoryPage = Number(data.page) || libraryPage;
-    sharedHistoryPages = Number(data.pages) || 1;
-    sharedEntries = Array.isArray(data.entries) ? data.entries.filter(row => validRef(row?.ref)) : [];
-    for (const row of [...sharedEntries,...sharedRecent]) if (row.history) histories.set(row.ref, row.history);
+    const entries = Array.isArray(data.entries) ? data.entries.filter(row => validRef(row?.ref)) : [];
+    const snapshot = {entries, page: Number(data.page) || libraryPage, pages: Number(data.pages) || 1};
+    if (historyTab) sharedHistory = snapshot;
+    else sharedContinue = snapshot;
+    for (const row of [...sharedRecent, ...entries]) if (row.history) histories.set(row.ref, row.history);
     if (ref && data.history) histories.set(ref, data.history);
     if (currentView === "library" && ["continue","history","recent"].includes(libraryTab) && el("library-section")) {
       const section = el("library-section");
       if (!section.querySelector('[data-confirm="true"]') && !section.contains(document.activeElement)) renderHistoryLibrary(section, libraryTab);
     }
-    sharedHistoryReady = true;
     if (details?.ref === ref && ref) { selectEpisode(false); paintTitleHistoryActions(); }
     renderRecent();
     refreshFavourite();
@@ -2410,9 +2414,7 @@ let metadataPromise = null;
 let browseFilters = {};
 let currentView = "home";
 let libraryTab = "continue";
-let sharedEntries = [];
-let sharedHistoryPage = 1;
-let sharedHistoryPages = 1;
+let sharedHistory = {entries: [], page: 1, pages: 1};
 let currentFavourite = null;
 let favouriteVersion = 0;
 let favouritePending = false;
@@ -3204,7 +3206,7 @@ async function renderLibrary(route, version, signal) {
 }
 function renderHistoryLibrary(target, tab) {
   const items = tab === "continue" ? recentItems() : tab === "recent" ? sharedRecent :
-    sharedEntries.length ? sharedEntries : sharedRecent.filter(item => {
+    sharedHistory.entries.length ? sharedHistory.entries : sharedRecent.filter(item => {
       const h = histories.get(item.ref) || item.history; return h && (h.current || h.watched?.length || Object.keys(h.offsets || {}).length);
     });
   const heading = make("div", "", "content-heading");
@@ -3236,7 +3238,8 @@ function renderHistoryLibrary(target, tab) {
   target.replaceChildren(heading, make("p", t("historyPrivacy"), "note"), grid.children.length ? grid : emptyState("emptyHistory", "emptyHistoryNote", (() => {
     const link = make("a", t("navBrowse"), "button primary"); link.href = "#browse?"; return link;
   })()));
-  if (tab === "history") target.append(pageNavigation({pages: sharedHistoryPages}, sharedHistoryPage, page => libraryRoute("history", {page}), 100000));
+  const pagination = tab === "history" ? sharedHistory : tab === "continue" ? sharedContinue : null;
+  if (pagination) target.append(pageNavigation(pagination, pagination.page, page => libraryRoute(tab, {page}), 100000));
 }
 function renderLinkHistory(target, items) {
   const heading = make("div", "", "content-heading"); heading.append(make("h2", t("videoLinks")), actionButton(t("openLink"), openVideoLinkPanel, "primary"));

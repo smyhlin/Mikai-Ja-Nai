@@ -275,25 +275,43 @@ QJsonArray recentTitlesForWeb() {
     return result;
 }
 
-QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 100) {
+QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 100,
+                           bool unfinished = false) {
     const auto recent = recentTitlesForWeb();
     QMap<QString, QJsonObject> metadata;
-    for (const auto& value : recent) metadata.insert(value.toObject().value(QStringLiteral("ref")).toString(), value.toObject());
     const auto progress = WatchHistory().entries();
-    QJsonArray entries;
-    int index = 0;
+    const auto eligible = [unfinished](const TitleWatchProgress& item) {
+        return !unfinished || (!item.current.isEmpty() && !item.watched.contains(item.current) &&
+                               item.offsets.value(item.current) >= 30.0);
+    };
+    QStringList refs;
+    QSet<QString> included;
+    for (const auto& value : recent) {
+        const auto row = value.toObject();
+        const auto ref = row.value(QStringLiteral("ref")).toString();
+        metadata.insert(ref, row);
+        const auto found = progress.constFind(ref);
+        if (unfinished && found != progress.cend() && eligible(*found) && !included.contains(ref)) {
+            included.insert(ref);
+            refs.append(ref);
+        }
+    }
     for (auto it = progress.cbegin(); it != progress.cend(); ++it) {
-        if (!validRef(it.key())) continue;
-        const int current = index++;
-        if (current < (page - 1) * limit || current >= page * limit) continue;
-        auto entry = metadata.value(it.key());
-        entry.insert(QStringLiteral("ref"), it.key());
-        entry.insert(QStringLiteral("history"), historyValue(it.value()));
+        if (validRef(it.key()) && !included.contains(it.key()) && eligible(*it)) refs.append(it.key());
+    }
+    const int pages = qMax(1, int((refs.size() + limit - 1) / limit));
+    page = qMin(page, pages);
+    QJsonArray entries;
+    for (qsizetype i = (page - 1) * qsizetype(limit); i < qMin(refs.size(), page * qsizetype(limit)); ++i) {
+        const auto& key = refs.at(i);
+        auto entry = metadata.value(key);
+        entry.insert(QStringLiteral("ref"), key);
+        entry.insert(QStringLiteral("history"), historyValue(progress.value(key)));
         entries.append(entry);
     }
     QJsonObject result{{QStringLiteral("recent"), recent}, {QStringLiteral("entries"), entries},
-        {QStringLiteral("page"), page}, {QStringLiteral("pages"), qMax(1, (index + limit - 1) / limit)},
-        {QStringLiteral("total"), index}};
+        {QStringLiteral("page"), page}, {QStringLiteral("pages"), pages},
+        {QStringLiteral("total"), refs.size()}};
     if (!ref.isEmpty()) result.insert(QStringLiteral("history"), historyValue(progress.value(ref)));
     return result;
 }
@@ -863,11 +881,12 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         bool pageOk = true, limitOk = true;
         const auto page = query.hasQueryItem(QStringLiteral("page")) ? value(query, "page").toInt(&pageOk) : 1;
         const auto limit = query.hasQueryItem(QStringLiteral("limit")) ? value(query, "limit").toInt(&limitOk) : 100;
+        const auto view = value(query, "view");
         bool keysOk = true;
         for (const auto& entry : query.queryItems())
-            if (entry.first != QLatin1String("ref") && entry.first != QLatin1String("page") && entry.first != QLatin1String("limit")) keysOk = false;
-        if ((ref.isEmpty() || validRef(ref)) && pageOk && limitOk && keysOk && page >= 1 && page <= 100000 && limit >= 1 && limit <= 500) {
-            json(socket, historyLibrary(ref, page, limit));
+            if (entry.first != QLatin1String("ref") && entry.first != QLatin1String("page") && entry.first != QLatin1String("limit") && entry.first != QLatin1String("view")) keysOk = false;
+        if ((ref.isEmpty() || validRef(ref)) && (view.isEmpty() || view == QLatin1String("continue")) && pageOk && limitOk && keysOk && page >= 1 && page <= 100000 && limit >= 1 && limit <= 500) {
+            json(socket, historyLibrary(ref, page, limit, view == QLatin1String("continue")));
             return;
         }
     } else if (name == "api/progress") {
