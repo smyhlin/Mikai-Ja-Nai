@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {chromium} = require("playwright-core");
 const verifyPlaybackRestarts = require("./playback.cjs");
+const verifyTvRemote = require("./tv.cjs");
 const verifyPlaybackRecovery = require("./recovery.cjs");
 const {verifyServedAssets, clickPlayer, openPlayerPanel, closePlayerDrawer, setPlaybackRate, verifyIntegratedPlayer} = require("./player.cjs");
 
@@ -400,6 +401,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await page.locator("#play-form").isVisible(), false);
     assert.match(await page.locator("#availability").innerText(), /licensed/i);
     check("Empty search, pasted title links and licensed/unavailable episodes have honest states");
+
+    await verifyTvRemote(browser, origin, output, upstream);
 
     const reportFile = path.join(output, "session.json");
     const generation = JSON.parse(fs.readFileSync(reportFile)).generation;

@@ -321,6 +321,9 @@ function localizedErrorKey(key) {
 }
 
 const el = id => document.getElementById(id);
+const tvMode = window.MikaiTv?.enabled === true;
+const defaultDelivery = tvMode ? "1080p30" : "native";
+let tvRemote = null;
 const video = el("video");
 const screen = el("screen");
 const session = el("player-session");
@@ -357,6 +360,8 @@ let stopPromise = null;
 let playing = null;
 let hls = null;
 let mediaUrl = "";
+let mediaAttachment = 0;
+let tvNativeHls = false;
 let mediaFinished = false;
 let completionHandled = false;
 let preparing = false;
@@ -1256,7 +1261,9 @@ async function navigate(force = false) {
     lastBrowse = view === "home" ? "#" : browseRoute(query,page,browseFilters); storage.write("mikai-web-browse",lastBrowse);
     el("query").value = query; document.title = "Mikai Web";
     renderCatalogueTools(); renderRecent(); refreshHistory();
-    await search(version,signal,force); return;
+    await search(version,signal,force);
+    if (version === routeVersion) tvRemote?.restoreCatalogueFocus();
+    return;
   }
   el("back-catalogue").href = lastBrowse;
   el("title-content").hidden = true; status("title-status","loading"); window.scrollTo(0,0);
@@ -1475,6 +1482,8 @@ function detachVideo() {
   el("timeline-message").textContent = "";
   // Retire callbacks before pause/load can dispatch events for the previous source.
   mediaUrl = "";
+  ++mediaAttachment;
+  tvNativeHls = false;
   completionHandled = false;
   pendingResume = 0;
   resumeOffered = false;
@@ -1625,6 +1634,7 @@ function startEpisode(selection = selectedPlayback()) {
   producerState = null;
   effectiveProcessing = null;
   rememberedDuration = Number(selection.durationHint) || 0;
+  tvRemote?.preparePlayback();
   if (selection.ref) {
     storage.write("mikai-release:" + selection.ref, selection.release);
     storage.write("mikai-episode:" + selection.ref + ":" + selection.release, selection.episode);
@@ -1742,17 +1752,19 @@ async function monitor(id, version, signal) {
   }
 }
 
-function attachVideo(url, version) {
+function attachVideo(url, version, allowTvNative = true) {
   const parsed = new URL(url, location.href);
   if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error("invalidLink");
   mediaUrl = parsed.href;
+  ++mediaAttachment;
   const isHls = parsed.pathname.toLowerCase().endsWith(".m3u8");
-  const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
-  // Safari's native element is needed for AirPlay. Chromium can advertise
-  // "maybe" for HLS yet fail to parse a growing EVENT stream; use the bundled
-  // MSE player there, with native HLS as the fallback on native-only browsers.
+  const nativeHls = video.canPlayType("application/vnd.apple.mpegurl") ||
+    (tvMode && video.canPlayType("application/x-mpegURL"));
+  tvNativeHls = isHls && tvMode && allowTvNative && !!nativeHls;
+  // Keep native playback for AirPlay and prefer the TV's own HLS decoder.
+  // Desktop Chromium uses MSE for growing EVENT streams.
   const nativeAirPlay = nativeHls && typeof video.webkitShowPlaybackTargetPicker === "function";
-  if (isHls && !nativeAirPlay && window.Hls?.isSupported()) {
+  if (isHls && !tvNativeHls && (!nativeAirPlay || tvMode && !allowTvNative) && window.Hls?.isSupported()) {
     // Every owned PC job is an episode-like EVENT stream, including direct
     // inputs. Only an explicit browser-original live link starts at its edge.
     const startPosition = ownedReceipt || playing?.ref ? 0 : -1;
@@ -1779,7 +1791,16 @@ function attachVideo(url, version) {
   updateTransport();
   if (desiredPlaying) tryPlay();
   else status("player-status");
-  if (!playing?.explicitSeek) screen.scrollIntoView({block: "nearest", behavior: "auto"});
+  if (!playing?.explicitSeek) {
+    screen.scrollIntoView({block: "nearest", behavior: "auto"});
+    tvRemote?.showPlayback();
+  }
+}
+
+function retryTvHls() {
+  if (!tvNativeHls || video.src !== mediaUrl || !window.Hls?.isSupported()) return false;
+  attachVideo(mediaUrl, playbackVersion, false);
+  return true;
 }
 
 function adjacentEpisode(direction) {
@@ -1803,9 +1824,10 @@ function currentMedia() {
 }
 
 function tryPlay() {
-  const version = playbackVersion;
+  const version = playbackVersion, attachment = mediaAttachment;
   video.play().catch(error => {
-    if (version !== playbackVersion || !mediaUrl || error.name === "AbortError") return;
+    if (version !== playbackVersion || attachment !== mediaAttachment || !mediaUrl || error.name === "AbortError") return;
+    if (error.name === "NotSupportedError" && retryTvHls()) return;
     if (error.name === "NotAllowedError") {
       if (el("player-status").dataset.error !== "true") status("player-status", "pressPlay");
     } else playbackFailure("videoFailed");
@@ -2021,8 +2043,9 @@ function updatePlayerChrome() {
   const max = validTotal ? total : 1;
   slider.max = String(max);
   slider.disabled = !validTotal || stopping || !(hasMedia && video.seekable.length || ownedReceipt && known);
-  if (!timelineScrubbing) slider.value = String(Math.min(position, max));
-  const preview = timelineScrubbing ? Number(slider.value) : position;
+  const previewing = timelineScrubbing || slider.hasAttribute("data-tv-editing");
+  if (!previewing) slider.value = String(Math.min(position, max));
+  const preview = previewing ? Number(slider.value) : position;
   el("timeline-current").textContent = clock(preview);
   el("timeline-total").textContent = validTotal && known ? clock(total) : "—";
   el("timeline-total").title = known ? "" : t("timelineUnknown");
@@ -2038,7 +2061,7 @@ function updatePlayerChrome() {
   const overlay = el("seek-overlay");
   overlay.hidden = seekTarget === null || (!!mediaUrl && video.readyState >= 2);
   el("seek-overlay-label").textContent = seekTarget === null ? "" : t("seekingAt") + " " + clock(queuedSeek ?? seekTarget);
-  el("seek-hint").hidden = !timelineScrubbing;
+  el("seek-hint").hidden = !previewing;
   el("seek-hint").textContent = clock(preview);
   const label = (hasMedia ? video.paused || video.ended : !desiredPlaying) ? "transportPlay" : "transportPause";
   const playButton = el("toggle-play");
@@ -2056,7 +2079,7 @@ function updatePlayerChrome() {
   el("mute").title = t(muted ? "transportUnmute" : "transportMute");
   el("mute").querySelector("use").setAttribute("href", muted ? "#icon-muted" : "#icon-volume");
   el("volume").setAttribute("aria-label", t("transportVolume"));
-  el("volume").value = String(video.volume);
+  if (!el("volume").hasAttribute("data-tv-editing")) el("volume").value = String(video.volume);
   updateFullscreenLabel();
   updateLivePlayerStatus();
 }
@@ -2139,12 +2162,17 @@ async function openExternal(event) {
   event.preventDefault();
   const entered = el("external-url").value.trim();
   const ref = titleFromLink(entered);
-  if (ref) { go("#title/" + encodeURIComponent(ref)); return; }
+  if (ref) {
+    if (tvMode) el("external").open = false;
+    go("#title/" + encodeURIComponent(ref));
+    return;
+  }
   const source = {kind: "direct", url: entered};
   if (!validPlaybackSource(source)) { status("external-status", "invalidLink", {error: true}); return; }
   source.url = new URL(entered).href;
   if (el("direct-original").checked) {
     if (!originalProcessing()) { status("external-status", "processingOffRequired", {error: true}); return; }
+    tvRemote?.preparePlayback();
     if (!await stopPlayback()) return;
     const version = ++playbackVersion;
     desiredPlaying = true;
@@ -2168,6 +2196,7 @@ async function openExternal(event) {
 // through the deliberately small article allow-list; never as trusted HTML.
 Object.assign(en, {
   navHome: "Home", navBrowse: "Browse", navLibrary: "Library", openLink: "Open video link",
+  tvRemoteGuide: "Use the pointer or arrows. OK selects or adjusts. Back returns.",
   homeTitle: "Your watchlist, within reach.", homeSubtitle: "Continue on this screen. Your place stays with Mikai.",
   libraryTitle: "Your library", librarySubtitle: "Viewing history and saved titles from your PC.",
   exploreTitle: "Explore Mikai", exploreSubtitle: "The people, releases, and stories behind your next watch.",
@@ -2234,6 +2263,7 @@ Object.assign(en, {
   finishedProducing: "All segments ready", processingNow: "Processing", liveStream: "Live stream", dragToSeek: "Drag to seek anywhere"
 });
 Object.assign(uk, {
+  tvRemoteGuide: "Користуйтеся вказівником або стрілками. OK вибирає або змінює. Назад повертає.",
   navHome: "Головна", navBrowse: "Каталог", navLibrary: "Бібліотека", openLink: "Відкрити відеопосилання",
   homeTitle: "Ваші історії — поруч.", homeSubtitle: "Продовжуйте на цьому екрані. Mikai пам’ятає, де ви зупинилися.",
   libraryTitle: "Ваша бібліотека", librarySubtitle: "Історія перегляду та збережені тайтли з вашого ПК.",
@@ -2472,9 +2502,14 @@ function openDialog(title, populate) {
   const body = make("div", "", "dialog-body"); dialog.append(heading, body);
   const close = () => dialog.close();
   populate(body, close);
-  dialog.addEventListener("close", () => { dialog.remove(); if (active?.isConnected) active.focus({preventScroll: true}); }, {once: true});
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (active?.isConnected) active.focus({preventScroll: true});
+    tvRemote?.syncLayers();
+  }, {once: true});
   dialog.addEventListener("click", event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close(); } });
   document.body.append(dialog); dialog.showModal();
+  tvRemote?.syncLayers();
   return dialog;
 }
 function dateLabel(value, withTime = false) {
@@ -3394,8 +3429,9 @@ let screenWakeVersion = 0;
 
 function openVideoLinkPanel() {
   const panel = el("external"); panel.open = true;
+  tvRemote?.syncLayers();
   el("main").removeAttribute("data-theater");
-  panel.scrollIntoView({block:"start",behavior:motionAllowed()?"smooth":"auto"});
+  panel.scrollIntoView({block:"start",behavior:!tvMode&&motionAllowed()?"smooth":"auto"});
   el("external-url").focus({preventScroll:true});
 }
 function motionAllowed() { return storage.read("mikai-web-motion") !== "reduced" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
@@ -3692,6 +3728,7 @@ function leavePlayerImmersive() {
   if (document.fullscreenElement === frame) document.exitFullscreen?.().catch(()=>{});
   else if (document.webkitFullscreenElement === frame) document.webkitExitFullscreen?.();
   updateFullscreenLabel();
+  tvRemote?.syncLayers();
 }
 async function togglePlayerFullscreen() {
   const frame = el("player-frame");
@@ -3699,18 +3736,25 @@ async function togglePlayerFullscreen() {
   setPlayerSize(false); showPlayerChrome();
   const enter = frame.requestFullscreen || frame.webkitRequestFullscreen;
   if (enter) {
-    try { await enter.call(frame); updateFullscreenLabel(); return; }
+    try {
+      await enter.call(frame);
+      updateFullscreenLabel();
+      tvRemote?.syncLayers();
+      return;
+    }
     catch { /* Keep the integrated shell usable when element fullscreen is denied. */ }
   }
   playerImmersiveScroll = window.scrollY;
   frame.classList.add("is-immersive"); document.body.dataset.playerImmersive = "true";
   updateFullscreenLabel();
+  tvRemote?.syncLayers();
 }
 function playerChromeCanHide() {
   const frame = el("player-frame");
   return !!playing && !!mediaUrl && !video.paused && !video.ended && video.readyState >= 2 &&
     !preparing && !stopping && !pendingResume && seekTarget === null && !timelineScrubbing && !playerPanelIsOpen() &&
     el("watch-dock").dataset.playerSize !== "compact" && el("player-status").dataset.error !== "true" &&
+    !(tvMode && frame.contains(document.activeElement)) &&
     !frame.querySelector(":focus-visible") && !(matchMedia("(hover:hover)").matches && frame.querySelector(".player-controls:hover,.player-topbar:hover"));
 }
 function showPlayerChrome() {
@@ -3721,7 +3765,7 @@ function showPlayerChrome() {
   }, 2800);
 }
 function setPlayerPanel(name, focusTab = false) {
-  playerPanel = Object.hasOwn(playerPanelLabels, name) ? name : "source";
+  playerPanel = Object.prototype.hasOwnProperty.call(playerPanelLabels, name) ? name : "source";
   const frame = el("player-frame"); frame.dataset.panel = playerPanel;
   for (const tab of frame.querySelectorAll("[data-player-panel]")) {
     const selected = tab.dataset.playerPanel === playerPanel;
@@ -3746,6 +3790,7 @@ function openPlayerPanel(name = playerPanel, opener = null) {
   const menu = el("player-more");
   playerPanelOpener = opener || (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : menu.querySelector("summary"));
   setPlayerSize(false); menu.open = true; setPlayerPanel(name);
+  tvRemote?.syncLayers();
   // Focus after making the details content available, before another keyboard
   // interaction can move focus. A deferred callback could steal it from a tab.
   el("player-drawer-close")?.focus({preventScroll:true});
@@ -4112,12 +4157,13 @@ for (const [key, [id]] of Object.entries(encodingControls)) {
   const node = el(id), saved = storage.read("mikai-web-encoding-" + key);
   if (saved != null && Array.from(node.options).some(option => option.value === String(saved)))
     node.value = String(saved);
+  else if (key === "delivery") node.value = defaultDelivery;
   node.addEventListener("change", () => { storage.write("mikai-web-encoding-" + key, node.value); renderSettingsSummary(); });
 }
 el("reset-encoding").addEventListener("click", () => {
   el("video-encoder").value = "auto";
   storage.remove("mikai-web-video-encoder");
-  const defaults = {preset:"balanced", quality:-1, maxBitrateKbps:0, segmentSeconds:2, cpuThreads:0, delivery:"native"};
+  const defaults = {preset:"balanced", quality:-1, maxBitrateKbps:0, segmentSeconds:2, cpuThreads:0, delivery:defaultDelivery};
   for (const [key, [id]] of Object.entries(encodingControls)) {
     el(id).value = String(defaults[key]);
     storage.remove("mikai-web-encoding-" + key);
@@ -4170,6 +4216,7 @@ video.addEventListener("pause", saveProgress);
 video.addEventListener("ended", finishEpisode);
 video.addEventListener("loadeddata", () => {
   if (!currentMedia()) return;
+  tvNativeHls = false;
   seekTarget = null;
   updatePlayerChrome();
 });
@@ -4181,7 +4228,8 @@ video.addEventListener("playing", () => {
   status("player-status");
 });
 video.addEventListener("error", () => {
-  if (currentMedia() && video.error && video.error.code !== 1) playbackFailure("videoFailed");
+  if (!video.error || video.error.code === 1 || retryTvHls()) return;
+  if (currentMedia() || (tvMode && mediaUrl && video.src === mediaUrl)) playbackFailure("videoFailed");
 });
 video.addEventListener("waiting", () => {
   if (currentMedia() && video.currentTime > 0 && !video.paused &&
@@ -4214,6 +4262,27 @@ window.addEventListener("online", () => {
   if (connection === "offline") setConnection("connecting");
 });
 installFeatureEvents();
+if (tvMode) tvRemote = window.MikaiTv.install({
+  fullscreen: playerIsFullscreen, leaveFullscreen: leavePlayerImmersive,
+  closeDrawer: closePlayerPanel, reveal: showPlayerChrome, refreshTransport: updatePlayerChrome,
+  mediaKey(key, repeated) {
+    if (!playing) return false;
+    const action = {
+      MediaPlayPause: () => el("toggle-play").click(),
+      MediaPlay: () => { if (mediaUrl && video.paused) tryPlay(); },
+      MediaPause: () => { if (mediaUrl && !video.paused) video.pause(); },
+      MediaStop: stopPlayback,
+      MediaRewind: () => el("seek-back").click(),
+      MediaFastForward: () => el("seek-forward").click(),
+      MediaTrackPrevious: () => el("previous-episode").click(),
+      MediaTrackNext: () => el("next-episode").click()
+    };
+    if (!Object.prototype.hasOwnProperty.call(action, key)) return false;
+    if (!repeated || key === "MediaRewind" || key === "MediaFastForward") action[key]();
+    showPlayerChrome();
+    return true;
+  }
+});
 applyLocale();
 restorePlayback();
 loadCapabilities();

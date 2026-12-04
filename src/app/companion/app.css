@@ -1011,3 +1011,38 @@ body[data-player-compact="true"] .web-toast { bottom: calc(9.5rem + env(safe-are
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) #title-extras .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem .75rem; }
   .app-main:has(#watch-dock:not([hidden]):not([data-player-size="compact"])):has(#title-view:not([hidden])) #title-extras .entity-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* TV browsers need a visible focus target even when focus moves from the wand. */
+.tv-guide { display: none; }
+html[data-tv="unsupported"] > body > :not(#tv-unsupported) { display: none; }
+html[data-tv="remote"] { scroll-padding-top: calc(var(--header-height) + 3.25rem); }
+[data-tv="remote"] .tv-guide { display: block; padding-bottom: .45rem; color: var(--muted); font-size: .85rem; }
+[data-tv="remote"] :focus {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+[data-tv="remote"] .search-input input:focus { outline: none; }
+[data-tv="remote"] .search-input:focus-within { outline: 3px solid var(--text); outline-offset: 3px; }
+[data-tv="remote"] [data-tv-editing]:focus { outline-style: double; outline-width: 5px; }
+[data-tv="remote"] #player-frame :focus { outline-color: #fff; }
+[data-tv="remote"] #player-frame .player-menu { --text: #f3eff5; }
+[data-tv="remote"] #player-frame #timeline:focus { outline-width: 3px; }
+
+@media (min-width: 60rem) {
+  html[data-tv="remote"] { font-size: clamp(18px, 1.25vw, 24px); --gutter: clamp(2rem, 4vw, 5rem); }
+  [data-tv="remote"] .app-navigation a, [data-tv="remote"] .header-link { min-height: 3rem; }
+  [data-tv="remote"] #player-frame:fullscreen .player-topbar,
+  [data-tv="remote"] #player-frame.is-immersive .player-topbar { padding: 1rem 3vw .75rem; }
+  [data-tv="remote"] #player-frame:fullscreen #player-controls,
+  [data-tv="remote"] #player-frame.is-immersive #player-controls { padding: .85rem 3vw 1rem; }
+  [data-tv="remote"] #player-frame:fullscreen .player-menu,
+  [data-tv="remote"] #player-frame.is-immersive .player-menu { right: 3vw; }
+}
+
+@supports not (aspect-ratio: 1 / 1) {
+  [data-tv="remote"] .card-image,
+  [data-tv="remote"] .poster-frame { padding-bottom: 150%; }
+  [data-tv="remote"] #watch-dock:not([data-player-size="compact"]) #player-frame:not(:fullscreen):not(.is-immersive) {
+    height: min(51.75vw, 76vh);
+  }
+}

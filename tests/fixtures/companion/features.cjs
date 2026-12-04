@@ -188,7 +188,7 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="${colors[(number-1)%colors.length]}"/><circle cx="210" cy="100" r="56" fill="#ddd9bb"/><path d="M0 400 100 130 220 450M60 450 210 235 300 450" fill="#152c34"/><text x="18" y="425" fill="white" font-size="13" font-family="sans-serif">${text.slice(0,38)}</text></svg>`);return;
     }
     const relative=url.pathname===base?'index.html':url.pathname.slice(base.length);
-    if(!['index.html','app.js','app.css','hls.js'].includes(relative)){res.writeHead(404);res.end();return;}
+    if(!['index.html','app.js','app.css','tv-remote.js','hls.js'].includes(relative)){res.writeHead(404);res.end();return;}
     const bytes=fs.readFileSync(path.join(assets,relative)),digest=createHash('sha256').update(bytes).digest('hex');
     if(!servedAssets.has(relative))servedAssets.set(relative,new Set());
     servedAssets.get(relative).add(digest);

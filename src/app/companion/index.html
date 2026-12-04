@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Mikai Web</title>
   <link rel="stylesheet" href="app.css">
+  <script defer src="tv-remote.js"></script>
   <script defer src="hls.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -39,6 +40,10 @@
   <symbol id="icon-captions" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M10 9H7a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3m8-6h-3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="icon-settings" viewBox="0 0 24 24"><path d="m9 3-.5 2-2 1-2-.5L2 10l1.5 1.5v2L2 15l2.5 4.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5L22 15l-1.5-1.5v-2L22 10l-2.5-4.5-2 .5-2-1-.5-2Z"/><circle cx="12" cy="12.5" r="3"/></symbol>
 </svg>
+<main id="tv-unsupported" class="shell app-main" hidden>
+  <h1>Mikai Web</h1><p>Update this TV browser or open the sharing link in a recent browser.</p>
+  <p lang="uk">Оновіть браузер телевізора або відкрийте посилання в сучасному браузері.</p>
+</main>
 <header class="top">
   <div class="shell bar">
     <a class="brand" href="#"><span class="mark" aria-hidden="true">M</span><span>Mikai <span class="brand-web">Web</span></span></a>
@@ -53,6 +58,7 @@
       <button id="language" class="quiet language" type="button" aria-label="Change language">UA</button>
     </div>
   </div>
+  <p class="shell tv-guide" data-text="tvRemoteGuide">Use the pointer or arrows. OK selects, Back returns.</p>
 </header>
 <main class="shell app-main" id="main">
   <section id="watch-dock" class="watch-dock" hidden aria-label="Active player">
