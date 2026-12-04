@@ -4449,6 +4449,10 @@
 <context>
     <name>QObject</name>
     <message>
+        <source>Choose an output file other than the source video.</source>
+        <translation>Виберіть для кліпу файл, відмінний від вихідного відео.</translation>
+    </message>
+    <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="804"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="1209"/>
         <source>Restore (Anime4K)</source>
@@ -5179,6 +5183,10 @@ If a portable folder was moved, disable startup from the old location before mov
 </context>
 <context>
     <name>UpdateCheck</name>
+    <message>
+        <source>The staged update failed its integrity check.</source>
+        <translation>Підготовлене оновлення не пройшло перевірку цілісності.</translation>
+    </message>
     <message>
         <location filename="../src/backend/UpdateCheck.cpp" line="389"/>
         <location filename="../src/backend/UpdateCheck.cpp" line="416"/>
@@ -11313,6 +11321,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mikai::app::TitlePage</name>
     <message>
+        <source>Could not save the favourite team.</source>
+        <translation>Не вдалося зберегти улюблену команду.</translation>
+    </message>
+    <message>
         <location filename="../src/app/pages/TitlePageEpisodes.cpp" line="1803"/>
         <source>Playback link</source>
         <translation>Посилання на відтворення</translation>
@@ -13080,6 +13092,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::quick::ClipController</name>
+    <message>
+        <source>Choose an output file other than the source video.</source>
+        <translation>Виберіть для кліпу файл, відмінний від вихідного відео.</translation>
+    </message>
     <message>
         <location filename="../src/player/quick/ClipController.cpp" line="167"/>
         <location filename="../src/player/quick/ClipController.cpp" line="473"/>
