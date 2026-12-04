@@ -525,7 +525,7 @@ async function auditHistoryAndLinks(page, navigate) {
   assert.equal(await page.locator('.history-card').count(), before);
   await page.unroute(historyRequest);
   await sync.click();
-  await page.waitForFunction(()=>el('web-toast')?.textContent==='Up to date with PC' &&
+  await page.waitForFunction(()=>el('web-toast')?.textContent===t('synced') &&
     el('web-toast').dataset.error==='false');
   record('MJ-04: failed manual sync retains the snapshot and a retry confirms success');
 
@@ -578,7 +578,7 @@ async function auditHistoryAndLinks(page, navigate) {
   await page.route('**/api/url-history', route=>route.fulfill({json:{items:[link('2','0')]}}));
   await navigate('#library?tab=links');
   const desktop = page.waitForRequest(request=>request.method()==='POST' && /\/api\/desktop-action$/.test(request.url()));
-  await page.locator('.link-history-row').getByRole('button',{name:'Open on PC'}).click();
+  await page.locator('.link-history-row').getByRole('button',{name:await page.evaluate(()=>t('openOnDesktop'))}).click();
   assert.deepEqual((await desktop).postDataJSON(),
     {action:'title',ref:fixtureTitle,provider:'moon',episode:'2',team:'TEAM-ONE',timeSeconds:0});
   record('MJ-05: URL entry, Search and saved desktop links retain provider, team, episode and explicit zero');
