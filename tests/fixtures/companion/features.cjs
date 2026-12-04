@@ -510,6 +510,98 @@ async function fullscreenContracts(page) {
   if(await page.evaluate(()=>!!document.fullscreenElement)) await page.locator('#fullscreen').click();
 }
 
+async function auditHistoryAndLinks(page, navigate) {
+  const fixtureTitle = 'anime-1';
+  await page.setViewportSize({width:1366,height:1024});
+  await page.evaluate(()=>localStorage.setItem('mikai-web-language','en'));
+  await navigate('#library?tab=history');
+  await page.locator('.history-card').first().waitFor();
+  const before = await page.locator('.history-card').count();
+  const historyRequest = '**/api/history?**';
+  await page.route(historyRequest, request=>request.fulfill({status:503,json:{error:'busy'}}));
+  const sync = page.locator('#library-section .content-heading button').first();
+  await sync.click();
+  await page.waitForFunction(()=>el('web-toast')?.dataset.error==='true');
+  assert.equal(await page.locator('.history-card').count(), before);
+  await page.unroute(historyRequest);
+  await sync.click();
+  await page.waitForFunction(()=>el('web-toast')?.textContent==='Up to date with PC' &&
+    el('web-toast').dataset.error==='false');
+  record('MJ-04: failed manual sync retains the snapshot and a retry confirms success');
+
+  const titleRequest = '**/api/title?**';
+  await page.route(titleRequest, async route=>{
+    const parsed = new URL(route.request().url());
+    const data = title(parsed.searchParams.get('ref'));
+    data.releases = [
+      {id:'other',name:'Other team',providers:['ashdi'],teams:[{slug:'other'}],
+        episodes:[{number:'2',providers:['ashdi']}]},
+      {id:'linked',name:'Fixture team',providers:['MoonAnime'],teams:[{slug:'team-one'}],
+        episodes:[{number:'2',providers:['moon']},{number:'OVA + 1',providers:['MoonAnime']}]}
+    ];
+    await route.fulfill({json:data});
+  });
+  const link = (episode, seconds, provider='MoonAnime') =>
+    'mikai-janai://play?' + new URLSearchParams({ref:fixtureTitle,episode,t:seconds,team:'TEAM-ONE',provider});
+  const opens = async (value, seconds, number, surface) => {
+    const made = page.waitForRequest(request=>request.method()==='POST' && /\/api\/play$/.test(request.url()));
+    if (surface === 'link') {
+      await page.locator('#nav-open-link').click();
+      await page.locator('#external-url').fill(value);
+      await page.locator('#link-form button').click();
+    } else {
+      await page.locator('#query').fill(value);
+      await page.locator('#search-form').evaluate(form=>form.requestSubmit());
+    }
+    const {source,startSeconds} = (await made).postDataJSON();
+    assert.deepEqual({provider:source.provider,release:source.release,episode:source.episode,startSeconds},
+      {provider:'moon',release:'linked',episode:number,startSeconds:seconds});
+    await page.locator('#stop').click();
+    await page.locator('#watch-dock').waitFor({state:'hidden'});
+  };
+  await navigate('#');
+  await opens(link('2','90'), 90, '2', 'link');
+  await navigate('#');
+  await opens(link('OVA + 1','0'), 0, 'OVA + 1', 'search');
+
+  await navigate('#');
+  await page.locator('#query').fill(link('missing','0'));
+  await page.locator('#search-form').evaluate(form=>form.requestSubmit());
+  await page.waitForFunction(()=>el('availability').dataset.error==='true');
+  assert.equal(webPlayback,null);
+  await navigate('#');
+  await page.locator('#query').fill('https://mikai.me/anime/anime-1');
+  await page.locator('#search-form').evaluate(form=>form.requestSubmit());
+  await page.locator('#title-content:not([hidden])').waitFor();
+  assert.equal(webPlayback,null);
+  await page.unroute(titleRequest);
+  await page.route('**/api/url-history', route=>route.fulfill({json:{items:[link('2','0')]}}));
+  await navigate('#library?tab=links');
+  const desktop = page.waitForRequest(request=>request.method()==='POST' && /\/api\/desktop-action$/.test(request.url()));
+  await page.locator('.link-history-row').getByRole('button',{name:'Open on PC'}).click();
+  assert.deepEqual((await desktop).postDataJSON(),
+    {action:'title',ref:fixtureTitle,provider:'moon',episode:'2',team:'TEAM-ONE',timeSeconds:0});
+  record('MJ-05: URL entry, Search and saved desktop links retain provider, team, episode and explicit zero');
+
+  await page.route(historyRequest, route=>{
+    const q = new URL(route.request().url()).searchParams;
+    const finished = Array.from({length:100},(_,i)=>({ref:'done-'+i,title:'Finished',history:{current:'1',watched:['1']}}));
+    const unfinished = Array.from({length:25},(_,i)=>({ref:'todo-'+i,title:'Still watching '+i,history:{current:'1',offsets:{'1':195}}}));
+    const items = q.get('view')==='continue' ? unfinished : [...finished,...unfinished];
+    const limit = Number(q.get('limit')) || 100;
+    const page = Number(q.get('page')) || 1;
+    return route.fulfill({json:{recent:[],entries:items.slice((page-1)*limit,page*limit),page,pages:Math.ceil(items.length/limit)}});
+  });
+  await navigate('#library?tab=continue');
+  await page.locator('.history-card').first().waitFor();
+  assert.equal(await page.locator('.history-card').count(),24);
+  await navigate('#library?tab=continue&page=2');
+  await page.locator('.history-card').first().waitFor();
+  assert.equal(await page.locator('.history-card').count(),1);
+  assert.match(await page.locator('.history-card').first().innerText(), /Still watching 24/);
+  record('MJ-06: Continue requests unfinished rows before pagination and can reach the second page');
+}
+
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   const engine = option('--engine', 'chromium');
@@ -623,6 +715,7 @@ async function run(){
     await verifyResponsive(page, navigate, output, record);
     await page.setViewportSize({width:390,height:844});await navigate('#title/anime-1');await page.locator('#title-content:not([hidden])').waitFor();await page.locator('#language').click();await page.waitForTimeout(60);assert.equal(await page.locator('html').getAttribute('lang'),'uk');await page.screenshot({path:path.join(output,'phone-uk-title.png'),fullPage:true});
     await page.getByRole('button',{name:'До мого списку',exact:true}).click();await page.locator('dialog select[name="status"]').waitFor();const dialogGeometry=await page.locator('dialog').evaluate(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,scroll:node.scrollHeight,window:innerHeight}));assert(dialogGeometry.width<=390);assert(dialogGeometry.height<=844);await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'detached'});record('Ukrainian phone dialog fits viewport and closes by keyboard');
+    await auditHistoryAndLinks(page, navigate);
     assert.deepEqual(errors,[]);
     for(const [name,digests] of servedAssets)assert.equal(digests.size,1,'Asset changed during fixture: '+name);
     record('no browser errors, unexpected fixture routes or mixed asset revisions');
