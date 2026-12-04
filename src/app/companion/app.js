@@ -390,7 +390,7 @@ let sharedRecent = [];
 let sharedContinue = null;
 const histories = new Map();
 let historyVersion = 0;
-let manualHistoryRefresh = false;
+let manualHistoryRoute = null;
 let lastProgressReport = "";
 let queuedProgress = null;
 Object.assign(en, {homeTitle:"Watch something great.", homeSubtitle:"Pick up where you left off on your PC.",
@@ -1930,11 +1930,11 @@ function remember(offset) {
 }
 
 async function refreshHistory({manual = false} = {}) {
-  if (manualHistoryRefresh) return false;
-  if (manual) manualHistoryRefresh = true;
+  const route = routeVersion;
+  if (manualHistoryRoute === route) return false;
+  if (manual) manualHistoryRoute = route;
   const version = ++historyVersion;
   const ref = details?.ref || "";
-  const route = routeVersion;
   const historyTab = currentView === "library" && libraryTab === "history";
   const continueTab = currentView === "library" && libraryTab === "continue";
   const rawPage = Number(new URLSearchParams(location.hash.split("?")[1]).get("page"));
@@ -1962,7 +1962,7 @@ async function refreshHistory({manual = false} = {}) {
   } catch {
     return false;
   } finally {
-    if (manual) manualHistoryRefresh = false;
+    if (manual && manualHistoryRoute === route) manualHistoryRoute = null;
   }
 }
 

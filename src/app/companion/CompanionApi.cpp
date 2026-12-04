@@ -241,7 +241,8 @@ QJsonArray releases(const QVector<backend::Release>& values) {
         for (const auto& entry : release.teams) { teams.append(team(entry)); names.append(entry.name); }
         for (const auto& episode : release.episodes) {
             const auto identifier = labels::episodeIdentifier(episode);
-            if (episode.sources.isEmpty() || identifier.isEmpty()) continue;
+            if (episode.sources.isEmpty() ||
+                (episode.number.toString().trimmed().isEmpty() && episode.label.trimmed().isEmpty())) continue;
             QStringList sources;
             for (const auto& source : episode.sources) {
                 if (source.embed_url.trimmed().isEmpty()) continue;
