@@ -311,8 +311,8 @@ struct AjiPreparationTask {
     std::atomic_bool cancelled{false};
     std::atomic_bool finished{false};
     std::optional<native::AnimeJanaiPlan> plan;
-    std::mutex loopMutex;
-    QEventLoop* loop = nullptr;
+    quint64 generation = 0;
+    QString candidate;
 };
 
 struct PlaybackTimestampResult {
@@ -1171,7 +1171,8 @@ void CompareWindow::buildUi() {
         if (preparationTask_) preparationTask_->cancelled.store(true, std::memory_order_release);
         if (!pendingAjiId_.isEmpty())
             ajiErrors_.insert(pendingAjiId_, tr("Comparison engine build cancelled."));
-        renderQueued_ = true;
+        finishIsolatedRetry();
+        render();
     });
 
     flickerTimer_ = new QTimer(this);
@@ -2072,67 +2073,42 @@ QImage CompareWindow::renderIsolated(const QString& id) {
     native::AnimeJanaiPlan plan;
     if (ajiBackends_.contains(id)) {
         const native::Backend backend = ajiBackends_.value(id);
-        auto task = std::make_shared<AjiPreparationTask>();
-        preparationTask_ = task;
-        pendingAjiId_ = id;
-        pendingAjiPreparation_ = true;
-        updateInfo();
-        const native::AnimeJanaiSourceContext source = session_->animeJanaiSourceContext();
-        QEventLoop prepLoop;
-        {
-            std::lock_guard<std::mutex> lock(task->loopMutex);
-            task->loop = &prepLoop;
-        }
-        struct LoopDetach {
-            std::shared_ptr<AjiPreparationTask> task;
-            ~LoopDetach() {
-                std::lock_guard<std::mutex> lock(task->loopMutex);
-                task->loop = nullptr;
-            }
-        } detachLoop{task};
-        QThreadPool::globalInstance()->start(QRunnable::create([task, id, backend, source] {
-            const native::Anime4KShaderProgramResolver shaderResolver =
-                [](const QString& presetId, QString* reason) {
-                    return anime4k::filterShaderProgramForCandidate(
-                        presetId, anime4k::findShadersDir(), reason);
-                };
-            task->plan = native::prepareAnimeJanaiPlan(
-                id, backend, [task] {
-                    return task->cancelled.load(std::memory_order_acquire);
-                }, source, shaderResolver);
-            task->finished.store(true, std::memory_order_release);
-            std::lock_guard<std::mutex> lock(task->loopMutex);
-            if (task->loop != nullptr) {
-                QMetaObject::invokeMethod(task->loop, &QEventLoop::quit,
-                                          Qt::QueuedConnection);
-            }
-        }));
-        while (!task->finished.load(std::memory_order_acquire)) {
-            if (cancelled()) task->cancelled.store(true, std::memory_order_release);
-            QTimer::singleShot(kPollIntervalMs, &prepLoop, &QEventLoop::quit);
-            prepLoop.exec(QEventLoop::ExcludeUserInputEvents);
-        }
-        {
-            std::lock_guard<std::mutex> lock(task->loopMutex);
-            task->loop = nullptr;
-        }
-        if (self == nullptr) {
-            task->cancelled.store(true, std::memory_order_release);
+        auto task = preparationTask_;
+        if (!task) {
+            task = std::make_shared<AjiPreparationTask>();
+            task->generation = generation;
+            task->candidate = id;
+            preparationTask_ = task;
+            pendingAjiId_ = id;
+            pendingAjiPreparation_ = true;
+            updateInfo();
+            progress(tr("Preparing AnimeJaNai %1…").arg(labelFor(id)));
+            const auto source = session_->animeJanaiSourceContext();
+            QThreadPool::globalInstance()->start(QRunnable::create([task, id, backend, source] {
+                const native::Anime4KShaderProgramResolver shaderResolver =
+                    [](const QString& presetId, QString* reason) {
+                        return anime4k::filterShaderProgramForCandidate(
+                            presetId, anime4k::findShadersDir(), reason);
+                    };
+                task->plan = native::prepareAnimeJanaiPlan(
+                    id, backend, [task] {
+                        return task->cancelled.load(std::memory_order_acquire);
+                    }, source, shaderResolver);
+                task->finished.store(true, std::memory_order_release);
+            }));
+            QTimer::singleShot(kPollIntervalMs, this, &CompareWindow::finishPreparationWhenReady);
             return {};
         }
+        if (task->candidate != id || !task->finished.load(std::memory_order_acquire)) return {};
         preparationTask_.reset();
-        if (cancelled()) {
-            task->cancelled.store(true, std::memory_order_release);
-            finishIsolatedRetry();
-            return {};
-        }
         pendingAjiPreparation_ = false;
         plan = std::move(*task->plan);
         if (!plan.available) {
             pendingAjiId_.clear();
-            ajiErrors_.insert(id, plan.reasonKey.isEmpty()
-                                      ? plan.reason
-                                      : tr("%1 (%2)").arg(plan.reason, plan.reasonKey));
+            const QString reason = plan.reasonKey.isEmpty() ? plan.reason
+                                                            : tr("%1 (%2)").arg(plan.reason, plan.reasonKey);
+            ajiErrors_.insert(id, reason);
+            finishIsolatedBuild(BuildSummaryKind::Failed, reason);
             return {};
         }
     }
@@ -2222,6 +2198,22 @@ void CompareWindow::abandonIsolatedRenderer() {
     }
 }
 
+void CompareWindow::finishPreparationWhenReady() {
+    if (!preparationTask_) return;
+    if (!isVisible() || !playbackHoldOwned() ||
+        preparationTask_->generation != selectionGeneration_) {
+        preparationTask_->cancelled.store(true, std::memory_order_release);
+        preparationTask_.reset();
+        finishIsolatedRetry();
+        return;
+    }
+    if (!preparationTask_->finished.load(std::memory_order_acquire)) {
+        QTimer::singleShot(kPollIntervalMs, this, &CompareWindow::finishPreparationWhenReady);
+        return;
+    }
+    render();
+}
+
 void CompareWindow::finishIsolatedRetry() {
     pendingAjiPreparation_ = false;
     pendingAjiId_.clear();
@@ -2264,6 +2256,11 @@ void CompareWindow::render() {
     do {
         renderQueued_ = false;
         activeRenderGeneration_ = selectionGeneration_;
+        if (preparationTask_ && preparationTask_->generation != activeRenderGeneration_) {
+            preparationTask_->cancelled.store(true, std::memory_order_release);
+            preparationTask_.reset();
+            finishIsolatedRetry();
+        }
         renderOnce();
         if (self.isNull()) {
             return;
@@ -2324,6 +2321,12 @@ void CompareWindow::renderOnce() {
     if (self.isNull()) {
         return;
     }
+    if (pendingAjiPreparation_ && preparationTask_ && preparationTask_->candidate == renderAId) return;
+    if (!a.isNull() && activeRenderGeneration_ == selectionGeneration_) {
+        renderedA_ = a;
+        renderedAId_ = renderAId;
+        renderedBackend_ = ajiBackend_;
+    }
     const QImage b = activeRenderGeneration_ == selectionGeneration_
                          ? (renderBId == renderAId ? a : candidateOutput(renderBId))
                          : QImage();
@@ -2361,7 +2364,7 @@ void CompareWindow::renderOnce() {
         updateInfo();
         return;
     }
-    if (activeRenderGeneration_ != selectionGeneration_) return;
+    if (activeRenderGeneration_ != selectionGeneration_ || pendingAjiPreparation_) return;
     renderedA_ = a;
     renderedB_ = b;
     renderedAId_ = renderAId;
