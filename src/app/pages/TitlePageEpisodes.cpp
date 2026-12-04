@@ -798,10 +798,11 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
                 isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
             connect(favAction, &QAction::triggered, this,
                     [this, isFav, prov, teamSlug, releaseId] {
-                        if (isFav) {
-                            favouriteTeams_.clearFavourite(ref_);
-                        } else {
-                            favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        const bool saved = isFav ? favouriteTeams_.clearFavourite(ref_)
+                                                 : favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        if (!saved) {
+                            flashStatus(tr("Could not save the favourite team."), true);
+                            return;
                         }
                         const int savedActive = activeRelease_;
                         rebuildReleaseChips();
@@ -1841,10 +1842,11 @@ void TitlePage::episodeContextMenu(EpisodeEntryPtr entry, const QPoint& globalPo
                 isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
             connect(favAction, &QAction::triggered, this,
                     [this, isFav, prov = entryProvider, teamSlug, releaseId] {
-                        if (isFav) {
-                            favouriteTeams_.clearFavourite(ref_);
-                        } else {
-                            favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        const bool saved = isFav ? favouriteTeams_.clearFavourite(ref_)
+                                                 : favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
+                        if (!saved) {
+                            flashStatus(tr("Could not save the favourite team."), true);
+                            return;
                         }
                         const int savedActive = activeRelease_;
                         rebuildReleaseChips();

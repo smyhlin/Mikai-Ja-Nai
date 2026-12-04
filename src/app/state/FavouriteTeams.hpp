@@ -20,9 +20,9 @@ public:
 
     std::optional<FavouriteTeam> favourite(const QString& ref) const;
     bool isFavourite(const QString& ref, const QString& provider, const QString& teamSlug) const;
-    void setFavourite(const QString& ref, const QString& provider, const QString& teamSlug,
+    bool setFavourite(const QString& ref, const QString& provider, const QString& teamSlug,
                       const QString& releaseId = {});
-    void clearFavourite(const QString& ref);
+    bool clearFavourite(const QString& ref);
 
 private:
     QString key_;

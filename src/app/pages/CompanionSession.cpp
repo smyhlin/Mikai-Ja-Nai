@@ -1074,8 +1074,12 @@ void CompanionSession::favouriteAction(QTcpSocket* socket, const QByteArray& bod
         failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return;
     }
     FavouriteTeams favourites;
-    if (set) favourites.setFavourite(ref, provider, slug, release);
-    else favourites.clearFavourite(ref);
+    const bool saved = set ? favourites.setFavourite(ref, provider, slug, release)
+                           : favourites.clearFavourite(ref);
+    if (!saved) {
+        failure(socket, QStringLiteral("favouriteSaveFailed"), "500 Internal Server Error");
+        return;
+    }
     Q_EMIT favouriteTeamsChanged(ref);
     json(socket, favouriteFor(ref));
 }
