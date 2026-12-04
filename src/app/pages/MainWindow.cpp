@@ -1224,11 +1224,7 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
             QVariantMap result;
             result.insert(QStringLiteral("ok"), ok);
             result.insert(QStringLiteral("error"), error);
-            result.insert(QStringLiteral("stagedPath"), staged.stagedPath);
-            result.insert(QStringLiteral("stagingDir"), staged.stagingDir);
-            result.insert(QStringLiteral("assetName"), staged.assetName);
-            result.insert(QStringLiteral("version"), staged.version);
-            result.insert(QStringLiteral("kind"), static_cast<int>(staged.installKind));
+            result.insert(QStringLiteral("staged"), QVariant::fromValue(staged));
             return result;
         },
         [this, alive, progressGuard, releaseUrl](const QVariant& value) {
@@ -1244,13 +1240,7 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
                     map.value(QStringLiteral("error")).toString());
                 return;
             }
-            backend::StagedUpdate staged;
-            staged.stagedPath = map.value(QStringLiteral("stagedPath")).toString();
-            staged.stagingDir = map.value(QStringLiteral("stagingDir")).toString();
-            staged.assetName = map.value(QStringLiteral("assetName")).toString();
-            staged.version = map.value(QStringLiteral("version")).toString();
-            staged.installKind = static_cast<backend::InstallKind>(
-                map.value(QStringLiteral("kind")).toInt());
+            const auto staged = map.value(QStringLiteral("staged")).value<backend::StagedUpdate>();
             const auto answer = QMessageBox::question(
                 this, tr("Update ready to install"),
                 tr("Version %1 has been downloaded and verified (SHA-256). Restart now to apply the update?")

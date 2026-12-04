@@ -1,5 +1,10 @@
 #pragma once
 
+#include <QMetaType>
+#include <memory>
+
+class QLockFile;
+
 #include <QByteArray>
 #include <QString>
 #include <QUrl>
@@ -60,6 +65,7 @@ struct StagedUpdate {
     QString assetName;
     QString version;
     InstallKind installKind = InstallKind::Unknown;
+    std::shared_ptr<QLockFile> lease;
 };
 
 // Blocking network access: call only from a worker thread.
@@ -109,3 +115,5 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
 QStringList pruneStagedUpdates(qint64 maxAgeSeconds = 24 * 3600);
 
 }  // namespace mikai::backend
+
+Q_DECLARE_METATYPE(mikai::backend::StagedUpdate)
