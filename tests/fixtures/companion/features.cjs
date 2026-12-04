@@ -542,7 +542,7 @@ async function auditHistoryAndLinks(page, navigate) {
     await route.fulfill({json:data});
   });
   const link = (episode, seconds, provider='MoonAnime') =>
-    'mikai-janai://play?' + new URLSearchParams({ref:fixtureTitle,episode,t:seconds,team:'TEAM-ONE',provider});
+    'mikai-janai://play?' + new URLSearchParams({ref:fixtureTitle,episode,t:seconds,team:'TEAM-ONE',provider}).toString().replace(/\+/g,'%20');
   const opens = async (value, seconds, number, surface) => {
     const made = page.waitForRequest(request=>request.method()==='POST' && /\/api\/play$/.test(request.url()));
     if (surface === 'link') {
