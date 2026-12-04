@@ -23,6 +23,7 @@ private slots:
     void externalAudioOverridesEmbeddedAudio();
     void missingExternalAudioPreservesExistingDestination();
     void sourceFailurePreservesExistingDestination();
+    void inputAndDestinationCannotBeTheSameFile();
     void noConsentPreservesExistingDestination();
     void danglingSymlinkIsPreservedWithoutConsent();
     void cancellationPreservesDestinationAndRemovesPartialOutput();
