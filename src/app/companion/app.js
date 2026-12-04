@@ -391,7 +391,7 @@ const histories = new Map();
 let historyVersion = 0;
 let manualHistoryRefresh = false;
 let lastProgressReport = "";
-let progressPending = false;
+let queuedProgress = null;
 Object.assign(en, {homeTitle:"Watch something great.", homeSubtitle:"Pick up where you left off on your PC.",
   refreshHistory:"Refresh from PC", recentlyOpened:"Recently opened", sharedHistory:"Synced with PC",
   watched:"Watched", historyUnavailable:"PC history unavailable"});
@@ -1915,24 +1915,34 @@ function reportProgress(position, {finished=false, reset=false} = {}) {
   const id = ownedReceipt?.id, ref = playing?.ref;
   if (!id || !ref || ownedReceipt.pending || !mediaUrl || !Number.isFinite(position) ||
       position < 0 || (!finished && !reset && position < 30)) return;
+
   const signature = id + ":" + Math.floor(position) + ":" + finished + ":" + reset;
-  if (!finished && !reset && (signature === lastProgressReport || progressPending)) return;
+  if (!finished && !reset && signature === lastProgressReport) return;
   lastProgressReport = signature;
-  progressPending = true;
   const payload = {id, position: reset ? 0 : position.toFixed(3),
     finished: finished ? "1" : "0", reset: reset ? "1" : "0"};
-  // Progress writes precede a queued replacement/stop, so a retired receipt
-  // cannot overwrite the new episode's history.
+
+  if (!finished && !reset && queuedProgress?.payload.id === id) {
+    queuedProgress.payload = payload;
+    queuedProgress.signature = signature;
+    return;
+  }
+  // Each waiting write already occupies a place ahead of Stop or replacement.
+  // Completion and reset end the batch so they retain their own queue order.
+  const write = {payload, signature};
+  queuedProgress = finished || reset ? null : write;
   queueCommand(async () => {
+    if (queuedProgress === write) queuedProgress = null;
     try {
-      const response = await request("progress", payload, "POST");
+      const response = await request("progress", write.payload, "POST");
       if (response.history) {
         histories.set(ref, response.history);
         if (details?.ref === ref) selectEpisode(false);
         renderRecent();
       }
-    } catch { lastProgressReport = ""; }
-    finally { progressPending = false; }
+    } catch {
+      if (lastProgressReport === write.signature) lastProgressReport = "";
+    }
   });
 }
 
