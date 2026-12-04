@@ -1,3 +1,4 @@
+#include <QDateTime>
 #include "TestUpdateCheck.hpp"
 
 #include <backend/UpdateCheck.hpp>
@@ -239,6 +240,61 @@ QByteArray payload(const QByteArray& tag, const QByteArray& url = {},
            "\",\"draft\":" + (draft ? "true" : "false") +
            ",\"prerelease\":" + (prerelease ? "true" : "false") + "}";
 }
+}
+
+void TestUpdateCheck::abandonsOnlyOwnedInactiveUpdateStages() {
+    using namespace mikai::backend;
+    const auto name = QCoreApplication::applicationName();
+    QCoreApplication::setApplicationName(name + QStringLiteral("-update-stage-fixture"));
+    const auto restoreName = qScopeGuard([name] { QCoreApplication::setApplicationName(name); });
+    const QDir updates(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                       .filePath(QStringLiteral("updates")));
+    QVERIFY(QDir().mkpath(updates.absolutePath()));
+    const auto cleanup = qScopeGuard([&] { QDir(updates.absolutePath()).removeRecursively(); });
+    QVERIFY(writeUpdateFixtureFile(updates.filePath(QStringLiteral("keep.txt")), "unrelated"));
+    const auto fixture = [&](const QString& key, qint64 pid, bool old) {
+        const auto directory = updates.filePath(key);
+        if (!QDir().mkpath(directory)) return false;
+        QFile marker(QDir(directory).filePath(QStringLiteral(".mikai-stage")));
+        if (!marker.open(QIODevice::ReadWrite | QIODevice::Truncate)) return false;
+        const auto stamp = QByteArrayLiteral("mikai.update.stage/1\n") + QByteArray::number(pid) + '\n';
+        if (marker.write(stamp) != stamp.size() || !marker.flush()) return false;
+        return !old || marker.setFileTime(QDateTime::currentDateTimeUtc().addSecs(-7200),
+                                          QFileDevice::FileModificationTime);
+    };
+    const auto old = QStringLiteral("mikai-stage-old");
+    const auto leased = QStringLiteral("mikai-stage-leased");
+    QVERIFY(fixture(old, 0, true));
+    QVERIFY(fixture(leased, 0, true));
+    QVERIFY(fixture(QStringLiteral("mikai-stage-fresh"), 0, false));
+    QVERIFY(fixture(QStringLiteral("mikai-stage-running"), QCoreApplication::applicationPid(), true));
+    QVERIFY(updates.mkdir(QStringLiteral("mikai-stage-unmarked")));
+    QLockFile lock(updates.filePath(leased + QStringLiteral(".lock")));
+    QVERIFY(lock.tryLock());
+    QCOMPARE(pruneStagedUpdates(3600), QStringList{old});
+    QVERIFY(QFileInfo::exists(updates.filePath(QStringLiteral("keep.txt"))));
+    lock.unlock();
+    QCOMPARE(pruneStagedUpdates(3600), QStringList{leased});
+}
+
+void TestUpdateCheck::rejectsAStagedPackageWithSameSizeCorruption() {
+    using namespace mikai::backend;
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QByteArray original("inert update fixture");
+    StagedUpdate staged;
+    staged.stagedPath = temp.filePath(QStringLiteral("update.bin"));
+    staged.expectedBytes = original.size();
+    staged.expectedSha256 = QString::fromLatin1(
+        QCryptographicHash::hash(original, QCryptographicHash::Sha256).toHex());
+    QVERIFY(writeUpdateFixtureFile(staged.stagedPath, original));
+    QVERIFY(verifyStagedUpdate(staged));
+    auto changed = original;
+    changed[0] = 'X';
+    QVERIFY(writeUpdateFixtureFile(staged.stagedPath, changed));
+    QString error;
+    QVERIFY(!verifyStagedUpdate(staged, &error));
+    QVERIFY(!error.isEmpty());
 }
 
 void TestUpdateCheck::comparesNumericVersionComponents() {
