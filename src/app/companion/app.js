@@ -2776,11 +2776,11 @@ function renderTitleExtras() {
   const preferredTeam = releaseValue?.teams?.[0];
   const preferredProvider = releaseValue?.providers?.[0];
   if (preferredTeam?.slug && preferredProvider) {
-    const favorite = currentFavourite?.releaseId === releaseValue.id || currentFavourite?.teamSlug === preferredTeam.slug && currentFavourite?.provider === preferredProvider;
+    const favorite = matchesFavourite(currentFavourite, preferredProvider, preferredTeam.slug);
     const button = actionButton((favorite ? "✓ " : "") + t("favoriteTeam"), event => runAction(event.currentTarget, async () => {
       const version=++favouriteVersion;favouritePending=true;
       try {
-        const active=currentFavourite?.releaseId===releaseValue.id||currentFavourite?.teamSlug===preferredTeam.slug&&currentFavourite?.provider===preferredProvider;
+        const active=matchesFavourite(currentFavourite, preferredProvider, preferredTeam.slug);
         const value=await request("favourite-action",active?{action:"clear",ref:title.ref}:
           {action:"set",ref:title.ref,provider:preferredProvider,teamSlug:preferredTeam.slug,releaseId:releaseValue.id},"POST");
         if(version===favouriteVersion&&details?.ref===title.ref){currentFavourite=value.favourite||null;paintFavouriteChoice();}
@@ -2835,9 +2835,18 @@ function paintTitleHistoryActions() {
   if(watched&&!watched.disabled)watched.textContent=t(history.watched?.includes(selected)?"markUnwatched":"markWatched");
   if(reset)reset.hidden=!(Number(history.offsets?.[selected])>0);
 }
+function matchesFavourite(favourite, provider, teamSlug) {
+  if (!favourite || !provider || !teamSlug) return false;
+  function providerKey(value) {
+    const key = (value || "").toLowerCase().replace(/[\s_-]/g, "");
+    return key === "moonanime" ? "moon" : key;
+  }
+  return providerKey(favourite.provider) === providerKey(provider) &&
+    (favourite.teamSlug || "").trim().toLowerCase() === teamSlug.trim().toLowerCase();
+}
 function paintFavouriteChoice() {
   const button=el("favorite-release"),release=currentRelease(); if(!button||!release)return;
-  const active=currentFavourite?.releaseId===release.id||currentFavourite?.teamSlug===release.teams?.[0]?.slug&&currentFavourite?.provider===release.providers?.[0];
+  const active=matchesFavourite(currentFavourite, release.providers?.[0], release.teams?.[0]?.slug);
   button.textContent=(active?"✓ ":"")+t("favoriteTeam");button.setAttribute("aria-pressed",String(active));
 }
 async function refreshFavourite() {

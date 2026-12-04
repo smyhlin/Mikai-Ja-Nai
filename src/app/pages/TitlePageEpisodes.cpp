@@ -793,9 +793,7 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
             if (!ordered.isEmpty()) prov = ordered.first();
         }
         if (!teamSlug.isEmpty()) {
-            const auto fav = favouriteTeams_.favourite(ref_);
-            const bool isFav =
-                fav.has_value() && fav->teamSlug.compare(teamSlug, Qt::CaseInsensitive) == 0;
+            const bool isFav = favouriteTeams_.isFavourite(ref_, prov, teamSlug);
             QAction* favAction = menu.addAction(
                 isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
             connect(favAction, &QAction::triggered, this,
@@ -1838,9 +1836,7 @@ void TitlePage::episodeContextMenu(EpisodeEntryPtr entry, const QPoint& globalPo
         const QString teamSlug = releases_.at(activeRelease_).teams.first().slug.trimmed();
         const QString releaseId = releases_.at(activeRelease_).id;
         if (!teamSlug.isEmpty()) {
-            const auto fav = favouriteTeams_.favourite(ref_);
-            const bool isFav =
-                fav.has_value() && fav->teamSlug.compare(teamSlug, Qt::CaseInsensitive) == 0;
+            const bool isFav = favouriteTeams_.isFavourite(ref_, entryProvider, teamSlug);
             QAction* favAction = menu.addAction(
                 isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
             connect(favAction, &QAction::triggered, this,
