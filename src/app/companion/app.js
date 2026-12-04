@@ -389,6 +389,7 @@ let sharedRecent = [];
 let sharedHistoryReady = false;
 const histories = new Map();
 let historyVersion = 0;
+let manualHistoryRefresh = false;
 let lastProgressReport = "";
 let progressPending = false;
 Object.assign(en, {homeTitle:"Watch something great.", homeSubtitle:"Pick up where you left off on your PC.",
@@ -1879,13 +1880,15 @@ function remember(offset) {
   storage.write("mikai-web-recent", JSON.stringify(items.slice(0, 6)));
 }
 
-async function refreshHistory() {
+async function refreshHistory({manual = false} = {}) {
+  if (manualHistoryRefresh) return false;
+  if (manual) manualHistoryRefresh = true;
   const version = ++historyVersion;
   const ref = details?.ref || "";
   try {
     const libraryPage = currentView === "library" && libraryTab === "history" ? Math.max(1, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1) : 1;
     const data = await request("history", {...(ref ? {ref} : {}), page: libraryPage, limit: 100});
-    if (version !== historyVersion || !Array.isArray(data.recent)) return;
+    if (version !== historyVersion || !Array.isArray(data.recent)) return false;
     sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
     sharedHistoryPage = Number(data.page) || libraryPage;
     sharedHistoryPages = Number(data.pages) || 1;
@@ -1900,7 +1903,12 @@ async function refreshHistory() {
     if (details?.ref === ref && ref) { selectEpisode(false); paintTitleHistoryActions(); }
     renderRecent();
     refreshFavourite();
-  } catch { /* Keep the last confirmed snapshot on temporary network failure. */ }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (manual) manualHistoryRefresh = false;
+  }
 }
 
 function reportProgress(position, {finished=false, reset=false} = {}) {
@@ -3132,7 +3140,10 @@ function renderHistoryLibrary(target, tab) {
     });
   const heading = make("div", "", "content-heading");
   const key = {continue:"continueWatching",history:"history",recent:"recentTitles"}[tab];
-  heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => { await refreshHistory(); renderHistoryLibrary(target, tab); }, "synced"), "text-button"));
+  heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => {
+    if (!await refreshHistory({manual: true})) throw new Error("syncFailed");
+    if (target.isConnected && libraryTab === tab) renderHistoryLibrary(target, tab);
+  }, "synced"), "text-button"));
   const grid = make("div", "", "history-grid");
   for (const item of items) {
     const history = histories.get(item.ref) || item.history || {};
