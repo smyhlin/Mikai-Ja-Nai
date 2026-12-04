@@ -9,7 +9,7 @@ const http = require('node:http');
 const {createHash} = require('node:crypto');
 const assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../../..');
-const {chromium, webkit} = require(path.join(repo, 'build/browser-driver/node_modules/playwright-core'));
+const {chromium, webkit} = require('playwright-core');
 const {verifyResponsive} = require('./responsive.cjs');
 const option = (name, fallback) => { const index = process.argv.indexOf(name); return index < 0 ? fallback : process.argv[index + 1]; };
 const output = path.resolve(option('--output', path.join(repo, 'build/web-overhaul-features')));
@@ -642,6 +642,6 @@ async function run(){
     fs.writeFileSync(path.join(output,'failure.txt'),error.stack);
     throw error;
   }
-  finally{fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({type:'synthetic-ui-contracts',assets:Object.fromEntries(Array.from(servedAssets,([name,digests])=>[name,Array.from(digests)])),results,errors,requests},null,2));await browser.close();await new Promise(resolve=>server.close(resolve));}
+  finally{fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({type:'synthetic-ui-contracts',engine,browserVersion:browser.version(),assets:Object.fromEntries(Array.from(servedAssets,([name,digests])=>[name,Array.from(digests)])),results,errors,requests},null,2));await browser.close();await new Promise(resolve=>server.close(resolve));}
 }
 run().catch(error=>{console.error(error.stack);process.exitCode=1;server.close();});

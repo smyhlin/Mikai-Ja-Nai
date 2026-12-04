@@ -1,6 +1,6 @@
 # Mikai Web browser regression fixture
 
-The base optional fixture drives the production companion server and web assets
+The base fixture drives the production companion server and web assets
 against a synthetic Mikai catalogue and generated H.264/AAC video. It does not use
 account credentials, real provider URLs, the desktop user's settings, or installed
 models. A separate synthetic UI driver covers the catalogue/library/account
@@ -128,18 +128,16 @@ It records 20 combinations of viewport and page, plus the Ukrainian phone dialog
 Run it separately from the repository root with an installed Chrome/Chromium:
 
 ```bash
-npm install --ignore-scripts --no-audit --no-fund --save-exact \
-  --prefix build/browser-driver playwright-core@1.61.1
-node tests/fixtures/companion/features.cjs \
-  --chrome /absolute/path/to/chrome \
-  --output build/companion-features-check
+npm ci --ignore-scripts --prefix tests/fixtures/companion
+node tests/fixtures/companion/features.cjs   --chrome /absolute/path/to/chrome   --output build/companion-features-check
 ```
 
-The current driver resolves Playwright from `build/browser-driver/node_modules`;
-the explicit pinned install above supplies that dependency and does not download
-a browser. `run.py --processing-ui` invokes `processing.cjs`, not this feature
-driver. An offline feature run therefore needs its dependency and browser prepared
-first. On Windows, use Node and an absolute `chrome.exe` path with the same flags.
+The Linux PR workflow installs the browsers and their system dependencies from
+the locked Playwright driver. It runs both the synthetic Chromium suite and
+the real companion-server fixture with generated media, then runs the
+responsive-only matrix with the matching WebKit revision. Its evidence records
+the browser version and the served assets. An offline fixture run needs the
+locked dependencies and a local browser prepared in advance.
 
 The feature driver writes `result.json`, `layouts.json`, screenshots and, on
 failure, `failure.txt`/`failure.png`. It closes its local server and browser on
