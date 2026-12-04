@@ -28,16 +28,18 @@ This document records the source/artifact evidence required to accompany release
 
 ### Current Linux mpv input
 
-| Field | Value |
-|---|---|
-| Release tag | `2026-10-24-c493f1c` |
-| Source commit | `c493f1c7e10a` (full commit: full digest ledger below) |
-| Shipped archive | `mpv-linux-x64-2026-10-24-c493f1c-tls.tar.zst` — 41.5 MB (41,533,948 B), SHA-256 `6796d922cfd3` (full digest: full digest ledger below) |
-| Published archive | `mpv-linux-x64-2026-10-24-c493f1c.tar.zst` — 41.7 MB (41,650,081 B), SHA-256 `b6281a2c9241` (full digest: full digest ledger below) |
-| Rebuild changes | Built by `packaging/mpv/build-tls-archive.sh`. Only the FFmpeg family is replaced (same tag `n9.0.2`, same configure flags plus `--enable-openssl`) and OpenSSL 3.0 from the Ubuntu 22.04 baseline is added; the mpv fork, libplacebo, shaderc, libass and Vulkan bytes are the published archive's. |
-| Evidence limits | Neither archive contains headers or notices, and neither is corresponding source. Current workflow logs, dependency versions, patch bytes, FFmpeg source, mpv source snapshot and `ci/build-linux-portable.sh` at the pinned commit are not retained here. The exact current dependency/source/license closure and corresponding-source delivery remain outstanding; do not treat the superseded 19c0fcf895 recipe or dependency versions below as current evidence. |
+The active archive is built by `packaging/mpv/build-tls-archive.sh` from the November upstream runtime at commit `41868e1757bea768b07b0e020aa11b9654772c22`.
+
+| Archive | Bytes | SHA-256 |
+|---|---:|---|
+| mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst | 43,506,313 | ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92 |
+| mpv-linux-x64-2026-11-15-41868e1.tar.zst | 42,312,923 | 361f4340546bedc302ceeb7dbef33807e3e903d8c8b10df99ab1a7f22c6ed58c |
+
+The shipped rebuild uses FFmpeg n9.0.2 with OpenSSL, libplacebo filters and libx264. OpenSSL 3.0 and libx264.so.163 come from the Ubuntu 22.04 baseline. The original libmpv, libplacebo, shaderc, libass and Vulkan loader members are retained before packaging postprocessing. MVTools includes `licenses/mvtools/LICENSE` and `licenses/mvtools/UPSTREAM.md`. The transitive dependency sources, full notices and fulfillment remain open in [linux-runtime.json](../packaging/provenance/linux-runtime.json).
 
 ### Superseded Linux mpv evidence
+
+- The October 24 Linux `c493f1c` inputs in the historical digest ledger predate the current TLS/streaming build.
 
 - Release 2026-10-09, not current: the former archive `mpv-linux-x64-2026-10-09-19c0fcf.tar.zst` (SHA-256 `55af9ddbd694`; full digest: full digest ledger below) used source commit `19c0fcf89595` (full commit: full digest ledger below).
 - The previously documented upstream workflow and `ci/build-linux-portable.sh` belong only to that superseded commit.
@@ -59,25 +61,18 @@ This document records the source/artifact evidence required to accompany release
 
 ### Current Windows mpv input
 
-| Field | Value |
-|---|---|
-| DEV asset | `mpv-dev-x86_64-20261024-git-b4f9f5bfed.7z` |
-| Release tag | `2026-10-24-b4f9f5bfed` |
-| Run link | [40115095739](https://github.com/the-database/mpv-winbuild/actions/runs/40115095739) |
-| mpv commit | `b4f9f5bfed18` (full commit: full digest ledger below) |
-| DEV asset bytes | 33.0 MB (32,965,168 B) |
-| DEV asset SHA-256 | `2efe77b9e302` (full digest: full digest ledger below) |
-| Extracted DLL | `libmpv-2.dll` — 122.6 MB (122,579,968 B); SHA-256 `d22a8a765abe` (full digest: full digest ledger below) |
-| DLL identity | `mpv v0.41.0-dev-gb4f9f5bfe`; FFmpeg `N-128018-ga881f0a9a` is its runtime-reported version string only, not source verification. |
-| Evidence limits | Current workflow logs, dependency versions, patch bytes, FFmpeg source and mpv source snapshot are not retained here. No GPL/LGPL build-mode claim or complete dependency/source/license closure is supported for this current DLL. Source/license closure and corresponding-source delivery remain outstanding. |
+The DEV archive selected by [windows-runtime.json](../packaging/provenance/windows-runtime.json) comes from commit `41868e1757bea768b07b0e020aa11b9654772c22` and [build run 43698509897](https://github.com/the-database/mpv-winbuild/actions/runs/43698509897). It contains the import data, `libmpv-2.dll`, `ajn-mvtools.dll`, and the MVTools notices. The CLI sibling does not contain the development input or libmpv DLL.
 
-### Current CLI sibling
+| Archive | Bytes | SHA-256 |
+|---|---:|---|
+| mpv-dev-x86_64-20261115-git-41868e1757.7z | 33,296,381 | 790ec5b0371f7d720c868abd8fe45331cef753991ca6ef1dc02d0efd3764332b |
+| mpv-x86_64-20261115-git-41868e1757.7z | 34,102,233 | fa06b7c3f58181be098216e1bdfa20ad45d44c29b419e8c61f76d706d8309487 |
 
-| Artifact | Size | SHA-256 pin | Full-digest location | Selection |
-|---|---:|---|---|---|
-| `mpv-x86_64-20261024-git-b4f9f5bfed.7z` | 33.8 MB (33,755,796 B) | `3ba568335b83` | Full digest ledger below; `corresponding-source/SHA256SUMS` | Contains mpv.exe/media/resources but no libmpv DLL; not selected. |
+The selected DLL is `mpv/libmpv-2.dll` (123,084,288 bytes, SHA-256 `e4cecd94750a9eb23a8686fdd9e4a8dfcc8b63fbdcd6cfdcb03698193e9c9c58`). The verified addon sidecar declares GPL and static FFmpeg. The live FFmpeg version property reports `N-128820-g72f8c3376`. Transitive source and fulfillment remain open.
 
 ### Superseded Windows evidence
+
+- The October 24 Windows `b4f9f5b` DEV, DLL and CLI entries in the historical digest ledger predate build run 43698509897.
 
 - Release 2026-10-09, not current: the earlier Windows mpv-winbuild run 37965200722 and the 19c0fcf895 DEV asset are not evidence for the current pin.
 - All subsequent configuration, FFmpeg, dependency and source-material claims in this subsection refer only to that superseded build.
