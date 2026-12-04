@@ -72,6 +72,28 @@ class FailedBuildEvidenceTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'failed')
 
 
+class WindowsRendererRuntimeTests(unittest.TestCase):
+    def test_renderer_stages_the_configured_compiler_dlls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            compiler = root / 'compiler'
+            compiler.mkdir()
+            stage = root / 'renderer'
+            stage.mkdir()
+            names = ('libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll')
+            for name in names:
+                (compiler / name).write_bytes(name.encode())
+                (stage / name).write_bytes(b'alternate DLL')
+            pins = build_ci.stage_windows_renderer_runtime(compiler, stage)
+            self.assertEqual(set(pins), set(names))
+            for name in names:
+                self.assertEqual((stage / name).read_bytes(), name.encode())
+                self.assertEqual(pins[name]['sha256'], build_ci.digest(compiler / name))
+            (compiler / names[-1]).unlink()
+            with self.assertRaisesRegex(RuntimeError, 'Configured MinGW renderer runtime is missing'):
+                build_ci.stage_windows_renderer_runtime(compiler, stage)
+
+
 class RuntimeDocumentationTests(unittest.TestCase):
     def test_current_sections_agree_with_platform_manifests(self):
         root = SCRIPT.resolve().parents[2]

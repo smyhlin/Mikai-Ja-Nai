@@ -41,6 +41,19 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def stage_windows_renderer_runtime(compiler_bin, destination):
+    """Use the same MinGW runtime as the hermetic CTest launcher."""
+    pins = {}
+    for name in ('libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll'):
+        source = compiler_bin / name
+        if not source.is_file():
+            raise RuntimeError(f'Configured MinGW renderer runtime is missing: {source}')
+        target = destination / name
+        shutil.copy2(source, target)
+        pins[name] = {'source': str(source), 'sha256': digest(target)}
+    return pins
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-dir', type=Path, required=True)
@@ -214,6 +227,13 @@ def main():
         executable = smoke / ('mpv_surface_smoke' + suffix)
         shutil.copy2(build / executable.name, executable)
         shutil.copytree(build / 'shaders', smoke / 'shaders')
+        if windows:
+            # The Windows loader searches beside the executable before PATH.
+            # Match the CTest launcher and keep the Qt SDK's or runner's
+            # alternative compiler DLLs from taking precedence.
+            pins = stage_windows_renderer_runtime(Path(compiler_bin), smoke)
+            (evidence / 'windows-renderer-runtime.json').write_text(
+                json.dumps(pins, indent=2) + '\n', encoding='utf-8')
         runtime_receipt = build / 'mikai-runtime-Release.json'
         if not runtime_receipt.is_file():
             raise RuntimeError(f'CMake runtime receipt missing: {runtime_receipt}')
