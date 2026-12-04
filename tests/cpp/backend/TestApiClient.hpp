@@ -47,6 +47,7 @@ class TestApiClient : public QObject {
   void aFailureIsNotCachedAndACancelledCallReadsNothing();
   void fetchBytesReportsLoopbackDownloadProgress();
   void artworkAndPinnedPayloadsRespectTheirExplicitByteBudgets();
+  void jsonCallsRejectOversizedRepliesAndCanRetry();
   void aNoLengthBodyCannotBypassTheTransportBudget();
   void aFinishedReplyCannotBypassTheFinalReadBudget();
   void aRejectedRedirectIsNeverContacted();

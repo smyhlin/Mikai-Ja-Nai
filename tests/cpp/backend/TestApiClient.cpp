@@ -1253,6 +1253,45 @@ void TestApiClient::artworkAndPinnedPayloadsRespectTheirExplicitByteBudgets() {
                              tooMuchArtwork.size()).size(), tooMuchArtwork.size());
 }
 
+void TestApiClient::jsonCallsRejectOversizedRepliesAndCanRetry() {
+  LoopbackApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  MikaiClient client(QString::fromLatin1(kOldKey), api.baseUrl());
+  const auto payload = [](qsizetype size) {
+    return QByteArrayLiteral("{\"ok\":true,\"result\":{},\"padding\":\"") +
+        QByteArray(size, ' ') + QByteArrayLiteral("\"}");
+  };
+
+  api.enqueue(200, payload(256 * 1024));
+  const auto key = client.validateApiKey(QString::fromLatin1(kOldKey));
+  QVERIFY(!key.value(QStringLiteral("valid")).toBool());
+  QCOMPARE(key.value(QStringLiteral("error_code")).toString(), QStringLiteral("response_too_large"));
+
+  api.enqueue(200, payload(1024 * 1024));
+  const QJsonObject item{{QStringLiteral("status"), QStringLiteral("watching")}};
+  try {
+    client.putMyListEntry(QStringLiteral("42"), item);
+    QFAIL("the mutation response exceeded its budget");
+  } catch (const MikaiApiError& caught) {
+    QCOMPARE(caught.code, QStringLiteral("response_too_large"));
+  }
+
+  api.enqueue(200, payload(8 * 1024 * 1024));
+  mikai::backend::AnimeQuery query;
+  query.search = QStringLiteral("budget fixture");
+  try {
+    client.search(query);
+    QFAIL("the catalogue response exceeded its budget");
+  } catch (const MikaiApiError& caught) {
+    QCOMPARE(caught.code, QStringLiteral("response_too_large"));
+  }
+
+  api.enqueue(200, QByteArrayLiteral(R"({"ok":true,"result":{"items":[],"page":1,"pages":1,"total":0}})"));
+  QVERIFY(client.search(query).items.isEmpty());
+  QCOMPARE(api.requestCount(), 4);
+}
+
 void TestApiClient::aNoLengthBodyCannotBypassTheTransportBudget() {
   QTcpServer server;
   QVERIFY(server.listen(QHostAddress::LocalHost));
