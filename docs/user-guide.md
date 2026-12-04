@@ -14,6 +14,8 @@ Use the [installation guide](installing.md) to choose and verify a Windows or Li
 
 A `mikai-janai://play?…` link can carry a title, provider, team, episode and timecode. If clicking it does not reach Mikai Ja Nai, paste it into **Open video → Video URL…**. An explicit timecode, including zero, chooses that start position in the current source build.
 
+In the audit candidate, Mikai Web also accepts playback links through **Open video link** and search. Opening a saved playback link on the PC retains its episode selection and timecode. [Mikai Web](cast.md#browse-and-watch-with-mikai-web)
+
 Windows setup registers the scheme for the current user. Linux packages advertise it in their desktop entry. For portable registration, use the app's [system integration controls](settings-guide.md#windows-and-linux-system-integrations). The operating system has the final say about handlers and video defaults.
 
 ## Start here

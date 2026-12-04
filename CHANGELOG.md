@@ -2,6 +2,22 @@
 
 Published changes are recorded with their downloads on the [GitHub releases page](https://github.com/smyhlin/Mikai-Ja-Nai/releases). Artifact checksums live with each release, not in the documentation.
 
+## Unreleased
+
+### Integrated in development
+
+- Added Mikai Web TV navigation with directional focus, remote-friendly playback controls and HLS fallback. ([#363](https://github.com/smyhlin/Mikai-Ja-Nai/pull/363))
+- Added responsive layouts for phones, tablets, desktop and ultrawide displays. Resizing keeps the active playback session. ([#364](https://github.com/smyhlin/Mikai-Ja-Nai/pull/364))
+
+### Audit fixes in review
+
+- Protected clip sources from overwrite and preserved independent desktop history edits and the latest Web playback position.
+- Preserved episode and timecode in playback links, retained the confirmed library view on failed sync, and fixed Continue watching pagination, TV Teams navigation and preferred-team persistence.
+- Made pending Chromecast and Compare work cancellable, restored model discovery after a refused filesystem watch, and bounded JSON responses before parsing.
+- Hardened update staging and verified package bytes again before installation. Added Chromium and WebKit CI checks and Windows renderer smoke coverage with the matching MinGW runtime.
+
+[Audit PR #365](https://github.com/smyhlin/Mikai-Ja-Nai/pull/365) · [Development and release evidence](docs/release-status.md#development-and-audit-verification)
+
 ## 0.2.4.2 — 2026-11-25
 
 - Fixed Windows startup by packaging the matching MinGW runtime. The previous package could fail with `pthread_cond_timedwait64` missing from `libwinpthread-1.dll`.

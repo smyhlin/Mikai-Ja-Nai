@@ -30,6 +30,8 @@ The root must be writable for acquiring and using components/models. A read-only
 
 ## Components: acquire and verify
 
+During an active transfer, use **Cancel** to stop the operation. If installation fails, keep the reported error and use the available retry action. The audit candidate checks that the action buttons remain visible and keyboard reachable at the minimum supported width in English and Ukrainian. See `TestPublicApiUi` in [Build and tests](building.md#tests-and-probes).
+
 The recommended setup omits optional RIFE interpolation models by default. Select them separately only when you need **Interpolation**; they are not required for **Restore** or spatial **Upscale**.
 
 1. Open **Settings → Components**. Under the backend selector, a compact action bar provides a tri-state **Select all** checkbox, a live selection counter (*Selected: N*), **Verify**, and **Install selected**.
@@ -110,7 +112,7 @@ Moving changes only shared runtime storage, not ONNX models or compiled engine c
 
 Downloaded upscalers are ordinary registered graphs in the same store, so they appear in the model catalog, player menu and Compare alongside a manually imported graph.
 
-An external-model directory is an optional candidate-browsing location. Registering an external graph records a reference and digest; the file is borrowed, not copied, modified or deleted. Removing an external registration leaves the graph in place. A graph pasted directly into the owned directory is only an unregistered candidate; select it and use **Import .onnx Model…** to register it before use.
+An external-model directory is an optional candidate-browsing location. Registering an external graph records a reference and digest; the file is borrowed, not copied, modified or deleted. Removing an external registration leaves the graph in place. In the audit candidate, the catalogue can refresh entries even when a filesystem watch could not be registered. A graph pasted directly into the owned directory is only an unregistered candidate; select it and use **Import .onnx Model…** to register it before use.
 
 Validation establishes a plausible ONNX graph/provenance record, not tensor, operator, shape, dtype, backend or GPU compatibility. Filename-derived scale/architecture labels are hints. Multi-file external-weight packages are not imported as bundles. Importing/registering a graph does not grant redistribution rights; users remain responsible for applicable model and weight licenses. See [Standard AnimeJaNai model and profile details](../native/README.md#2-standard-animejanai-custom-models--profiles).
 

@@ -8,6 +8,12 @@ This document records the source/artifact evidence required to accompany release
 - `../packaging/provenance/linux-runtime.json` — observed Linux release tree, pinned input, recipe, hashes, notices, and unresolved mappings.
 - `../packaging/licenses/linux/notices.json` — notice files observed in the staged Linux product and their limits.
 
+## 4 December audit candidate
+
+The [candidate record](release-status.md#development-and-audit-verification) identifies the exact AppImage, CI tarball, Windows installer and Windows portable ZIP. The AppImage runtime and CI tarball runtime have separate input digests. Use the recorded input for each package when matching binaries to sources.
+
+The Windows Actions artifact includes the per-file inventory and the installer test receipt. On Linux, the AppImage inventory was checked against its pinned runtime build IDs and deployed Qt files. Both profiles still require a complete source and patch mapping, delivery materials and platform approval.
+
 ## Linux profile evidence
 
 | Artifact | Size | SHA-256 pin | Full-digest location |

@@ -232,6 +232,10 @@ ctest --test-dir build/linux-release -R '^mikai_tests_TestMpvAsync$' -V
 - The suite's CTest output alone does not distinguish a skipped case from a pass.
 - For individual QTest results, use `ctest --test-dir build/linux-release -N -V -R '^mikai_tests_TestMpvAsync$'` to print the launcher command, then run that command with `-o -,txt` appended and check for skips.
 
+### Mikai Web regression checks
+
+Linux PR CI installs the locked browser dependencies and runs three checks. Chromium runs the catalogue, library and control contracts against fixtures, Chromium drives the production C++ server and real HLS playback, and WebKit checks page and player layouts. The suite also runs the TV remote fixture with the real server. Reproduce the lanes with the [companion fixture commands](../tests/fixtures/companion/README.md). Check [Release status](release-status.md#development-and-audit-verification) for scope and the exact Actions run.
+
 ### Linux desktop acceptance
 
 On the target Linux desktop, build as above and run the focused suites from a disposable build tree, not an existing deployment:

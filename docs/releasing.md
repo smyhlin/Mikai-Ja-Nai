@@ -345,6 +345,8 @@ python packaging/source/package.py \
 | Scheduled nightly candidate | A validated staging bundle uploaded to Actions. The build has read-only repository contents permission. |
 | Versioned release candidate | The tag/manual workflow's assembled provenance artifact. Public publication is a separate gated job. |
 
+See [Development and audit verification](release-status.md#development-and-audit-verification) for the latest recorded candidate, artifact digests and publication decision.
+
 A green build establishes the checks selected by that run. Compare the source revision, package digests and job log before applying its result to a different package.
 
 The CI workflow handles pushes to `main`, pull requests and manual runs. Its `mikai-windows-x64` and `mikai-linux-x86_64` artifacts contain packages and evidence (including test logs/results and renderer evidence); they are workflow outputs, not permanent download URLs.
@@ -352,7 +354,7 @@ The CI workflow handles pushes to `main`, pull requests and manual runs. Its `mi
 - The two profile lanes always run. The sanitizer matrix (TSan, UBSan, ASan+UBSan) and the packaged-runtime renderer smoke run only on manual dispatch, because they cost several times a normal build.
 - `.github/workflows/nightly-build.yml` assembles and checks the scheduled nightly bundle as an Actions artifact. Public rolling-nightly publication is paused while a non-destructive promotion path is designed.
 - `.github/workflows/nightly.yml` is a separate scheduled soak canary (software GL, null audio sink) that uploads `mikai-nightly-soak-evidence`; it is not a release gate, so its absence does not block packaging.
-- The Windows CI lane configures with `-DMIKAI_DISABLE_IPO=ON` and passes its MinGW `libwinpthread-1.dll` for the dist contract; the Linux lane configures the bundled runtime plus Qt deployment and records the digest of the archive it built (`evidence/linux-mpv-runtime.json`).
+- The Windows CI lane configures with `-DMIKAI_DISABLE_IPO=ON` and stages the configured MinGW's `libgcc_s_seh-1.dll`, `libstdc++-6.dll` and `libwinpthread-1.dll` beside the isolated renderer probe, and records their hashes in `evidence/windows-renderer-runtime.json`; the Linux lane configures the bundled runtime plus Qt deployment and records the digest of the runtime archive it used (`evidence/linux-mpv-runtime.json`). Preserve that digest with the package checksum because the CI rebuild can differ byte-for-byte from the pinned AppImage runtime archive.
 
 The release workflow accepts `v*` tag pushes or a manual run for an existing default-branch tag, validates version/ancestry, and produces a `mikai-source-provenance` artifact containing package binaries, a versioned source archive (for v0.2.3.2: `mikai-0.2.3.2-source.tar.gz`), per-profile verification archives, `provenance.json`, `third-party.json`, `SHA256SUMS` and `RELEASE-NOTES.txt`.
 
