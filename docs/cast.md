@@ -62,6 +62,12 @@ The layout adapts to phones, tablets and desktop browsers, with English and Ukra
 
 A fresh TV session uses a **1080p · 30 FPS** delivery budget. You can change it under **Stream encoding**. The PC still applies your chosen picture processing. For HLS, TV mode tries the browser's native decoder if it advertises support and retries a failed initial open with the bundled MSE player when available. Playback needs a recent browser with H.264/AAC decoding. LG lists Chromium 87 for the webOS TV 22 app runtime. Browser functionality and forwarded keys can vary by model and firmware. [LG Magic Remote](https://webostv.developer.lge.com/develop/guides/magic-remote) · [LG web engine versions](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
 
+### Phone, tablet and ultrawide layouts
+
+Mikai Web adapts to the browser's available width and height. In a narrow phone or split view, the catalogue stacks and playback controls can wrap. Compact playback stays above bottom navigation. Landscape and widescreen tablets keep the same player and use a side-by-side title view when there is room. On ultrawide screens, fullscreen fills the viewport and preserves the video's proportions.
+
+Rotating or resizing keeps the current video and playback position. On short screens, the Picture pane scrolls through its Apply action. Open Audio for volume and speed when they move out of the transport bar. The viewport fullscreen fallback and dialogs follow the available area when the browser's toolbar or keyboard changes it.
+
 ### Controls inside the player
 
 The title, playback transport, previous/next episode, Stop/Cancel, resume prompt, preparation status and errors all belong to the player shell. The gear opens one in-player drawer; it works in the page, element fullscreen and the viewport fallback. Its sections are:

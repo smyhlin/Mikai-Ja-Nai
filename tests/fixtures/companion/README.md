@@ -157,6 +157,22 @@ and `ApiClient` tests; GPU execution and media correctness belong to the separat
 real-server/native fixtures. A screenshot or successful synthetic request is not
 proof of those other layers.
 
+### Responsive layouts
+
+The UI fixture checks 15 CSS viewports from a 280-pixel foldable to a 3440-pixel
+ultrawide display. It covers phone rotation, narrow and wide split view,
+4:3, 16:10 and 16:9 layouts, and a shortened visual viewport. The player
+checks inline, compact and viewport-fullscreen controls, drawer scrolling,
+touch target hit testing and focus during resize. Results are written to
+`responsive-layouts.json`. To run these checks alone, add `--responsive-only` to
+the `features.cjs` command. Add `--engine webkit` when the pinned Playwright
+WebKit browser and its runtime libraries are available.
+
+The real-server fixture also resizes during HLS playback. It checks that the
+same video element and accepted PC stream remain active. Browser viewport
+tests cover layout and controls. Physical phone keyboards, iPadOS system
+fullscreen and real display cutouts require device verification.
+
 ## Optional native GPU matrix (Linux)
 
 The GPU proof uses a separately staged, explicitly selected native store. It does
