@@ -1246,14 +1246,19 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
                 tr("Version %1 has been downloaded and verified (SHA-256). Restart now to apply the update?")
                     .arg(staged.version),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-            if (answer == QMessageBox::Yes) {
-                QString launchError;
-                if (backend::launchUpdateInstaller(staged, QCoreApplication::applicationPid(), &launchError)) {
-                    QApplication::quit();
-                } else {
-                    QMessageBox::warning(this, tr("Update failed"), launchError);
-                }
-            }
+            if (answer != QMessageBox::Yes || !alive->load()) return;
+            const qint64 pid = QCoreApplication::applicationPid();
+            runner_->run([staged, pid] {
+                QString error;
+                if (backend::launchUpdateInstaller(staged, pid, &error)) return QVariant();
+                return QVariant(error);
+            }, [this, alive](const QVariant& result) {
+                if (!alive->load()) return;
+                if (!result.isValid()) QApplication::quit();
+                else QMessageBox::warning(this, tr("Update failed"), result.toString());
+            }, [this, alive](const backend::Failure& failure) {
+                if (alive->load()) QMessageBox::warning(this, tr("Update failed"), failure.message);
+            });
         },
         [this, alive, progressGuard](const backend::Failure& failure) {
             if (progressGuard) {

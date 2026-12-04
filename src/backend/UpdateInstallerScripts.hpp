@@ -8,7 +8,7 @@
 namespace mikai::backend {
 
 // Self-contained helpers take PID, archive/image, target, relative executable
-// (portable trees only), and an optional wait in seconds (default 30). All
+// (portable trees only), wait in seconds, and the expected package size and SHA-256. All
 // replacement bytes are prepared beside the target before publication. The
 // previous installation is retained in the unique sibling recovery directory.
 QByteArray updateInstallerScript(InstallKind kind);
@@ -24,7 +24,7 @@ inline constexpr auto kLinuxUpdateReadyProtocol = "mikai-update-ready-v1";
 
 // The controller runs outside the GUI and survives the original process.
 // Arguments are script, original PID, package, target, optional relative
-// executable for a tarball, and an optional fixture wait in seconds.
+// executable for a tarball, wait in seconds, expected package size and SHA-256.
 int runLinuxUpdateHelper(InstallKind kind, const QStringList& arguments,
                          const QProcessEnvironment& environment, QByteArray* diagnostics = nullptr);
 void confirmLinuxUpdateStartup();

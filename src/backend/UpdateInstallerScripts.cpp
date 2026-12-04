@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QLockFile>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QThread>
 
@@ -93,6 +94,12 @@ retain_confirmed_backup() {
         rmdir -- "$prior" 2>/dev/null || true
     done
 }
+verify_package() {
+    bytes=$(stat -c %s -- "$1") || die 'Could not measure the staged update.'
+    [ "$bytes" = "$EXPECTED_BYTES" ] || die 'The staged update failed its integrity check.'
+    digest=$(sha256sum < "$1") || die 'Could not hash the staged update.'
+    [ "${digest%% *}" = "$EXPECTED_SHA" ] || die 'The staged update failed its integrity check.'
+}
 wait_for_exit() {
     case "$WAIT_SECONDS" in ''|*[!0-9]*) die 'Invalid wait timeout.' ;; esac
     [ "$WAIT_SECONDS" -le 120 ] || die 'Invalid wait timeout.'
@@ -107,7 +114,9 @@ wait_for_exit() {
 
 constexpr auto kLinuxTarball = R"SH(
 RELATIVE_EXE=$4
-WAIT_SECONDS=${5:-30}
+WAIT_SECONDS=$5
+EXPECTED_BYTES=$6
+EXPECTED_SHA=$7
 case "$RELATIVE_EXE" in ''|/*|..|../*|*/../*|*/..|*\\*) die 'Unsafe executable path.' ;; esac
 [ -d "$TARGET" ] || die 'The portable installation is missing.'
 [ -f "$TARGET/$RELATIVE_EXE" ] || die 'The current executable is missing.'
@@ -121,6 +130,9 @@ wait_for_exit
 WORK=$(mktemp -d "$PARENT/.mikai-update.XXXXXXXX")
 BACKUP=$WORK/previous
 mkdir -- "$WORK/extract" "$WORK/next"
+cp --reflink=auto -- "$PACKAGE" "$WORK/package.tar.gz"
+PACKAGE=$WORK/package.tar.gz
+verify_package "$PACKAGE"
 # Check names before extraction as well as the resulting package layout. This
 # archive already passed the release SHA-256 and exact-byte-length checks.
 LC_ALL=C tar -tzf "$PACKAGE" > "$WORK/members"
@@ -192,7 +204,9 @@ launch_replacement
 )SH";
 
 constexpr auto kLinuxAppImage = R"SH(
-WAIT_SECONDS=${4:-30}
+WAIT_SECONDS=$4
+EXPECTED_BYTES=$5
+EXPECTED_SHA=$6
 [ -f "$TARGET" ] || die 'The current AppImage is missing.'
 wait_for_exit
 WORK=$(mktemp -d "$PARENT/.mikai-update.XXXXXXXX")
@@ -200,6 +214,7 @@ BACKUP=$WORK/previous
 # Copy onto the target filesystem before either rename. A download under a
 # different mount can never turn publication into a partial cross-device copy.
 cp -- "$PACKAGE" "$WORK/next"
+verify_package "$WORK/next"
 chmod --reference="$TARGET" -- "$WORK/next"
 chmod u+x -- "$WORK/next"
 move_new "$TARGET" "$BACKUP" || die 'Could not preserve the previous AppImage.'
@@ -212,7 +227,9 @@ constexpr auto kWindowsPortable = R"PS(param(
     [string]$ZipPath,
     [string]$TargetDir,
     [string]$RelativeExe,
-    [ValidateRange(0, 120)][int]$WaitSeconds = 30
+    [ValidateRange(0, 120)][int]$WaitSeconds,
+    [long]$ExpectedBytes,
+    [string]$ExpectedSha
 )
 $ErrorActionPreference = 'Stop'
 $work = $null
@@ -273,6 +290,14 @@ try {
     $work = Join-Path $parent ('.mikai-update-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $work | Out-Null
     $backup = Join-Path $work 'previous'
+    $copy = Join-Path $work 'package.zip'
+    [IO.File]::Copy($ZipPath, $copy)
+    if ($ExpectedBytes -le 0 -or $ExpectedSha -notmatch '\A[0-9A-Fa-f]{64}\z' -or
+        (Get-Item -LiteralPath $copy).Length -ne $ExpectedBytes -or
+        (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $ExpectedSha) {
+        throw 'The staged update failed its integrity check.'
+    }
+    $ZipPath = $copy
     $extract = Join-Path $work 'extract'
     $replacement = Join-Path $work 'next'
     [IO.Directory]::CreateDirectory($extract) | Out-Null
@@ -423,8 +448,10 @@ int runLinuxUpdateHelper(InstallKind kind, const QStringList& arguments,
     };
     const bool tarball = kind == InstallKind::LinuxTarball;
     const qsizetype fixedCount = tarball ? 5 : 4;
-    if ((!tarball && kind != InstallKind::LinuxAppImage) || arguments.size() < fixedCount ||
-        arguments.size() > fixedCount + 1 || !QDir::isAbsolutePath(arguments.first()) ||
+    static const QRegularExpression shaPattern(QStringLiteral("\\A[0-9a-fA-F]{64}\\z"));
+    if ((!tarball && kind != InstallKind::LinuxAppImage) || arguments.size() != fixedCount + 3 ||
+        !QDir::isAbsolutePath(arguments.first()) || arguments.at(fixedCount + 1).toLongLong() <= 0 ||
+        !shaPattern.match(arguments.last()).hasMatch() ||
         (tarball && arguments.at(4) != QLatin1String("bin/mikai"))) {
         log("Invalid Linux update helper arguments.\n");
         return 1;
@@ -455,7 +482,9 @@ int runLinuxUpdateHelper(InstallKind kind, const QStringList& arguments,
         host.remove(QString::fromLatin1(name));
     QProcess script;
     script.setProgram(QStringLiteral("/bin/sh"));
-    script.setArguments(arguments);
+    auto scriptArguments = arguments;
+    scriptArguments.last() = scriptArguments.last().toLower();
+    script.setArguments(scriptArguments);
     script.setProcessEnvironment(host);
     script.setWorkingDirectory(QFileInfo(arguments.first()).absolutePath());
     script.setProcessChannelMode(QProcess::MergedChannels);

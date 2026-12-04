@@ -6,6 +6,7 @@
 #include "UpdateInstallerScripts.hpp"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -591,9 +592,25 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
         out->stagingDir = stagingDir;
         out->assetName = asset->name;
         out->version = release.version;
+        out->expectedBytes = asset->size;
+        out->expectedSha256 = expectedSha;
         out->installKind = kind;
     }
     return true;
+}
+
+bool verifyStagedUpdate(const StagedUpdate& staged, QString* error) {
+    const QFileInfo package(staged.stagedPath);
+    QFile file(staged.stagedPath);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    const bool verified = staged.expectedBytes > 0 && staged.expectedSha256.size() == 64 &&
+        package.isFile() && !package.isSymLink() &&
+        file.open(QIODevice::ReadOnly) && file.size() == staged.expectedBytes && hash.addData(&file) &&
+        QString::fromLatin1(hash.result().toHex()).compare(staged.expectedSha256, Qt::CaseInsensitive) == 0;
+    if (!verified && error) {
+        *error = QCoreApplication::translate("UpdateCheck", "The staged update failed its integrity check.");
+    }
+    return verified;
 }
 
 bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QString* error) {
@@ -601,11 +618,7 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
         if (error != nullptr) *error = msg;
         return false;
     };
-    const QFileInfo package(staged.stagedPath);
-    if (!package.isFile() || package.isSymLink()) {
-        return fail(QCoreApplication::translate(
-            "UpdateCheck", "Staged update file no longer exists."));
-    }
+    if (!verifyStagedUpdate(staged, error)) return false;
     if (!staged.lease || !staged.lease->isLocked() || !writeStageMarker(staged.stagingDir)) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not create update staging directory."));
@@ -673,6 +686,7 @@ bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QStrin
     }
     arguments << scriptPath << QString::number(currentPid) << staged.stagedPath << target;
     if (staged.installKind != InstallKind::LinuxAppImage) arguments << relativeExecutable;
+    arguments << QStringLiteral("30") << QString::number(staged.expectedBytes) << staged.expectedSha256;
     QProcess process;
     process.setProgram(program);
     process.setArguments(arguments);

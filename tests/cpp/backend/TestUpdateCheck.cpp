@@ -72,6 +72,12 @@ UpdateToolResult runUpdateTool(const QString& program, const QStringList& argume
     return {process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1, process.readAll()};
 }
 
+QStringList fixturePackageIdentity(const QString& package) {
+    const auto bytes = readUpdateFixtureFile(package);
+    return {QString::number(bytes.size()),
+            QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex())};
+}
+
 #ifdef Q_OS_LINUX
 UpdateToolResult runLinuxFixture(mikai::backend::InstallKind kind, const QStringList& arguments,
                                  const QProcessEnvironment& environment = QProcessEnvironment::systemEnvironment()) {
@@ -84,7 +90,7 @@ UpdateToolResult runLinuxFixture(mikai::backend::InstallKind kind, const QString
     }
     const auto restoreSubreaper = qScopeGuard([&] { prctl(PR_SET_CHILD_SUBREAPER, wasSubreaper); });
     UpdateToolResult result;
-    result.exitCode = mikai::backend::runLinuxUpdateHelper(kind, arguments, environment, &result.output);
+    result.exitCode = mikai::backend::runLinuxUpdateHelper(kind, arguments + fixturePackageIdentity(arguments.at(2)), environment, &result.output);
     static const QRegularExpression pidLine(QStringLiteral("Replacement process started: ([0-9]+)\\n"));
     const auto match = pidLine.match(QString::fromLocal8Bit(result.output));
     if (!match.hasMatch()) return result;
@@ -180,10 +186,10 @@ public:
         const QString script = temp.filePath(QStringLiteral("apply-update.ps1"));
         if (!writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(kind))) return {};
         return runUpdateTool(QStringLiteral("powershell.exe"),
-            {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+            QStringList{QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
              QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
              QStringLiteral("-File"), script, QString::number(pid), archive, target, relativeExe,
-             QStringLiteral("0")}, temp.path(), environment);
+             QStringLiteral("0")} + fixturePackageIdentity(archive), temp.path(), environment);
 #else
         const QString script = temp.filePath(QStringLiteral("apply-update.sh"));
         if (!writeUpdateFixtureFile(script, mikai::backend::updateInstallerScript(kind))) return {};

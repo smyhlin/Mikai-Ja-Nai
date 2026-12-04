@@ -64,6 +64,8 @@ struct StagedUpdate {
     QString stagingDir;
     QString assetName;
     QString version;
+    qint64 expectedBytes = 0;
+    QString expectedSha256;
     InstallKind installKind = InstallKind::Unknown;
     std::shared_ptr<QLockFile> lease;
 };
@@ -108,6 +110,9 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
 
 // Launch a detached platform updater helper that waits for `currentPid`, backs
 // up the previous binary/tree for rollback, applies `staged`, and relaunches.
+bool verifyStagedUpdate(const StagedUpdate& staged, QString* error = nullptr);
+
+// Verifies and launches the package. Run outside the GUI thread.
 bool launchUpdateInstaller(const StagedUpdate& staged, qint64 currentPid, QString* error);
 
 // Remove stale staged update directories under AppDataLocation/updates/ older
