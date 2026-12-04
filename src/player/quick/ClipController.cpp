@@ -576,7 +576,7 @@ void ClipController::requestExport() {
         directory = QDir::homePath();
     }
     emit stateChanged();
-    emit outputRequested(QUrl::fromLocalFile(QDir(directory).filePath(name + QStringLiteral(".mp4"))));
+    emit outputRequested(QUrl::fromLocalFile(QDir(directory).filePath(name + QStringLiteral("-clip.mp4"))));
 }
 bool ClipController::pendingExportIsCurrent() const {
     return pendingExport_ && source_ && !invalidated_ && !stopped_ && selection_.valid() &&
@@ -599,6 +599,11 @@ void ClipController::acceptOutput(const QUrl& path) {
     }
     outputPath_ = path.toLocalFile();
     if (!outputPath_.endsWith(QLatin1String(".mp4"), Qt::CaseInsensitive)) outputPath_ += QStringLiteral(".mp4");
+    if (shell::clipOutputIsSource(pendingExport_->source, outputPath_)) {
+        cancelOutput();
+        setStatus(QT_TR_NOOP("Choose an output file other than the source video."));
+        return;
+    }
     const QFileInfo output(outputPath_);
     if (output.exists() || output.isSymbolicLink()) {
         exportState_ = ExportState::Confirming;

@@ -14,12 +14,14 @@
 #include <QPointer>
 #include <QTemporaryFile>
 #include <QThreadPool>
+#include <QUrl>
 #include <QRunnable>
 #include <QtEndian>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -206,6 +208,21 @@ bool hasSelectedAudioTrack(mpv_handle* handle, mplayer::MpvApi& api,
 
 }  // namespace
 
+bool clipOutputIsSource(const QString& source, const QString& outputPath) {
+    const QString local = source.startsWith(QLatin1String("file:"), Qt::CaseInsensitive)
+                              ? QUrl(source).toLocalFile() : source;
+    if (local.isEmpty() || outputPath.isEmpty()) return false;
+    const QFileInfo input(local), output(outputPath);
+    const QString canonical = input.canonicalFilePath();
+    if (!canonical.isEmpty() && canonical == output.canonicalFilePath()) return true;
+
+    // Compare file identity as well to cover different hard links and the
+    // native filesystem's case rules.
+    std::error_code error;
+    return std::filesystem::equivalent(input.filesystemAbsoluteFilePath(),
+                                       output.filesystemAbsoluteFilePath(), error);
+}
+
 struct ClipExport::State {
     std::atomic_bool cancelled{false};
     std::atomic_bool running{false};
@@ -254,6 +271,10 @@ void ClipExport::start(const ClipExportRequest& request) {
         }
         if (state->cancelled.load(std::memory_order_relaxed)) {
             failure = QObject::tr("Export cancelled."); done(); return;
+        }
+        if (clipOutputIsSource(request.source, request.outputPath)) {
+            failure = QObject::tr("Choose an output file other than the source video.");
+            done(); return;
         }
         const QFileInfo destination(request.outputPath);
         const bool destinationEntryExists = destination.exists() || destination.isSymLink();
@@ -420,6 +441,8 @@ void ClipExport::start(const ClipExportRequest& request) {
                     encoded.close();
                     if (state->cancelled.load(std::memory_order_relaxed)) {
                         failure = QObject::tr("Export cancelled.");
+                    } else if (clipOutputIsSource(request.source, request.outputPath)) {
+                        failure = QObject::tr("Choose an output file other than the source video.");
                     } else if (request.replaceExisting) {
                         if (temporary.renameOverwrite(request.outputPath)) {
                             temporary.setAutoRemove(false);
