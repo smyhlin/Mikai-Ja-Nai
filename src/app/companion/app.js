@@ -2858,7 +2858,8 @@ function featureFailure(target, retry, error) {
 }
 function exploreRoute(view, values = {}) {
   const params = new URLSearchParams(Object.entries(values).filter(([, value]) => value != null && value !== ""));
-  return "#explore/" + view + (params.size ? "?" + params : "");
+  const query = params.toString();
+  return "#explore/" + view + (query ? "?" + query : "");
 }
 function featureSearch(view, params) {
   const form = make("form", "", "search feature-search"); form.setAttribute("role", "search");
