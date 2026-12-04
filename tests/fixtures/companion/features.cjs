@@ -575,7 +575,7 @@ async function auditHistoryAndLinks(page, navigate) {
   await page.locator('#title-content:not([hidden])').waitFor();
   assert.equal(webPlayback,null);
   await page.unroute(titleRequest);
-  await page.route('**/api/url-history', route=>route.fulfill({json:{items:[link('2','0')]}}));
+  await page.route(url=>url.pathname.endsWith('/api/url-history'), route=>route.fulfill({json:{items:[link('2','0')]}}));
   await navigate('#library?tab=links');
   const desktop = page.waitForRequest(request=>request.method()==='POST' && /\/api\/desktop-action$/.test(request.url()));
   await page.locator('.link-history-row').getByRole('button',{name:await page.evaluate(()=>t('openOnDesktop'))}).click();
