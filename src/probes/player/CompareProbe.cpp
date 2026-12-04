@@ -789,10 +789,9 @@ struct NativeWindowIdentity {
     QString ownerClass;
 };
 
-NativeWindowIdentity nativeWindowIdentity(QWidget* widget) {
+NativeWindowIdentity nativeWindowIdentity(WId wid) {
     NativeWindowIdentity identity;
-    if (widget == nullptr) return identity;
-    const WId wid = widget->winId();
+    if (wid == 0) return identity;
     identity.windowId = static_cast<quintptr>(wid);
 #ifdef Q_OS_WIN
     const HWND hwnd = reinterpret_cast<HWND>(wid);
@@ -1367,8 +1366,6 @@ int main(int argc, char** argv) {
     // never disturbs playback; the plain run starts paused and cannot.
     const bool pinContinuity = ajiMode || pinContinuityMode;
     static StubHost host;
-    const QString url =
-    static StubHost host;
     {
         mplayer::quick::PlayerController idleController(
             QStringLiteral("compare no-video guard"), QString(), {}, 0, &host);
@@ -1395,7 +1392,6 @@ int main(int argc, char** argv) {
     auto* controller = new mplayer::quick::PlayerController(
         QStringLiteral("compare probe"), url, qualities, 720, &host);
     auto* window = controller->window();
-    auto* surface = controller->session();
     controller->setVariants({QVariantMap{{"label", QStringLiteral("v")}, {"embed", QStringLiteral("e1")}}},
                             QStringLiteral("e1"));
     controller->startPlayer();
@@ -1848,8 +1844,8 @@ int main(int argc, char** argv) {
         const auto samplePinState = [&](const char* phase) {
             PinContinuitySample sample;
             sample.phase = phase;
-            const NativeWindowIdentity compareIdentity = nativeWindowIdentity(compare);
-            const NativeWindowIdentity playerIdentity = nativeWindowIdentity(surface);
+            const NativeWindowIdentity compareIdentity = nativeWindowIdentity(compare->winId());
+            const NativeWindowIdentity playerIdentity = nativeWindowIdentity(window->winId());
             sample.compareWindowId = compareIdentity.windowId;
             sample.playerWindowId = playerIdentity.windowId;
             sample.compareAlive = compareIdentity.windowAlive;
