@@ -72,6 +72,27 @@ class FailedBuildEvidenceTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'failed')
 
 
+class RuntimeDocumentationTests(unittest.TestCase):
+    def test_current_sections_agree_with_platform_manifests(self):
+        root = SCRIPT.resolve().parents[2]
+        docs = (root / 'docs/redistribution.md').read_text(encoding='utf-8')
+        provenance = root / 'packaging/provenance'
+        linux = json.loads((provenance / 'linux-runtime.json').read_text(encoding='utf-8'))
+        windows = json.loads((provenance / 'windows-runtime.json').read_text(encoding='utf-8'))
+        linux_archive = next(component['archive'] for component in linux['components']
+                             if component.get('archive', {}).get('file', '').startswith('mpv-linux-'))
+        windows_mpv = windows['build']['mpv']
+        for platform, assets in {
+            'Linux': [linux_archive, linux_archive['derivedFrom']],
+            'Windows': [windows_mpv['asset'], windows_mpv['ffmpeg']['siblingCliArchive']],
+        }.items():
+            current = docs.split(f'### Current {platform} mpv input', 1)[1].split('### Superseded', 1)[0]
+            self.assertIn(windows_mpv['sourceCommit'], current)
+            for asset in assets:
+                filename = asset['file'] if 'file' in asset else asset['url'].rsplit('/', 1)[1]
+                self.assertIn(f'| {filename} | {asset["bytes"]:,} | {asset["sha256"]} |', current)
+
+
 class RuntimeAcquisitionFailureTests(unittest.TestCase):
     def test_runtime_dependency_failure_records_failure_before_configure(self):
         with tempfile.TemporaryDirectory() as directory:
