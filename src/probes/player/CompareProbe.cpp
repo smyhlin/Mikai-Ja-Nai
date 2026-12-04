@@ -2627,6 +2627,10 @@ int main(int argc, char** argv) {
             const QString cancellableModel = publicSpatialIds.last();
             check(triggerChoice(compare, 0, cancellableModel),
                   "a real spatial choice exercises cached-or-building engine ownership");
+            QElapsedTimer cancelDeadline;
+            cancelDeadline.start();
+            while (!cancelledRealBuild && compare->comparisonPending() && cancelDeadline.elapsed() < 5000)
+                QTest::qWait(20);
             cancelRealBuild.stop();
             if (cancelledRealBuild) {
                 check(honestBuildUi && elapsedAdvanced && !compare->comparisonPending() &&
@@ -3083,11 +3087,15 @@ int main(int argc, char** argv) {
                 if (!compare->comparisonPending()) return;
                 closedPending = true;
                 closeTimer.stop();
-                compare->close();
+                QTest::keyClick(compare, Qt::Key_Escape);
             });
             closeTimer.start();
             const bool pendingSelected =
                 triggerChoice(compare, 0, publicSpatialIds.first());
+            QElapsedTimer closeDeadline;
+            closeDeadline.start();
+            while (!closedPending && compare->comparisonPending() && closeDeadline.elapsed() < 3000)
+                QTest::qWait(20);
             closeTimer.stop();
             check(pendingSelected,
                   "the visible menu starts a cancellable spatial comparison");
@@ -3129,6 +3137,10 @@ int main(int argc, char** argv) {
             replacePendingSource.start();
             check(triggerChoice(compare, 0, publicSpatialIds.last()),
                   "a real spatial selection begins before pending source replacement");
+            QElapsedTimer replacementDeadline;
+            replacementDeadline.start();
+            while (!sourceReplacedPending && compare->comparisonPending() && replacementDeadline.elapsed() < 3000)
+                QTest::qWait(20);
             replacePendingSource.stop();
             QTest::qWait(1000);
             check(sourceReplacedPending && surface->sourceEpoch() != pendingSourceEpoch &&
