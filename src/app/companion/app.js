@@ -349,6 +349,7 @@ let lastBrowse = storage.read("mikai-web-browse") || "#";
 let routeVersion = 0;
 let routeController = null;
 let renderedRoute = null;
+let pendingPlaybackLink = null;
 let playbackVersion = 0;
 let pollController = null;
 let playbackId = "";
@@ -705,19 +706,63 @@ function go(route) {
   else location.hash = route;
 }
 
-function titleFromLink(text) {
+function providerKey(value) {
+  const key = (value || "").toLowerCase().replace(/[\s_-]/g, "");
+  return key === "moonanime" ? "moon" : key;
+}
+
+function playbackLink(text) {
   try {
     const url = new URL(text);
+    if (url.username || url.password) return null;
     if (url.protocol === "mikai-janai:" && url.hostname === "play") {
-      const ref = url.searchParams.get("ref") || "";
-      return validRef(ref) ? ref : "";
+      if (/%(?![0-9A-Fa-f]{2})/.test(url.search)) return null;
+      const params = new URLSearchParams(url.search.replace(/\+/g, "%2B"));
+      const field = key => (params.get(key) || "").trim();
+      const ref = field("ref"), version = field("v");
+      if (!validRef(ref) || (version && version !== "1")) return null;
+      const provider = providerKey(field("provider") || field("p"));
+      const episode = field("episode") || field("ep");
+      if (!provider || !episode) return {ref};
+      const team = field("team"), time = field("t");
+      if (!validRef(provider) || episode.length > 256 || /[\p{C}\u2028\u2029]/u.test(episode) ||
+          (team && (team.length > 256 || /[\s\p{C}]/u.test(team)))) return null;
+      if (time && (!/^\+?\d+$/.test(time) || Number(time) > 86400)) return null;
+      return {ref, provider, episode, ...(team ? {team} : {}), ...(time ? {timeSeconds: Number(time)} : {})};
     }
     if (!["www.mikai.me", "mikai.me"].includes(url.hostname) ||
-        !["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
+        !["https:", "http:"].includes(url.protocol)) return null;
     const match = /^\/anime\/([^/]+)\/?$/.exec(url.pathname);
     const ref = match ? decodeURIComponent(match[1]) : "";
-    return validRef(ref) ? ref : "";
-  } catch { return ""; }
+    return validRef(ref) ? {ref} : null;
+  } catch { return null; }
+}
+
+function openTitleLink(link) {
+  const route = "#title/" + encodeURIComponent(link.ref);
+  pendingPlaybackLink = link.episode ? {route, target: link} : null;
+  go(route);
+}
+
+function playTitleLink(target) {
+  const candidates = details.releases.flatMap(item => {
+    const match = item.episodes.find(ep => ep.number.toLowerCase() === target.episode.toLowerCase() &&
+      (ep.providers || item.providers || []).some(provider => providerKey(provider) === target.provider));
+    return match ? [{item, match}] : [];
+  });
+  const chosen = target.team
+    ? candidates.find(({item}) => item.teams?.some(team => team.slug?.trim().toLowerCase() === target.team.toLowerCase()))
+    : candidates[0];
+  if (!chosen) { status("availability", "sourceUnavailable", {error: true}); return; }
+  release.value = chosen.item.id;
+  renderEpisodes(chosen.match.number);
+  renderTitleExtras();
+  const selection = selectedPlayback();
+  if (!selection) { status("availability", "unavailableChoice", {error: true}); return; }
+  const episodes = chosen.item.episodes.filter(ep =>
+    (ep.providers || chosen.item.providers || []).some(provider => providerKey(provider) === target.provider));
+  startEpisode({...selection, source: {...selection.source, provider: target.provider}, episodes,
+    linkTarget: true, startSeconds: target.timeSeconds ?? 0, explicitSeek: target.timeSeconds !== undefined});
 }
 
 function renderSkeleton() {
@@ -1244,6 +1289,7 @@ async function navigate(force = false) {
   const route = location.hash || "#";
   if (!force && renderedRoute === route) return;
   renderedRoute = route;
+  if (pendingPlaybackLink?.route !== route) pendingPlaybackLink = null;
   const version = ++routeVersion;
   routeController?.abort(); routeController = new AbortController();
   const signal = routeController.signal;
@@ -1279,6 +1325,11 @@ async function navigate(force = false) {
       .map(item => ({...item,episodes:item.episodes.filter(ep => ep && ep.number != null).map(ep => ({...ep,number:String(ep.number)}))}));
     details = found; currentFavourite = found.favourite || null; status("title-status"); setTitle(); refreshHistory();
     el("title").focus({preventScroll:true});
+    if (pendingPlaybackLink) {
+      const {target} = pendingPlaybackLink;
+      pendingPlaybackLink = null;
+      playTitleLink(target);
+    }
   } catch (error) {
     if (version !== routeVersion || error.name === "AbortError") return;
     status("title-status",error.message || "invalidRequest",{error:true}); el("retry-title").hidden=false;
@@ -1598,7 +1649,7 @@ function selectedPlayback() {
 function startEpisode(selection = selectedPlayback()) {
   if ((!selection?.source && !selection?.ref) || stopping || stopInFlight) return;
   if (ownedReceipt?.pending) { recoverPlayback(ownedReceipt); return; }
-  if (!selection.explicitSeek) {
+  if (!selection.explicitSeek || selection.linkTarget) {
     setPlayerSize(false);
     saveProgress();
     if (playing && (playing.ref !== selection.ref || playing.release !== selection.release || playing.episode !== selection.episode || playing.source?.url !== selection.source?.url)) clearExternalSubtitles();
@@ -1792,7 +1843,7 @@ function attachVideo(url, version, allowTvNative = true) {
   updateTransport();
   if (desiredPlaying) tryPlay();
   else status("player-status");
-  if (!playing?.explicitSeek) {
+  if (!playing?.explicitSeek || playing.linkTarget) {
     screen.scrollIntoView({block: "nearest", behavior: "auto"});
     tvRemote?.showPlayback();
   }
@@ -1810,7 +1861,7 @@ function adjacentEpisode(direction) {
   const next = episodes[index + direction];
   if (index < 0 || !next || preparing) return;
   const selection = {...playing, episode: next.number, startSeconds: 0, durationHint: 0,
-    explicitSeek: false, playAfterSeek: true,
+    explicitSeek: false, linkTarget: false, playAfterSeek: true,
     ...(playing.source?.kind === "catalogue" ? {source: {...playing.source, episode: next.number}} : {})};
   if (details?.ref === playing.ref && release.value === playing.release) {
     episode.value = next.number;
@@ -2179,10 +2230,10 @@ function startOver() {
 async function openExternal(event) {
   event.preventDefault();
   const entered = el("external-url").value.trim();
-  const ref = titleFromLink(entered);
-  if (ref) {
+  const link = playbackLink(entered);
+  if (link) {
     if (tvMode) el("external").open = false;
-    go("#title/" + encodeURIComponent(ref));
+    openTitleLink(link);
     return;
   }
   const source = {kind: "direct", url: entered};
@@ -2849,10 +2900,6 @@ function paintTitleHistoryActions() {
 }
 function matchesFavourite(favourite, provider, teamSlug) {
   if (!favourite || !provider || !teamSlug) return false;
-  function providerKey(value) {
-    const key = (value || "").toLowerCase().replace(/[\s_-]/g, "");
-    return key === "moonanime" ? "moon" : key;
-  }
   return providerKey(favourite.provider) === providerKey(provider) &&
     (favourite.teamSlug || "").trim().toLowerCase() === teamSlug.trim().toLowerCase();
 }
@@ -3202,10 +3249,13 @@ function renderLinkHistory(target, items) {
     copy.append(make("h3", label), make("p", url, "note"));
     const actions = make("div", "", "actions");
     actions.append(actionButton(t("open"), () => {
-      const ref = titleFromLink(url); if (ref) { go("#title/" + encodeURIComponent(ref)); return; }
+      const link = playbackLink(url); if (link) { openTitleLink(link); return; }
       el("external-url").value = url; openVideoLinkPanel();
     }, "primary"));
-    actions.append(actionButton(t("openOnDesktop"), event => runAction(event.currentTarget, () => desktopAction(titleFromLink(url) ? "title" : "media", titleFromLink(url) ? {ref:titleFromLink(url)} : {url}), "")));
+    actions.append(actionButton(t("openOnDesktop"), event => runAction(event.currentTarget, () => {
+      const link = playbackLink(url);
+      return link ? desktopAction("title", link) : desktopAction("media", {url});
+    }, "")));
     actions.append(actionButton(t("remove"), event => confirmAction(event.currentTarget, async () => {
       await request("url-history-action", {action:"remove",url}, "POST"); row.remove();
       if (!list.children.length) list.append(emptyState("emptyLinks", "emptyLinksNote"));
@@ -4158,8 +4208,10 @@ function installFeatureEvents(){
 el("search-form").addEventListener("submit", event => {
   event.preventDefault();
   const entered = el("query").value.trim();
-  const ref = titleFromLink(entered);
-  go(ref ? "#title/" + encodeURIComponent(ref) : browseRoute(entered, 1));
+  const link = playbackLink(entered);
+  if (link) openTitleLink(link);
+  else if (/^mikai-janai:\/\//i.test(entered)) status("catalogue-status", "invalidLink", {error: true});
+  else go(browseRoute(entered, 1));
 });
 el("previous").addEventListener("click", () => { if (page > 1) go(browseRoute(query, page - 1)); });
 el("next").addEventListener("click", () => { if (results && page < results.pages) go(browseRoute(query, page + 1)); });

@@ -8,6 +8,7 @@
 #include "state/Feeds.hpp"
 #include "state/SettingsKeys.hpp"
 #include "support/PlaybackLink.hpp"
+#include "support/Labels.hpp"
 #include "companion/CompanionApi.hpp"
 #include "theme/Metrics.hpp"
 #include <QSettings>
@@ -114,6 +115,7 @@ struct PlayRequest {
     QString ref;
     QString releaseId;
     QString episode;
+    QString provider;
     QString directUrl;
     QString legacyPreset;
     int height = 0;
@@ -170,7 +172,7 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
         const auto kind = source.value(QStringLiteral("kind")).toString();
         if (kind == QLatin1String("catalogue")) {
             if (!exactKeys(source, {QStringLiteral("kind"), QStringLiteral("ref"), QStringLiteral("release"),
-                                   QStringLiteral("episode"), QStringLiteral("height")}) ||
+                                   QStringLiteral("episode"), QStringLiteral("height")}, {QStringLiteral("provider")}) ||
                 !source.value(QStringLiteral("ref")).isString() || !source.value(QStringLiteral("release")).isString() ||
                 !source.value(QStringLiteral("episode")).isString() || !source.value(QStringLiteral("height")).isDouble()) return false;
             const auto height = source.value(QStringLiteral("height")).toDouble();
@@ -179,6 +181,13 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
             request.ref = source.value(QStringLiteral("ref")).toString();
             request.releaseId = source.value(QStringLiteral("release")).toString();
             request.episode = source.value(QStringLiteral("episode")).toString();
+            if (source.contains(QStringLiteral("provider"))) {
+                request.provider = source.value(QStringLiteral("provider")).toString();
+                if (!validRef(request.provider)) return false;
+                request.provider = labels::providerKey(request.provider);
+                if (request.provider.isEmpty()) return false;
+                source.insert(QStringLiteral("provider"), request.provider);
+            }
         } else if (kind == QLatin1String("direct")) {
             if (!exactKeys(source, {QStringLiteral("kind"), QStringLiteral("url")}) ||
                 !source.value(QStringLiteral("url")).isString()) return false;
@@ -211,7 +220,7 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
             request.legacyPreset, request.height}).toJson(QJsonDocument::Compact);
     }
     if (request.directUrl.isEmpty() && (!validRef(request.ref) || request.releaseId.isEmpty() ||
-        request.releaseId.size() > 128 || request.episode.isEmpty() || request.episode.size() > 40)) return false;
+        request.releaseId.size() > 128 || request.episode.isEmpty() || request.episode.size() > 256)) return false;
     if (isClientRequestId(request.previous)) request.previous = request.previous.toLower();
     *result = std::move(request);
     return true;
@@ -353,10 +362,17 @@ QJsonObject favouriteFor(const QString& ref) {
         {QStringLiteral("releaseId"), value->releaseId}}) : QJsonValue(QJsonValue::Null)}};
 }
 
-QString streamFor(const backend::Release& release, const QString& number, int quality) {
+QString streamFor(const backend::Release& release, const QString& number, int quality,
+                  const QString& wantedProvider) {
+    const auto key = [](const QString& provider) {
+        const auto normalized = labels::providerKey(provider);
+        return normalized == QLatin1String("moonanime") ? QStringLiteral("moon") : normalized;
+    };
+    const auto wanted = key(wantedProvider);
     for (const auto& episode : release.episodes) {
-        if (episode.number.toString() != number) continue;
+        if (labels::episodeIdentifier(episode) != number) continue;
         for (const auto& source : episode.sources) {
+            if (!wanted.isEmpty() && key(labels::providerFor(source)) != wanted) continue;
             try {
                 const auto options = backend::qualityStreams(source.embed_url);
                 if (options.isEmpty()) continue;
@@ -1231,7 +1247,7 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
             const auto player = client->getPlayer(request.ref);
             for (const auto& release : player.releases) {
                 if (release.id != request.releaseId) continue;
-                input = streamFor(release, request.episode, request.height);
+                input = streamFor(release, request.episode, request.height, request.provider);
                 break;
             }
         }
