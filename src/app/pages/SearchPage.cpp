@@ -1366,6 +1366,24 @@ void SearchPage::renderFeedLine(const QString& key, FeedSection& section) {
         case FeedSection::Line::Count:
             section.state->setText(feedCountLine(key, section.lineCount));
             break;
+        case FeedSection::Line::Stale:
+            section.state->setText(key == QLatin1String("schedule") ? tr("Showing last known schedule")
+                                                                    : tr("Showing last known updates"));
+            break;
+    }
+}
+
+void SearchPage::showFeedFailure(const QString& key, FeedSection& section,
+                                 const backend::Failure& failure) {
+    section.retry->setEnabled(true);
+    section.hasFailure = true;
+    const bool hasRows = !section.rowMeta.isEmpty();
+    section.rowsHost->setVisible(hasRows);
+    showBlockFailure(section.failure, section.state, failure, blockFailureContext(key));
+    if (hasRows) {
+        section.line = FeedSection::Line::Stale;
+        renderFeedLine(key, section);
+        section.state->show();
     }
 }
 
@@ -2452,6 +2470,8 @@ void SearchPage::loadUpdates() {
     section->line = FeedSection::Line::Loading;
     section->lineCount = 0;
     renderFeedLine(QStringLiteral("updates"), *section);
+    section->hasFailure = false;
+    clearBlockFailure(section->failure, section->state);
     section->retry->setEnabled(false);
     const backend::UpdateFeedState previousState = updateFeedState_;
     // The incremental feed refresh runs against the client the page was given,
@@ -2508,11 +2528,7 @@ void SearchPage::loadUpdates() {
             }
             self->rateLabel_->refresh();
             FeedSection* current = self->feedSection(QStringLiteral("updates"));
-            current->retry->setEnabled(true);
-            current->rowsHost->setVisible(!current->rowMeta.isEmpty());
-            current->hasFailure = true;
-            self->showBlockFailure(current->failure, current->state, failure,
-                                   self->blockFailureContext(QStringLiteral("updates")));
+            self->showFeedFailure(QStringLiteral("updates"), *current, failure);
         });
 }
 
@@ -2526,6 +2542,8 @@ void SearchPage::loadSchedule() {
     section->line = FeedSection::Line::Loading;
     section->lineCount = 0;
     renderFeedLine(QStringLiteral("schedule"), *section);
+    section->hasFailure = false;
+    clearBlockFailure(section->failure, section->state);
     section->retry->setEnabled(false);
     // The client is carried into the worker by value; the completion reaches
     // the page only through a guard.
@@ -2540,35 +2558,20 @@ void SearchPage::loadSchedule() {
             self->rateLabel_->refresh();
             FeedSection* current = self->feedSection(QStringLiteral("schedule"));
             current->retry->setEnabled(true);
-            // Today first, then the rest of the week in order: the top of a
-            // schedule is only useful if it starts with what airs next.
-            static const char* kDayKeys[] = {"monday", "tuesday", "wednesday", "thursday",
-                                             "friday",  "saturday", "sunday"};
-            const int today = QDate::currentDate().dayOfWeek() - 1;
-            const backend::ScheduleResult schedule = result.value<backend::ScheduleResult>();
-            // Every row keeps its weekday key rather than the label it was
-            // painted with, so a language switch re-words the whole list.
+            static const char* const kDayKeys[] = {"monday", "tuesday", "wednesday", "thursday",
+                                                   "friday", "saturday", "sunday"};
+            const auto schedule = result.value<backend::ScheduleResult>();
+            const QTimeZone zone = QTimeZone::systemTimeZone();
+            const QDate today = QDateTime::currentDateTime(zone).date();
             QList<std::pair<backend::AnimeSummary, FeedRowMeta>> rows;
-            for (int offset = 0; offset < 7 && rows.size() < theme::kHomeFeedMaxRows; ++offset) {
-                const int day = (today + offset) % 7;
-                QVector<backend::AiringEntry> airing = schedule.days.value(QLatin1String(kDayKeys[day]));
-                std::sort(airing.begin(), airing.end(),
-                          [](const backend::AiringEntry& left, const backend::AiringEntry& right) {
-                              return left.airing < right.airing;
-                          });
-                for (const backend::AiringEntry& entry : airing) {
-                    if (entry.finished || entry.anime.ref.isEmpty()) {
-                        continue;
-                    }
-                    FeedRowMeta meta;
-                    meta.dayKey = QLatin1String(kDayKeys[day]);
-                    meta.when = formatFeedTime(entry.airing, true);
-                    meta.episode = labels::variant(entry.episode);
-                    rows.append({entry.anime, meta});
-                    if (rows.size() >= theme::kHomeFeedMaxRows) {
-                        break;
-                    }
+            for (const LocalAiring& airing : orderedSchedule(schedule, zone, today)) {
+                FeedRowMeta meta;
+                if (airing.time.isValid()) {
+                    meta.dayKey = QLatin1String(kDayKeys[airing.time.date().dayOfWeek() - 1]);
+                    meta.when = airing.time.toString(QStringLiteral("HH:mm"));
                 }
+                meta.episode = labels::variant(airing.entry.episode);
+                rows.append({airing.entry.anime, meta});
             }
             self->showFeedRows(QStringLiteral("schedule"), rows);
         },
@@ -2578,11 +2581,7 @@ void SearchPage::loadSchedule() {
             }
             self->rateLabel_->refresh();
             FeedSection* current = self->feedSection(QStringLiteral("schedule"));
-            current->retry->setEnabled(true);
-            current->rowsHost->hide();
-            current->hasFailure = true;
-            self->showBlockFailure(current->failure, current->state, failure,
-                                   self->blockFailureContext(QStringLiteral("schedule")));
+            self->showFeedFailure(QStringLiteral("schedule"), *current, failure);
         });
 }
 

@@ -10,6 +10,7 @@ private slots:
     void initTestCase();
     void cleanupTestCase();
     void refreshPaginatesAndDeduplicatesExactBoundaryEvents();
+    void refreshKeepsDistinctReleaseIdsAtTheSameInstant();
     void emptyRefreshRetainsThePublishedBuffer();
     void failedRefreshDoesNotMutateThePreviousState();
     void malformedTimestampFailsWithoutPublishingPartialState();
