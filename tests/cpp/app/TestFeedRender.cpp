@@ -1896,6 +1896,18 @@ void TestFeedRender::feedRefreshKeepsRowsAndReplacesOldError() {
   page.resize(1280, 900);
   page.show();
 
+  struct FeedWidgets {
+    bool schedule = false;
+    QWidget* block = nullptr;
+    QPushButton* refresh = nullptr;
+    QLabel* state = nullptr;
+    FailureView* failure = nullptr;
+
+    QPushButton* row() const {
+      return block->findChild<QPushButton*>(QStringLiteral("homeFeedTitle"));
+    }
+  };
+  QList<FeedWidgets> feeds;
   for (const bool schedule : {true, false}) {
     const QString name = schedule ? SearchPage::tr("Release schedule") : SearchPage::tr("Latest updates");
     QWidget* block = nullptr;
@@ -1906,16 +1918,25 @@ void TestFeedRender::feedRefreshKeepsRowsAndReplacesOldError() {
       }
     }
     QVERIFY2(block, qPrintable(name));
-    auto* refresh = block->findChild<QPushButton*>(QStringLiteral("feedRetryAction"));
-    auto* state = block->findChild<QLabel*>(QStringLiteral("muted"));
-    auto* failure = block->findChild<FailureView*>();
-    QVERIFY(refresh && state && failure);
-    const auto row = [block] {
-      return block->findChild<QPushButton*>(QStringLiteral("homeFeedTitle"));
-    };
-
-    QTRY_VERIFY_WITH_TIMEOUT(refresh->isEnabled(), 10000);
-    QPointer<QPushButton> original(row());
+    feeds.append({schedule, block,
+                  block->findChild<QPushButton*>(QStringLiteral("feedRetryAction")),
+                  block->findChild<QLabel*>(QStringLiteral("muted")),
+                  block->findChild<FailureView*>()});
+  }
+  for (const FeedWidgets& feed : feeds) {
+    QVERIFY(feed.refresh && feed.state && feed.failure);
+    if (empty) {
+      const QString emptyText = feed.schedule ? SearchPage::tr("No airings in the schedule yet.")
+                                              : SearchPage::tr("No updates yet.");
+      QTRY_COMPARE_WITH_TIMEOUT(feed.state->text(), emptyText, 10000);
+    } else {
+      QTRY_VERIFY_WITH_TIMEOUT(feed.row() && feed.row()->isVisible(), 10000);
+    }
+    QVERIFY(feed.refresh->isEnabled());
+  }
+  for (const FeedWidgets& feed : feeds) {
+    const auto [schedule, block, refresh, state, failure] = feed;
+    QPointer<QPushButton> original(feed.row());
     QCOMPARE(static_cast<bool>(original), !empty);
     if (original) QVERIFY(original->isVisible());
 
@@ -1939,7 +1960,7 @@ void TestFeedRender::feedRefreshKeepsRowsAndReplacesOldError() {
     QCOMPARE(state->text(), schedule ? SearchPage::tr("Loading schedule…")
                                      : SearchPage::tr("Loading new episodes…"));
     if (original) QVERIFY(original->isVisible());
-    QTRY_VERIFY_WITH_TIMEOUT(refresh->isEnabled() && row() && row()->isVisible(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(refresh->isEnabled() && feed.row() && feed.row()->isVisible(), 10000);
     QVERIFY(!failure->isVisible());
     QVERIFY(!state->isVisible());
   }
