@@ -1,4 +1,5 @@
 #include "CompareExportDialog.hpp"
+#include "../shell/ExportSource.hpp"
 
 #include <QComboBox>
 #include <QDir>
@@ -44,7 +45,8 @@ QString defaultDirectory() {
 
 }  // namespace
 
-CompareExportDialog::CompareExportDialog(QWidget* parent) : QDialog(parent) {
+CompareExportDialog::CompareExportDialog(QWidget* parent, const QString& protectedSource)
+    : QDialog(parent), protectedSource_(protectedSource) {
     setWindowTitle(tr("Export comparison"));
     setModal(true);
 
@@ -149,6 +151,11 @@ void CompareExportDialog::acceptExport() {
     const QString expectedSuffix = extensionFor(format());
     const QString finalName = base + QLatin1Char('.') + expectedSuffix;
     const QString target = QDir(directory).filePath(finalName);
+    if (exportDestinationIsSource(protectedSource_, target)) {
+        QMessageBox::warning(this, tr("Export unavailable"),
+                             tr("Choose an output file other than the source video."));
+        return;
+    }
     const QFileInfo targetInfo(target);
     if (targetInfo.exists()) {
         if (!targetInfo.isFile()) {

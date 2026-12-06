@@ -162,6 +162,7 @@ private:
     void finishIsolatedRetry();
     void dismissCandidateMenus();
     void updateInfo();
+    void updateCanvasImages();
     void updateFlickerTimer();
     void updateExport();
     bool ensurePlanLock();
@@ -225,6 +226,7 @@ private:
     std::shared_ptr<CompareRenderer> isolatedRenderer_;
     QImage isolatedOriginal_;
     uint64_t frozenSourceEpoch_ = 0;
+    QString frozenSource_;
     std::optional<double> frozenPlaybackTimestamp_;
     QImage renderedA_;
     QImage renderedB_;

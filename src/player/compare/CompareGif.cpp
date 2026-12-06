@@ -1,4 +1,5 @@
 #include "CompareGif.hpp"
+#include "../shell/ExportSource.hpp"
 #include "PictureMetrics.hpp"
 
 #include <QCoreApplication>
@@ -283,7 +284,8 @@ bool writeFrame(QIODevice& output, const QImage& frame, int delay,
 } // namespace
 
 bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
-                       int frameDelayMs, const std::atomic_bool& cancelled, QString* error) {
+                       int frameDelayMs, const std::atomic_bool& cancelled, QString* error,
+                       const QString& protectedSource) {
     const auto fail = [error](const QString& message) {
         if (error != nullptr) *error = message;
         return false;
@@ -294,6 +296,8 @@ bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
         frameDelayMs <= 0) {
         return fail(QCoreApplication::translate("CompareGif", "Invalid comparison images or frame delay."));
     }
+    if (exportDestinationIsSource(protectedSource, path))
+        return fail(QCoreApplication::translate("CompareGif", "Choose an output file other than the source video."));
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return fail(file.errorString());
     QByteArray header("GIF89a", 6);
@@ -321,7 +325,10 @@ bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
     if (cancelled.load(std::memory_order_relaxed)) {
         return fail(QCoreApplication::translate("CompareGif", "GIF export cancelled."));
     }
-    if (!file.putChar(';') || !file.commit()) return fail(file.errorString());
+    if (!file.putChar(';')) return fail(file.errorString());
+    if (exportDestinationIsSource(protectedSource, path))
+        return fail(QCoreApplication::translate("CompareGif", "Choose an output file other than the source video."));
+    if (!file.commit()) return fail(file.errorString());
     return true;
 }
 
@@ -340,7 +347,7 @@ CompareGifExport::~CompareGifExport() {
 }
 
 void CompareGifExport::start(const QString& path, const QImage& a, const QImage& b,
-                             int frameDelayMs) {
+                             int frameDelayMs, const QString& protectedSource) {
     Q_ASSERT(!started_);
     Q_ASSERT(parent() == nullptr);
     if (started_) return;
@@ -351,9 +358,9 @@ void CompareGifExport::start(const QString& path, const QImage& a, const QImage&
     const auto alive = alive_;
     QObject* ownerTarget = QCoreApplication::instance();
     CompareGifExport* self = this;
-    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, cancelled, alive] {
+    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, protectedSource, cancelled, alive] {
         QString error;
-        const bool succeeded = saveComparisonGif(path, a, b, frameDelayMs, *cancelled, &error);
+        const bool succeeded = saveComparisonGif(path, a, b, frameDelayMs, *cancelled, &error, protectedSource);
         if (ownerTarget == nullptr) return;
         QMetaObject::invokeMethod(
             ownerTarget,
