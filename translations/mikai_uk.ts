@@ -8663,6 +8663,14 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <translation>Завантаження розкладу…</translation>
     </message>
     <message>
+        <source>Showing last known schedule</source>
+        <translation>Показано останній відомий розклад</translation>
+    </message>
+    <message>
+        <source>Showing last known updates</source>
+        <translation>Показано останні відомі оновлення</translation>
+    </message>
+    <message>
         <location filename="../src/app/pages/SearchPage.cpp" line="682"/>
         <location filename="../src/app/pages/SearchPage.cpp" line="1951"/>
         <location filename="../src/app/pages/SearchPageTeams.cpp" line="216"/>

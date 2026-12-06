@@ -8,6 +8,7 @@
 #include <native/components/AnimeJanaiConfig.hpp>
 #include <pages/MainWindow.hpp>
 #include <pages/SearchPage.hpp>
+#include <pages/SearchPageInternal.hpp>
 #include <pages/TitlePage.hpp>
 #include <player/quick/PlayerController.hpp>
 #include <player/quick/PlayerMenuModel.hpp>
@@ -332,6 +333,8 @@ class CannedApi : public QObject {
   quint16 port() const { return server_.serverPort(); }
 
   void setMode(Mode mode) { mode_ = mode; }
+  void setEmptyFeeds(bool enabled) { emptyFeeds_ = enabled; }
+  void setFeedDelayMs(int delay) { feedDelayMs_ = delay; }
 
   /// How many episodes each canned release carries. The default is the twelve
   /// the render tests count; a test that needs a second episode page raises it.
@@ -424,7 +427,16 @@ class CannedApi : public QObject {
     }
   }
 
-  void answer(QTcpSocket* socket, const QString& target) {
+  void answer(QTcpSocket* socket, const QString& target, bool allowFeedDelay = true) {
+    if (allowFeedDelay && feedDelayMs_ > 0 &&
+        (target == QLatin1String("/public/v1/schedule") ||
+         target.startsWith(QLatin1String("/public/v1/updates?")))) {
+      const QPointer<QTcpSocket> guardedSocket(socket);
+      QTimer::singleShot(feedDelayMs_, this, [this, guardedSocket, target] {
+        if (guardedSocket) answer(guardedSocket, target, false);
+      });
+      return;
+    }
     if (embedDelayMs_ > 0 && delayedEmbedEpisode_ > 0 &&
         target.startsWith(QStringLiteral("/ashdi.vip/vod/")) &&
         target.endsWith(QStringLiteral("/%1").arg(delayedEmbedEpisode_)) &&
@@ -529,6 +541,7 @@ class CannedApi : public QObject {
       return QJsonDocument(payload).toJson(QJsonDocument::Compact);
     }
     if (rest == QStringLiteral("/updates")) {
+      if (emptyFeeds_) return QByteArrayLiteral(R"({"ok":true,"result":[],"total":0})");
       QJsonObject entry;
       entry.insert(QStringLiteral("anime"),
                    summary(kRef, QStringLiteral("Canned 1"), imageUrl(), QStringLiteral("tv")));
@@ -548,6 +561,7 @@ class CannedApi : public QObject {
       return QJsonDocument(payload).toJson(QJsonDocument::Compact);
     }
     if (rest == QStringLiteral("/schedule")) {
+      if (emptyFeeds_) return QByteArrayLiteral(R"({"ok":true,"result":{}})");
       QJsonObject airing;
       airing.insert(QStringLiteral("anime"),
                    summary(kRef, QStringLiteral("Canned 1"), imageUrl(), QStringLiteral("tv")));
@@ -656,6 +670,8 @@ class CannedApi : public QObject {
   QList<QTcpSocket*> sockets_;
   QHash<QTcpSocket*, QByteArray> buffers_;
   Mode mode_ = Mode::Answers;
+  bool emptyFeeds_ = false;
+  int feedDelayMs_ = 0;
   int releaseEpisodeCount_ = kEpisodes;
   int declaredEpisodeCount_ = 0;
   bool embedMarkers_ = false;
@@ -1802,6 +1818,152 @@ void TestFeedRender::theHomeFeedRendersItsCards() {
                                      "requested: %2")
                           .arg(describeBlockStates(page),
                                api.requestedPaths().join(QLatin1Char('|')))));
+}
+
+void TestFeedRender::scheduleOrdersAndCapsByLocalDay() {
+  using mikai::app::search_page_detail::orderedSchedule;
+  mikai::backend::ScheduleResult schedule;
+  const auto add = [&schedule](const char* bucket, const char* ref, const char* time,
+                               bool finished = false) {
+    mikai::backend::AiringEntry entry;
+    entry.anime.ref = QLatin1String(ref);
+    entry.airing = QLatin1String(time);
+    entry.finished = finished;
+    schedule.days[QLatin1String(bucket)].append(entry);
+  };
+  add("monday", "negative offset", "2026-12-06T22:30:00Z");
+  add("sunday", "positive offset", "2026-12-06T16:30:00Z");
+  add("tuesday", "Tuesday", "2026-12-08T12:00:00Z");
+  add("wednesday", "Wednesday", "2026-12-09T12:00:00Z");
+  add("monday", "Monday", "2026-12-07T12:00:00Z");
+  add("thursday", "Thursday", "2026-12-10T12:00:00Z");
+  add("sunday", "finished", "2026-12-06T20:00:00Z", true);
+  add("sunday", "invalid", "2026-12-06T20:00:00");
+  add("sunday", "", "2026-12-06T20:00:00Z");
+
+  const auto west = orderedSchedule(schedule, QTimeZone::fromSecondsAheadOfUtc(-8 * 3600),
+                                    QDate(2026, 12, 6));
+  QCOMPARE(west.size(), 5);
+  QCOMPARE(west.at(1).entry.anime.ref, QStringLiteral("negative offset"));
+  QCOMPARE(west.at(1).time.date(), QDate(2026, 12, 6));
+  QCOMPARE(west.at(1).time.time(), QTime(14, 30));
+  QCOMPARE(west.last().entry.anime.ref, QStringLiteral("Wednesday"));
+
+  const auto east = orderedSchedule(schedule, QTimeZone::fromSecondsAheadOfUtc(9 * 3600),
+                                    QDate(2026, 12, 7));
+  QCOMPARE(east.size(), 5);
+  QCOMPARE(east.first().entry.anime.ref, QStringLiteral("positive offset"));
+  QCOMPARE(east.first().time.date(), QDate(2026, 12, 7));
+  QCOMPARE(east.first().time.time(), QTime(1, 30));
+
+  schedule.days.remove(QStringLiteral("tuesday"));
+  schedule.days.remove(QStringLiteral("wednesday"));
+  schedule.days.remove(QStringLiteral("thursday"));
+  add("sunday", "missing", "");
+  const auto uncapped = orderedSchedule(schedule, QTimeZone::utc(), QDate(2026, 12, 7));
+  QCOMPARE(uncapped.size(), 5);
+  QCOMPARE(uncapped.first().entry.anime.ref, QStringLiteral("Monday"));
+  QVERIFY(!uncapped.at(3).time.isValid());
+  QVERIFY(!uncapped.at(4).time.isValid());
+}
+
+void TestFeedRender::feedRefreshKeepsRowsAndReplacesOldError_data() {
+  QTest::addColumn<bool>("empty");
+  QTest::newRow("cached rows") << false;
+  QTest::newRow("empty cache") << true;
+}
+
+void TestFeedRender::feedRefreshKeepsRowsAndReplacesOldError() {
+  QFETCH(bool, empty);
+  QSettings settings;
+  const auto key = mikai::app::feeds::settingsKey();
+  const QVariant previous = settings.value(key);
+  settings.setValue(key, QStringLiteral("schedule,updates"));
+  const auto restoreSettings = qScopeGuard([&] {
+    if (previous.isValid()) settings.setValue(key, previous);
+    else settings.remove(key);
+  });
+
+  CannedApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  api.setEmptyFeeds(empty);
+  MikaiClient client(QString(), api.baseUrl());
+  Runner runner;
+  const auto drainBeforeClientDestruction =
+      drainWorkersBeforeClientDies(runner, "Search page workers did not stop");
+  SearchPage page(runner, client);
+  page.resize(1280, 900);
+  page.show();
+
+  struct FeedWidgets {
+    bool schedule = false;
+    QWidget* block = nullptr;
+    QPushButton* refresh = nullptr;
+    QLabel* state = nullptr;
+    FailureView* failure = nullptr;
+
+    QPushButton* row() const {
+      return block->findChild<QPushButton*>(QStringLiteral("homeFeedTitle"));
+    }
+  };
+  QList<FeedWidgets> feeds;
+  for (const bool schedule : {true, false}) {
+    const QString name = schedule ? SearchPage::tr("Release schedule") : SearchPage::tr("Latest updates");
+    QWidget* block = nullptr;
+    for (auto* heading : page.findChildren<QLabel*>(QStringLiteral("sectionHeading"))) {
+      if (heading->text() == name) {
+        block = heading->parentWidget();
+        break;
+      }
+    }
+    QVERIFY2(block, qPrintable(name));
+    feeds.append({schedule, block,
+                  block->findChild<QPushButton*>(QStringLiteral("feedRetryAction")),
+                  block->findChild<QLabel*>(QStringLiteral("muted")),
+                  block->findChild<FailureView*>()});
+  }
+  for (const FeedWidgets& feed : feeds) {
+    QVERIFY(feed.refresh && feed.state && feed.failure);
+    if (empty) {
+      const QString emptyText = feed.schedule ? SearchPage::tr("No airings in the schedule yet.")
+                                              : SearchPage::tr("No updates yet.");
+      QTRY_COMPARE_WITH_TIMEOUT(feed.state->text(), emptyText, 10000);
+    } else {
+      QTRY_VERIFY_WITH_TIMEOUT(feed.row() && feed.row()->isVisible(), 10000);
+    }
+    QVERIFY(feed.refresh->isEnabled());
+  }
+  for (const FeedWidgets& feed : feeds) {
+    const auto [schedule, block, refresh, state, failure] = feed;
+    QPointer<QPushButton> original(feed.row());
+    QCOMPARE(static_cast<bool>(original), !empty);
+    if (original) QVERIFY(original->isVisible());
+
+    api.setMode(CannedApi::Mode::Fails);
+    refresh->click();
+    QTRY_VERIFY_WITH_TIMEOUT(failure->isVisible() && refresh->isEnabled(), 10000);
+    QCOMPARE(state->isVisible(), !empty);
+    if (original) {
+      QVERIFY(original->isVisible());
+      QCOMPARE(state->text(), schedule ? SearchPage::tr("Showing last known schedule")
+                                       : SearchPage::tr("Showing last known updates"));
+    }
+
+    api.setMode(CannedApi::Mode::Answers);
+    api.setEmptyFeeds(false);
+    api.setFeedDelayMs(600);
+    refresh->click();
+    QVERIFY(!refresh->isEnabled());
+    QVERIFY(!failure->isVisible());
+    QVERIFY(state->isVisible());
+    QCOMPARE(state->text(), schedule ? SearchPage::tr("Loading schedule…")
+                                     : SearchPage::tr("Loading new episodes…"));
+    if (original) QVERIFY(original->isVisible());
+    QTRY_VERIFY_WITH_TIMEOUT(refresh->isEnabled() && feed.row() && feed.row()->isVisible(), 10000);
+    QVERIFY(!failure->isVisible());
+    QVERIFY(!state->isVisible());
+  }
 }
 
 void TestFeedRender::theTitlePageRendersItsEpisodes() {

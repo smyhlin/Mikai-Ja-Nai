@@ -176,7 +176,7 @@ private:
         QVBoxLayout* rows = nullptr;
         /// The line currently shown, kept as state so a language switch restates
         /// it instead of re-running the request that filled it.
-        enum class Line { Loading, Empty, Count };
+        enum class Line { Loading, Empty, Count, Stale };
         Line line = Line::Loading;
         int lineCount = 0;
         /// True while the surface owns a failure. The failure itself is the
@@ -274,6 +274,8 @@ private:
     /// The meta line of every row the block is showing, re-worded where it
     /// stands from the parts each row was built from.
     void renderFeedRows(FeedSection& section);
+    void showFeedFailure(const QString& key, FeedSection& section,
+                         const backend::Failure& failure);
     /// The status line, restated from what it currently stands for.
     void renderStatus();
     /// The notice a refused hand-off reports, in the active language.

@@ -195,6 +195,32 @@ void TestUpdateFeed::refreshPaginatesAndDeduplicatesExactBoundaryEvents() {
     QCOMPARE(state.watermark, QStringLiteral("2026-10-20T12:00:01.000Z"));
 }
 
+void TestUpdateFeed::refreshKeepsDistinctReleaseIdsAtTheSameInstant() {
+    FeedServer server;
+    QVERIFY(server.start());
+    const QJsonObject legacy =
+        update(QStringLiteral("anime-a"), QStringLiteral("2026-10-20T12:00:00Z"),
+               QStringLiteral("voice"), QStringLiteral("p1"), 12, 31, QStringLiteral("Alpha"));
+    QJsonObject first = legacy;
+    first.insert(QStringLiteral("releaseId"), QStringLiteral("g_11:voice"));
+    QJsonObject second = legacy;
+    second.insert(QStringLiteral("releaseId"), QStringLiteral("g_22:voice"));
+    server.enqueue(response(1, 1, QJsonArray{first, legacy, legacy}));
+    MikaiClient client(QStringLiteral("mk_update_feed_synthetic"), server.baseUrl());
+    const auto initial = refreshUpdateFeed(client, {}, 12);
+    QCOMPARE(initial.items.size(), 2);
+
+    server.enqueue(response(1, 2, QJsonArray{first, second, legacy}));
+    server.enqueue(response(2, 2, QJsonArray{second, first}));
+    const auto refreshed = refreshUpdateFeed(client, initial, 12);
+    QCOMPARE(refreshed.items.size(), 3);
+    QSet<QString> releaseIds;
+    for (const AnimeUpdate& item : refreshed.items) releaseIds.insert(item.release_id);
+    QCOMPARE(releaseIds, (QSet<QString>{QStringLiteral("g_11:voice"),
+                                       QStringLiteral("g_22:voice"), QString()}));
+    QCOMPARE(refreshed.boundary_keys.size(), 3);
+}
+
 void TestUpdateFeed::emptyRefreshRetainsThePublishedBuffer() {
     FeedServer server;
     QVERIFY(server.start());
