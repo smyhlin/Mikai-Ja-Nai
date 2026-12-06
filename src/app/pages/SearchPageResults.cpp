@@ -105,6 +105,7 @@ void SearchPage::saveRecentSearch(const QString& term) {
 }
 
 void SearchPage::hideSearchSuggestions() {
+    ++suggestSeq_;
     if (suggestTimer_ != nullptr) suggestTimer_->stop();
     if (suggestPopup_ != nullptr) suggestPopup_->hide();
 }

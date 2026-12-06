@@ -329,6 +329,8 @@ void ComponentStoreTab::bumpRunGeneration(const QString& reason) {
     if (animeJanaiCancelFlag_) animeJanaiCancelFlag_->store(true);
     if (rifeCancelFlag_) rifeCancelFlag_->store(true);
     if (modelCancelFlag_) modelCancelFlag_->store(true);
+    if (upscalerCancelFlag_) upscalerCancelFlag_->store(true);
+    upscalerCancelFlag_.reset();
     if (acquisitionCheckCancelFlag_) acquisitionCheckCancelFlag_->store(true);
     // (b) reset every in-flight latch, so a bump between a progress delivery
     // and its settling continuation cannot leave the controls disabled.
@@ -340,6 +342,8 @@ void ComponentStoreTab::bumpRunGeneration(const QString& reason) {
     acquisitionFailureKey_.clear();
     acquisitionChecking_ = false;
     modelsDownloading_ = false;
+    upscalersDownloading_ = false;
+    pendingUpscalers_.clear();
     modelDownloadsInFlight_ = 0;
     animeJanaiRuntimeDownloading_ = false;
     rifeDownloading_ = false;

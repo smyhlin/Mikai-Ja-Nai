@@ -180,6 +180,10 @@ void UpscalersPanel::buildUi() {
                 }
                 const bool installed =
                     !mplayer::native::installedUpscalerPath(candidate.model).isEmpty();
+                if (candidate.displayedInstalled != installed) {
+                    refresh();
+                    return;
+                }
                 if (installed) startRemoval(candidate);
                 else startDownload(candidate);
                 return;
@@ -273,6 +277,7 @@ void UpscalersPanel::renderRow(Row& row) {
         row.state->style()->polish(row.state);
     }
     if (row.action != nullptr && !row.running) {
+        row.displayedInstalled = installed;
         row.action->setText(installed ? tr("Remove") : tr("Download"));
         row.action->setEnabled(true);
         theme::applyActionRole(row.action, installed ? theme::ActionRole::Secondary

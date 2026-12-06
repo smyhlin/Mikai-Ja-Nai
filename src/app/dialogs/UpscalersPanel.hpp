@@ -59,6 +59,7 @@ private:
         QProgressBar* progress = nullptr;
         QPushButton* action = nullptr;
         std::shared_ptr<std::atomic_bool> cancelFlag;
+        bool displayedInstalled = false;
         bool running = false;
         bool removing = false;
     };
