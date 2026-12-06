@@ -24,6 +24,7 @@ let origin;
 const histories = new Map([['anime-1', {current:'7',watched:['1','2','3'],offsets:{'7':384},durations:{'7':1422}}], ['anime-old',{current:'2',watched:['1'],offsets:{'2':78},durations:{'2':1200}}]]);
 let favorite = null;
 let favouriteDelay = 0;
+let favouriteReleaseFixture = false;
 let accountEntryStatus = 200;
 let notificationsRead = false;
 let webPlayback = null;
@@ -94,7 +95,14 @@ function api(route, query, body) {
     return {stopped:true};
   }
   if (route==='search'||route==='popular'||route==='ongoing') return pageResult(Array.from({length:query.get('genres')?3:12},(_,i)=>summary(i+1)),2);
-  if (route==='title') return title(query.get('ref'));
+  if (route==='title') {
+    const result = title(query.get('ref'));
+    if (favouriteReleaseFixture && result.ref === 'anime-1') {
+      result.releases.push({...result.releases[0], id:'release-preferred', name:'Preferred collaboration',
+        teams:[{slug:'team-one'}, {slug:'team-two'}], providers:['moon']});
+    }
+    return result;
+  }
   if (route==='history') return historyData(query.get('ref'));
   if (route==='history-action') {
     const h=histories.get(body.ref)||{current:'',watched:[],offsets:{},durations:{}};
@@ -561,6 +569,18 @@ async function run(){
     await page.locator('#favorite-release').click();await page.waitForFunction(()=>document.querySelector('#favorite-release')?.getAttribute('aria-pressed')==='false');
     favouriteDelay=350;await page.locator('#favorite-release').click();await page.evaluate(()=>go('#title/anime-2'));await page.waitForFunction(()=>details?.ref==='anime-2'&&!document.querySelector('#title-content').hidden);await page.waitForTimeout(450);favouriteDelay=0;assert.equal(await page.locator('#favorite-release').getAttribute('aria-pressed'),'false');
     await page.evaluate(()=>go('#title/anime-1'));await page.waitForFunction(()=>details?.ref==='anime-1'&&!document.querySelector('#title-content').hidden);favorite=null;await page.locator('#favorite-release').focus();await page.evaluate(()=>refreshFavourite());assert.equal(await page.locator('#favorite-release').getAttribute('aria-pressed'),'false');assert.equal(await page.evaluate(()=>document.activeElement.id),'favorite-release');record('favorite writes cannot alter another title and desktop refresh preserves focus');
+
+    favouriteReleaseFixture = true;
+    favorite = {provider:'moonanime',teamSlug:'TEAM-TWO',releaseId:'stale-hint'};
+    await page.evaluate(() => {storage.remove("mikai-release:anime-1"); navigate(true);});
+    await page.waitForFunction(() => release.value === 'release-preferred');
+    await page.evaluate(() => {storage.write("mikai-release:anime-1", "release-1"); navigate(true);});
+    await page.waitForFunction(() => release.value === 'release-1');
+    favouriteReleaseFixture = false;
+    await page.evaluate(() => {storage.remove("mikai-release:anime-1"); navigate(true);});
+    await page.waitForFunction(() => details?.releases?.length === 1 && release.value === 'release-1');
+    favorite = null;
+    record('fresh title uses a later PC favourite, while local selection and stale favourite fallback remain valid');
 
     await page.getByRole('button',{name:'Open on PC',exact:true}).click();await page.waitForTimeout(80);assert.equal(requests.findLast(r=>r.route==='desktop-action').body.action,'title');record('title handoff sends explicit desktop action');
     await page.getByRole('button',{name:'Add to my list',exact:true}).click();await page.locator('dialog select[name="status"]').waitFor();

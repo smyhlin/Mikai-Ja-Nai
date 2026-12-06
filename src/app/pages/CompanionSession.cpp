@@ -830,7 +830,11 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
     if (name == "api/url-history-action" && query.isEmpty()) { urlHistoryAction(socket, body); return; }
     if (name == "api/favourite-action" && query.isEmpty()) { favouriteAction(socket, body); return; }
     if (name == "api/url-history" && query.isEmpty()) { json(socket, urlHistory()); return; }
-    if (name == "api/favourite" && validRef(value(query, "ref"))) { json(socket, favouriteFor(value(query, "ref"))); return; }
+    if (name == "api/favourite" && validRef(value(query, "ref"))) {
+        const auto ref = value(query, "ref");
+        json(socket, favouriteFor(favouriteRefs_.value(ref, ref)));
+        return;
+    }
     if (name == "api/desktop" && query.isEmpty()) { json(socket, desktopSnapshot()); return; }
     if (name == "api/desktop-action" && query.isEmpty()) {
         QJsonObject action;
@@ -1074,10 +1078,11 @@ void CompanionSession::favouriteAction(QTcpSocket* socket, const QByteArray& bod
         failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request"); return;
     }
     FavouriteTeams favourites;
-    if (set) favourites.setFavourite(ref, provider, slug, release);
-    else favourites.clearFavourite(ref);
-    Q_EMIT favouriteTeamsChanged(ref);
-    json(socket, favouriteFor(ref));
+    const QString canonical = favouriteRefs_.value(ref, ref);
+    if (set) favourites.setFavourite(canonical, provider, slug, release);
+    else favourites.clearFavourite(canonical);
+    Q_EMIT favouriteTeamsChanged(canonical);
+    json(socket, favouriteFor(canonical));
 }
 
 void CompanionSession::capabilities(QTcpSocket* socket) {
@@ -1126,7 +1131,14 @@ void CompanionSession::browse(QTcpSocket* socket, const QByteArray& route, const
             Q_EMIT recentTitleLoaded(ref, object.value(QStringLiteral("title")).toString(),
                 object.value(QStringLiteral("poster")).toString());
             object.insert(QStringLiteral("history"), historyFor(ref));
-            object.insert(QStringLiteral("favourite"), favouriteFor(ref).value(QStringLiteral("favourite")));
+            const QString resolved = object.value(QStringLiteral("ref")).toString();
+            const QString canonical = FavouriteTeams().canonicalize(ref, resolved,
+                object.value(QStringLiteral("ids")).toObject().toVariantMap());
+            if (favouriteRefs_.size() >= 512) favouriteRefs_.erase(favouriteRefs_.begin());
+            favouriteRefs_.insert(ref, canonical);
+            if (!resolved.isEmpty()) favouriteRefs_.insert(resolved, canonical);
+            object.insert(QStringLiteral("favouriteRef"), canonical);
+            object.insert(QStringLiteral("favourite"), favouriteFor(canonical).value(QStringLiteral("favourite")));
         }
         json(guarded, object);
     }, [this, guarded](const backend::Failure& error) {

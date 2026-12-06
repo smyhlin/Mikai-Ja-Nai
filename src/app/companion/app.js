@@ -800,8 +800,15 @@ function setTitle() {
     option.value = item.id;
     return option;
   }));
-  const savedRelease = playing?.ref === details.ref ? playing.release : storage.read("mikai-release:" + details.ref);
-  if (details.releases.some(item => item.id === savedRelease)) release.value = savedRelease;
+  const playable = details.releases.filter(item => item.episodes?.length);
+  const active = playing?.ref === details.ref ? playing.release : "";
+  const saved = storage.read("mikai-release:" + details.ref);
+  const preferred = playable.filter(item => releaseMatchesFavourite(item));
+  const opening = playable.find(item => item.id === active) ||
+    playable.find(item => item.id === saved) ||
+    preferred.find(item => item.id === currentFavourite?.releaseId) ||
+    preferred[0] || playable[0];
+  if (opening) release.value = opening.id;
   if (details.history && typeof details.history === "object") histories.set(details.ref, details.history);
   const history = histories.get(details.ref);
   const current = history?.current;
@@ -2832,13 +2839,13 @@ function renderTitleExtras() {
   const preferredTeam = releaseValue?.teams?.[0];
   const preferredProvider = releaseValue?.providers?.[0];
   if (preferredTeam?.slug && preferredProvider) {
-    const favorite = currentFavourite?.releaseId === releaseValue.id || currentFavourite?.teamSlug === preferredTeam.slug && currentFavourite?.provider === preferredProvider;
+    const favorite = releaseMatchesFavourite(releaseValue);
     const button = actionButton((favorite ? "✓ " : "") + t("favoriteTeam"), event => runAction(event.currentTarget, async () => {
       const version=++favouriteVersion;favouritePending=true;
       try {
-        const active=currentFavourite?.releaseId===releaseValue.id||currentFavourite?.teamSlug===preferredTeam.slug&&currentFavourite?.provider===preferredProvider;
-        const value=await request("favourite-action",active?{action:"clear",ref:title.ref}:
-          {action:"set",ref:title.ref,provider:preferredProvider,teamSlug:preferredTeam.slug,releaseId:releaseValue.id},"POST");
+        const active = releaseMatchesFavourite(releaseValue), ref = title.favouriteRef || title.ref;
+        const value = await request("favourite-action", active ? {action:"clear", ref} :
+          {action:"set", ref, provider:preferredProvider, teamSlug:preferredTeam.slug, releaseId:releaseValue.id}, "POST");
         if(version===favouriteVersion&&details?.ref===title.ref){currentFavourite=value.favourite||null;paintFavouriteChoice();}
       }finally{if(version===favouriteVersion)favouritePending=false;}
     }, "favoriteTeamSaved"), "text-button");
@@ -2891,16 +2898,23 @@ function paintTitleHistoryActions() {
   if(watched&&!watched.disabled)watched.textContent=t(history.watched?.includes(selected)?"markUnwatched":"markWatched");
   if(reset)reset.hidden=!(Number(history.offsets?.[selected])>0);
 }
+function releaseMatchesFavourite(value) {
+  if (!currentFavourite?.teamSlug || !currentFavourite?.provider) return false;
+  const normalize = provider => String(provider || "").toLowerCase().replace(/^moonanime$/, "moon");
+  return value?.teams?.some(team => team.slug?.toLowerCase() === currentFavourite.teamSlug.toLowerCase()) &&
+    value?.providers?.some(provider => normalize(provider) === normalize(currentFavourite.provider));
+}
+
 function paintFavouriteChoice() {
   const button=el("favorite-release"),release=currentRelease(); if(!button||!release)return;
-  const active=currentFavourite?.releaseId===release.id||currentFavourite?.teamSlug===release.teams?.[0]?.slug&&currentFavourite?.provider===release.providers?.[0];
+  const active = releaseMatchesFavourite(release);
   button.textContent=(active?"✓ ":"")+t("favoriteTeam");button.setAttribute("aria-pressed",String(active));
 }
 async function refreshFavourite() {
   if(currentView!=="title"||!details?.ref||favouritePending||favouriteRefreshing)return;
   const ref=details.ref,version=favouriteVersion;favouriteRefreshing=true;
   try {
-    const data=await request("favourite",{ref});
+    const data=await request("favourite",{ref:details.favouriteRef || ref});
     if(details?.ref===ref&&version===favouriteVersion&&!favouritePending){currentFavourite=data.favourite||null;paintFavouriteChoice();}
   }catch{/* Preserve the last shared preference while the PC is unreachable. */}
   finally{favouriteRefreshing=false;}

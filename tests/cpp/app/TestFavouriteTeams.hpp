@@ -7,4 +7,5 @@ class TestFavouriteTeams : public QObject {
 
  private slots:
   void saveLoadCheckAndClearFavouriteTeam();
+  void migratesAliasesToCanonicalIdentity();
 };
