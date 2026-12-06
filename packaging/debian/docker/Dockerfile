@@ -39,6 +39,7 @@ RUN apt-get update \
       patchelf \
       file \
       dpkg-dev \
+      ca-certificates \
       libmpv-dev \
       libgl-dev \
       libegl-dev \

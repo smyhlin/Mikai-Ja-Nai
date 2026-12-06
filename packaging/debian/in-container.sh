@@ -141,7 +141,8 @@ glibc_floor="$(for elf in "${elfs[@]}"; do objdump -T "$elf" 2>/dev/null | grep 
 [[ -z "$glibc_floor" ]] && glibc_floor="2.36"
 # The runtime is bundled, so libmpv is not a distribution dependency; the
 # libraries it excludes (the loader, libc, and the GL driver) are.
-mapfile -t dependencies < <(printf '%s\n' libc6 libstdc++6 libgcc-s1 "${declared[@]}" | sort -u)
+# TLS trust data has no ELF dependency to discover.
+mapfile -t dependencies < <(printf '%s\n' libc6 libstdc++6 libgcc-s1 ca-certificates "${declared[@]}" | sort -u)
 dependency_line="$(printf '%s\n' "${dependencies[@]}" | grep -vx 'libc6\|libstdc++6\|libgcc-s1' | paste -sd, - | sed 's/,/, /g')"
 dependency_line="libc6 (>= $glibc_floor), libstdc++6, libgcc-s1${dependency_line:+, $dependency_line}"
 
