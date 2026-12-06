@@ -141,7 +141,8 @@ glibc_floor="$(for elf in "${elfs[@]}"; do objdump -T "$elf" 2>/dev/null | grep 
 [[ -z "$glibc_floor" ]] && glibc_floor="2.36"
 # The runtime is bundled, so libmpv is not a distribution dependency; the
 # libraries it excludes (the loader, libc, and the GL driver) are.
-mapfile -t dependencies < <(printf '%s\n' libc6 libstdc++6 libgcc-s1 "${declared[@]}" | sort -u)
+# TLS trust data has no ELF dependency to discover.
+mapfile -t dependencies < <(printf '%s\n' libc6 libstdc++6 libgcc-s1 ca-certificates "${declared[@]}" | sort -u)
 dependency_line="$(printf '%s\n' "${dependencies[@]}" | grep -vx 'libc6\|libstdc++6\|libgcc-s1' | paste -sd, - | sed 's/,/, /g')"
 dependency_line="libc6 (>= $glibc_floor), libstdc++6, libgcc-s1${dependency_line:+, $dependency_line}"
 
@@ -167,10 +168,15 @@ printf 'installed: %s\n' "$installed_version"
 # A normal user, because a root run would write the native store into the
 # package tree and make the removal check below meaningless.
 if ! id -u tester >/dev/null 2>&1; then useradd --create-home --shell /bin/bash tester; fi
-startup_log="$(su tester -c 'HOME=/home/tester QT_QPA_PLATFORM=offscreen timeout 8 /usr/bin/mikai' 2>&1 || true)"
+startup_status=0
+startup_log="$(su tester -c 'HOME=/home/tester QT_QPA_PLATFORM=offscreen timeout --kill-after=3 8 /usr/bin/mikai' 2>&1)" || startup_status=$?
 printf '%s\n' "$startup_log" | tail -5
 if printf '%s\n' "$startup_log" | grep -qiE 'could not find the Qt platform plugin|cannot load library'; then
   printf 'The installed package cannot load its Qt platform plugin.\n' >&2
+  exit 4
+fi
+if ((startup_status != 124)); then
+  printf 'The installed GUI exited before the startup interval ended (status %s).\n' "$startup_status" >&2
   exit 4
 fi
 dpkg -r mikai >/dev/null

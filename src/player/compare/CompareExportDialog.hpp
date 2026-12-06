@@ -15,7 +15,7 @@ class CompareExportDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit CompareExportDialog(QWidget* parent = nullptr);
+    explicit CompareExportDialog(QWidget* parent = nullptr, const QString& protectedSource = {});
 
     QString outputPath() const { return outputPath_; }
     CompareExportFormat format() const;
@@ -29,6 +29,7 @@ private:
     QLineEdit* fileNameEdit_ = nullptr;
     QComboBox* formatCombo_ = nullptr;
     QString outputPath_;
+    QString protectedSource_;
 };
 
 }  // namespace mplayer::shell

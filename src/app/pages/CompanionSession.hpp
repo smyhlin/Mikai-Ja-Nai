@@ -83,6 +83,7 @@ private:
     QByteArray route_;
     std::shared_ptr<Playback> playback_;
     std::shared_ptr<std::mutex> producerGate_ = std::make_shared<std::mutex>();
+    QHash<QString, QString> favouriteRefs_;
     QHash<QString, QDeadlineTimer> stoppedRequests_;
     QHash<QString, QDeadlineTimer> stoppedRecoveries_;
     int catalogueRequests_ = 0;

@@ -336,6 +336,9 @@ private:
     /// identifier that already names the episode ("OVA 2") stands as it is.
     static QString episodeCaption(const QString& number);
     QString releaseChipLabel(const backend::Release& release) const;
+    void addFavouriteTeamActions(QMenu& menu, const backend::Release& release, const QString& provider);
+    const backend::Team* matchingFavouriteTeam(const backend::Release& release,
+                                              const std::optional<FavouriteTeam>& favourite) const;
     QString releaseChipToolTip(const backend::Release& release) const;
     void rebuildReleaseChips();
     void setReleaseChipText(QPushButton* chip, const QString& text);
@@ -481,6 +484,7 @@ protected:
     backend::MikaiClient& client_;
     QualityCache& qualityCache_;
     QString ref_;
+    QString favouriteRef_;
     QString posterHint_;
     bool closed_ = false;
 

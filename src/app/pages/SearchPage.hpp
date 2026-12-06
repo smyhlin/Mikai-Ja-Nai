@@ -100,6 +100,7 @@ public:
     void closeTransientOverlays();
     /// Closes transient hints before returning to home discovery.
     bool escapeSearch();
+    void activateSearchSuggestion(QListWidgetItem* item);
 
 Q_SIGNALS:
     void catalogueDictionariesLoaded(bool success);

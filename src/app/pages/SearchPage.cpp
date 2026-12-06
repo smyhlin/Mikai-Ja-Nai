@@ -288,25 +288,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     suggestList_->setFrameShape(QFrame::NoFrame);
     suggestList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     suggestList_->setFocusPolicy(Qt::NoFocus);
-    connect(suggestList_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
-        if (item == nullptr) return;
-        const QString kind = item->data(Qt::UserRole).toString();
-        const QString val = item->data(Qt::UserRole + 1).toString();
-        hideSearchSuggestions();
-        if (kind == QLatin1String("clear")) {
-            QSettings s;
-            s.remove(QStringLiteral("search/recentQueries"));
-            return;
-        }
-        if (kind == QLatin1String("anime") && !val.isEmpty()) {
-            Q_EMIT openRequested(val, item->data(Qt::UserRole + 2).toString());
-            return;
-        }
-        if (!val.isEmpty() && query_ != nullptr) {
-            query_->setText(val);
-            search();
-        }
-    });
+    connect(suggestList_, &QListWidget::itemClicked, this, &SearchPage::activateSearchSuggestion);
     popLayout->addWidget(suggestList_);
     suggestPopup_->hide();
 
@@ -346,6 +328,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
         search();
     });
     connect(query_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        hideSearchSuggestions();
         if (searchKeycap_ != nullptr && searchField_ != nullptr) {
             searchKeycap_->setVisible(!query_->hasFocus() && text.isEmpty() &&
                                       searchField_->width() >= theme::kSearchKeycapMinFieldWidth);
@@ -1520,7 +1503,31 @@ void SearchPage::returnHome() {
     query_->clearFocus();
 }
 
+void SearchPage::activateSearchSuggestion(QListWidgetItem* item) {
+    if (item == nullptr || !suggestPopup_->isVisible()) return;
+    const QString kind = item->data(Qt::UserRole).toString();
+    const QString val = item->data(Qt::UserRole + 1).toString();
+    hideSearchSuggestions();
+    if (kind == QLatin1String("clear")) {
+        QSettings s;
+        s.remove(QStringLiteral("search/recentQueries"));
+        return;
+    }
+    if (kind == QLatin1String("anime") && !val.isEmpty()) {
+        Q_EMIT openRequested(val, item->data(Qt::UserRole + 2).toString());
+        return;
+    }
+    if (!val.isEmpty() && query_ != nullptr) {
+        query_->setText(val);
+        search();
+    }
+}
+
 bool SearchPage::escapeSearch() {
+    if (suggestPopup_ != nullptr && suggestPopup_->isVisible()) {
+        hideSearchSuggestions();
+        return true;
+    }
     if (keyHints_ != nullptr && keyHints_->isVisible()) {
         keyHints_->close();
         return true;
@@ -1792,6 +1799,21 @@ bool SearchPage::eventFilter(QObject* watched, QEvent* event) {
         if (ke->key() == Qt::Key_Escape && escapeSearch()) {
             ke->accept();
             return true;
+        }
+        if (watched == query_ && suggestPopup_ != nullptr && suggestPopup_->isVisible() &&
+            suggestList_->count() > 0) {
+            if (ke->key() == Qt::Key_Down || ke->key() == Qt::Key_Up) {
+                const int row = suggestList_->currentRow();
+                const int next = row < 0 ? (ke->key() == Qt::Key_Down ? 0 : suggestList_->count() - 1)
+                                         : qBound(0, row + (ke->key() == Qt::Key_Down ? 1 : -1),
+                                                  suggestList_->count() - 1);
+                suggestList_->setCurrentRow(next);
+                return true;
+            }
+            if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) && suggestList_->currentItem()) {
+                activateSearchSuggestion(suggestList_->currentItem());
+                return true;
+            }
         }
         if (watched == query_ && ke->key() == Qt::Key_Down && results_ != nullptr &&
             results_->isVisible() && results_->count() > 0) {

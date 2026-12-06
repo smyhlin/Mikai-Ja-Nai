@@ -382,6 +382,9 @@ let playbackRecovery = null;
 let effectiveProcessing = null;
 let timelineScrubbing = false;
 let queuedSeek = null;
+let queuedSeekPlayIntent = null;
+let failedResume = null;
+let pendingHistoryRewind = null;
 let seekTarget = null;
 let desiredPlaying = true;
 let rememberedDuration = 0;
@@ -565,8 +568,9 @@ function recoverPlayback(receipt) {
     if (version !== playbackVersion) return;
     if (queuedSeek !== null) {
       const target = queuedSeek;
-      queuedSeek = null;
-      restartAt(target);
+      const intent = queuedSeekPlayIntent;
+      queuedSeek = queuedSeekPlayIntent = null;
+      restartAt(target, intent);
       return;
     }
     watchReceipt(receipt, version, signal);
@@ -744,12 +748,18 @@ function renderResults(data) {
 async function search(version, signal, force) {
   const aliases = {genres_exclude:"genresExclude",tags_exclude:"tagsExclude",genres_match:"genresMatch",tags_match:"tagsMatch",year_from:"yearFrom",year_to:"yearTo",license_holders:"licenseHolders",license_platforms:"licensePlatforms"};
   const params = {q:query,page,...(currentView === "browse" && !browseFilters.sort ? {sort:"name"} : {}),...Object.fromEntries(Object.entries(browseFilters).map(([key,value]) => [aliases[key] || key,value]))};
+  if (params.licensesMatch === "all") params.licensesMatch = "exact";
   const key = JSON.stringify(params);
   el("retry-catalogue").hidden = true;
   el("clear-search").hidden = !query && !Object.keys(browseFilters).length;
   el("results-heading").textContent = t(query || Object.keys(browseFilters).length ? "results" : currentView === "browse" ? "allTitles" : "popular");
   el("results-context").textContent = query ? "“" + query + "”" : t("discover");
-  if (!force && cache.has(key)) { results = cache.get(key); renderResults(results); return; }
+  if (!force && cache.has(key)) {
+    el("results").setAttribute("aria-busy", "false");
+    results = cache.get(key);
+    renderResults(results);
+    return;
+  }
   results = null;
   status("catalogue-status", "loading"); renderSkeleton();
   el("results").setAttribute("aria-busy", "true"); el("pages").hidden = true;
@@ -790,8 +800,15 @@ function setTitle() {
     option.value = item.id;
     return option;
   }));
-  const savedRelease = playing?.ref === details.ref ? playing.release : storage.read("mikai-release:" + details.ref);
-  if (details.releases.some(item => item.id === savedRelease)) release.value = savedRelease;
+  const playable = details.releases.filter(item => item.episodes?.length);
+  const active = playing?.ref === details.ref ? playing.release : "";
+  const saved = storage.read("mikai-release:" + details.ref);
+  const preferred = playable.filter(item => releaseMatchesFavourite(item));
+  const opening = playable.find(item => item.id === active) ||
+    playable.find(item => item.id === saved) ||
+    preferred.find(item => item.id === currentFavourite?.releaseId) ||
+    preferred[0] || playable[0];
+  if (opening) release.value = opening.id;
   if (details.history && typeof details.history === "object") histories.set(details.ref, details.history);
   const history = histories.get(details.ref);
   const current = history?.current;
@@ -1297,7 +1314,7 @@ function placeSession() {
 }
 
 function playbackLabel() {
-  return playing?.ref ? (playing.title || playing.ref) + " · " + t("episodeLabel") + " " + playing.episode : t("directVideo");
+  return playing?.ref ? rowTitle(playing) + " · " + t("episodeLabel") + " " + playing.episode : t("directVideo");
 }
 
 function updateTransport() {
@@ -1477,6 +1494,7 @@ function setPreparing(active, state = null) {
 }
 
 function detachVideo() {
+  pendingHistoryRewind = null;
   timelineScrubbing = false;
   el("timeline-message").hidden = true;
   el("timeline-message").textContent = "";
@@ -1537,7 +1555,8 @@ function stopPlayback() {
   mediaFinished = false;
   el("retry-playback").hidden = true;
   const receipt = ownedReceipt;
-  seekTarget = queuedSeek = null;
+  seekTarget = queuedSeek = queuedSeekPlayIntent = null;
+  failedResume = null;
   rememberedDuration = 0;
   if (!receipt) return Promise.resolve(finishStop(version, ""));
   receipt.stopping = true;
@@ -1585,7 +1604,7 @@ function selectedPlayback() {
   if (!details || !episode.value || !release.value || !processingAdmission().ok) return null;
   const processing = processingSnapshot();
   return {
-    ref: details.ref, title: details.title || details.ref, release: release.value, episode: episode.value,
+    ref: details.ref, title: details.title || details.ref, titles: details.titles || details.names, release: release.value, episode: episode.value,
     height: el("height").value, model: processing.selectionId, videoEncoder: videoEncoderChoice(), streamEncoding: streamEncodingChoice(),
     source: {kind: "catalogue", ref: details.ref, release: release.value, episode: episode.value,
       height: Number(el("height").value)},
@@ -1614,7 +1633,7 @@ function startEpisode(selection = selectedPlayback()) {
     const streamEncoding = selection.streamEncoding || streamEncodingChoice();
     const startSeconds = Math.max(0, Math.min(86400, Number(selection.startSeconds) || 0));
     const snapshot = JSON.parse(JSON.stringify({...selection, source, processing, videoEncoder, streamEncoding,
-      startSeconds, episodes: selection.episodes || []}));
+      startSeconds, clearHistoryAtStart:selection.clearHistoryAtStart === true, episodes: selection.episodes || []}));
     receipt = {id: requestId, requestId, previous, pending: true, submitted: false,
       stopping: false, paused: snapshot.playAfterSeek === false, selection: snapshot,
       payload: {schema: "mikai.companion.play/2", requestId, previous, source: snapshot.source,
@@ -1628,6 +1647,7 @@ function startEpisode(selection = selectedPlayback()) {
       error.message, {error: true});
     return;
   }
+  failedResume = null;
   detachVideo();
   mediaFinished = false;
   directUrl = "";
@@ -1698,9 +1718,17 @@ function continuePlaybackHere() {
   recoverPlayback(receipt);
 }
 
+function rememberFailedPlayhead() {
+  if (!playing || !ownedReceipt || ownedReceipt.pending || !mediaUrl || video.readyState === 0) return;
+  const position = absolutePosition();
+  if (!Number.isFinite(position) || position < 0) return;
+  failedResume = {id:ownedReceipt.id, version:playbackVersion, position, play:!video.paused};
+}
+
 function playbackFailure(message, raw = false, detail = "") {
+  rememberFailedPlayhead();
   clearPlaybackRecovery();
-  seekTarget = queuedSeek = null;
+  seekTarget = queuedSeek = queuedSeekPlayIntent = null;
   setPreparing(false);
   status("player-status", message || "videoFailed", {raw, error: true});
   if (detail && detail !== en[message]) {
@@ -1731,6 +1759,7 @@ async function monitor(id, version, signal) {
     mediaFinished = state.finished === true;
     updateProducer(state);
     if (state.error) {
+      rememberFailedPlayhead();
       detachVideo();
       const known = localizedErrorKey(state.errorKey);
       playbackFailure(known || String(state.error), !known, known ? String(state.error) : "");
@@ -1885,7 +1914,7 @@ async function refreshHistory() {
   try {
     const libraryPage = currentView === "library" && libraryTab === "history" ? Math.max(1, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1) : 1;
     const data = await request("history", {...(ref ? {ref} : {}), page: libraryPage, limit: 100});
-    if (version !== historyVersion || !Array.isArray(data.recent)) return;
+    if (version !== historyVersion || !Array.isArray(data.recent)) return false;
     sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
     sharedHistoryPage = Number(data.page) || libraryPage;
     sharedHistoryPages = Number(data.pages) || 1;
@@ -1900,7 +1929,8 @@ async function refreshHistory() {
     if (details?.ref === ref && ref) { selectEpisode(false); paintTitleHistoryActions(); }
     renderRecent();
     refreshFavourite();
-  } catch { /* Keep the last confirmed snapshot on temporary network failure. */ }
+    return true;
+  } catch { return false; /* Preserve the last confirmed snapshot. */ }
 }
 
 function reportProgress(position, {finished=false, reset=false} = {}) {
@@ -1987,7 +2017,7 @@ function showResume() {
 }
 
 function offerResume() {
-  if (resumeOffered || !mediaUrl || !progressKey() || playing?.explicitSeek) return;
+  if (resumeOffered || !mediaUrl || !progressKey() || playing?.explicitSeek || playing?.resumePositioned) return;
   resumeOffered = true;
   const history = histories.get(playing.ref);
   const offset = history ? Number(history.offsets?.[playing.episode]) || 0 : Number(storage.read(progressKey()));
@@ -2083,7 +2113,35 @@ function updatePlayerChrome() {
   updateFullscreenLabel();
   updateLivePlayerStatus();
 }
-function restartAt(offset) {
+function marksHistoryRewind(target, playIntent) {
+  const key = progressKey();
+  if (!key || !ownedReceipt) return false;
+  const saved = Number(histories.get(playing?.ref)?.offsets?.[playing?.episode]) ||
+    Number(storage.read(key)) || 0;
+  return playIntent !== true && target < 30 && (absolutePosition() >= 30 || saved >= 30);
+}
+
+function settleHistoryRewind() {
+  const receipt = ownedReceipt;
+  if (!receipt || receipt.pending || !mediaUrl || video.readyState < 2 || video.seeking) return;
+  const requested = pendingHistoryRewind?.id === receipt.id &&
+    pendingHistoryRewind.attachment === mediaAttachment ? pendingHistoryRewind.position :
+    receipt.selection?.clearHistoryAtStart ? receipt.selection.startSeconds : null;
+  if (requested === null) return;
+  const position = absolutePosition();
+  if (!Number.isFinite(position) || Math.abs(position - requested) > 1) return;
+  pendingHistoryRewind = null;
+  if (receipt.selection?.clearHistoryAtStart) {
+    receipt.selection.clearHistoryAtStart = false;
+    rememberReceipt(receipt);
+  }
+  if (position >= 30) return;
+  const key = progressKey();
+  if (key) storage.remove(key);
+  reportProgress(position, {reset:true});
+}
+
+function restartAt(offset, playIntent = null) {
   if (!ownedReceipt || !playing || stopping || stopInFlight) return false;
   const extent = timelineExtent();
   if (!extent.known || !Number.isFinite(offset)) return false;
@@ -2092,28 +2150,29 @@ function restartAt(offset) {
     // Coalesce rapid scrubs while the receipt is awaiting its server response.
     // Never let a new request lose the previous ownership token.
     queuedSeek = target;
+    queuedSeekPlayIntent = playIntent;
     seekTarget = target;
     updatePlayerChrome();
     return true;
   }
-  const playAfterSeek = desiredPlaying && (mediaUrl ? !video.paused : true);
+  const playAfterSeek = playIntent ?? (desiredPlaying && (mediaUrl ? !video.paused : true));
   pendingResume = 0;
   el("resume-actions").hidden = true;
-  queuedSeek = null;
+  queuedSeek = queuedSeekPlayIntent = null;
   startEpisode({...playing, startSeconds: target, durationHint: extent.total,
-    explicitSeek: true, playAfterSeek});
+    explicitSeek: true, playAfterSeek, clearHistoryAtStart:marksHistoryRewind(target, playIntent)});
   return true;
 }
-function seekFromChrome(offset) {
+function seekFromChrome(offset, playIntent = null) {
   const message = el("timeline-message");
-  const accepted = seekTo(Math.max(0, offset));
+  const accepted = seekTo(Math.max(0, offset), playIntent);
   message.hidden = accepted;
   message.textContent = accepted ? "" : t("timelineWait");
   timelineScrubbing = false;
   updatePlayerChrome();
   return accepted;
 }
-function seekTo(offset) {
+function seekTo(offset, playIntent = null) {
   if (!Number.isFinite(offset) || !playing || stopping) return false;
   const {total, known, origin} = timelineExtent();
   if (known) offset = Math.min(offset, Math.max(0, total - .25));
@@ -2122,14 +2181,18 @@ function seekTo(offset) {
   if (mediaUrl && !ownedReceipt?.pending && queuedSeek === null) {
     for (let index = 0; index < ranges.length; ++index) {
       if (local >= ranges.start(index) - 0.05 && local <= ranges.end(index)) {
-        video.currentTime = Math.max(ranges.start(index), local);
+        const target = Math.max(ranges.start(index), local);
+        pendingHistoryRewind = ownedReceipt && marksHistoryRewind(origin + target, playIntent)
+          ? {id:ownedReceipt.id, attachment:mediaAttachment, position:origin + target} : null;
+        video.currentTime = target;
+        if (!video.seeking) settleHistoryRewind();
         pendingResume = 0;
         el("resume-actions").hidden = true;
         return true;
       }
     }
   }
-  return restartAt(offset);
+  return restartAt(offset, playIntent);
 }
 
 function resumePlayback() {
@@ -2137,7 +2200,7 @@ function resumePlayback() {
   const target = pendingResume;
   desiredPlaying = true;
   if (ownedReceipt) { ownedReceipt.paused = false; rememberReceipt(ownedReceipt); }
-  if (!seekFromChrome(target)) return;
+  if (!seekFromChrome(target, true)) return;
   pendingResume = 0;
   el("resume-actions").hidden = true;
   status("player-status");
@@ -2656,7 +2719,17 @@ function metadataOptions(name, fallback = []) {
   const value=catalogueMetadata?.[name]||catalogueMetadata?.meta?.[name];
   return Array.isArray(value)&&value.length?value:fallback;
 }
-function renderCatalogueTools() {
+function catalogueFormValues(form) {
+  const data = new FormData(form), values = {};
+  for (const key of [...listFilterNames, ...scalarFilterNames]) {
+    const selected = data.getAll(key).map(String).map(item => item.trim()).filter(Boolean);
+    if (selected.length && !(["genres_match", "tags_match"].includes(key) && selected[0] === "all"))
+      values[key] = selected.join(",");
+  }
+  return values;
+}
+
+function renderCatalogueTools(draft = browseFilters, open = false, advancedOpen = false) {
   const target = el("catalogue-tools"); if (!target) return;
   const content = [discoveryTabs("catalogue")];
   const row = make("div", "", "filter-row");
@@ -2671,41 +2744,40 @@ function renderCatalogueTools() {
     ["formats", "format", metadataOptions("formats")], ["statuses", "titleStatus", metadataOptions("statuses")],
     ["seasons", "season", metadataOptions("seasons")],
     ["licensed", "licensedFilter", [{value: "true", label: t("yes")}, {value: "false", label: t("no")}]]
-  ]) grid.append(field(t(label), selectControl(name, options, browseFilters[name] || "", true)));
+  ]) grid.append(field(t(label), selectControl(name, options, draft[name] || "", true)));
   for (const [name, label] of [["year_from", "yearFrom"], ["year_to", "yearTo"]]) {
-    const input = textInput(name, browseFilters[name] || "", "number"); input.min = "1900"; input.max = String(new Date().getFullYear() + 5); input.inputMode = "numeric";
+    const input = textInput(name, draft[name] || "", "number"); input.min = "1900"; input.max = String(new Date().getFullYear() + 5); input.inputMode = "numeric";
     grid.append(field(t(label), input));
   }
   const genreOptions = metadataOptions("genres"), tagOptions = metadataOptions("tags");
   for (const [name, label, options] of [["genres", "genres", genreOptions], ["genres_exclude", "excludeGenres", genreOptions],
     ["tags", "tags", tagOptions], ["tags_exclude", "excludeTags", tagOptions], ["studios", "studios", metadataOptions("studios")]]) {
-    grid.append(multiFilter(name, t(label), options, browseFilters[name]));
+    grid.append(multiFilter(name, t(label), options, draft[name]));
   }
   const advanced = make("details", "", "filter-section"); advanced.append(make("summary", t("filters") + " · " + t("matchMode")));
   const advancedGrid = make("div", "", "filter-grid");
   for (const [name, label] of [["genres_match", "genres"], ["tags_match", "tags"]]) advancedGrid.append(field(t(label) + " · " + t("matchMode"),
-    selectControl(name, [{value: "all", label: t("matchAll")}, {value: "any", label: t("matchAny")}], browseFilters[name] || "all")));
+    selectControl(name, [{value: "all", label: t("matchAll")}, {value: "any", label: t("matchAny")}], draft[name] || "all")));
   for (const [name, label, help] of [["teams", "teamIds", "teamIdsHint"], ["license_holders", "licenseHolders", ""]]) {
-    const input = textInput(name, browseFilters[name] || ""); input.maxLength = 512;
+    const input = textInput(name, draft[name] || ""); input.maxLength = 512;
     if (name === "teams") { input.inputMode = "numeric"; input.pattern = "[0-9, ]*"; }
     advancedGrid.append(field(t(label), input, help ? t(help) : ""));
   }
   for (const [name,label] of [["hasUaManga",locale === "uk" ? "Українська манґа" : "Ukrainian manga"],["hasUaDub",locale === "uk" ? "Українське озвучення" : "Ukrainian dubbing"],["hasUaSubs",locale === "uk" ? "Українські субтитри" : "Ukrainian subtitles"]]) {
-    advancedGrid.append(field(label,selectControl(name,[{value:"true",label:t("yes")},{value:"false",label:t("no")}],browseFilters[name]||"",true)));
+    advancedGrid.append(field(label,selectControl(name,[{value:"true",label:t("yes")},{value:"false",label:t("no")}],draft[name]||"",true)));
   }
-  advancedGrid.append(field(t("licenseHolders") + " · " + t("matchMode"),selectControl("licensesMatch",[{value:"all",label:t("matchAll")},{value:"any",label:t("matchAny")}],browseFilters.licensesMatch||"",true)));
+  advancedGrid.append(field(t("licenseHolders") + " · " + t("matchMode"),selectControl("licensesMatch",[{value:"exact",label:t("matchAll")},{value:"any",label:t("matchAny")}],draft.licensesMatch === "all" ? "exact" : draft.licensesMatch || "",true)));
   advanced.append(advancedGrid);
   const actions = make("div", "", "actions"); const submit = make("button", t("applyFilters"), "primary"); submit.type = "submit";
   actions.append(submit, actionButton(t("clearFilters"), () => { browseFilters = {}; go(browseRoute(query, 1, {})); }));
   form.append(grid, advanced, actions);
   form.addEventListener("submit", event => {
-    event.preventDefault(); const data = new FormData(form), filters = {};
-    for (const key of [...listFilterNames, ...scalarFilterNames]) {
-      const values = data.getAll(key).map(String).map(x => x.trim()).filter(Boolean);
-      if (values.length && !(["genres_match", "tags_match"].includes(key) && values[0] === "all")) filters[key] = values.join(",");
-    }
-    browseFilters = filters; go(browseRoute(query, 1, filters));
+    event.preventDefault();
+    browseFilters = catalogueFormValues(form);
+    go(browseRoute(query, 1, browseFilters));
   });
+  disclosure.open = open;
+  advanced.open = advancedOpen;
   disclosure.append(summary, form); row.append(disclosure);
   const random = actionButton(t("randomTitle"), event => runAction(event.currentTarget, async () => {
     const found = resultOf(await request("random", {genres: browseFilters.genres || "", formats: browseFilters.formats || ""}));
@@ -2724,10 +2796,11 @@ function renderCatalogueTools() {
   if (!catalogueMetadata) {
     const loading = make("p", t("metadataLoading"), "note"); form.prepend(loading);
     ensureMetadata().then(() => {
-      if (target.isConnected && ["home", "browse"].includes(currentView)) {
+      if (disclosure.isConnected && ["home", "browse"].includes(currentView)) {
         // Do not replace an open form while someone is choosing filters.
         if (!disclosure.open) renderCatalogueTools();
-        else loading.replaceWith(actionButton(t("syncNow"), () => { const open = disclosure.open; renderCatalogueTools(); el("catalogue-filters").open = open; }, "text-button"));
+        else loading.replaceWith(actionButton(t("syncNow"), () =>
+          renderCatalogueTools(catalogueFormValues(form), disclosure.open, advanced.open), "text-button"));
       }
     }).catch(() => { loading.textContent = t("loadFailed"); });
   }
@@ -2768,13 +2841,13 @@ function renderTitleExtras() {
   const preferredTeam = releaseValue?.teams?.[0];
   const preferredProvider = releaseValue?.providers?.[0];
   if (preferredTeam?.slug && preferredProvider) {
-    const favorite = currentFavourite?.releaseId === releaseValue.id || currentFavourite?.teamSlug === preferredTeam.slug && currentFavourite?.provider === preferredProvider;
+    const favorite = releaseMatchesFavourite(releaseValue);
     const button = actionButton((favorite ? "✓ " : "") + t("favoriteTeam"), event => runAction(event.currentTarget, async () => {
       const version=++favouriteVersion;favouritePending=true;
       try {
-        const active=currentFavourite?.releaseId===releaseValue.id||currentFavourite?.teamSlug===preferredTeam.slug&&currentFavourite?.provider===preferredProvider;
-        const value=await request("favourite-action",active?{action:"clear",ref:title.ref}:
-          {action:"set",ref:title.ref,provider:preferredProvider,teamSlug:preferredTeam.slug,releaseId:releaseValue.id},"POST");
+        const active = releaseMatchesFavourite(releaseValue), ref = title.favouriteRef || title.ref;
+        const value = await request("favourite-action", active ? {action:"clear", ref} :
+          {action:"set", ref, provider:preferredProvider, teamSlug:preferredTeam.slug, releaseId:releaseValue.id}, "POST");
         if(version===favouriteVersion&&details?.ref===title.ref){currentFavourite=value.favourite||null;paintFavouriteChoice();}
       }finally{if(version===favouriteVersion)favouritePending=false;}
     }, "favoriteTeamSaved"), "text-button");
@@ -2827,16 +2900,23 @@ function paintTitleHistoryActions() {
   if(watched&&!watched.disabled)watched.textContent=t(history.watched?.includes(selected)?"markUnwatched":"markWatched");
   if(reset)reset.hidden=!(Number(history.offsets?.[selected])>0);
 }
+function releaseMatchesFavourite(value) {
+  if (!currentFavourite?.teamSlug || !currentFavourite?.provider) return false;
+  const normalize = provider => String(provider || "").toLowerCase().replace(/^moonanime$/, "moon");
+  return value?.teams?.some(team => team.slug?.toLowerCase() === currentFavourite.teamSlug.toLowerCase()) &&
+    value?.providers?.some(provider => normalize(provider) === normalize(currentFavourite.provider));
+}
+
 function paintFavouriteChoice() {
   const button=el("favorite-release"),release=currentRelease(); if(!button||!release)return;
-  const active=currentFavourite?.releaseId===release.id||currentFavourite?.teamSlug===release.teams?.[0]?.slug&&currentFavourite?.provider===release.providers?.[0];
+  const active = releaseMatchesFavourite(release);
   button.textContent=(active?"✓ ":"")+t("favoriteTeam");button.setAttribute("aria-pressed",String(active));
 }
 async function refreshFavourite() {
   if(currentView!=="title"||!details?.ref||favouritePending||favouriteRefreshing)return;
   const ref=details.ref,version=favouriteVersion;favouriteRefreshing=true;
   try {
-    const data=await request("favourite",{ref});
+    const data=await request("favourite",{ref:details.favouriteRef || ref});
     if(details?.ref===ref&&version===favouriteVersion&&!favouritePending){currentFavourite=data.favourite||null;paintFavouriteChoice();}
   }catch{/* Preserve the last shared preference while the PC is unreachable. */}
   finally{favouriteRefreshing=false;}
@@ -3060,12 +3140,38 @@ function renderComments(target, rows, signal, version) {
     const count = Number(row.repliesCount || row.replies_count || 0);
     if (count > 0 && row.id != null) {
       const replies = make("details", "", "comment-replies"); replies.append(make("summary", t("replies") + " · " + count));
-      const content = make("div"); replies.append(content); let loaded = false;
-      replies.addEventListener("toggle", async () => {
-        if (!replies.open || loaded) return; loaded = true; content.textContent = t("loading");
-        try { const data = await request("comment-replies", {id: row.id, page: 1, limit: 20}, "GET", signal); if (version !== routeVersion) return; content.replaceChildren(); renderComments(content, rowsOf(data), signal, version); }
-        catch (error) { loaded = false; content.textContent = t("loadFailed"); }
-      }); card.append(replies);
+      const content = make("div"), state = make("p", "", "note");
+      state.setAttribute("role", "status");
+      let page = 1;
+      const more = actionButton(t("loadMore"), async () => {
+        more.disabled = true;
+        state.textContent = t("loading");
+        try {
+          const data = await request("comment-replies", {id:row.id, page, limit:20}, "GET", signal);
+          if (version !== routeVersion || !replies.isConnected) return;
+          const rows = rowsOf(data);
+          if (page === 1 || rows.length) renderComments(content, rows, signal, version);
+          state.textContent = "";
+          more.textContent = t("loadMore");
+          const pages = Number(data.pages ?? resultOf(data)?.pages) || Math.ceil(count / 20);
+          more.hidden = page >= pages;
+          ++page;
+        } catch (error) {
+          if (version !== routeVersion || error.name === "AbortError") return;
+          state.textContent = t("loadFailed");
+          more.textContent = t("retry");
+          more.hidden = false;
+        } finally { more.disabled = false; }
+      }, "text-button");
+      more.hidden = true;
+      let started = false;
+      replies.append(content, state, more);
+      replies.addEventListener("toggle", () => {
+        if (!replies.open || started) return;
+        started = true;
+        more.click();
+      });
+      card.append(replies);
     }
     list.append(card);
   }
@@ -3107,9 +3213,11 @@ async function renderLibrary(route, version, signal) {
   document.title = t("libraryTitle") + " · Mikai Web";
   try {
     if (["continue", "history", "recent"].includes(tab)) {
-      await refreshHistory();
+      const refreshed = await refreshHistory();
       if (version !== routeVersion || render !== libraryRenderVersion) return;
+      if (!refreshed && !sharedHistoryReady) throw new Error("loadFailed");
       renderHistoryLibrary(content, tab);
+      if (!refreshed) content.prepend(make("p", t("loadFailed"), "note"));
     } else if (tab === "links") {
       const data = await request("url-history", {}, "GET", signal);
       if (version !== routeVersion) return;
@@ -3132,7 +3240,7 @@ function renderHistoryLibrary(target, tab) {
     });
   const heading = make("div", "", "content-heading");
   const key = {continue:"continueWatching",history:"history",recent:"recentTitles"}[tab];
-  heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => { await refreshHistory(); renderHistoryLibrary(target, tab); }, "synced"), "text-button"));
+  heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => { if (!await refreshHistory()) throw new Error("loadFailed"); renderHistoryLibrary(target, tab); }, "synced"), "text-button"));
   const grid = make("div", "", "history-grid");
   for (const item of items) {
     const history = histories.get(item.ref) || item.history || {};
@@ -3243,7 +3351,20 @@ async function renderAccountSection(target, tab, params, version, signal) {
       const anime=row.anime||episode.anime,animeRef=referenceOf(anime)||row.animeRef||row.target?.type==="anime"&&String(row.target.id);
       if(validRef(animeRef)){const link=make("a",rowTitle(anime)||t("open"),"text-button");link.href="#title/"+encodeURIComponent(animeRef);card.append(link);}
       if(row.entityType==="collection"&&validRef(String(row.entityId||""))){const link=make("a",t("open"),"text-button");link.href=entityRoute("collection",String(row.entityId),"comments");card.append(link);}
-      if (card.dataset.unread === "true" && Number.isInteger(Number(row.id))) card.append(actionButton(t("markRead"), event => runAction(event.currentTarget, async () => { await accountAction("notifications.read", {}, {ids:[Number(row.id)]}); card.dataset.unread = "false"; event.currentTarget?.remove(); }), "text-button"));
+      if (card.dataset.unread === "true" && Number.isInteger(Number(row.id))) {
+        const markRead = actionButton(t("markRead"), () => runAction(markRead, async () => {
+          await accountAction("notifications.read", {}, {ids:[Number(row.id)]});
+          card.dataset.unread = "false";
+          markRead.remove();
+          if (version === routeVersion && target.isConnected && query.unread === "true") {
+            card.remove();
+            if (!grid.children.length && number > 1)
+              go(libraryRoute("notifications", {unread:true, page:number - 1}));
+            else navigate(true);
+          }
+        }), "text-button");
+        card.append(markRead);
+      }
       grid.append(card);
     } else {
       const anime = animeOf(row.anime || row.title?.ref && row.title || row);
@@ -3297,6 +3418,9 @@ async function openListEditor(ref, provided = null) {
     dialog.close(); if (currentView === "library") navigate(true);
   }); }); body.replaceChildren(form);
 }
+en.subscriptionUseList = "Use list settings";
+uk.subscriptionUseList = "Використовувати налаштування списку";
+
 async function openSubscriptionEditor(ref, provided = null) {
   const dialog = openDialog(t("subscriptions"), body => body.append(make("p", t("loading"), "note")));
   let value = provided || {};
@@ -3312,7 +3436,14 @@ async function openSubscriptionEditor(ref, provided = null) {
   teams.disabled = allTeams.checked; allTeams.addEventListener("change", () => { teams.disabled = allTeams.checked; });
   const save = make("button", t("save"), "primary"); save.type = "submit";
   form.append(field(t("release"),kind),all,field(t("teams"),teams),save,
-    actionButton(t("unsubscribe"), event => confirmAction(event.currentTarget, async () => { await accountAction("subscription.delete",{ref}); dialog.close(); if (currentView === "library") navigate(true); }), "text-button danger"));
+    actionButton(t("unsubscribe"), event => confirmAction(event.currentTarget, async () => {
+      await accountAction("subscription.put", {ref}, {kind:"none", allTeams:true, teams:[]});
+      dialog.close(); if (currentView === "library") navigate(true);
+    }), "text-button danger"),
+    actionButton(t("subscriptionUseList"), event => runAction(event.currentTarget, async () => {
+      await accountAction("subscription.delete", {ref});
+      dialog.close(); if (currentView === "library") navigate(true);
+    }), "text-button"));
   form.addEventListener("submit", event => { event.preventDefault(); runAction(save, async () => {
     await accountAction("subscription.put",{ref},{kind:kind.value,allTeams:allTeams.checked,teams:allTeams.checked ? [] : teams.value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,50)});
     dialog.close(); if (currentView === "library") navigate(true);
@@ -3343,13 +3474,42 @@ async function openCollectionEditor(id = "", provided = null) {
   },"collectionUpdated");});dialog.querySelector(".dialog-body").replaceChildren(form);
 }
 async function openCollectionPicker(ref) {
-  const dialog = openDialog(t("addToCollection"),body=>body.append(make("p",t("loading"),"note"))),body=dialog.querySelector(".dialog-body");
-  try {
-    const data=await request("account",{section:"collections",page:1,limit:60});if(!dialog.isConnected)return;
-    const rows=rowsOf(data);body.replaceChildren();
-    if(!rows.length){body.append(make("p",t("noCollections")),actionButton(t("newCollection"),()=>{dialog.close();openCollectionEditor();},"primary"));return;}
-    for(const row of rows){const item=row.collection||row;body.append(actionButton(rowTitle(item),event=>runAction(event.currentTarget,async()=>{await accountAction("collection.add",{id:String(item.id||item.ref),ref},{});dialog.close();},"collectionUpdated"),"collection-option"));}
-  }catch{body.textContent=t("accountAccessFailed");}
+  const dialog = openDialog(t("addToCollection"), body => body.append(make("p", t("loading"), "note")));
+  const body = dialog.querySelector(".dialog-body"), choices = make("div");
+  const state = make("p", "", "note");
+  state.setAttribute("role", "status");
+  let page = 1;
+  const load = actionButton(t("loadMore"), async () => {
+    load.disabled = true;
+    state.textContent = t("loading");
+    try {
+      const data = await request("account", {section:"collections", page, limit:60});
+      if (!dialog.isConnected || !dialog.open) return;
+      const rows = rowsOf(data);
+      for (const row of rows) {
+        const item = row.collection || row;
+        choices.append(actionButton(rowTitle(item), event => runAction(event.currentTarget, async () => {
+          await accountAction("collection.add", {id:String(item.id || item.ref), ref}, {});
+          dialog.close();
+        }, "collectionUpdated"), "collection-option"));
+      }
+      if (page === 1 && !rows.length) {
+        choices.append(make("p", t("noCollections")), actionButton(t("newCollection"), () => {
+          dialog.close(); openCollectionEditor();
+        }, "primary"));
+      }
+      state.textContent = "";
+      load.textContent = t("loadMore");
+      load.hidden = page >= (Number(data.pages ?? resultOf(data)?.pages) || 1);
+      ++page;
+    } catch {
+      state.textContent = t("accountAccessFailed");
+      load.textContent = t("retry");
+      load.hidden = false;
+    } finally { load.disabled = false; }
+  }, "text-button");
+  body.replaceChildren(choices, state, load);
+  load.click();
 }
 
 async function collectionOrder(id) {
@@ -3376,8 +3536,10 @@ async function openCollectionOrder(id) {
     if(!rows.length){body.replaceChildren(emptyState());return;}
     const original=rows.map(row=>row.id), list=make("div","","link-history"),state=make("p","","note");state.setAttribute("role","status");
     const save=actionButton(t("save"),event=>runAction(event.currentTarget,async()=>{
-      const current=await collectionOrder(id),members=new Set(current.map(row=>row.id));
-      if(current.length!==original.length||original.some(value=>!members.has(value)))throw new Error("collectionChanged");
+      const current = await collectionOrder(id);
+      if (current.length !== original.length || current.some((row, index) => row.id !== original[index]))
+        throw new Error("collectionChanged");
+      if (!dialog.open || !dialog.isConnected) return;
       await accountAction("collection.reorder",{id},{animeIds:rows.map(row=>row.id)});dialog.close();if(currentView==="library")navigate(true);
     }),"primary");
     const draw=(focusIndex=-1,focusDirection="")=>{
@@ -3406,8 +3568,8 @@ Object.assign(uk, {desktopPlayer:"Плеєр на ПК",controlDesktop:"Керу
   desktopIdleNote:"Відкрийте тайтл на ПК, щоб керувати ним із цього екрана.",desktopShow:"Показати вікно ПК",desktopCompare:"Порівняння на ПК",desktopClip:"Експорт кліпу на ПК",desktopSubtitles:"Субтитри на ПК",desktopCast:"Трансляція з ПК",desktopInformation:"Відомості про медіа на ПК",desktopSourceChanged:"На ПК відкрилося інше відео. Оновлюємо керування…"});
 Object.assign(en, {minimizePlayer:"Minimize player",expandPlayer:"Expand player",builtAt:"Built",titleLanguage:"Title language",followDesktop:"Use PC preference",originalTitle:"Original title"});
 Object.assign(uk, {minimizePlayer:"Згорнути плеєр",expandPlayer:"Розгорнути плеєр",builtAt:"Зібрано",titleLanguage:"Мова назв",followDesktop:"Як на ПК",originalTitle:"Оригінальна назва"});
-Object.assign(en,{moreOptions:"More options",startedAt:"Started on",finishedAt:"Finished on",rewatches:"Completed rewatches",collectionIcon:"Collection icon",collectionLink:"Allow access by shared link",collectionSpoiler:"Contains spoilers",reorderCollection:"Reorder titles",moveUp:"Move up",moveDown:"Move down",reorderNote:"Arrange the complete collection, then save your order.",collectionTooLarge:"Mikai Web can reorder collections of up to 500 titles.",collectionChanged:"Titles were added or removed on another device. Reopen the order editor to include the latest collection."});
-Object.assign(uk,{moreOptions:"Інші параметри",startedAt:"Початок перегляду",finishedAt:"Завершення перегляду",rewatches:"Завершених повторних переглядів",collectionIcon:"Значок колекції",collectionLink:"Дозволити доступ за посиланням",collectionSpoiler:"Містить спойлери",reorderCollection:"Упорядкувати тайтли",moveUp:"Вище",moveDown:"Нижче",reorderNote:"Упорядкуйте всю колекцію, а потім збережіть порядок.",collectionTooLarge:"Mikai Web підтримує впорядкування колекцій до 500 тайтлів.",collectionChanged:"На іншому пристрої додали або видалили тайтли. Відкрийте редактор порядку знову, щоб завантажити актуальну колекцію."});
+Object.assign(en,{moreOptions:"More options",startedAt:"Started on",finishedAt:"Finished on",rewatches:"Completed rewatches",collectionIcon:"Collection icon",collectionLink:"Allow access by shared link",collectionSpoiler:"Contains spoilers",reorderCollection:"Reorder titles",moveUp:"Move up",moveDown:"Move down",reorderNote:"Arrange the complete collection, then save your order.",collectionTooLarge:"Mikai Web can reorder collections of up to 500 titles.",collectionChanged:"The collection changed on another device. Reopen the order editor before saving."});
+Object.assign(uk,{moreOptions:"Інші параметри",startedAt:"Початок перегляду",finishedAt:"Завершення перегляду",rewatches:"Завершених повторних переглядів",collectionIcon:"Значок колекції",collectionLink:"Дозволити доступ за посиланням",collectionSpoiler:"Містить спойлери",reorderCollection:"Упорядкувати тайтли",moveUp:"Вище",moveDown:"Нижче",reorderNote:"Упорядкуйте всю колекцію, а потім збережіть порядок.",collectionTooLarge:"Mikai Web підтримує впорядкування колекцій до 500 тайтлів.",collectionChanged:"Колекцію змінено на іншому пристрої. Перед збереженням знову відкрийте редактор порядку."});
 Object.assign(en,{collectionUnavailable:"Collection unavailable",collectionUnavailableNote:"This saved collection is private or no longer available.",notificationEpisode:"New episodes",notificationSystem:"Mikai update",notificationCollection:"Collection discussion",notificationReply:"New reply",notificationVote:"New reaction",notificationFollow:"New follower",notificationBadge:"New badge",notificationWaited:"The other requested format has not arrived yet"});
 Object.assign(uk,{collectionUnavailable:"Колекція недоступна",collectionUnavailableNote:"Ця збережена колекція стала приватною або більше не доступна.",notificationEpisode:"Нові серії",notificationSystem:"Повідомлення Mikai",notificationCollection:"Обговорення колекції",notificationReply:"Нова відповідь",notificationVote:"Нова реакція",notificationFollow:"Новий підписник",notificationBadge:"Новий значок",notificationWaited:"Інший запитаний формат ще не з’явився"});
 Object.assign(en,{rateLimited:"Mikai is receiving too many requests. Wait a moment, then try again."});
@@ -3465,7 +3627,14 @@ function renderPreferences(target) {
   const language = selectControl("language",[{value:"uk",label:"Українська"},{value:"en",label:"English"}],locale);
   language.addEventListener("change",()=>{locale=language.value;storage.write("mikai-web-language",locale);applyLocale();renderPreferences(target);});
   const titles = selectControl("titleLanguage",[{value:"",label:t("followDesktop")},{value:"ua",label:"Українська"},{value:"en",label:"English"},{value:"original",label:t("originalTitle")}],storage.read("mikai-web-title-language")||"");
-  titles.addEventListener("change",()=>{storage.write("mikai-web-title-language",titles.value);});
+  titles.addEventListener("change", () => {
+    storage.write("mikai-web-title-language", titles.value);
+    if (playing) {
+      el("now-playing").textContent = playbackLabel();
+      updatePlayerSourceCaption();
+      updatePlayerLink();
+    }
+  });
   const motion=make("input");motion.type="checkbox";motion.checked=storage.read("mikai-web-motion")==="reduced";
   motion.addEventListener("change",()=>{storage.write("mikai-web-motion",motion.checked?"reduced":"system");applyTheme();});
   const motionLabel=make("label","","check");motionLabel.append(motion,make("span",t("reduceMotion")));
@@ -3528,7 +3697,11 @@ function paintDesktopPlayer(){
     const position=textInput("position","0","range");position.id="remote-position";position.min="0";position.step="0.1";position.setAttribute("aria-label",t("position"));
     const clockNode=make("output");clockNode.id="remote-clock";
     position.addEventListener("input",()=>{remoteScrubbing=true;clockNode.textContent=clock(Number(position.value))+" / "+clock(remoteSnapshot?.duration);});
-    position.addEventListener("change",()=>{remoteScrubbing=false;remoteCommand("seek",Number(position.value));});
+    position.addEventListener("change", () => {
+      if (!position.isConnected || remoteSnapshot?.sourceToken !== p.sourceToken) return;
+      remoteScrubbing = false;
+      remoteCommand("seek", Number(position.value));
+    });
     position.addEventListener("pointercancel",()=>{remoteScrubbing=false;paintDesktopPlayer();});body.append(position,clockNode);
     const actions=make("div","","actions remote-transport");
     for(const [id,label,command] of [["remote-previous","previousEpisode","previous"],["remote-play","transportPlay","toggle"],["remote-next","nextEpisode","next"],["remote-mute","transportMute","mute"]]){
@@ -3546,20 +3719,43 @@ function paintDesktopPlayer(){
   el("remote-mute").textContent=t(p.muted?"transportUnmute":"transportMute");
   el("remote-previous").disabled=!p.hasPreviousEpisode;el("remote-next").disabled=!p.hasNextEpisode;
   const timeline=el("remote-position");timeline.disabled=!(p.duration>0);timeline.max=String(p.duration||1);
-  if(!remoteScrubbing){timeline.value=String(p.position||0);el("remote-clock").textContent=clock(p.position)+" / "+clock(p.duration);}
+  if (!remoteScrubbing && !timeline.hasAttribute("data-tv-editing")) timeline.value = String(p.position || 0);
+  el("remote-clock").textContent = clock(Number(timeline.value)) + " / " + clock(p.duration);
   if(document.activeElement!==el("remote-volume"))el("remote-volume").value=String(p.volume??100);
   if(document.activeElement!==el("remote-rate"))el("remote-rate").value=String(p.rate||1);
   if(status)status.textContent="";
 }
 
 function subtitleSeconds(value){const parts=value.replace(",",".").split(":").map(Number);return parts.length===3?parts[0]*3600+parts[1]*60+parts[2]:parts[0]*60+parts[1];}
+function vttCueSettings(raw) {
+  const settings = {};
+  const percentage = value => /^\d+(?:\.\d+)?%$/.test(value) && parseFloat(value) <= 100;
+  for (const token of raw.split(/\s+/)) {
+    const [name, parameter] = token.split(":");
+    const [value, alignment] = (parameter || "").split(",");
+    if (name === "vertical" && ["rl","lr"].includes(value)) settings.vertical = value;
+    else if (name === "align" && ["start","center","end","left","right"].includes(value)) settings.align = value;
+    else if (name === "size" && percentage(value)) settings.size = parseFloat(value);
+    else if (name === "position" && percentage(value)) {
+      settings.position = parseFloat(value);
+      if (["line-left","center","line-right","auto"].includes(alignment)) settings.positionAlign = alignment;
+    } else if (name === "line" && (value === "auto" || /^-?\d+$/.test(value) || percentage(value))) {
+      settings.snapToLines = !percentage(value);
+      settings.line = value === "auto" ? value : parseFloat(value);
+      if (["start","center","end"].includes(alignment)) settings.lineAlign = alignment;
+    }
+  }
+  return settings;
+}
 function parseSubtitle(text){
   const source=text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n"),cues=[];
+  const webVtt = /^WEBVTT(?:[ \t]|\n|$)/.test(source);
   for(const block of source.split(/\n{2,}/)){
     const lines=block.split("\n");if(/^(NOTE|STYLE|REGION)(\s|$)/.test(lines[0]))continue;
     const index=lines.findIndex(line=>/^\s*(?:\d{1,3}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(?:\d{1,3}:)?\d{2}:\d{2}[.,]\d{3}/.test(line));if(index<0)continue;
     const times=lines[index].trim().split(/\s+-->\s+/);const start=subtitleSeconds(times[0]),end=subtitleSeconds(times[1].split(/\s/)[0]);
-    if(Number.isFinite(start)&&Number.isFinite(end)&&end>start&&start>=0&&end<=86400)cues.push({start,end,text:lines.slice(index+1).join("\n")});
+    if(Number.isFinite(start)&&Number.isFinite(end)&&end>start&&start>=0&&end<=86400)cues.push({start,end,text:lines.slice(index+1).join("\n"),
+      settings:webVtt ? vttCueSettings(times[1].trim().split(/\s+/).slice(1).join(" ")) : {}});
     if(cues.length>50000)throw new Error("subtitleTooLarge");
   }
   if(!cues.length)throw new Error("subtitleInvalid");return cues;
@@ -3576,7 +3772,16 @@ function applyExternalSubtitles(){
   if(!externalSubtitleCues.length||!externalSubtitleTrack)return;
   const visible=externalSubtitleTrack.mode==="showing";
   const cues=Array.from(externalSubtitleTrack.cues||[]);for(const cue of cues)externalSubtitleTrack.removeCue(cue);
-  const origin=streamOrigin();for(const cue of externalSubtitleCues){if(cue.end<=origin)continue;externalSubtitleTrack.addCue(new VTTCue(Math.max(0,cue.start-origin),cue.end-origin,cue.text));}
+  const origin = streamOrigin();
+  for (const cue of externalSubtitleCues) {
+    if (cue.end <= origin) continue;
+    const timed = new VTTCue(Math.max(0, cue.start - origin), cue.end - origin, cue.text);
+    for (const [key, value] of Object.entries(cue.settings || {})) {
+      if (!(key in timed)) continue;
+      try { timed[key] = value; } catch { /* Unsupported cue setting on this browser. */ }
+    }
+    externalSubtitleTrack.addCue(timed);
+  }
   externalSubtitleTrack.mode=visible?"showing":"hidden";
 }
 async function importSubtitles(file){
@@ -3942,7 +4147,7 @@ function applyPlayerSource() {
   const sameRelease=selection.release===playing.release;
   const offset=sameEpisode?absolutePosition():0,paused=mediaUrl?video.paused:!desiredPlaying;
   closePlayerPanel(false);
-  startEpisode({...selection,startSeconds:offset,durationHint:sameRelease?timelineExtent().total:0,explicitSeek:sameRelease,playAfterSeek:sameEpisode?!paused:true});
+  startEpisode({...selection,startSeconds:offset,durationHint:sameRelease?timelineExtent().total:0,explicitSeek:sameRelease,resumePositioned:sameEpisode,playAfterSeek:sameEpisode?!paused:true});
 }
 function playerSettingsChanged() {
   if(!playing)return false;
@@ -4176,7 +4381,11 @@ el("retry-playback").addEventListener("click", () => {
     el("retry-playback").hidden = true;
     try { attachVideo(url, version); } catch (error) { playbackFailure(error.message); }
   } else if (ownedReceipt?.pending) recoverPlayback(ownedReceipt);
-  else if (playing?.ref || playing?.source) startEpisode(playing);
+  else if (playing?.ref || playing?.source) {
+    const retry = failedResume?.id === ownedReceipt?.id && failedResume?.version === playbackVersion ? failedResume : null;
+    startEpisode(retry ? {...playing, startSeconds:retry.position, playAfterSeek:retry.play,
+      explicitSeek:true, resumePositioned:true, clearHistoryAtStart:false} : {...playing, clearHistoryAtStart:false});
+  }
 });
 el("autoplay-next").checked = storage.read("mikai-web-autoplay") === "true";
 el("autoplay-next").addEventListener("change", () => storage.write("mikai-web-autoplay", el("autoplay-next").checked));
@@ -4243,6 +4452,8 @@ el("timeline").addEventListener("input", () => { timelineScrubbing = true; updat
 el("timeline").addEventListener("change", event => seekFromChrome(Number(event.target.value)));
 el("timeline").addEventListener("pointercancel", () => { timelineScrubbing = false; updatePlayerChrome(); });
 el("timeline").addEventListener("blur", () => { timelineScrubbing = false; updatePlayerChrome(); });
+for (const event of ["loadeddata", "canplay", "seeked"])
+  video.addEventListener(event, settleHistoryRewind);
 for (const event of ["loadedmetadata", "durationchange", "progress", "timeupdate", "play", "pause", "ended", "volumechange", "seeking", "seeked", "emptied"]) {
   video.addEventListener(event, updatePlayerChrome);
 }
@@ -4314,7 +4525,7 @@ window.addEventListener("online", () => {
 installFeatureEvents();
 if (tvMode) tvRemote = window.MikaiTv.install({
   fullscreen: playerIsFullscreen, leaveFullscreen: leavePlayerImmersive,
-  closeDrawer: closePlayerPanel, reveal: showPlayerChrome, refreshTransport: updatePlayerChrome,
+  closeDrawer: closePlayerPanel, reveal: showPlayerChrome, refreshTransport: () => { updatePlayerChrome(); paintDesktopPlayer(); },
   mediaKey(key, repeated) {
     if (!playing) return false;
     const action = {

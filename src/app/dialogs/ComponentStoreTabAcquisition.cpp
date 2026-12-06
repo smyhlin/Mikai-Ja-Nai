@@ -508,7 +508,10 @@ void ComponentStoreTab::downloadRemainingComponents() {
     if (pendingBackendWork_) noteAcquisitionUnitStarted();
     if (pendingRifeArchive_) noteAcquisitionUnitStarted();
     if (!pendingModels_.isEmpty()) noteAcquisitionUnitStarted();
-    if (!pendingUpscalers_.isEmpty()) noteAcquisitionUnitStarted();
+    if (!pendingUpscalers_.isEmpty()) {
+        upscalerCancelFlag_ = std::make_shared<std::atomic<bool>>(false);
+        noteAcquisitionUnitStarted();
+    }
     if (pendingBackendWork_) downloadAnimeJanaiRuntime();
     if (pendingRifeArchive_) downloadRifeArchive();
     if (!pendingModels_.isEmpty()) downloadNextModel();
@@ -1021,6 +1024,10 @@ void ComponentStoreTab::cancelAcquisition() {
         modelCancelFlag_->store(true);
         anyArmed = true;
     }
+    if (upscalerCancelFlag_) {
+        upscalerCancelFlag_->store(true);
+        anyArmed = true;
+    }
     pendingModels_.clear();
     if (anyArmed) {
         applyStatus(QStringLiteral("native.components.cancelled"),
@@ -1093,6 +1100,7 @@ void ComponentStoreTab::publishAcquisition() {
 void ComponentStoreTab::downloadNextUpscaler() {
     if (pendingUpscalers_.isEmpty()) {
         upscalersDownloading_ = false;
+        upscalerCancelFlag_.reset();
         // X-C4/X-M6: success — no failure, not cancelled — so
         // finalizeAcquisition() proceeds to startAcquisitionVerification().
         // The old call passed a message as a failure plus cancelled=true,
@@ -1103,7 +1111,9 @@ void ComponentStoreTab::downloadNextUpscaler() {
     }
     if (runner_ == nullptr || client_ == nullptr) {
         upscalersDownloading_ = false;
-        pendingUpscalers_.clear();
+        upscalerCancelFlag_.reset();
+        for (const auto& pending : std::exchange(pendingUpscalers_, {}))
+            settleProgressItem(pending.sha256, false, false);
         finishAcquisitionUnit(tr("An upscaler download needs the backend client and a runner."),
                               false, QStringLiteral("native.components.noClient"));
         return;
@@ -1112,7 +1122,7 @@ void ComponentStoreTab::downloadNextUpscaler() {
     const mplayer::native::UpscalerModel model = pendingUpscalers_.takeFirst();
     const quint64 generation = acquisitionGeneration_ == 0 ? runGeneration_
                                                            : acquisitionGeneration_;
-    const auto cancelFlag = modelCancelFlag_;
+    const auto cancelFlag = upscalerCancelFlag_;
     applyStatus(QString(), StatusReason{.kind = StatusReason::Kind::Busy,
                                         .count = 1,
                                         .busy = StatusReason::Busy::Models});
@@ -1162,8 +1172,10 @@ void ComponentStoreTab::downloadNextUpscaler() {
             if (!alive->load() || runGeneration_ != generation) return;
             if (cancelFlag != nullptr && cancelFlag->load()) {
                 settleProgressItem(model.sha256, false, true);
-                pendingUpscalers_.clear();
+                for (const auto& pending : std::exchange(pendingUpscalers_, {}))
+                    settleProgressItem(pending.sha256, false, true);
                 upscalersDownloading_ = false;
+                upscalerCancelFlag_.reset();
                 finishAcquisitionUnit(tr("Upscale model download cancelled."), true);
                 return;
             }
@@ -1171,12 +1183,15 @@ void ComponentStoreTab::downloadNextUpscaler() {
             updateCardStates();
             downloadNextUpscaler();
         },
-        [this, alive = alive_, model, generation](const backend::Failure& failure) {
+        [this, alive = alive_, model, generation, cancelFlag](const backend::Failure& failure) {
             if (!alive->load() || runGeneration_ != generation) return;
-            settleProgressItem(model.sha256, false, false);
-            pendingUpscalers_.clear();
+            const bool cancelled = cancelFlag != nullptr && cancelFlag->load();
+            settleProgressItem(model.sha256, false, cancelled);
+            for (const auto& pending : std::exchange(pendingUpscalers_, {}))
+                settleProgressItem(pending.sha256, false, cancelled);
             upscalersDownloading_ = false;
-            finishAcquisitionUnit(backend::failureLine(failure), false);
+            upscalerCancelFlag_.reset();
+            finishAcquisitionUnit(cancelled ? QString() : backend::failureLine(failure), cancelled);
         });
 }
 

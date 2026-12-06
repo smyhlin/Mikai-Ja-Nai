@@ -441,6 +441,7 @@ private:
     QSet<QString> selectedPacks_;
     std::shared_ptr<std::atomic<bool>> rifeCancelFlag_;
     std::shared_ptr<std::atomic<bool>> modelCancelFlag_;
+    std::shared_ptr<std::atomic<bool>> upscalerCancelFlag_;
     QString rifeFailure_;
     QString modelFailure_;
     QVector<mplayer::native::StoredSpatialAsset> storedSpatial_;

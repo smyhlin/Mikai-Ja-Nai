@@ -301,7 +301,7 @@ void PlayerController::applyVariant(const QList<shell::QualityEntry>& qualities,
         rebuildSubtitlesMenu();
     }
     setQualities(qualities);
-    const int target = pickTargetHeight(0);
+    const int target = autoQuality_ ? pickTargetHeight(0) : pickTargetHeight(currentHeight_);
     for (const shell::QualityEntry& entry : qualities_) {
         if (entry.height != target) continue;
         currentHeight_ = target;
@@ -436,6 +436,7 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
     const double carriedPosition = seekGateTarget_.value_or(
         session_->hasVideo() ? session_->position() : position_);
     resumePending_ = resume && std::isfinite(carriedPosition) && carriedPosition > 0.0;
+    resumeFallbackScheduled_ = false;
     pauseAfterLoad_ = false;
     if (resumePending_) {
         resumePosition_ = carriedPosition;
@@ -472,11 +473,35 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
     return true;
 }
 
-void PlayerController::restoreResumePoint() {
+void PlayerController::restoreResumePoint(bool seek) {
     resumePending_ = false;
-    seekToInternal(resumePosition_, /*exact=*/true);
+    if (seek) seekToInternal(resumePosition_, /*exact=*/true);
+    else {
+        position_ = session_->position();
+        emit positionChanged();
+    }
     if (resumePauseGeneration_ != session_->pauseRequestGeneration()) return;
     if (resumePaused_) session_->setPaused(true);
+}
+
+void PlayerController::settleCarriedResume() {
+    if (!resumePending_ || session_ == nullptr || loadedMediaEpoch_ != session_->sourceEpoch()) return;
+    const double duration = session_->duration();
+    if (!std::isfinite(duration) || duration <= 0.0) return;
+    if (duration + 0.25 >= resumePosition_) {
+        restoreResumePoint();
+        return;
+    }
+    if (resumeFallbackScheduled_) return;
+    resumeFallbackScheduled_ = true;
+    const auto epoch = session_->sourceEpoch();
+    QTimer::singleShot(1500, this, [this, epoch] {
+        if (closed_ || session_ == nullptr || session_->sourceEpoch() != epoch || !resumePending_) return;
+        resumeFallbackScheduled_ = false;
+        const double measured = session_->duration();
+        if (!std::isfinite(measured) || measured <= 0.0) return;
+        restoreResumePoint(measured + 0.25 >= resumePosition_);
+    });
 }
 
 void PlayerController::applyPendingPause() {
@@ -492,6 +517,7 @@ void PlayerController::onMediaLoaded(quint64 mediaToken) {
     if (closed_ || session_ == nullptr) return;
     if (mediaToken != episodeMediaToken()) return;
     loadedMediaEpoch_ = session_->sourceEpoch();
+    settleCarriedResume();
     attachPendingDroppedTracks();
     if (errorActive_) {
         errorActive_ = false;
@@ -536,9 +562,7 @@ void PlayerController::onEngineDuration(double seconds) {
     duration_ = seconds;
     if (changed) emit durationChanged();
     constexpr double kEndMargin = 0.25;
-    if (resumePending_ && seconds > 0.0 && seconds + kEndMargin >= resumePosition_) {
-        restoreResumePoint();
-    }
+    settleCarriedResume();
     if (episodeStartPending_.has_value() && seconds > 0.0 &&
         seconds + kEndMargin >= *episodeStartPending_) {
         const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
@@ -610,8 +634,7 @@ void PlayerController::onEnginePosition(double seconds) {
 
 void PlayerController::onEnginePlaying(bool playing) {
     if (closed_) return;
-    if (resumePending_ && session_->duration() > 0.0 &&
-        session_->duration() + 0.25 >= resumePosition_) restoreResumePoint();
+    settleCarriedResume();
     if (playing_ != playing) {
         playing_ = playing;
         emit playingChanged();
@@ -819,14 +842,14 @@ void PlayerController::attachPendingDroppedTracks() {
     }
     const auto attach = [this](const QStringList& paths, bool subtitle) {
         for (const QString& path : paths) {
+            const auto report = [this, subtitle](const QString& error) {
+                if (!closed_) flashStatus(error.isEmpty()
+                    ? (subtitle ? tr("Subtitle attached") : tr("Audio track attached")) : error,
+                    !error.isEmpty());
+            };
             QString reason;
-            if (session_->sourceUrl().isEmpty() || !session_->addExternalTrack(path, subtitle, &reason)) {
-                flashStatus(reason.isEmpty()
-                    ? (subtitle ? tr("The subtitle could not be loaded.")
-                                : tr("The audio track could not be loaded.")) : reason, true);
-            } else {
-                flashStatus(subtitle ? tr("Subtitle attached") : tr("Audio track attached"));
-            }
+            if (session_->sourceUrl().isEmpty() || !session_->addExternalTrack(path, subtitle, &reason, report))
+                report(reason.isEmpty() ? tr("The track could not be loaded.") : reason);
         }
     };
     const QStringList subtitles = std::exchange(pendingDroppedSubtitles_, {});
@@ -1077,15 +1100,24 @@ void PlayerController::openCastDialog() {
     }
     closeMenus();
     if (!castDialog_) {
+        const auto sourceEpoch = session_->sourceEpoch();
+        const QPointer<PlayerController> owner(this);
         auto* dialog = new cast::CastDialog({session_->sourceUrl(), windowTitle(), session_->duration(),
                                             session_->position(), session_->animeJanaiPlan(),
-                                            session_->sourceColorProfile().isHdr()}, window_.get());
+                                            session_->sourceColorProfile().isHdr()}, window_.get(),
+            [owner, sourceEpoch]() -> std::optional<double> {
+                if (!owner || owner->closed_ || !owner->session_ ||
+                    owner->session_->sourceEpoch() != sourceEpoch || !owner->session_->hasVideo())
+                    return std::nullopt;
+                return owner->session_->position();
+            });
         castDialog_ = dialog;
         connect(dialog, &QDialog::finished, this, [this, dialog] {
             if (castDialog_ == dialog) castDialog_.clear();
         });
-        connect(dialog, &cast::CastDialog::receiverStarted, this, [this] {
-            if (!closed_ && session_) session_->setPaused(true);
+        connect(dialog, &cast::CastDialog::receiverStarted, this, [this, sourceEpoch] {
+            if (!closed_ && session_ && session_->sourceEpoch() == sourceEpoch)
+                session_->setPaused(true);
         });
     }
     castDialog_->show();
@@ -1116,6 +1148,11 @@ void PlayerController::setVariantsVisibility() {
             } else {
                 ++audio;
             }
+        }
+    }
+    if (!directMedia_ && session_ != nullptr && session_->mediaTracks().ready) {
+        for (const auto& track : session_->mediaTracks().tracks) {
+            if (track.external && track.type == MediaTrackType::Subtitle) ++subtitles;
         }
     }
     audioTrackCount_ = audio;
@@ -1198,13 +1235,14 @@ void PlayerController::requestExternalTrack(bool subtitle) {
         !session_->hasVideo()) {
         return;
     }
+    const auto report = [this, subtitle](const QString& error) {
+        if (!closed_) flashStatus(error.isEmpty()
+            ? (subtitle ? tr("Subtitle attached") : tr("Audio track attached")) : error,
+            !error.isEmpty());
+    };
     QString reason;
-    if (!session_->addExternalTrack(path, subtitle, &reason)) {
-        flashStatus(reason.isEmpty() ? tr("The track could not be loaded.") : reason, true);
-        return;
-    }
-    flashStatus(subtitle ? tr("Subtitle attached") : tr("Audio track attached"));
-    refreshTrackMenus();
+    if (!session_->addExternalTrack(path, subtitle, &reason, report))
+        report(reason.isEmpty() ? tr("The track could not be loaded.") : reason);
 }
 
 void PlayerController::adjustSubtitleDelay(double delta) {
@@ -1483,17 +1521,15 @@ void PlayerController::applySubtitleDownloadReply(const QByteArray& bytes, const
         publishSubtitleSearch();
         return;
     }
-    QString reason;
-    if (session_ == nullptr || !session_->addExternalTrack(path, true, &reason)) {
-        subtitleSearchStatus_ =
-            reason.isEmpty() ? tr("The subtitle could not be loaded.") : reason;
+    const auto report = [this, token = subtitleSearchToken_](const QString& reason) {
+        if (closed_ || token != subtitleSearchToken_) return;
+        subtitleSearchStatus_ = reason.isEmpty() ? tr("Attached.") : reason;
         publishSubtitleSearch();
-        return;
-    }
-    subtitleSearchStatus_ = tr("Attached.");
-    publishSubtitleSearch();
-    refreshTrackMenus();
-    flashStatus(tr("Subtitle attached"));
+        if (reason.isEmpty()) flashStatus(tr("Subtitle attached"));
+    };
+    QString reason;
+    if (session_ == nullptr || !session_->addExternalTrack(path, true, &reason, report))
+        report(reason.isEmpty() ? tr("The subtitle could not be loaded.") : reason);
 }
 
 void PlayerController::closeSubtitleSearch() {

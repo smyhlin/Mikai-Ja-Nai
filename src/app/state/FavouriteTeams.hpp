@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QVariantMap>
 
 #include <optional>
 
@@ -18,6 +19,7 @@ class FavouriteTeams {
 public:
     explicit FavouriteTeams(QString settingsKey = {});
 
+    QString canonicalize(const QString& requested, const QString& resolved, const QVariantMap& ids);
     std::optional<FavouriteTeam> favourite(const QString& ref) const;
     bool isFavourite(const QString& ref, const QString& provider, const QString& teamSlug) const;
     void setFavourite(const QString& ref, const QString& provider, const QString& teamSlug,

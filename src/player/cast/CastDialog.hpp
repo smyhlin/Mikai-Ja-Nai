@@ -7,7 +7,9 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QTimer>
+#include <functional>
 #include <memory>
+#include <optional>
 
 class QButtonGroup;
 class QComboBox;
@@ -26,7 +28,7 @@ class VlcReceiver;
 class CastDialog final : public QDialog {
     Q_OBJECT
 public:
-    CastDialog(Source source, QWindow* owner);
+    CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition = {});
     ~CastDialog() override;
 
     // GUI-thread shutdown gate: cancellation is asynchronous and stays pending
@@ -59,6 +61,7 @@ private:
     QString python() const;
 
     Source source_;
+    std::function<std::optional<double>()> currentPosition_;
     LanMediaSession lan_;
     std::shared_ptr<QTemporaryDir> currentFiles_;
     std::shared_ptr<Preparation> preparation_;
@@ -88,12 +91,13 @@ private:
     QSlider* seek_;
     QLabel* castStatus_;
 
-    QProcess sender_;
+    QProcess* sender_ = nullptr;
     QProcess setup_;
     QProcess qrProcess_;
     QTimer refresh_;
     QByteArray senderBuffer_;
     QJsonArray knownDevices_;
+    QString rememberedDeviceId_;
     QString partialEnvironment_;
     QString qrUrl_;
     bool settingUp_ = false;

@@ -906,7 +906,9 @@ void CompareWindow::buildUi() {
     header->addWidget(modeCaption_);
     modeBox_ = new QComboBox(toolbarCard);
     modeBox_->setObjectName(QStringLiteral("compareMode"));
-    modeBox_->setFocusPolicy(Qt::NoFocus);
+    modeBox_->setFocusPolicy(Qt::StrongFocus);
+    modeCaption_->setBuddy(modeBox_);
+    modeBox_->setAccessibleName(tr("Mode"));
     for (const CompareMode mode : {CompareMode::SplitH, CompareMode::SplitV,
                                    CompareMode::SideBySide, CompareMode::Flicker,
                                    CompareMode::Difference}) {
@@ -927,7 +929,8 @@ void CompareWindow::buildUi() {
     header->addWidget(filterCaption_);
     filterBox_ = new QComboBox(toolbarCard);
     filterBox_->setObjectName(QStringLiteral("compareFilter"));
-    filterBox_->setFocusPolicy(Qt::NoFocus);
+    filterBox_->setFocusPolicy(Qt::StrongFocus);
+    filterCaption_->setBuddy(filterBox_);
     filterBox_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     filterBox_->addItem(tr("Bilinear"), true);
     filterBox_->addItem(tr("Nearest Neighbor"), false);
@@ -1001,7 +1004,7 @@ void CompareWindow::buildUi() {
 
     exportButton_ = new QPushButton(tr("Export…"), toolbarCard);
     exportButton_->setObjectName(QStringLiteral("compareExport"));
-    exportButton_->setFocusPolicy(Qt::NoFocus);
+    exportButton_->setFocusPolicy(Qt::StrongFocus);
     exportButton_->setCursor(Qt::PointingHandCursor);
     exportButton_->setToolTip(tr("Export the two comparison images"));
     exportButton_->setAccessibleName(tr("Export comparison"));
@@ -1151,6 +1154,7 @@ void CompareWindow::buildUi() {
         const bool smooth = filterBox_->currentData().toBool();
         canvas_->setSmoothScaling(smooth);
         grid_->setSmoothScaling(smooth);
+        if (mode_ == CompareMode::Difference) updateCanvasImages();
     });
     right->addWidget(stack_, 1);
 
@@ -1977,6 +1981,7 @@ void CompareWindow::captureFrame() {
     isolatedRenderer_.reset();
     isolatedOriginal_ = QImage();
     frozenSourceEpoch_ = sourceEpoch;
+    frozenSource_ = session_->sourceUrl();
     frozenPlaybackTimestamp_ = playbackTimestamp;
 }
 
@@ -2367,6 +2372,25 @@ void CompareWindow::renderOnce() {
     renderedAId_ = renderAId;
     renderedBId_ = renderBId;
     renderedBackend_ = ajiBackend_;
+    canvas_->setSideNames(labelFor(sideA()), labelFor(sideB()));
+    canvas_->setChoices(choices_, sideA(), sideB());
+    canvas_->setMode(mode_);
+    updateCanvasImages();
+    stack_->setCurrentIndex(mode_ == CompareMode::SideBySide ? 1 : 0);
+    if (mode_ == CompareMode::SideBySide) {
+        // A deferred teardown never outlives a fresh pair: the panes it would
+        // delete are still alive, so republishing them cancels the deletion.
+        gridTeardownDeferred_ = false;
+        grid_->setChoices(choices_, {sideA(), sideB()});
+        grid_->setItems({sideA(), sideB()}, {a, b},
+                        {labelFor(sideA()), labelFor(sideB())});
+    }
+    updateInfo();
+}
+
+void CompareWindow::updateCanvasImages() {
+    const QImage& a = renderedA_;
+    const QImage& b = renderedB_;
     QImage difference;
     if (mode_ == CompareMode::Difference && !a.isNull() && !b.isNull()) {
         QImage diffA = a;
@@ -2386,20 +2410,7 @@ void CompareWindow::renderOnce() {
         difference = gain_->value() > 1 ? differenceGrayscale(diffA, diffB, gain_->value())
                                         : differenceJet(diffA, diffB);
     }
-    canvas_->setSideNames(labelFor(sideA()), labelFor(sideB()));
-    canvas_->setChoices(choices_, sideA(), sideB());
-    canvas_->setMode(mode_);
     canvas_->setSideImages(a, b, difference);
-    stack_->setCurrentIndex(mode_ == CompareMode::SideBySide ? 1 : 0);
-    if (mode_ == CompareMode::SideBySide) {
-        // A deferred teardown never outlives a fresh pair: the panes it would
-        // delete are still alive, so republishing them cancels the deletion.
-        gridTeardownDeferred_ = false;
-        grid_->setChoices(choices_, {sideA(), sideB()});
-        grid_->setItems({sideA(), sideB()}, {a, b},
-                        {labelFor(sideA()), labelFor(sideB())});
-    }
-    updateInfo();
 }
 
 void CompareWindow::updateFlickerTimer() {
@@ -2426,7 +2437,7 @@ void CompareWindow::updateExport() {
     exportButton_->setEnabled(!busy && !comparisonPending() &&
                               !renderedA_.isNull() && !renderedB_.isNull() &&
                               renderedAId_ == sideA() && renderedBId_ == sideB() &&
-                              playbackHoldOwned());
+                              playbackHoldOwned() && frozenSourceEpoch_ == session_->sourceEpoch());
     exportButton_->setText((gifExport_ || clipExport_) ? tr("Exporting…") : tr("Export…"));
 }
 
@@ -2437,7 +2448,8 @@ void CompareWindow::exportComparison() {
     const QImage b = renderedB_;
     const int delay = 1000 / std::max(1, flicker_->value());
     const QPointer<CompareWindow> self(this);
-    QPointer<CompareExportDialog> dialog = new CompareExportDialog(this);
+    const QString source = frozenSource_;
+    QPointer<CompareExportDialog> dialog = new CompareExportDialog(this, source);
     exportDialogActive_ = true;
     updateExport();
     const int result = dialog->exec();
@@ -2466,14 +2478,14 @@ void CompareWindow::exportComparison() {
         auto* job = new CompareGifExport;
         gifExport_ = job;
         connect(job, &CompareGifExport::finished, this, finish, Qt::QueuedConnection);
-        job->start(path, a, b, delay);
+        job->start(path, a, b, delay, source);
     } else {
         auto* job = new CompareClipExport;
         clipExport_ = job;
         connect(job, &CompareClipExport::finished, this, finish, Qt::QueuedConnection);
         job->start(path, a, b, delay, format == CompareExportFormat::Mp4
                                          ? CompareClipFormat::Mp4
-                                         : CompareClipFormat::AnimatedWebP);
+                                         : CompareClipFormat::AnimatedWebP, source);
     }
     updateExport();
 }

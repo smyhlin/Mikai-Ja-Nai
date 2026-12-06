@@ -365,6 +365,7 @@ void TitlePage::disposeSession(quint64 sessionId, bool forced) {
         return;
     }
     WatchHistory::flushHistoryWrites();
+    if (!closed_) refreshEpisodeStates();
     auto* controller = session->controller.data();
     for (auto waiting = trackWaiters_.begin(); waiting != trackWaiters_.end();) {
         auto& waiters = waiting.value();

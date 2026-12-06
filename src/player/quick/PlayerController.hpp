@@ -655,7 +655,7 @@ private:
     void rebuildTimelineMarks();
     void publishTrackAvailability();
     void refreshTrackMenus();
-    QVector<PlayerMenuModel::Row> mediaTrackRows(const QString& kind) const;
+    QVector<PlayerMenuModel::Row> mediaTrackRows(const QString& kind, bool externalOnly = false) const;
     QVector<PlayerMenuModel::Row> trackRows(const QString& kind) const;
     void appendExternalTrackRow(QVector<PlayerMenuModel::Row>& rows, bool subtitle);
     void appendSubtitleDelayRows(QVector<PlayerMenuModel::Row>& rows);
@@ -715,7 +715,8 @@ private:
     bool openStream(const QString& url, int height, bool resume = true,
                     bool automaticRecovery = false);
     void seekToInternal(double seconds, bool exact);
-    void restoreResumePoint();
+    void restoreResumePoint(bool seek = true);
+    void settleCarriedResume();
     void applyPendingPause();
     void goToEpisode(int position, bool closeList = false);
     void setQualities(const QList<shell::QualityEntry>& qualities);
@@ -871,6 +872,7 @@ private:
     /// Media token whose resume box was already offered; direct media is 0.
     quint64 resumeOfferedToken_ = static_cast<quint64>(-1);
     bool resumePending_ = false;
+    bool resumeFallbackScheduled_ = false;
     double resumePosition_ = 0.0;
     bool resumePaused_ = false;
     bool pauseAfterLoad_ = false;

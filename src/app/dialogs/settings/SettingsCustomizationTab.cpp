@@ -1,4 +1,5 @@
 #include "dialogs/SettingsDialog.hpp"
+#include "dialogs/UpscalersPanel.hpp"
 
 #include "dialogs/settings/SettingsUi.hpp"
 #include "state/AppearanceStore.hpp"
@@ -144,6 +145,7 @@ void SettingsDialog::selectPage(QWidget* page) {
     }
     navStack_->setCurrentWidget(page);
     if (page == componentsTab_) emit componentsTabOpened(this);
+    if (page == upscalersTab_) static_cast<UpscalersPanel*>(page)->refresh();
     if (page == benchmarkTab_) refreshBenchmarkCatalogue();
 }
 

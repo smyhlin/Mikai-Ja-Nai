@@ -1394,7 +1394,7 @@ QJsonObject MikaiClient::deleteMySubscription(const QString& ref) const {
 QJsonObject MikaiClient::getMyNotifications(int page, int limit, bool unreadOnly) const {
     QMap<QString, QString> params{{QStringLiteral("page"), QString::number(page)},
                                   {QStringLiteral("limit"), QString::number(limit)}};
-    if (unreadOnly) params.insert(QStringLiteral("unread"), QStringLiteral("true"));
+    params.insert(QStringLiteral("filter"), unreadOnly ? QStringLiteral("unread") : QStringLiteral("all"));
     return get(QStringLiteral("/me/notifications"), params);
 }
 

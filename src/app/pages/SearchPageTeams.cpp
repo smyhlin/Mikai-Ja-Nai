@@ -199,7 +199,7 @@ void SearchPage::showTeamDirectory() {
     auto pickedTeamNames = std::make_shared<QHash<qint64, QString>>();
     for (qint64 id : catalogueQuery_.teams) pickedTeamIds->insert(id);
     const auto refreshSelectedChips = [selectedStrip, selectedFlow, pickedTeamIds, pickedTeamNames,
-                                       rows, filterTeam]() {
+                                       rows, filterTeam](const auto& rebuild) {
         while (QLayoutItem* item = selectedFlow->takeAt(0)) {
             if (QWidget* w = item->widget()) w->deleteLater();
             delete item;
@@ -215,15 +215,17 @@ void SearchPage::showTeamDirectory() {
             auto* chip = new QPushButton(lbl + QStringLiteral("  ×"), selectedStrip);
             chip->setObjectName(QStringLiteral("activeFilterChip"));
             chip->setCursor(Qt::PointingHandCursor);
-            QObject::connect(chip, &QPushButton::clicked, selectedStrip, [id, pickedTeamIds, rows]() {
+            QObject::connect(chip, &QPushButton::clicked, selectedStrip, [id, pickedTeamIds, rows, rebuild]() {
                 pickedTeamIds->remove(id);
+                const QSignalBlocker blocker(rows);
                 for (int r = 0; r < rows->count(); ++r) {
                     QListWidgetItem* it = rows->item(r);
                     if (it->data(Qt::UserRole).toMap().value(QStringLiteral("id")).toLongLong() == id) {
                         it->setCheckState(Qt::Unchecked);
-                        return;
+                        break;
                     }
                 }
+                rebuild(rebuild);
             });
             selectedFlow->addWidget(chip);
         }
@@ -362,7 +364,10 @@ void SearchPage::showTeamDirectory() {
                 fetch(search->text().trimmed(), 1);
             });
     connect(emptyResetBtn, &QPushButton::clicked, directory,
-            [search, voiceFilter, subsFilter, teamSortBox, fetch] {
+            [search, voiceFilter, subsFilter, teamSortBox, teamSearchTimer, fetch] {
+                teamSearchTimer->stop();
+                const QSignalBlocker searchBlocker(search), voiceBlocker(voiceFilter),
+                    subtitlesBlocker(subsFilter), sortBlocker(teamSortBox);
                 search->clear();
                 voiceFilter->setChecked(false);
                 subsFilter->setChecked(false);
@@ -403,7 +408,7 @@ void SearchPage::showTeamDirectory() {
                 } else {
                     pickedTeamIds->remove(id);
                 }
-                refreshSelectedChips();
+                refreshSelectedChips(refreshSelectedChips);
             });
     connect(rows, &QListWidget::currentItemChanged, directory, syncSelectedFromItem);
     const auto browseItem = [this, syncSelectedFromItem, selected](QListWidgetItem* item) {
@@ -469,7 +474,7 @@ void SearchPage::showTeamDirectory() {
             auto* item = rows->item(index);
             item->setText(teamRowLabel(item->data(Qt::UserRole).toMap()));
         }
-        refreshSelectedChips();
+        refreshSelectedChips(refreshSelectedChips);
     };
     directory->retranslate();
     contentStack_->addWidget(directory);

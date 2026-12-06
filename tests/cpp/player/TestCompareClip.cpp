@@ -1,5 +1,10 @@
 #include "TestCompareClip.hpp"
 #include "CompareClip.hpp"
+#include "CompareGif.hpp"
+
+#include <filesystem>
+#include <QFileInfo>
+#include <QUrl>
 
 #include <QFile>
 #include <QImageReader>
@@ -80,4 +85,42 @@ void TestCompareClip::rejectsClipsLongerThanTenSeconds() {
     std::atomic_bool cancelled{false}; QString error;
     QVERIFY(!saveComparisonClip(QString(), image, image, 5001, CompareClipFormat::Mp4, cancelled, &error));
     QVERIFY(error.contains(QStringLiteral("10 seconds")));
+}
+
+void TestCompareClip::refusesProtectedSourceAndAliases() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("input.mp4"));
+    QFile original(source);
+    QVERIFY(original.open(QIODevice::WriteOnly));
+    QCOMPARE(original.write("original"), qint64(8));
+    original.close();
+
+    QImage image(8, 8, QImage::Format_RGB32);
+    image.fill(Qt::green);
+    std::atomic_bool cancelled{false};
+    QString error;
+    const QString sourceUrl = QUrl::fromLocalFile(source).toString();
+    QVERIFY(!saveComparisonClip(source, image, image, 100, CompareClipFormat::Mp4,
+                                cancelled, &error, sourceUrl));
+    QVERIFY(error.contains(QStringLiteral("source video")));
+    QVERIFY(!mplayer::shell::saveComparisonGif(source, image, image, 100, cancelled, &error, source));
+    QVERIFY(error.contains(QStringLiteral("source video")));
+
+    const QString alias = dir.filePath(QStringLiteral("alias.mp4"));
+    std::error_code aliasError;
+    std::filesystem::create_hard_link(QFileInfo(source).filesystemAbsoluteFilePath(),
+                                      QFileInfo(alias).filesystemAbsoluteFilePath(), aliasError);
+    if (!aliasError) {
+        QVERIFY(!saveComparisonClip(alias, image, image, 100, CompareClipFormat::Mp4,
+                                    cancelled, &error, source));
+        QVERIFY(error.contains(QStringLiteral("source video")));
+    }
+
+    const QString unrelated = dir.filePath(QStringLiteral("output.mp4"));
+    QVERIFY(QFile::copy(source, unrelated));
+    QVERIFY2(saveComparisonClip(unrelated, image, image, 100, CompareClipFormat::Mp4,
+                                cancelled, &error, source), qPrintable(error));
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    QCOMPARE(original.readAll(), QByteArray("original"));
 }

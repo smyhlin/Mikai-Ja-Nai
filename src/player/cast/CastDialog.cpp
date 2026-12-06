@@ -102,8 +102,8 @@ struct CastDialog::Preparation {
     PreparedMedia result;
 };
 
-CastDialog::CastDialog(Source source, QWindow* owner)
-    : QDialog(nullptr), source_(std::move(source)), lan_(this) {
+CastDialog::CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition)
+    : QDialog(nullptr), source_(std::move(source)), currentPosition_(std::move(currentPosition)), lan_(this) {
     setWindowTitle(tr("Play on another device"));
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
@@ -143,7 +143,17 @@ CastDialog::CastDialog(Source source, QWindow* owner)
         QApplication::clipboard()->setText(page_->text());
         status_->setText(tr("Playback link copied."));
     });
-    connect(scan_, &QPushButton::clicked, this, &CastDialog::scan);
+    connect(scan_, &QPushButton::clicked, this, [this] {
+        const QString selected = devices_->currentData().toString();
+        if (!selected.isEmpty()) rememberedDeviceId_ = selected;
+        // A receiver can disappear without sending a goodbye. A new helper
+        // starts with a fresh mDNS cache instead of replaying the old results.
+        stopSender();
+        scan();
+    });
+    connect(devices_, &QComboBox::activated, this, [this] {
+        rememberedDeviceId_ = devices_->currentData().toString();
+    });
     connect(interfaces_, &QComboBox::currentIndexChanged, this, [this] {
         stopSender();
         if (destinations_->checkedId() == kChromecast && !python().isEmpty()) scan();
@@ -191,25 +201,9 @@ CastDialog::CastDialog(Source source, QWindow* owner)
             }
         }
     });
-    sender_.setProcessEnvironment(mikai::backend::hostToolEnvironment());
-    sender_.setStandardErrorFile(QProcess::nullDevice());
     setup_.setProcessEnvironment(mikai::backend::hostToolEnvironment());
     setup_.setStandardOutputFile(QProcess::nullDevice());
     setup_.setStandardErrorFile(QProcess::nullDevice());
-    connect(&sender_, &QProcess::readyReadStandardOutput, this, &CastDialog::readSender);
-    connect(&sender_, &QProcess::finished, this, [this] {
-        senderReady_ = false;
-        loading_ = false;
-        casting_ = false;
-        if (!closing_) castStatus_->setText(tr("Chromecast discovery ended. Find devices again to reconnect."));
-        updateControls();
-    });
-    connect(&sender_, &QProcess::errorOccurred, this, [this] {
-        if (!closing_) {
-            castStatus_->setText(tr("The Chromecast sender could not be started."));
-            updateControls();
-        }
-    });
 
     refresh_.setInterval(900);
     connect(&refresh_, &QTimer::timeout, this, [this] {
@@ -513,12 +507,19 @@ void CastDialog::startShare() {
     if (interfaces_->currentIndex() < 0 ||
         (television && (!senderReady_ || devices_->currentIndex() < 0)) ||
         (destination == kAppleTv && vlcAddress(appleAddress_->text()).isEmpty())) return;
+    if (preparation_) return;
+    const auto position = currentPosition_ ? currentPosition_() : std::optional<double>(source_.position);
+    if (!position.has_value() || !std::isfinite(*position)) {
+        status_->setText(tr("The video changed. Open the share dialog again."));
+        return;
+    }
+    if (!lan_.isStreaming())
+        source_.position = std::clamp(*position, 0.0, std::max(0.0, source_.duration - 0.1));
     if (!lan_.mediaUrl().isEmpty()) {
         if (television) loadReceiver();
         if (destination == kAppleTv) loadAppleTv();
         return;
     }
-    if (preparation_) return;
     preparationFailed_ = false;
     auto request = std::make_shared<Preparation>();
     request->files = std::make_shared<QTemporaryDir>();
@@ -758,7 +759,7 @@ void CastDialog::scan() {
         send({{QStringLiteral("action"), QStringLiteral("devices")}});
         return;
     }
-    if (sender_.state() != QProcess::NotRunning) return;
+    if (sender_) return;
     if (python().isEmpty()) {
         castStatus_->setText(tr("Set up Chromecast support to find devices."));
         return;
@@ -775,18 +776,34 @@ void CastDialog::startSender() {
     castStatus_->setText(tr("Looking for Chromecast devices…"));
     updateControls();
     senderBuffer_.clear();
-    sender_.start(python(), {QStringLiteral("-I"), QStringLiteral("-u"), QStringLiteral("-c"),
-                             QString::fromUtf8(script.readAll()), interfaces_->currentData().toString()});
+    sender_ = new QProcess(this);
+    sender_->setProcessEnvironment(mikai::backend::hostToolEnvironment());
+    sender_->setStandardErrorFile(QProcess::nullDevice());
+    connect(sender_, &QProcess::readyReadStandardOutput, this, &CastDialog::readSender);
+    connect(sender_, &QProcess::finished, this, [this] {
+        stopSender();
+        castStatus_->setText(tr("Chromecast discovery ended. Find devices again to reconnect."));
+        updateControls();
+    });
+    connect(sender_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) return;
+        stopSender();
+        castStatus_->setText(tr("The Chromecast sender could not be started."));
+        updateControls();
+    });
+    sender_->start(python(), {QStringLiteral("-I"), QStringLiteral("-u"), QStringLiteral("-c"),
+                              QString::fromUtf8(script.readAll()), interfaces_->currentData().toString()});
 }
 
 void CastDialog::send(const QJsonObject& command) {
-    if (sender_.state() != QProcess::Running || sender_.bytesToWrite() > 16384) return;
-    sender_.write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
+    if (!sender_ || sender_->state() != QProcess::Running || sender_->bytesToWrite() > 16384) return;
+    sender_->write(QJsonDocument(command).toJson(QJsonDocument::Compact) + '\n');
 }
 
 void CastDialog::readSender() {
-    senderBuffer_ += sender_.readAllStandardOutput();
-    if (senderBuffer_.size() > 256 * 1024) { sender_.kill(); return; }
+    if (!sender_) return;
+    senderBuffer_ += sender_->readAllStandardOutput();
+    if (senderBuffer_.size() > 256 * 1024) { sender_->kill(); return; }
     auto lineEnd = senderBuffer_.indexOf('\n');
     while (lineEnd >= 0) {
         const auto event = QJsonDocument::fromJson(senderBuffer_.first(lineEnd)).object();
@@ -812,7 +829,8 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
             return;
         }
         knownDevices_ = available;
-        const auto remembered = devices_->currentData();
+        const QString remembered = rememberedDeviceId_.isEmpty()
+            ? devices_->currentData().toString() : rememberedDeviceId_;
         devices_->blockSignals(true);
         devices_->clear();
         for (const auto& value : available) {
@@ -825,10 +843,13 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
         devices_->blockSignals(false);
         if (!casting_ && !loading_)
             castStatus_->setText(devices_->count() ? QString() : tr("No Chromecast receivers found yet."));
+    } else if (kind == QLatin1String("buffering")) {
+        if (loading_) castStatus_->setText(tr("Buffering on Chromecast…"));
     } else if (kind == QLatin1String("status") || kind == QLatin1String("loaded")) {
         const bool wasCasting = casting_;
         casting_ = !lan_.mediaUrl().isEmpty() && event.value(QStringLiteral("active")).toBool();
-        playing_ = event.value(QStringLiteral("state")).toString() != QLatin1String("PAUSED");
+        const auto state = event.value(QStringLiteral("state")).toString();
+        playing_ = state == QLatin1String("PLAYING") || state == QLatin1String("BUFFERING");
         const double duration = event.value(QStringLiteral("duration")).toDouble();
         seek_->setProperty("duration", duration);
         if (duration > 0 && !seek_->isSliderDown()) {
@@ -841,7 +862,9 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
             loading_ = false;
             if (casting_) emit receiverStarted();
         }
-        if (casting_ || wasCasting || kind == QLatin1String("loaded"))
+        if (casting_ && state == QLatin1String("BUFFERING"))
+            castStatus_->setText(tr("Buffering on Chromecast…"));
+        else if (casting_ || wasCasting || kind == QLatin1String("loaded"))
             castStatus_->setText(casting_ ? (playing_ ? tr("Playing on Chromecast.")
                                                  : tr("Chromecast paused."))
                                      : tr("Chromecast playback ended."));
@@ -858,16 +881,25 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
 }
 
 void CastDialog::stopSender() {
-    if (sender_.state() == QProcess::Running) {
+    if (auto* retiring = sender_) {
         send({{QStringLiteral("action"), QStringLiteral("quit")}});
-        sender_.closeWriteChannel();
-        if (!sender_.waitForFinished(650)) {
-            sender_.kill();
-            sender_.waitForFinished(350);
+        retiring->closeWriteChannel();
+        sender_ = nullptr;
+        retiring->disconnect(this);
+        if (retiring->state() == QProcess::NotRunning) {
+            retiring->deleteLater();
+        } else {
+            // Allow the helper to retire its owned media after the dialog
+            // closes. A deadline reaps only the helper owned by this dialog.
+            retiring->setParent(QCoreApplication::instance());
+            connect(retiring, &QProcess::finished, retiring, &QObject::deleteLater);
+            connect(retiring, &QProcess::errorOccurred, retiring, [retiring](QProcess::ProcessError error) {
+                if (error == QProcess::FailedToStart) retiring->deleteLater();
+            });
+            QTimer::singleShot(650, retiring, [retiring] {
+                if (retiring->state() != QProcess::NotRunning) retiring->kill();
+            });
         }
-    } else if (sender_.state() != QProcess::NotRunning) {
-        sender_.kill();
-        sender_.waitForFinished(350);
     }
     senderReady_ = false;
     casting_ = false;

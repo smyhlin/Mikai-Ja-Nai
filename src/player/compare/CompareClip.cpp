@@ -1,4 +1,5 @@
 #include "CompareClip.hpp"
+#include "../shell/ExportSource.hpp"
 #include "PictureMetrics.hpp"
 
 #include <QCoreApplication>
@@ -315,7 +316,8 @@ bool writeWebP(QIODevice& out, const QImage frames[2], int delay,
 } // namespace
 
 bool saveComparisonClip(const QString& path, const QImage& a, const QImage& b, int frameDelayMs,
-                        CompareClipFormat format, const std::atomic_bool& cancelled, QString* error) {
+                        CompareClipFormat format, const std::atomic_bool& cancelled, QString* error,
+                        const QString& protectedSource) {
     const auto fail = [error](const QString& message) { if (error) *error = message; return false; };
     if (error) error->clear();
     if (a.isNull() || b.isNull() || frameDelayMs <= 0 || qint64(frameDelayMs) * 2 > kMaxDurationMs)
@@ -332,6 +334,8 @@ bool saveComparisonClip(const QString& path, const QImage& a, const QImage& b, i
     QImage frames[2] = {fitFrame(a, size), fitFrame(b, size)};
     if (frames[0].isNull() || frames[1].isNull()) return fail(QCoreApplication::translate("CompareClip", "Not enough memory to prepare comparison frames."));
     if (cancelled.load(std::memory_order_relaxed)) return fail(QCoreApplication::translate("CompareClip", "Clip export cancelled."));
+    if (exportDestinationIsSource(protectedSource, path))
+        return fail(QCoreApplication::translate("CompareClip", "Choose an output file other than the source video."));
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return fail(file.errorString());
     const bool ok = format == CompareClipFormat::Mp4 ? writeMp4(file, frames, frameDelayMs, cancelled, error)
@@ -342,6 +346,8 @@ bool saveComparisonClip(const QString& path, const QImage& a, const QImage& b, i
         return false;
     }
     if (cancelled.load(std::memory_order_relaxed)) return fail(QCoreApplication::translate("CompareClip", "Clip export cancelled."));
+    if (exportDestinationIsSource(protectedSource, path))
+        return fail(QCoreApplication::translate("CompareClip", "Choose an output file other than the source video."));
     if (!file.commit()) return fail(file.errorString());
     return true;
 }
@@ -358,7 +364,8 @@ CompareClipExport::~CompareClipExport() {
     alive_->store(false, std::memory_order_release);
     cancelled_->store(true, std::memory_order_relaxed);
 }
-void CompareClipExport::start(const QString& path, const QImage& a, const QImage& b, int frameDelayMs, CompareClipFormat format) {
+void CompareClipExport::start(const QString& path, const QImage& a, const QImage& b, int frameDelayMs, CompareClipFormat format,
+                             const QString& protectedSource) {
     Q_ASSERT(!started_); Q_ASSERT(parent() == nullptr);
     if (started_) return;
     started_ = true;
@@ -367,9 +374,9 @@ void CompareClipExport::start(const QString& path, const QImage& a, const QImage
     const auto alive = alive_;
     QObject* ownerTarget = QCoreApplication::instance();
     CompareClipExport* self = this;
-    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, format, cancelled, alive] {
+    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, format, protectedSource, cancelled, alive] {
         QString error;
-        const bool succeeded = saveComparisonClip(path, a, b, frameDelayMs, format, *cancelled, &error);
+        const bool succeeded = saveComparisonClip(path, a, b, frameDelayMs, format, *cancelled, &error, protectedSource);
         if (ownerTarget == nullptr) return;
         QMetaObject::invokeMethod(
             ownerTarget,

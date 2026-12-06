@@ -1283,8 +1283,8 @@ void MainWindow::openCompanion() {
         connect(companion_, &CompanionSession::watchHistoryChanged, this, [this](const QString& ref) {
             if (title_ && (ref.isEmpty() || titleRef_ == ref)) title_->refreshSharedWatchHistory();
         });
-        connect(companion_, &CompanionSession::favouriteTeamsChanged, this, [this](const QString& ref) {
-            if (title_ && titleRef_ == ref) title_->refreshSharedFavouriteTeams();
+        connect(companion_, &CompanionSession::favouriteTeamsChanged, this, [this] {
+            if (title_) title_->refreshSharedFavouriteTeams();
         });
         // The token identifies one observed native source without exposing its
         // URL, local filename, pointer or epoch. All access is on the GUI thread.

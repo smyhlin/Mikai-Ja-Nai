@@ -99,6 +99,7 @@ The Windows `release` preset fixes the generator (`MinGW Makefiles`), `CMAKE_BUI
 ```powershell
 cmake -S . -B build/release -G "MinGW Makefiles" `
   -DCMAKE_BUILD_TYPE=Release `
+  -DMIKAI_DISABLE_IPO=ON `
   -DCMAKE_CXX_COMPILER="C:/path/to/mingw64/bin/g++.exe" `
   -DCMAKE_MAKE_PROGRAM="C:/path/to/mingw64/bin/mingw32-make.exe" `
   -DCMAKE_PREFIX_PATH="C:/path/to/Qt/6.12.x/mingw_64"
@@ -188,12 +189,12 @@ Testing is enabled by default through `MIKAI_BUILD_PROBES=ON` and requires Qt Te
 
 ```powershell
 cmake --build build/release --target mikai_tests --parallel 4
-ctest --test-dir build/release --output-on-failure
+ctest --test-dir build/release --output-on-failure --label-exclude mikai_tests_blob
 ```
 
 ```bash
 cmake --build build/linux-release --target mikai_tests --parallel
-ctest --test-dir build/linux-release --output-on-failure
+ctest --test-dir build/linux-release --output-on-failure --label-exclude mikai_tests_blob
 ```
 
 - The build includes optional probes and the `mikai_tests` target when configured with probe support.

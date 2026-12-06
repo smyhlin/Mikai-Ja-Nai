@@ -69,7 +69,7 @@ Item {
 
     Timer {
         id: pipSingleClickTimer
-        interval: Math.min(220, Qt.styleHints.mouseDoubleClickInterval)
+        interval: Qt.styleHints.mouseDoubleClickInterval
         repeat: false
         onTriggered: {
             if (root.controller.hasMedia) {

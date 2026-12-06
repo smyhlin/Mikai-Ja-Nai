@@ -54,6 +54,14 @@ for dependency in qt6-base qt6-declarative qt6-websockets qt6-tools libglvnd; do
 done
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
+# Resolve caller-supplied paths before changing directories for makepkg.
+if [[ "$output_dir" != /* ]]; then output_dir="$PWD/$output_dir"; fi
+if [[ -n "$work_dir" && "$work_dir" != /* ]]; then work_dir="$PWD/$work_dir"; fi
+if [[ -n "$mpv_archive" && "$mpv_archive" != /* ]]; then mpv_archive="$PWD/$mpv_archive"; fi
+anime4k_archive_arg="${anime4k_archive_arg:-${MIKAI_ANIME4K_ARCHIVE:-}}"
+if [[ -n "$anime4k_archive_arg" && "$anime4k_archive_arg" != /* ]]; then
+  anime4k_archive_arg="$PWD/$anime4k_archive_arg"
+fi
 cd "$repo_root"
 
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
@@ -95,7 +103,7 @@ mpv_digest="$(sha256sum "$mpv_archive" | cut -d' ' -f1)"
 
 anime4k_pin="$(sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' \
   "$repo_root/packaging/shaders/anime4k-manifest.json" | head -1)"
-anime4k_archive="${anime4k_archive_arg:-${MIKAI_ANIME4K_ARCHIVE:-}}"
+anime4k_archive="$anime4k_archive_arg"
 if [[ -z "$anime4k_archive" && -n "$anime4k_pin" ]]; then
   for candidate in \
       "${XDG_CACHE_HOME:-$HOME/.cache}/mikai/anime4k/anime4k-$anime4k_pin.tar.gz" \
