@@ -383,7 +383,7 @@ QString PlayerController::trackRowText(const VariantInfo& variant) {
     return variant.quality > 0 ? QStringLiteral("%1 · %2p").arg(base).arg(variant.quality) : base;
 }
 
-QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& kind) const {
+QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& kind, bool externalOnly) const {
     QVector<Row> rows;
     if (session_ == nullptr) return rows;
     const MediaTrackSnapshot& snapshot = session_->mediaTracks();
@@ -392,7 +392,7 @@ QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& ki
         kind == QLatin1String("sub") ? MediaTrackType::Subtitle : MediaTrackType::Audio;
     bool any = false;
     for (const MediaTrack& track : snapshot.tracks) {
-        if (track.type == type) {
+        if (track.type == type && (!externalOnly || track.external)) {
             any = true;
             break;
         }
@@ -416,7 +416,7 @@ QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& ki
         rows.append(off);
     }
     for (const MediaTrack& track : snapshot.tracks) {
-        if (track.type != type) continue;
+        if (track.type != type || (externalOnly && !track.external)) continue;
         QStringList details;
         const QString fallback = type == MediaTrackType::Audio ? tr("Audio track %1").arg(track.id)
                                                                : tr("Subtitle track %1").arg(track.id);
@@ -467,6 +467,17 @@ QVector<PlayerMenuModel::Row> PlayerController::trackRows(const QString& kind) c
         row.action = Action::SelectTrack;
         row.value = variant.embed;
         rows.append(row);
+    }
+    if (kind == QLatin1String("sub")) {
+        const auto attached = mediaTrackRows(kind, true);
+        if (!attached.isEmpty()) {
+            Row section;
+            section.id = QStringLiteral("track.heading.external");
+            section.label = tr("External");
+            section.heading = true;
+            rows.append(section);
+            rows += attached;
+        }
     }
     return rows;
 }

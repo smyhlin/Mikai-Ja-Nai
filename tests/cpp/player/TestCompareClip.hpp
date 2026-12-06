@@ -10,4 +10,5 @@ private slots:
     void animatedWebPContainsTimedFrames();
     void cancellationPreservesExistingDestination();
     void rejectsClipsLongerThanTenSeconds();
+    void refusesProtectedSourceAndAliases();
 };

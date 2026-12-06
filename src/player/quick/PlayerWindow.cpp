@@ -494,9 +494,10 @@ void PlayerWindow::captureWindowedGeometry() {
 }
 
 void PlayerWindow::restoreWindowedGeometry() {
-    QScreen* targetScreen = screen();
-    if (targetScreen == nullptr) targetScreen = QGuiApplication::primaryScreen();
     QRect target = rememberedGeometry_;
+    QScreen* targetScreen = target.isValid() ? QGuiApplication::screenAt(target.center()) : nullptr;
+    if (targetScreen == nullptr) targetScreen = screen();
+    if (targetScreen == nullptr) targetScreen = QGuiApplication::primaryScreen();
     if (!target.isValid() || target.width() <= 0 || target.height() <= 0) {
         QSize size = kWindowedDefaultSize;
         if (targetScreen != nullptr) {

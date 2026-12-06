@@ -138,7 +138,7 @@ Item {
 
     Timer {
         id: singleClickPlayTimer
-        interval: Math.min(220, Qt.styleHints.mouseDoubleClickInterval)
+        interval: Qt.styleHints.mouseDoubleClickInterval
         repeat: false
         onTriggered: {
             if (root.loadingVisible || dialogs.modalVisible || overlay.anyMenuVisible

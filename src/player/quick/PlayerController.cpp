@@ -391,7 +391,7 @@ void PlayerController::connectSession() {
     });
     connect(session_, &VideoSession::mediaTracksChanged, this, [this] {
         setVariantsVisibility();
-        if (directMedia_) refreshTrackMenus();
+        refreshTrackMenus();
     });
     connect(session_, &VideoSession::mediaTracksError, this, [this](const QString& reason) {
         if (!closed_ && directMedia_) flashStatus(reason);

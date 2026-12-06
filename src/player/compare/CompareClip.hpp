@@ -23,7 +23,7 @@ public:
     ~CompareClipExport() override;
     void start(const QString& path, const QImage& a, const QImage& b, int frameDelayMs,
                CompareClipFormat format,
-               const QString& protectedSource);
+               const QString& protectedSource = {});
     void cancel();
 
 signals:

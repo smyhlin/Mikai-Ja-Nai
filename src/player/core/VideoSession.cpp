@@ -2215,7 +2215,8 @@ void VideoSession::setSubtitleDelay(double seconds) {
     }
 }
 
-bool VideoSession::addExternalTrack(const QString& file, bool subtitle, QString* reason) {
+bool VideoSession::addExternalTrack(const QString& file, bool subtitle, QString* reason,
+                                    std::function<void(const QString&)> settled) {
     if (reason != nullptr) reason->clear();
     const auto fail = [reason](const QString& text) {
         if (reason != nullptr) *reason = text;
@@ -2224,9 +2225,18 @@ bool VideoSession::addExternalTrack(const QString& file, bool subtitle, QString*
     if (mpv_ == nullptr) return fail(QStringLiteral("no playback core"));
     if (file.isEmpty() || !QFileInfo::exists(file)) return fail(QStringLiteral("file not found"));
     try {
+        const auto core = mpv_->coreIdentity();
+        const auto epoch = mpv_->sourceEpoch();
         const AsyncRequestId request = mpv_->commandAsync(
             {subtitle ? "sub-add" : "audio-add", file.toStdString(), "select"},
-            [](const AsyncReply&) {});
+            [this, core, epoch, settled = std::move(settled)](const AsyncReply& reply) {
+                if (mpv_ == nullptr || core != mpv_->coreIdentity() || epoch != mpv_->sourceEpoch()) return;
+                if (reply.ok()) {
+                    mediaTracksDirty_ = true;
+                    refreshMediaTracks();
+                }
+                if (settled) settled(reply.ok() ? QString() : QString::fromStdString(mpv_->describeError(reply.error)));
+            });
         if (!request.valid()) return fail(QStringLiteral("the core rejected the request"));
     } catch (const MpvError& error) {
         return fail(QString::fromUtf8(error.what()));

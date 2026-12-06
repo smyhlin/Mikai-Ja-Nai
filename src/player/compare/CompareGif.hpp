@@ -19,7 +19,7 @@ public:
     explicit CompareGifExport(QObject* parent = nullptr);
     ~CompareGifExport() override;
     void start(const QString& path, const QImage& a, const QImage& b, int frameDelayMs,
-               const QString& protectedSource);
+               const QString& protectedSource = {});
     void cancel();
 
 signals:

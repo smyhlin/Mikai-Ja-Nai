@@ -2206,6 +2206,10 @@
         <source>Clip export cancelled.</source>
         <translation>Експорт кліпу скасовано.</translation>
     </message>
+    <message>
+        <source>Choose an output file other than the source video.</source>
+        <translation>Виберіть вихідний файл, відмінний від початкового відео.</translation>
+    </message>
 </context>
 <context>
     <name>CompareGif</name>
@@ -2225,6 +2229,10 @@
         <location filename="../src/player/compare/CompareGif.cpp" line="313"/>
         <source>Not enough memory for GIF export.</source>
         <translation>Недостатньо пам’яті для експорту GIF.</translation>
+    </message>
+    <message>
+        <source>Choose an output file other than the source video.</source>
+        <translation>Виберіть вихідний файл, відмінний від початкового відео.</translation>
     </message>
 </context>
 <context>
@@ -13077,6 +13085,14 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <source>Resume</source>
         <translation>Продовжити</translation>
     </message>
+    <message>
+        <source>The video changed. Open the share dialog again.</source>
+        <translation>Відео змінилося. Відкрийте вікно трансляції знову.</translation>
+    </message>
+    <message>
+        <source>Buffering on Chromecast…</source>
+        <translation>Буферизація на Chromecast…</translation>
+    </message>
 </context>
 <context>
     <name>mplayer::quick::ClipController</name>
@@ -14487,6 +14503,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <source>%1 already exists. Do you want to replace it?</source>
         <translation>%1 уже існує. Замінити його?</translation>
     </message>
+    <message>
+        <source>Choose an output file other than the source video.</source>
+        <translation>Виберіть вихідний файл, відмінний від початкового відео.</translation>
+    </message>
 </context>
 <context>
     <name>mplayer::shell::ComparePane</name>
@@ -14950,6 +14970,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <location filename="../src/player/compare/CompareWindow.cpp" line="2654"/>
         <source>%1, %2 · %3 (%4, %5, %6)</source>
         <translation>%1, %2 · %3 (%4, %5, %6)</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
     </message>
 </context>
 <context>
