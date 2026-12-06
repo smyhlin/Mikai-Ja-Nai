@@ -11343,6 +11343,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Зробити улюбленою командою</translation>
     </message>
     <message>
+        <source>Set %1 as favourite team</source>
+        <translation>Зробити «%1» улюбленою командою</translation>
+    </message>
+    <message>
         <location filename="../src/app/pages/TitlePage.cpp" line="156"/>
         <location filename="../src/app/pages/TitlePage.cpp" line="163"/>
         <location filename="../src/app/pages/TitlePage.cpp" line="1765"/>

@@ -2114,8 +2114,10 @@ function updatePlayerChrome() {
   updateLivePlayerStatus();
 }
 function marksHistoryRewind(target, playIntent) {
+  const key = progressKey();
+  if (!key || !ownedReceipt) return false;
   const saved = Number(histories.get(playing?.ref)?.offsets?.[playing?.episode]) ||
-    Number(storage.read(progressKey())) || 0;
+    Number(storage.read(key)) || 0;
   return playIntent !== true && target < 30 && (absolutePosition() >= 30 || saved >= 30);
 }
 
@@ -4450,7 +4452,7 @@ el("timeline").addEventListener("input", () => { timelineScrubbing = true; updat
 el("timeline").addEventListener("change", event => seekFromChrome(Number(event.target.value)));
 el("timeline").addEventListener("pointercancel", () => { timelineScrubbing = false; updatePlayerChrome(); });
 el("timeline").addEventListener("blur", () => { timelineScrubbing = false; updatePlayerChrome(); });
-for (const event of ["loadeddata", "seeked"])
+for (const event of ["loadeddata", "canplay", "seeked"])
   video.addEventListener(event, settleHistoryRewind);
 for (const event of ["loadedmetadata", "durationchange", "progress", "timeupdate", "play", "pause", "ended", "volumechange", "seeking", "seeked", "emptied"]) {
   video.addEventListener(event, updatePlayerChrome);

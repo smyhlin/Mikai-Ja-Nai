@@ -97,6 +97,7 @@ private:
     QTimer refresh_;
     QByteArray senderBuffer_;
     QJsonArray knownDevices_;
+    QString rememberedDeviceId_;
     QString partialEnvironment_;
     QString qrUrl_;
     bool settingUp_ = false;

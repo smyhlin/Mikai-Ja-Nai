@@ -143,7 +143,17 @@ CastDialog::CastDialog(Source source, QWindow* owner, std::function<std::optiona
         QApplication::clipboard()->setText(page_->text());
         status_->setText(tr("Playback link copied."));
     });
-    connect(scan_, &QPushButton::clicked, this, &CastDialog::scan);
+    connect(scan_, &QPushButton::clicked, this, [this] {
+        const QString selected = devices_->currentData().toString();
+        if (!selected.isEmpty()) rememberedDeviceId_ = selected;
+        // A receiver can disappear without sending a goodbye. A new helper
+        // starts with a fresh mDNS cache instead of replaying the old results.
+        stopSender();
+        scan();
+    });
+    connect(devices_, &QComboBox::activated, this, [this] {
+        rememberedDeviceId_ = devices_->currentData().toString();
+    });
     connect(interfaces_, &QComboBox::currentIndexChanged, this, [this] {
         stopSender();
         if (destinations_->checkedId() == kChromecast && !python().isEmpty()) scan();
@@ -819,7 +829,8 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
             return;
         }
         knownDevices_ = available;
-        const auto remembered = devices_->currentData();
+        const QString remembered = rememberedDeviceId_.isEmpty()
+            ? devices_->currentData().toString() : rememberedDeviceId_;
         devices_->blockSignals(true);
         devices_->clear();
         for (const auto& value : available) {
