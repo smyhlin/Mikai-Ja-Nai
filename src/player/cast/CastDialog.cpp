@@ -498,7 +498,7 @@ void CastDialog::startShare() {
         (television && (!senderReady_ || devices_->currentIndex() < 0)) ||
         (destination == kAppleTv && vlcAddress(appleAddress_->text()).isEmpty())) return;
     if (preparation_) return;
-    const auto position = currentPosition_();
+    const auto position = currentPosition_ ? currentPosition_() : std::optional<double>(source_.position);
     if (!position.has_value() || !std::isfinite(*position)) {
         status_->setText(tr("The video changed. Open the share dialog again."));
         return;

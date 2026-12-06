@@ -28,7 +28,7 @@ class VlcReceiver;
 class CastDialog final : public QDialog {
     Q_OBJECT
 public:
-    CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition);
+    CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition = {});
     ~CastDialog() override;
 
     // GUI-thread shutdown gate: cancellation is asynchronous and stays pending
