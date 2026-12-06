@@ -347,7 +347,12 @@ int main(int argc, char** argv) {
     for (int index = 1; index < argc; ++index) {
         const char* argument = argv[index];
         if (argument == nullptr) continue;
-        const QByteArray flag(argument);
+        const QByteArrayView flag(argument);
+        if (flag == "--") break;
+        if (flag == "--open-video") {
+            ++index;  // The next argument is a literal media path.
+            continue;
+        }
         if (flag == "--version" || flag == "-V") {
             std::printf("mikai %s (%s, built %s)\n", MIKAI_PROJECT_VERSION,
                         MIKAI_BUILD_REVISION, MIKAI_BUILD_STAMP);

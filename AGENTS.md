@@ -98,7 +98,7 @@ All application, player, native-support, and test targets must compile cleanly o
 cmake --preset release
 cmake --build --preset app --parallel 4
 cmake --build --preset tests --parallel 4
-ctest --test-dir build/release --output-on-failure
+ctest --test-dir build/release --output-on-failure --label-exclude mikai_tests_blob
 ```
 
 The four-job examples bound peak compiler memory. Unbounded parallel test builds can exhaust compiler memory; increase the job count only when the machine has headroom.
@@ -113,7 +113,7 @@ Manifest-driven behaviour probes live in `probes/` and run through `probe_runner
 cmake --preset linux-release
 cmake --build --preset app-linux --parallel
 cmake --build --preset tests-linux --parallel
-ctest --test-dir build/linux-release --output-on-failure
+ctest --test-dir build/linux-release --output-on-failure --label-exclude mikai_tests_blob
 ```
 
 A build names itself, which is how a replaced AppImage is told from an older running process: `./build/linux-release/mikai --version` prints `mikai <version> (<short-rev>[-dirty], built <UTC stamp>)` without a display, the same line is logged at startup, and `applicationVersion` carries it. A cross build that cannot read the checkout passes `-DMIKAI_BUILD_REVISION=<short-rev>`. A MinGW cross build with GCC 13 needs `-DMIKAI_DISABLE_IPO=ON`; LTO refuses this tree's duplicated weak destructor thunks, which a non-LTO link merges, and the default stays LTO elsewhere.
@@ -177,5 +177,5 @@ All user-facing strings use `tr()` or `QCoreApplication::translate()`. After add
 
 ```bash
 cmake --build build/release --target update_translations release_translations
-ctest --test-dir build/release --output-on-failure
+ctest --test-dir build/release --output-on-failure --label-exclude mikai_tests_blob
 ```

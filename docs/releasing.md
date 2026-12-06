@@ -317,7 +317,7 @@ python packaging/source/package.py \
   --output-dir /tmp/mikai-source-preview
 ```
 
-- The command writes `mikai-0.2.3.2-source.tar.gz`, `SHA256SUMS`, and `source-provenance.json`.
+- The command writes `mikai-<project-version>-source.tar.gz`, `SHA256SUMS`, and `source-provenance.json`.
 - It packages tracked files present in the worktree plus nonignored untracked files, so local changes and intended new assets are represented; ignored content, build/release outputs, user stores, logs, archives, and secret paths are excluded.
 - Tracked sensitive paths and symlinks fail closed.
 - The output must not exist and must not overlap the source tree.
@@ -326,7 +326,7 @@ python packaging/source/package.py \
 - This is not an atomic filesystem snapshot: a same-size edit before a member is read is represented by the newly archived content, not detected as a mutation.
 - Review provenance and archive contents before sharing.
 
-- Provenance records `format` 1, `artifact` `mikai-0.2.3.2-source.tar.gz`, `version` `0.2.3.2`, `snapshot_kind` `local-worktree-source-snapshot`, `head`, `dirty`, `commit_equivalence` `not-claimed`, `tree_sha256`, and `files[{path, sha256}]`.
+- Provenance records `format` 1, `artifact` and `version` derived from the worktree’s CMake project version, `snapshot_kind` `local-worktree-source-snapshot`, `head`, `dirty`, `commit_equivalence` `not-claimed`, `tree_sha256`, and `files[{path, sha256}]`.
 - The tree digest is computed from those archived-byte hashes after archive creation.
 - Selection is tracked files plus nonignored untracked files minus deleted files; exclusions include `.git`, `.omp`, build/release outputs, logs, caches, user stores, native runtime/model data, sensitive paths, symlinks, archives and logs.
 - Production code under `src/player/native/models` is retained.
