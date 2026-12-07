@@ -384,6 +384,11 @@ void ClipController::togglePlay() {
         previewOpened_ = true;
         previewLoading_ = true;
         preview_->setPaused(true);
+        if (audioTrack_.value_or(0) == 0) {
+            MediaTrackSelection selection;
+            selection.audio = 0;
+            preview_->setNextMediaTrackSelection(selection);
+        }
         if (!preview_->open(sourceUrl_)) {
             previewOpened_ = false;
             previewLoading_ = false;

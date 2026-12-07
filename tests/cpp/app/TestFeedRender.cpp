@@ -2499,6 +2499,7 @@ void TestFeedRender::loadedResultsRetranslateWithoutRefetchingOrLosingViewState(
   const int requestsBeforeAll = quietRequestCount(api);
   QCOMPARE(requestsBeforeAll, requestsBeforeSwitch);
   const int pathsBeforeAll = api.requestedPaths().size();
+  const int allTab = tabIndexWithData(*formatBar, QStringLiteral("all"));
   QVERIFY2(allTab >= 0, "the visible format bar offers no All tab");
   formatBar->setCurrentIndex(allTab);
 
