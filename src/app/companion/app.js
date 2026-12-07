@@ -807,7 +807,7 @@ function setTitle() {
   const intent = details.opening;
   const requested = intent && playable.find(item => item.id === intent.release);
   const requestedEpisode = requested?.episodes.find(item => item.number === intent.episode);
-  const advertised = requestedEpisode?.providers || requested?.providers || [];
+  const advertised = requestedEpisode?.providers || [];
   const opening = requested || playable.find(item => item.id === active) ||
     playable.find(item => item.id === saved) ||
     preferred.find(item => item.id === currentFavourite?.releaseId) ||
@@ -1334,8 +1334,21 @@ function playbackLabel() {
   return playing?.ref ? rowTitle(playing) + " · " + t("episodeLabel") + " " + playing.episode : t("directVideo");
 }
 
+function episodesForProvider(episodes, provider, activeEpisode = "") {
+  if (!provider) return episodes;
+  return episodes.filter(item => item.number === activeEpisode ||
+    Array.isArray(item.providers) && item.providers.includes(provider));
+}
+
+function activePlaybackEpisodes() {
+  const provider = playing?.source?.provider;
+  const confirmedRelease = provider && playerSourceKey === activePlayerSourceKey()
+    ? playerSourceData?.releases.find(row => row.id === playing.release) : null;
+  return episodesForProvider(confirmedRelease?.episodes || playing?.episodes || [], provider, playing?.episode);
+}
+
 function updateTransport() {
-  const episodes = playing?.episodes || [];
+  const episodes = activePlaybackEpisodes();
   const index = episodes.findIndex(item => item.number === playing?.episode);
   el("previous-episode").hidden = !mediaUrl || index <= 0;
   el("next-episode").hidden = !mediaUrl || index < 0 || index + 1 >= episodes.length;
@@ -1621,8 +1634,8 @@ function selectedPlayback() {
   if (!details || !episode.value || !release.value || !processingAdmission().ok) return null;
   const processing = processingSnapshot();
   const intent = details.opening;
-  const activeRelease = currentRelease();
-  const available = currentEpisodes().find(item => item.number === episode.value)?.providers || activeRelease?.providers || [];
+  const episodes = currentEpisodes();
+  const available = episodes.find(item => item.number === episode.value)?.providers || [];
   const provider = intent?.release === release.value && available.includes(intent.provider) ? intent.provider : "";
   return {
     ref: details.ref, title: details.title || details.ref, titles: details.titles || details.names, release: release.value, episode: episode.value,
@@ -1630,7 +1643,7 @@ function selectedPlayback() {
     source: {kind: "catalogue", ref: details.ref, release: release.value, episode: episode.value,
       height: Number(el("height").value), ...(provider ? {provider} : {})},
     processing, processingLabel: processingLabel(processing),
-    episodes: currentEpisodes().map(item => ({number: item.number, label: item.label || ""}))
+    episodes: episodesForProvider(episodes, provider, episode.value)
   };
 }
 
@@ -1854,7 +1867,7 @@ function retryTvHls() {
 }
 
 function adjacentEpisode(direction) {
-  const episodes = playing?.episodes || [];
+  const episodes = activePlaybackEpisodes();
   const index = episodes.findIndex(item => item.number === playing?.episode);
   const next = episodes[index + direction];
   if (index < 0 || !next || preparing) return;
@@ -3626,6 +3639,7 @@ Object.assign(en, {
   playerSourceFailed:"This episode’s release is no longer available for PC handoff.",
   updateSourceUnavailable:"The advertised release, episode, or provider is unavailable. The available choices are listed below.",
   updateSourceProvider:"Provider from this update:",
+  playerProviderScope:"Episodes available on {provider}",
   revealCommentSpoiler:"Reveal spoiler",
   hideCommentSpoiler:"Hide spoiler",
   rewatchInProgress:"Rewatch in progress",
@@ -3640,6 +3654,7 @@ Object.assign(uk, {
   playerSourceFailed:"Реліз цієї серії більше недоступний для відтворення на ПК.",
   updateSourceUnavailable:"Зазначений реліз, серія або джерело недоступні. Доступні варіанти наведено нижче.",
   updateSourceProvider:"Джерело з цього оновлення:",
+  playerProviderScope:"Серії, доступні на {provider}",
   revealCommentSpoiler:"Показати спойлер",
   hideCommentSpoiler:"Приховати спойлер",
   rewatchInProgress:"Триває повторний перегляд",
@@ -4314,6 +4329,7 @@ async function ensurePlayerSource(force = false) {
       playerSourceData.releases.unshift({id:playing.release,name:playing.release,episodes:playing.episodes||[]});
     }
     renderPlayerSource();
+    updateTransport();
   } catch (error) {
     if (error.name === "AbortError" || version !== playerSourceVersion || key !== playerSourceKey || !playing) return;
     playerSourceData = {releases:[{id:playing.release,name:playing.release,episodes:playing.episodes||[]}],unavailable:true};
@@ -4321,9 +4337,17 @@ async function ensurePlayerSource(force = false) {
   } finally { if (version === playerSourceVersion) playerSourceController = null; }
 }
 function playerDraftRelease() { return playerSourceData?.releases.find(row=>row.id===playerSourceDraft?.release); }
+
+function playerDraftProvider() {
+  return playerSourceDraft?.release === playing?.release ? playing?.source?.provider : "";
+}
+
+function playerDraftEpisodes() {
+  return episodesForProvider(playerDraftRelease()?.episodes || [], playerDraftProvider(), playing?.episode);
+}
 function renderPlayerEpisodeList() {
   const list = el("player-episode-list"); if (!list || !playing) return;
-  const episodes = playerDraftRelease()?.episodes || [], watched = histories.get(playing.ref)?.watched || [];
+  const episodes = playerDraftEpisodes(), watched = histories.get(playing.ref)?.watched || [];
   list.replaceChildren(...episodes.map(item => {
     const button = make("button", "", "player-episode"); button.type = "button"; button.dataset.episode = item.number;
     const active = item.number === playing.episode && playerSourceDraft.release === playing.release;
@@ -4377,13 +4401,22 @@ function updatePlayerSourceAction() {
   const open=el("player-source-open");if(open)open.disabled=preparing||stopping||!!ownedReceipt?.pending;
   const button=el("player-apply-source"); if(!button||!playing||!playerSourceDraft)return;
   const changed=playerSourceDraft.release!==playing.release||Number(playerSourceDraft.height)!==Number(playing.source?.height||playing.height||1080);
-  button.disabled=!changed||!playerDraftRelease()?.episodes.length||preparing||stopping||!!ownedReceipt?.pending;
-  el("player-source-state").textContent=t(changed?"playerSourceChanged":"playerSourceCurrent");
+  button.disabled = !changed || !playerDraftEpisodes().length || preparing || stopping || !!ownedReceipt?.pending;
+  const provider = playerDraftProvider();
+  const sourceState = t(changed ? "playerSourceChanged" : "playerSourceCurrent");
+  el("player-source-state").textContent = provider
+    ? sourceState + " · " + t("playerProviderScope").replace("{provider}", provider)
+    : sourceState;
   for(const item of el("player-episode-list")?.querySelectorAll("button")||[])item.disabled=preparing||stopping||!!ownedReceipt?.pending;
 }
 function sourceSelectionForEpisode(number) {
-  const release=playerDraftRelease(); if(!playing?.ref||!release?.episodes.some(item=>item.number===number))return null;
-  return {...playing,release:release.id,episode:number,height:playerSourceDraft.height,source:{kind:"catalogue",ref:playing.ref,release:release.id,episode:number,height:Number(playerSourceDraft.height)},episodes:release.episodes.map(item=>({number:item.number,label:item.label||""}))};
+  const release = playerDraftRelease(), episodes = playerDraftEpisodes();
+  if (!playing?.ref || !release || !episodes.some(item => item.number === number)) return null;
+  const provider = playerDraftProvider();
+  const height = playerSourceDraft.height;
+  return {...playing, release:release.id, episode:number, height, episodes,
+    source:{kind:"catalogue",ref:playing.ref,release:release.id,episode:number,height:Number(height),
+      ...(provider ? {provider} : {})}};
 }
 function startPlayerEpisode(number) {
   if(preparing||stopping||ownedReceipt?.pending)return;
@@ -4393,7 +4426,7 @@ function startPlayerEpisode(number) {
 }
 function applyPlayerSource() {
   if(preparing||stopping||ownedReceipt?.pending||!playing)return;
-  const available=playerDraftRelease()?.episodes||[],sameEpisode=available.some(item=>item.number===playing.episode);
+  const available = playerDraftEpisodes(), sameEpisode = available.some(item => item.number === playing.episode);
   const selection=sourceSelectionForEpisode(sameEpisode?playing.episode:available[0]?.number);if(!selection)return;
   el("height").value=String(selection.height);storage.write("mikai-web-quality",selection.height);
   const sameRelease=selection.release===playing.release;
