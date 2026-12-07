@@ -540,7 +540,7 @@ void TestI18n::unparsableAppearanceFallsBackToDefaults() {
   settings.setValue(QStringLiteral("customization/gradientColor"), QStringLiteral("#12"));
   settings.setValue(QStringLiteral("customization/radiusStep"), 99);
   settings.setValue(QStringLiteral("customization/gradientIntensity"), -20);
-  settings.setValue(QStringLiteral("customization/gradientHeight"), 3);
+  settings.setValue(QStringLiteral("customization/gradientHeight"), -3);
   settings.setValue(QStringLiteral("customization/nameLanguage"), QStringLiteral("klingon"));
   settings.sync();
 
@@ -555,7 +555,7 @@ void TestI18n::unparsableAppearanceFallsBackToDefaults() {
   // Numbers are clamped to their documented bounds instead of polluting a sheet.
   QCOMPARE(appearance.radiusStep, mikai::app::theme::radiusStepCount() - 1);
   QCOMPARE(appearance.gradientIntensity, 0);
-  QCOMPARE(appearance.gradientHeight, 10);
+  QCOMPARE(appearance.gradientHeight, 0);
 }
 
 void TestI18n::appearancePreviewCancelRollsBackAndSavePersists() {
