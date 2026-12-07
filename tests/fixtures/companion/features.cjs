@@ -26,6 +26,7 @@ let favorite = null;
 let favouriteDelay = 0;
 let favouriteReleaseFixture = false;
 let providerContinuityFixture = false;
+let reportedProvider = "";
 let accountEntryStatus = 200;
 let accountEntry = {status:'watching',episodes:6,score:8.5,note:'A quiet story.'};
 let notificationsRead = false;
@@ -83,6 +84,7 @@ function api(route, query, body) {
     assert.equal(query.get('id'),webPlayback?.requestId);
     // A control fixture must not pretend to encode media or provide a playable URL.
     return {id:webPlayback.requestId,ready:false,finished:false,phase:0,progress:null,
+      sourceProvider:reportedProvider,
       producer:{stage:'preparing',progress:null,sourceDurationSeconds:1422,
         streamStartSeconds:webPlayback.startSeconds,producedUntilSeconds:webPlayback.startSeconds,
         sourceFetchComplete:false,processingComplete:false}};
@@ -229,6 +231,181 @@ const server=http.createServer(async(req,res)=>{
   }catch(error){errors.push('server: '+error.message);res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'invalidRequest'}));}
 });
 function record(name,data={}){results.push({name,pass:true,...data});console.log('PASS '+name);}
+async function capabilityRaceContracts(browser) {
+  const page = await browser.newPage();
+  const routePattern = /\/api\/capabilities(?:\?|$)/;
+  try {
+    await page.goto(origin + base + '#title/anime-1');
+    await page.waitForFunction(() => capabilities && !capabilitiesLoading && details?.ref === 'anime-1');
+    const latest = {...caps, revision:'new-inventory'};
+    const previous = {...caps, revision:'old-inventory', selections:caps.selections.slice(0,2)};
+    for (const olderFails of [false, true]) {
+      for (const newerSettlesFirst of [true, false]) {
+        await page.evaluate(() => changeProcessing('selectionId', 'builtin1001'));
+        const gates = Array.from({length:2}, () => {
+          let capture;
+          const requested = new Promise(resolve => { capture = resolve; });
+          return {capture,requested};
+        });
+        let requestIndex = 0;
+        const handle = route => new Promise(resolve => {
+          gates[requestIndex++].capture(async (value, failure = false) => {
+            await route.fulfill({status:failure ? 503 : 200,
+              json:failure ? {error:'capabilitiesFailed'} : value});
+            resolve();
+          });
+        });
+        await page.route(routePattern, handle);
+        await page.evaluate(() => { window.pcRefresh = loadCapabilities(); });
+        const settleRefresh = await gates[0].requested;
+        await page.evaluate(() => { window.pcImport = loadCapabilities(true); });
+        const settleImport = await gates[1].requested;
+        const checkState = async (revision, choice, enabled) => {
+          assert.deepEqual(await page.evaluate(() => ({
+            revision:capabilities?.revision,
+            saved:JSON.parse(localStorage.getItem('mikai-web-processing'))?.selectionId,
+            play:!el('play').disabled
+          })), {revision,saved:choice,play:enabled});
+        };
+        if (newerSettlesFirst) {
+          await settleImport(latest);
+          await page.evaluate(() => window.pcImport);
+          await checkState('new-inventory','builtin_slot:1',true);
+          await settleRefresh(previous,olderFails);
+          await page.evaluate(() => window.pcRefresh);
+          await checkState('new-inventory','builtin_slot:1',true);
+        } else {
+          const previousRevision = await page.evaluate(() => capabilities.revision);
+          await settleRefresh(previous,olderFails);
+          await page.evaluate(() => window.pcRefresh);
+          await checkState(previousRevision,'builtin1001',false);
+          await settleImport(latest);
+          await page.evaluate(() => window.pcImport);
+          await checkState('new-inventory','builtin_slot:1',true);
+        }
+        await page.unroute(routePattern, handle);
+      }
+    }
+    await page.evaluate(() => loadCapabilities());
+    assert.equal(await page.evaluate(() => processingChoice.selectionId), 'builtin_slot:1');
+    record('capability refresh and explicit PC import resolve overlapping success and failure without losing Play or the saved model');
+  } finally {
+    await page.close();
+  }
+}
+
+async function failedGenerationContracts(page, navigate) {
+  providerContinuityFixture = true;
+  reportedProvider = 'ashdi';
+  const begin = async (provider, height, episode = '7') => {
+    const previous = await page.evaluate(() => ownedReceipt?.id || '');
+    await page.evaluate(({provider,height,episode}) => {
+      const selection = selectedPlayback();
+      const source = {...selection.source,height,episode};
+      if (provider) source.provider = provider; else delete source.provider;
+      startEpisode({...selection,source,height,episode});
+    }, {provider,height,episode});
+    await page.waitForFunction(old => ownedReceipt?.id && ownedReceipt.id !== old && !ownedReceipt.pending, previous);
+  };
+  const importCaption = () => page.evaluate(() => importSubtitles({
+    name:'source.vtt',size:100,text:async () => 'WEBVTT\n\n00:06.000 --> 00:08.000\nImported caption'
+  }));
+  const captions = () => page.evaluate(() => [externalSubtitleName,externalSubtitleCues.length,externalSubtitleTrack.mode]);
+  const settle = () => page.evaluate(() => {
+    pollController?.abort();
+    setPreparing(false);
+    screen.hidden = false;
+    updateTransport();
+  });
+  const failAt = (origin,clock,paused) => page.evaluate(({origin,clock,paused}) => {
+    producerState = {streamStartSeconds:origin,sourceDurationSeconds:1422};
+    mediaUrl = new URL('test.mp4',location.href).href;
+    for (const [key,value] of Object.entries({currentSrc:mediaUrl,readyState:3,currentTime:clock,paused}))
+      Object.defineProperty(video,key,{configurable:true,value});
+    try {
+      rememberFailedPlayhead();
+      detachVideo();
+      playbackFailure('videoFailed');
+    } finally {
+      for (const key of ['currentSrc','readyState','currentTime','paused']) delete video[key];
+    }
+  }, {origin,clock,paused});
+  const nextPlay = async previous => {
+    await page.waitForFunction(old => ownedReceipt?.id && ownedReceipt.id !== old && !ownedReceipt.pending,previous);
+    return requests.findLast(row => row.route === 'play').body;
+  };
+  try {
+    await navigate('#title/anime-1');
+    await page.waitForFunction(() => details?.ref === 'anime-1' && !el('play').disabled);
+    await begin('ashdi',1080);
+    await settle();
+    await importCaption();
+    await begin('ashdi',720);
+    await settle();
+    assert.deepEqual(await captions(),['source.vtt',1,'showing']);
+
+    // A pending read belongs to the old provider too.
+    await page.evaluate(() => {
+      window.captionRead = importSubtitles({name:'late.vtt',size:100,
+        text:() => new Promise(resolve => { window.finishCaptionRead = resolve; })});
+    });
+    reportedProvider = 'moon';
+    await begin('moon',720);
+    await settle();
+    await page.evaluate(async () => {
+      window.finishCaptionRead('WEBVTT\n\n00:06.000 --> 00:08.000\nOld provider');
+      await window.captionRead;
+    });
+    assert.deepEqual(await captions(),['',0,'disabled']);
+    await importCaption();
+    await begin('',720);
+    await page.waitForFunction(() => producerState && playbackProvider === 'moon');
+    await settle();
+    assert.deepEqual(await captions(),['source.vtt',1,'showing']);
+    reportedProvider = 'ashdi';
+    await begin('',480);
+    await page.waitForFunction(() => playbackProvider === 'ashdi');
+    await settle();
+    assert.deepEqual(await captions(),['',0,'disabled']);
+    await importCaption();
+    await begin('',480,'8');
+    await settle();
+    assert.deepEqual(await captions(),['',0,'disabled']);
+    record('captions follow the effective provider and episode while surviving same-source quality changes');
+
+    await failAt(0,42,true);
+    const first = await page.evaluate(() => ownedReceipt.id);
+    await page.evaluate(() => { el('video-encoder').value = 'cpu'; applyPlayerSettings(); });
+    const picture = await nextPlay(first);
+    assert.equal(picture.startSeconds,42);
+    assert.equal(picture.videoEncoder,'cpu');
+    assert.equal(await page.evaluate(() => ownedReceipt.paused),true);
+    await settle();
+    await failAt(300,120,true);
+    await page.evaluate(() => openPlayerPanel('desktop'));
+    const handoff = page.waitForRequest(request => request.url().includes('/api/desktop-action') &&
+      request.postDataJSON()?.action === 'title');
+    await page.getByRole('button',{name:'Continue on PC from here',exact:true}).click();
+    assert.deepEqual((await handoff).postDataJSON(),{action:'title',ref:'anime-1',releaseId:'release-1',
+      episode:'8',timeSeconds:420,provider:'ashdi',team:'team-one'});
+    await page.evaluate(() => openPlayerPanel('source'));
+    await page.locator('#player-source-quality').selectOption('720');
+    await page.locator('#player-apply-source').click();
+    const source = await nextPlay(picture.requestId);
+    assert.equal(source.startSeconds,420);
+    assert.equal(await page.evaluate(() => ownedReceipt.paused),true);
+    await settle();
+    await begin('moon',720);
+    await settle();
+    assert.equal(await page.evaluate(() => failedPlaybackCheckpoint()),null);
+    record('Picture and Source Apply and PC handoff retain the failed generation position, exact release and pause intent');
+  } finally {
+    await page.evaluate(() => stopPlayback());
+    providerContinuityFixture = false;
+    reportedProvider = "";
+  }
+}
+
 async function providerContinuityContracts(page, navigate) {
   providerContinuityFixture = true;
   const lastPlay = () => requests.findLast(row => row.route === 'play')?.body;
@@ -759,6 +936,8 @@ async function run(){
     assert.equal(webPlayback,null);assert(retiredWebRequests.has(stoppedOwner));
     record('Stop uses the production query-based owner request and retires the synthetic stream');
     await providerContinuityContracts(page, navigate);
+    await capabilityRaceContracts(browser);
+    await failedGenerationContracts(page, navigate);
     const layouts=[];
     for(const [name,width,height]of [['phone',390,844],['phone-wide',430,932],['split',694,1024],['ipad-portrait',1024,1366],['ipad-landscape',1366,1024]]){
       await page.setViewportSize({width,height});

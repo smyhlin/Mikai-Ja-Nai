@@ -102,7 +102,7 @@
     // closing again after an explicit close, and re-arm it when a lower layer remains.
     function syncLayers() {
       if (retiringEntry) return;
-      const hasLayer = activeDialog() || (drawer.open && !frame.closest("[hidden]")) ||
+      const hasLayer = editor || activeDialog() || (drawer.open && !frame.closest("[hidden]")) ||
         fullPlayer() || external.open;
       if (history.state && history.state[marker]) {
         transientUrl = location.href;
@@ -118,7 +118,9 @@
 
     window.addEventListener("popstate", () => {
       const insideLayer = transientUrl === location.href && !(history.state && history.state[marker]);
-      if (insideLayer && !retiringEntry && !finishEditing(false, true)) closeLayer();
+      const cancelLayer = insideLayer && !retiringEntry;
+      retiringEntry = true;
+      if (cancelLayer && !finishEditing(false, true)) closeLayer();
       transientUrl = "";
       retiringEntry = false;
       // HTML dialog close and prefixed fullscreen changes can settle on another turn.
@@ -132,6 +134,7 @@
     function startEditing(node) {
       editor = {node, value:node.value};
       node.dataset.tvEditing = "";
+      syncLayers();
       if (node.type === "range") player.refreshTransport();
     }
 
@@ -151,6 +154,7 @@
         node.dispatchEvent(new Event("change", {bubbles:true}));
       }
       if (node.type === "range") player.refreshTransport();
+      syncLayers();
       return true;
     }
 

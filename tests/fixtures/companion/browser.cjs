@@ -370,9 +370,26 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(playRequests.length, beforeOriginal,
       "Explicit browser-original playback does not start a PC job");
     assert.equal(await page.locator("#preparation").isVisible(), false);
+    await page.evaluate(async () => {
+      video.pause();
+      const seeked = new Promise(resolve => video.addEventListener("seeked", resolve, {once:true}));
+      video.currentTime = 18;
+      await seeked;
+      playbackFailure("videoFailed");
+    });
+    await clickPlayer(page, "#retry-playback");
+    await page.waitForFunction(() => video.readyState >= 2 && !video.seeking && video.paused &&
+      Math.abs(video.currentTime - 18) < .25);
+    assert.equal(playRequests.length, beforeOriginal);
     await clickPlayer(page, "#stop");
     await page.locator("#player-session").waitFor({state: "hidden"});
-    check("Browser-original direct playback requires an explicit choice with picture processing off");
+    await page.locator("#external-url").fill(upstream + "/fixture.mp4?different-source=1");
+    await page.locator("#link-form button").click();
+    await playing();
+    assert.ok(await page.evaluate(() => video.currentTime < 5));
+    await clickPlayer(page, "#stop");
+    await page.locator("#player-session").waitFor({state: "hidden"});
+    check("Browser-original MP4 retry preserves a paused seekable playhead and scopes it to the original source");
 
     let failTitle = true;
     await page.route("**/api/title?**", async route => {

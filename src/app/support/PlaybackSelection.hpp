@@ -32,8 +32,8 @@ struct SelectionInput {
     QString favouriteTeamSlug;
     QString defaultProvider;
 
-    // Optional parsed shared deep link. All three (provider, team, episode)
-    // must be non-empty for the shared playback target to apply.
+    // Shared targets require provider and episode. An exact release ID
+    // takes precedence over team matching.
     QString sharedProvider;
     QString sharedTeamSlug;
     QString sharedEpisode;
@@ -43,6 +43,7 @@ struct SelectionInput {
     std::optional<int> requestedReleaseIndex;
     QString requestedProvider;
     QString requestedTeamSlug;
+    QString sharedReleaseId;
 };
 
 struct SelectionResult {

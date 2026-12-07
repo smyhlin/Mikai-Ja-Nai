@@ -1355,7 +1355,7 @@ void MainWindow::openCompanion() {
             }
             if (action == QLatin1String("title")) {
                 if (!keys({QStringLiteral("action"), QStringLiteral("ref")}, {QStringLiteral("provider"), QStringLiteral("team"),
-                    QStringLiteral("episode"), QStringLiteral("timeSeconds")})) return false;
+                    QStringLiteral("episode"), QStringLiteral("timeSeconds"), QStringLiteral("releaseId")})) return false;
                 static const QRegularExpression reference(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9_~.:-]{0,127}\\z"));
                 PlaybackLink link;
                 link.ref = request.value(QStringLiteral("ref")).toString();
@@ -1373,8 +1373,17 @@ void MainWindow::openCompanion() {
                 const auto encoded = formatPlaybackLink(link);
                 if (encoded.isEmpty()) return false;
                 // Reuse the desktop deep-link validator and canonical provider.
-                const auto parsed = parsePlaybackLink(encoded);
+                auto parsed = parsePlaybackLink(encoded);
                 if (!parsed) return false;
+                if (request.contains(QStringLiteral("releaseId"))) {
+                    const auto value = request.value(QStringLiteral("releaseId"));
+                    const auto releaseId = value.toString();
+                    if (!value.isString() || releaseId.trimmed().isEmpty() || releaseId.size() > 256 ||
+                        !parsed->hasPlaybackTarget()) return false;
+                    for (const auto ch : releaseId)
+                        if (!ch.isPrint()) return false;
+                    parsed->releaseId = releaseId;
+                }
                 QTimer::singleShot(0, this, [this, reveal, link = *parsed] {
                     if (destroying_) return;
                     reveal();

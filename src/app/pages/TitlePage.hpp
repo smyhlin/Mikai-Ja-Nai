@@ -238,7 +238,7 @@ private:
     /// What the page's own status line currently stands for. The line is
     /// restated from this after a language switch instead of keeping translated
     /// text that would then be stale.
-    enum class BaseStatus { Empty, Loading, Licensed, NoReleases, NoSources, Raw };
+    enum class BaseStatus { Empty, Loading, Licensed, NoReleases, NoSources, SharedReleaseUnavailable, Raw };
 
     /// What the cover is showing, so a switch can re-word the fallback without
     /// touching a pixmap that has already landed.

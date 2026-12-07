@@ -4,6 +4,7 @@
 #include "state/WatchHistory.hpp"
 #include "state/AppearanceStore.hpp"
 #include "support/I18n.hpp"
+#include "support/Labels.hpp"
 #include "state/FavouriteTeams.hpp"
 #include "state/Feeds.hpp"
 #include "state/SettingsKeys.hpp"
@@ -365,7 +366,7 @@ QJsonObject favouriteFor(const QString& ref) {
 }
 
 QString streamFor(const backend::Release& release, const QString& number, int quality,
-                  const QString& provider) {
+                  const QString& provider, QString& resolvedProvider) {
     for (const auto& episode : release.episodes) {
         if (episode.number.toString() != number) continue;
         for (const auto& source : episode.sources) {
@@ -376,8 +377,10 @@ QString streamFor(const backend::Release& release, const QString& number, int qu
                 auto it = options.upperBound(quality);
                 if (it != options.cbegin()) --it;
                 const QUrl url(it.value());
-                if (backend::isSafeStreamUrl(it.value()) && url.userInfo().isEmpty())
+                if (backend::isSafeStreamUrl(it.value()) && url.userInfo().isEmpty()) {
+                    resolvedProvider = labels::providerKey(source.provider);
                     return it.value();
+                }
             } catch (const backend::StreamError&) {
                 // Try another source from the same release. Dubs are never switched.
             } catch (const std::invalid_argument&) {
@@ -422,6 +425,7 @@ struct CompanionSession::Playback {
     std::atomic_int progress{-1};
     std::mutex detailMutex;
     cast::ProcessingProgress detail;
+    QString sourceProvider;
     QString title;
     QString error;
     QString errorKey;
@@ -938,9 +942,11 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         const int progress = playback_->progress.load();
         const int phase = playback_->phase.load();
         cast::ProcessingProgress detail;
+        QString sourceProvider;
         {
             const std::lock_guard lock(playback_->detailMutex);
             detail = playback_->detail;
+            sourceProvider = playback_->sourceProvider;
         }
         const auto percent = progress < 0 ? QJsonValue(QJsonValue::Null) : QJsonValue(progress);
         const auto stagePercent = detail.stage.isEmpty() ? percent : detail.progress < 0 ?
@@ -961,6 +967,7 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
             {QStringLiteral("error"), playback_->error}, {QStringLiteral("errorKey"), playback_->errorKey},
             {QStringLiteral("ready"), !media_.mediaUrl().isEmpty()}, {QStringLiteral("finished"), playback_->finished},
             {QStringLiteral("url"), media_.mediaUrl().toString()},
+            {QStringLiteral("sourceProvider"), sourceProvider},
             {QStringLiteral("requestedProcessing"), cast::processingSelectionToJson(playback_->processing)},
             {QStringLiteral("requestedVideoEncoder"), cast::videoEncoderName(playback_->videoEncoder)},
             {QStringLiteral("requestedStreamEncoding"), cast::streamEncodingToJson(playback_->streamEncoding)},
@@ -1248,16 +1255,21 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
                 return resultObject({}, reason, reasonKey);
         }
         QString input = request.directUrl;
+        QString resolvedProvider;
         if (input.isEmpty()) {
             const auto player = client->getPlayer(request.ref);
             for (const auto& release : player.releases) {
                 if (release.id != request.releaseId) continue;
-                input = streamFor(release, request.episode, request.height, request.provider);
+                input = streamFor(release, request.episode, request.height, request.provider, resolvedProvider);
                 break;
             }
         }
         if (stopped()) return QVariant();
         if (input.isEmpty()) return resultObject({}, tr("No playable source was found for this release."), QStringLiteral("sourceUnavailable"));
+        {
+            const std::lock_guard lock(job->detailMutex);
+            job->sourceProvider = resolvedProvider;
+        }
         cast::Source source;
         source.url = input;
         source.position = request.startSeconds;
