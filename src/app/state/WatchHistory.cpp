@@ -440,6 +440,13 @@ void WatchHistory::setOffset(const QString& ref, const QString& episode, double 
     if (!std::isfinite(position) || !std::isfinite(duration) || position < 0.0) {
         return;
     }
+    // Finishing a stream without an end-of-file event (a live HLS edge, a
+    // dropped connection at the credits) has to count as watched too, which is
+    // why the threshold lives here and not only in the ended handler.
+    if (duration > 0.0 && position >= duration * 0.9) {
+        setWatched(ref, episode, true);
+        return;
+    }
     // Under half a minute there is nothing worth resuming; the beginning is
     // where the episode would start anyway.
     constexpr double kResumeFloorSeconds = 30.0;
@@ -447,13 +454,6 @@ void WatchHistory::setOffset(const QString& ref, const QString& episode, double 
         // Callers suppress progress while a resume decision is pending. An
         // actual position near the beginning invalidates a previous offset.
         clearOffset(ref, episode);
-        return;
-    }
-    // Finishing a stream without an end-of-file event (a live HLS edge, a
-    // dropped connection at the credits) has to count as watched too, which is
-    // why the threshold lives here and not only in the ended handler.
-    if (duration > 0.0 && position >= duration * 0.9) {
-        setWatched(ref, episode, true);
         return;
     }
     auto& writer = HistoryWriter::instance();

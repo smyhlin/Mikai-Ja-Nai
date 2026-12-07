@@ -251,6 +251,18 @@ void TestWatchHistory::storesAOffsetAndResumesFromIt() {
   QCOMPARE(afterClear.offset(QStringLiteral("500"), QStringLiteral("4")), 0.0);
 }
 
+void TestWatchHistory::shortEpisodeCompletesBeforeTheResumeFloor() {
+  WatchHistory store(QString::fromLatin1(kTestSettingsKey));
+  const QString ref = QStringLiteral("short");
+  const QString episode = QStringLiteral("1");
+  store.setOffset(ref, episode, 17.9, 20.0);
+  QVERIFY(!store.isWatched(ref, episode));
+  QCOMPARE(store.offset(ref, episode), 0.0);
+  store.setOffset(ref, episode, 18.0, 20.0);
+  QVERIFY(store.isWatched(ref, episode));
+  QCOMPARE(store.offset(ref, episode), 0.0);
+}
+
 void TestWatchHistory::finishingAnEpisodeWatchedClearsItsOffset() {
   WatchHistory store(QString::fromLatin1(kTestSettingsKey));
   store.setOffset(QStringLiteral("600"), QStringLiteral("2"), 200.0, 1400.0);
