@@ -2385,9 +2385,9 @@ void TestFeedRender::loadedResultsRetranslateWithoutRefetchingOrLosingViewState(
   // new search the reader cannot ask for. The active tab is the filter itself.
   QTRY_VERIFY_WITH_TIMEOUT(formatBar->isVisible(), 5000);
   QCOMPARE(formatBar->tabData(formatBar->currentIndex()).toString(), QStringLiteral("movie"));
-  const int allTab = tabIndexWithData(*formatBar, QStringLiteral("all"));
-  QVERIFY2(allTab >= 0, "the filtered format bar has no All escape");
-  QCOMPARE(formatBar->tabText(allTab), allTabEnglish);
+  const int scopedAllTab = tabIndexWithData(*formatBar, QStringLiteral("all"));
+  QVERIFY2(scopedAllTab >= 0, "the filtered format bar has no All escape");
+  QCOMPARE(formatBar->tabText(scopedAllTab), allTabEnglish);
   QCOMPARE(formatBar->tabText(formatBar->currentIndex()), QStringLiteral("MOVIE (21)"));
 
   results->setCurrentRow(6);
@@ -2499,7 +2499,6 @@ void TestFeedRender::loadedResultsRetranslateWithoutRefetchingOrLosingViewState(
   const int requestsBeforeAll = quietRequestCount(api);
   QCOMPARE(requestsBeforeAll, requestsBeforeSwitch);
   const int pathsBeforeAll = api.requestedPaths().size();
-  const int allTab = tabIndexWithData(*formatBar, QStringLiteral("all"));
   QVERIFY2(allTab >= 0, "the visible format bar offers no All tab");
   formatBar->setCurrentIndex(allTab);
 
