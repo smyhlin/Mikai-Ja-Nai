@@ -113,6 +113,7 @@ struct PlayRequest {
     QString previous;
     QString ref;
     QString releaseId;
+    QString provider;
     QString episode;
     QString directUrl;
     QString legacyPreset;
@@ -170,7 +171,11 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
         const auto kind = source.value(QStringLiteral("kind")).toString();
         if (kind == QLatin1String("catalogue")) {
             if (!exactKeys(source, {QStringLiteral("kind"), QStringLiteral("ref"), QStringLiteral("release"),
-                                   QStringLiteral("episode"), QStringLiteral("height")}) ||
+                                   QStringLiteral("episode"), QStringLiteral("height")},
+                           {QStringLiteral("provider")}) ||
+                (source.contains(QStringLiteral("provider")) &&
+                 (!source.value(QStringLiteral("provider")).isString() ||
+                  !validRef(source.value(QStringLiteral("provider")).toString()))) ||
                 !source.value(QStringLiteral("ref")).isString() || !source.value(QStringLiteral("release")).isString() ||
                 !source.value(QStringLiteral("episode")).isString() || !source.value(QStringLiteral("height")).isDouble()) return false;
             const auto height = source.value(QStringLiteral("height")).toDouble();
@@ -178,6 +183,7 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
             request.height = static_cast<int>(height);
             request.ref = source.value(QStringLiteral("ref")).toString();
             request.releaseId = source.value(QStringLiteral("release")).toString();
+            request.provider = source.value(QStringLiteral("provider")).toString();
             request.episode = source.value(QStringLiteral("episode")).toString();
         } else if (kind == QLatin1String("direct")) {
             if (!exactKeys(source, {QStringLiteral("kind"), QStringLiteral("url")}) ||
@@ -271,20 +277,25 @@ QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 10
     QMap<QString, QJsonObject> metadata;
     for (const auto& value : recent) metadata.insert(value.toObject().value(QStringLiteral("ref")).toString(), value.toObject());
     const auto progress = WatchHistory().entries();
-    QJsonArray entries;
-    int index = 0;
+    QStringList refs;
+    refs.reserve(progress.size());
     for (auto it = progress.cbegin(); it != progress.cend(); ++it) {
-        if (!validRef(it.key())) continue;
-        const int current = index++;
-        if (current < (page - 1) * limit || current >= page * limit) continue;
-        auto entry = metadata.value(it.key());
-        entry.insert(QStringLiteral("ref"), it.key());
-        entry.insert(QStringLiteral("history"), historyValue(it.value()));
+        if (validRef(it.key())) refs.append(it.key());
+    }
+    const int total = static_cast<int>(refs.size());
+    const int pages = qMax(1, (total + limit - 1) / limit);
+    page = qBound(1, page, pages);
+    QJsonArray entries;
+    for (int index = (page - 1) * limit; index < qMin(total, page * limit); ++index) {
+        const auto& key = refs.at(index);
+        auto entry = metadata.value(key);
+        entry.insert(QStringLiteral("ref"), key);
+        entry.insert(QStringLiteral("history"), historyValue(progress.value(key)));
         entries.append(entry);
     }
     QJsonObject result{{QStringLiteral("recent"), recent}, {QStringLiteral("entries"), entries},
-        {QStringLiteral("page"), page}, {QStringLiteral("pages"), qMax(1, (index + limit - 1) / limit)},
-        {QStringLiteral("total"), index}};
+        {QStringLiteral("page"), page}, {QStringLiteral("pages"), pages},
+        {QStringLiteral("total"), total}};
     if (!ref.isEmpty()) result.insert(QStringLiteral("history"), historyValue(progress.value(ref)));
     return result;
 }
@@ -353,10 +364,12 @@ QJsonObject favouriteFor(const QString& ref) {
         {QStringLiteral("releaseId"), value->releaseId}}) : QJsonValue(QJsonValue::Null)}};
 }
 
-QString streamFor(const backend::Release& release, const QString& number, int quality) {
+QString streamFor(const backend::Release& release, const QString& number, int quality,
+                  const QString& provider) {
     for (const auto& episode : release.episodes) {
         if (episode.number.toString() != number) continue;
         for (const auto& source : episode.sources) {
+            if (!provider.isEmpty() && source.provider != provider) continue;
             try {
                 const auto options = backend::qualityStreams(source.embed_url);
                 if (options.isEmpty()) continue;
@@ -1239,7 +1252,7 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
             const auto player = client->getPlayer(request.ref);
             for (const auto& release : player.releases) {
                 if (release.id != request.releaseId) continue;
-                input = streamFor(release, request.episode, request.height);
+                input = streamFor(release, request.episode, request.height, request.provider);
                 break;
             }
         }

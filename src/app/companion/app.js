@@ -804,7 +804,11 @@ function setTitle() {
   const active = playing?.ref === details.ref ? playing.release : "";
   const saved = storage.read("mikai-release:" + details.ref);
   const preferred = playable.filter(item => releaseMatchesFavourite(item));
-  const opening = playable.find(item => item.id === active) ||
+  const intent = details.opening;
+  const requested = intent && playable.find(item => item.id === intent.release);
+  const requestedEpisode = requested?.episodes.find(item => item.number === intent.episode);
+  const advertised = requestedEpisode?.providers || requested?.providers || [];
+  const opening = requested || playable.find(item => item.id === active) ||
     playable.find(item => item.id === saved) ||
     preferred.find(item => item.id === currentFavourite?.releaseId) ||
     preferred[0] || playable[0];
@@ -812,7 +816,16 @@ function setTitle() {
   if (details.history && typeof details.history === "object") histories.set(details.ref, details.history);
   const history = histories.get(details.ref);
   const current = history?.current;
-  renderEpisodes(playing?.ref === details.ref ? playing.episode : current || "");
+  renderEpisodes(requestedEpisode?.number || (playing?.ref === details.ref ? playing.episode : current || ""));
+  if (intent && (!requested || intent.episode && !requestedEpisode ||
+      intent.provider && !advertised.includes(intent.provider))) {
+    status("availability", "updateSourceUnavailable");
+  } else if (intent?.provider) {
+    const availability = el("availability");
+    status("availability");
+    availability.textContent = t("updateSourceProvider") + " " + intent.provider;
+    availability.hidden = false;
+  }
   renderProcessing();
   placeProcessing();
   placeSession();
@@ -1263,7 +1276,7 @@ async function navigate(force = false) {
   const version = ++routeVersion;
   routeController?.abort(); routeController = new AbortController();
   const signal = routeController.signal;
-  clearTimeout(remotePollTimer);
+  if (!playerPanelIsOpen("desktop")) clearTimeout(remotePollTimer);
   el("main").removeAttribute("data-theater");
   el("player-focus")?.setAttribute("aria-pressed","false");
   const view = route.startsWith("#title/") ? "title" : route.startsWith("#library") ? "library" :
@@ -1285,14 +1298,18 @@ async function navigate(force = false) {
   el("back-catalogue").href = lastBrowse;
   el("title-content").hidden = true; status("title-status","loading"); window.scrollTo(0,0);
   try {
-    let ref; try { ref = decodeURIComponent(route.slice(7)); } catch { throw new Error("invalidRequest"); }
+    const [path, search] = route.slice(7).split("?", 2);
+    let ref; try { ref = decodeURIComponent(path); } catch { throw new Error("invalidRequest"); }
     if (!validRef(ref)) throw new Error("invalidRequest");
+    const params = new URLSearchParams(search);
     const found = await request("title",{ref},"GET",signal);
     if (version !== routeVersion) return;
     if (!Array.isArray(found.releases)) throw new Error("catalogueFailed");
     found.ref = ref;
-    found.releases = found.releases.filter(item => item && typeof item.id === "string" && Array.isArray(item.episodes))
-      .map(item => ({...item,episodes:item.episodes.filter(ep => ep && ep.number != null).map(ep => ({...ep,number:String(ep.number)}))}));
+    found.releases = normalizedPlayerReleases(found);
+    if (params.has("release")) {
+      found.opening = {release:params.get("release"), episode:params.get("episode") || "", provider:params.get("provider") || ""};
+    }
     details = found; currentFavourite = found.favourite || null; status("title-status"); setTitle(); refreshHistory();
     el("title").focus({preventScroll:true});
   } catch (error) {
@@ -1603,11 +1620,15 @@ function validPlaybackSource(source) {
 function selectedPlayback() {
   if (!details || !episode.value || !release.value || !processingAdmission().ok) return null;
   const processing = processingSnapshot();
+  const intent = details.opening;
+  const activeRelease = currentRelease();
+  const available = currentEpisodes().find(item => item.number === episode.value)?.providers || activeRelease?.providers || [];
+  const provider = intent?.release === release.value && available.includes(intent.provider) ? intent.provider : "";
   return {
     ref: details.ref, title: details.title || details.ref, titles: details.titles || details.names, release: release.value, episode: episode.value,
     height: el("height").value, model: processing.selectionId, videoEncoder: videoEncoderChoice(), streamEncoding: streamEncodingChoice(),
     source: {kind: "catalogue", ref: details.ref, release: release.value, episode: episode.value,
-      height: Number(el("height").value)},
+      height: Number(el("height").value), ...(provider ? {provider} : {})},
     processing, processingLabel: processingLabel(processing),
     episodes: currentEpisodes().map(item => ({number: item.number, label: item.label || ""}))
   };
@@ -1908,29 +1929,48 @@ function remember(offset) {
   storage.write("mikai-web-recent", JSON.stringify(items.slice(0, 6)));
 }
 
+function requestedHistoryPage() {
+  return currentView === "library" && libraryTab === "history"
+    ? Math.max(1, Math.min(100000, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1))
+    : 1;
+}
+
+function applyHistorySnapshot(data, ref, requestedPage) {
+  if (!Array.isArray(data.recent) || !Array.isArray(data.entries)) return false;
+  const page = Number(data.page) || requestedPage;
+  const pages = Math.max(1, Number(data.pages) || 1);
+  sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
+  const entries = data.entries.filter(row => validRef(row?.ref));
+  historyPages.delete(page);
+  historyPages.set(page, {entries,pages});
+  if (historyPages.size > 8) historyPages.delete(historyPages.keys().next().value);
+  lastHistoryPage = page;
+  if (page === 1) sharedEntries = entries;
+  for (const row of [...entries,...sharedRecent]) if (row.history) histories.set(row.ref, row.history);
+  if (ref && data.history) histories.set(ref, data.history);
+  sharedHistoryReady = true;
+  return true;
+}
+
 async function refreshHistory() {
   const version = ++historyVersion;
   const ref = details?.ref || "";
+  const requested = requestedHistoryPage();
+  const route = routeVersion;
   try {
-    const libraryPage = currentView === "library" && libraryTab === "history" ? Math.max(1, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1) : 1;
-    const data = await request("history", {...(ref ? {ref} : {}), page: libraryPage, limit: 100});
-    if (version !== historyVersion || !Array.isArray(data.recent)) return false;
-    sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
-    sharedHistoryPage = Number(data.page) || libraryPage;
-    sharedHistoryPages = Number(data.pages) || 1;
-    sharedEntries = Array.isArray(data.entries) ? data.entries.filter(row => validRef(row?.ref)) : [];
-    for (const row of [...sharedEntries,...sharedRecent]) if (row.history) histories.set(row.ref, row.history);
-    if (ref && data.history) histories.set(ref, data.history);
-    if (currentView === "library" && ["continue","history","recent"].includes(libraryTab) && el("library-section")) {
+    const data = await request("history", {...(ref ? {ref} : {}), page:requested, limit:100});
+    if (version !== historyVersion || route !== routeVersion || !applyHistorySnapshot(data, ref, requested)) return false;
+    if (currentView === "library" && ["continue","history","recent"].includes(libraryTab)) {
       const section = el("library-section");
-      if (!section.querySelector('[data-confirm="true"]') && !section.contains(document.activeElement)) renderHistoryLibrary(section, libraryTab);
+      if (section && (libraryTab !== "history" || lastHistoryPage === requested) &&
+          !section.querySelector('[data-confirm="true"]') && !section.contains(document.activeElement))
+        renderHistoryLibrary(section, libraryTab);
     }
-    sharedHistoryReady = true;
     if (details?.ref === ref && ref) { selectEpisode(false); paintTitleHistoryActions(); }
     renderRecent();
     refreshFavourite();
     return true;
-  } catch { return false; /* Preserve the last confirmed snapshot. */ }
+  } catch { return false; }
 }
 
 function reportProgress(position, {finished=false, reset=false} = {}) {
@@ -2403,8 +2443,8 @@ let browseFilters = {};
 let currentView = "home";
 let libraryTab = "continue";
 let sharedEntries = [];
-let sharedHistoryPage = 1;
-let sharedHistoryPages = 1;
+const historyPages = new Map();
+let lastHistoryPage = 1;
 let currentFavourite = null;
 let favouriteVersion = 0;
 let favouritePending = false;
@@ -2575,10 +2615,10 @@ function openDialog(title, populate) {
   tvRemote?.syncLayers();
   return dialog;
 }
-function dateLabel(value, withTime = false) {
+function dateLabel(value, withTime = false, timeZone) {
   if (!value) return "";
   const date = new Date(value); if (!Number.isFinite(date.getTime())) return textOf(value);
-  return new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", {day: "numeric", month: "short", ...(withTime ? {hour: "2-digit", minute: "2-digit"} : {year: "numeric"})}).format(date);
+  return new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", {timeZone, day: "numeric", month: "short", ...(withTime ? {hour: "2-digit", minute: "2-digit"} : {year: "numeric"})}).format(date);
 }
 function entityRoute(kind, ref, section = "") {
   return "#entity/" + kind + "/" + encodeURIComponent(ref) + (section ? "?" + new URLSearchParams({section}) : "");
@@ -2601,7 +2641,7 @@ function animeCard(item, {meta = "", compact = false} = {}) {
 function entityCard(row, kind) {
   if (row?.anime && referenceOf(row.anime) || kind === "anime") return animeCard(row);
   const value = row?.[kind] || row;
-  const ref = referenceOf(value,kind) || value.slug || value.id;
+  const ref = kind === "blog" ? value.slug : referenceOf(value,kind) || value.slug || value.id;
   const card = make(ref != null ? "a" : "article", "", "entity-card");
   if (ref != null) card.href = entityRoute(kind, String(ref));
   const cover = make("div", "", "entity-image"), image = imageOf(value);
@@ -2623,11 +2663,26 @@ function articleNode(value) {
   const article = make("div", "", "article-body");
   if (typeof value !== "string") { article.textContent = textOf(value); return article; }
   const source = new DOMParser().parseFromString(value, "text/html").body;
-  const allowed = new Set(["P", "BR", "H2", "H3", "H4", "UL", "OL", "LI", "BLOCKQUOTE", "STRONG", "EM", "B", "I", "CODE", "PRE", "HR", "A"]);
+  const allowed = new Set(["P", "BR", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "LI", "BLOCKQUOTE", "STRONG", "EM", "B", "I", "CODE", "PRE", "HR", "A"]);
   function copy(node, target, depth = 0) {
     if (depth > 25) return;
     if (node.nodeType === Node.TEXT_NODE) { target.append(document.createTextNode(node.textContent)); return; }
     if (node.nodeType !== Node.ELEMENT_NODE || ["SCRIPT", "STYLE", "IFRAME", "OBJECT", "SVG", "FORM", "INPUT"].includes(node.tagName)) return;
+    if (node.tagName === "SPAN" && node.hasAttribute("data-text-spoiler")) {
+      const concealed = make("span");
+      concealed.hidden = true;
+      const toggle = actionButton(t("revealCommentSpoiler"), event => {
+        event.preventDefault();
+        event.stopPropagation();
+        concealed.hidden = !concealed.hidden;
+        toggle.textContent = t(concealed.hidden ? "revealCommentSpoiler" : "hideCommentSpoiler");
+        toggle.setAttribute("aria-expanded", String(!concealed.hidden));
+      }, "text-button");
+      toggle.setAttribute("aria-expanded", "false");
+      for (const nested of node.childNodes) copy(nested, concealed, depth + 1);
+      target.append(toggle, concealed);
+      return;
+    }
     const child = allowed.has(node.tagName) ? make(node.tagName.toLowerCase()) : make("span");
     if (node.tagName === "A") {
       const href = safeUrl(node.getAttribute("href"));
@@ -2819,7 +2874,18 @@ async function desktopAction(action, values = {}) {
 }
 async function historyAction(action, values = {}) {
   const result = await request("history-action", {action, ...values}, "POST");
-  if (values.ref && result.history) histories.set(values.ref, result.history);
+  ++historyVersion;
+  if (action === "remove-title") {
+    histories.delete(values.ref);
+    sharedEntries = sharedEntries.filter(row => row.ref !== values.ref);
+    for (const snapshot of historyPages.values())
+      snapshot.entries = snapshot.entries.filter(row => row.ref !== values.ref);
+  }
+  if (action === "recent.remove") {
+    sharedRecent = sharedRecent.filter(row => row.ref !== values.ref);
+    storage.write("mikai-web-recent", JSON.stringify(localRecentItems().filter(row => row.ref !== values.ref)));
+  }
+  applyHistorySnapshot(result, values.ref, 1);
   await refreshHistory();
   if (details?.ref === values.ref) { selectEpisode(false); renderTitleExtras(); }
 }
@@ -2990,7 +3056,19 @@ async function renderExplore(route, version, signal) {
       for (const row of rows) {
         if (view === "updates") {
           const anime = animeOf(row);
-          if (validRef(anime.ref)) grid.append(animeCard(anime, {meta: [row.episode != null ? t("episode") + " " + row.episode : "", textOf(row.teamName || row.team_name), dateLabel(row.publishedAt || row.published_at, true)].filter(Boolean).join(" · ")}));
+          if (!validRef(anime.ref)) continue;
+          const provider = textOf(row.provider), releaseId = textOf(row.releaseId || row.release_id);
+          const meta = [row.episode != null ? t("episode") + " " + row.episode : "",
+            textOf(row.teamName || row.team_name), row.kind ? enumLabel("kind", row.kind) : "",
+            provider, dateLabel(row.publishedAt || row.published_at, true)].filter(Boolean).join(" · ");
+          const card = animeCard(anime, {meta});
+          if (releaseId) {
+            const query = new URLSearchParams({release:releaseId});
+            if (row.episode != null) query.set("episode", String(row.episode));
+            if (provider) query.set("provider", provider);
+            card.href += "?" + query;
+          }
+          grid.append(card);
         } else if (view === "licenses") grid.append(licenseCard(row));
         else if (view === "posters") grid.append(posterCard(row));
         else if (kind === "anime") { if (validRef(animeOf(row).ref)) grid.append(animeCard(row)); }
@@ -3005,18 +3083,23 @@ async function renderExplore(route, version, signal) {
 }
 function renderSchedule(target, data) {
   const days = data?.days || data?.schedule || data || {};
-  const groups = Array.isArray(days) ? days.map(row => [row.day || row.date || row.name, row.items || row.entries || row.anime || []]) : Object.entries(days).filter(([, entries]) => Array.isArray(entries));
+  const dayNames = {monday:["Monday","Понеділок"],tuesday:["Tuesday","Вівторок"],wednesday:["Wednesday","Середа"],thursday:["Thursday","Четвер"],friday:["Friday","П’ятниця"],saturday:["Saturday","Субота"],sunday:["Sunday","Неділя"]};
+  const weekdays = Object.keys(dayNames);
+  const groups = (Array.isArray(days) ? days.map(row => [row.day || row.date || row.name, row.items || row.entries || row.anime || []]) : Object.entries(days))
+    .filter(([day, entries]) => weekdays.includes(String(day).toLowerCase()) && Array.isArray(entries))
+    .sort(([left], [right]) => weekdays.indexOf(String(left).toLowerCase()) - weekdays.indexOf(String(right).toLowerCase()));
   if (!groups.length) { target.append(emptyState()); return; }
   const nav = make("div", "", "schedule-days browse-tabs"), panel = make("div", "", "schedule-panel");
   nav.setAttribute("role", "tablist"); nav.setAttribute("aria-label", t("schedule"));
-  const date = new Date(), weekday = new Intl.DateTimeFormat("en", {weekday: "long"}).format(date).toLowerCase();
+  const timeZone = "Europe/Kyiv";
+  const weekday = new Intl.DateTimeFormat("en", {timeZone, weekday:"long"}).format(new Date()).toLowerCase();
   let active = Math.max(0, groups.findIndex(([day]) => String(day).toLowerCase() === weekday));
-  const dayNames = {monday:["Monday","Понеділок"],tuesday:["Tuesday","Вівторок"],wednesday:["Wednesday","Середа"],thursday:["Thursday","Четвер"],friday:["Friday","П’ятниця"],saturday:["Saturday","Субота"],sunday:["Sunday","Неділя"]};
+  target.append(make("p", t("scheduleKyivTime"), "note"));
   const draw = index => {
     active = index;
     for (const [i, button] of Array.from(nav.children).entries()) { button.setAttribute("aria-selected", String(i === active)); button.tabIndex = i === active ? 0 : -1; }
     const grid = make("div", "", "grid");
-    for (const entry of groups[active][1]) if (validRef(animeOf(entry).ref)) grid.append(animeCard(entry, {meta: [entry.episode != null ? t("episode") + " " + entry.episode : "", dateLabel(entry.airing, true)].filter(Boolean).join(" · ")}));
+    for (const entry of groups[active][1]) if (validRef(animeOf(entry).ref)) grid.append(animeCard(entry, {meta: [entry.episode != null ? t("episode") + " " + entry.episode : "", dateLabel(entry.airing, true, timeZone)].filter(Boolean).join(" · ")}));
     panel.replaceChildren(grid.children.length ? grid : emptyState());
     panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", "schedule-day-" + active);
   };
@@ -3069,7 +3152,8 @@ async function renderEntity(kind, encodedRef, params, version, signal) {
     const hero = make("div", "", "entity-hero"); const image = imageOf(item);
     if (image) hero.append(imageNode(image, "entity-portrait"));
     const copy = make("div", "", "entity-description");
-    const description = item.description || item.biography || item.content || item.body || item.excerpt;
+    const description = kind === "blog" && item.contentHtml ? item.contentHtml
+      : item.description || item.biography || item.content || item.body || item.excerpt;
     if (description) copy.append(articleNode(description));
     if (kind === "team") {
       copy.append(detailRows([["ID", item.id || item.team?.id], [t("released"), dateLabel(item.birthday)]]));
@@ -3086,15 +3170,26 @@ async function renderEntity(kind, encodedRef, params, version, signal) {
     }
     body.append(tabs);
     if (selected !== "overview") {
-      const section = make("div", "", "entity-section"); section.append(make("p", t("loading"), "note")); body.append(section);
+      const section = make("div", "", "entity-section");
+      body.append(section);
       const endpoint = kind === "blog" ? "blog-comments" : kind + "-" + selected;
       const number = Math.max(1, Math.min(100, Number(params.get("page")) || 1));
-      const list = await request(endpoint, {...query, page: number, limit: 24}, "GET", signal);
-      if (version !== routeVersion) return;
-      section.replaceChildren(); const rows = rowsOf(list);
-      if (selected === "comments") renderComments(section, rows, signal, version);
-      else renderCredits(section, rows, kind, selected);
-      section.append(pageNavigation(list, number, page => entityRoute(kind, ref, selected) + "&page=" + page));
+      const load = async () => {
+        section.setAttribute("aria-busy", "true");
+        section.replaceChildren(make("p", t("loading"), "note"));
+        try {
+          const list = await request(endpoint, {...query, page:number, limit:24}, "GET", signal);
+          if (version !== routeVersion) return;
+          section.replaceChildren();
+          const rows = rowsOf(list);
+          if (selected === "comments") renderComments(section, rows, signal, version);
+          else renderCredits(section, rows, kind, selected);
+          section.append(pageNavigation(list, number, page => entityRoute(kind, ref, selected) + "&page=" + page));
+        } catch (error) {
+          if (version === routeVersion && error.name !== "AbortError") featureFailure(section, load, error);
+        } finally { section.removeAttribute("aria-busy"); }
+      };
+      await load();
     }
   } catch (error) {
     if (version === routeVersion && error.name !== "AbortError") featureFailure(body, () => navigate(true), error);
@@ -3137,11 +3232,24 @@ function renderComments(target, rows, signal, version) {
     const card = make("article", "", "comment-card");
     const author = textOf(row.author?.name || row.author?.username || row.user?.name || row.username, "Mikai");
     card.append(make("h3", author), make("p", dateLabel(row.createdAt || row.created_at, true), "note"), articleNode(row.text || row.content || row.body || ""));
-    const count = Number(row.repliesCount || row.replies_count || 0);
-    if (count > 0 && row.id != null) {
+    const inline = Array.isArray(row.replies) ? row.replies : [];
+    const count = Math.max(inline.length, Number(row.repliesCount || row.replies_count) || 0);
+    if (count > 0) {
       const replies = make("details", "", "comment-replies"); replies.append(make("summary", t("replies") + " · " + count));
       const content = make("div"), state = make("p", "", "note");
       state.setAttribute("role", "status");
+      const seen = new Set();
+      const appendReplies = entries => {
+        const fresh = entries.filter(reply => {
+          if (reply.id == null) return true;
+          const id = String(reply.id);
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        if (fresh.length) renderComments(content, fresh, signal, version);
+      };
+      appendReplies(inline);
       let page = 1;
       const more = actionButton(t("loadMore"), async () => {
         more.disabled = true;
@@ -3149,8 +3257,7 @@ function renderComments(target, rows, signal, version) {
         try {
           const data = await request("comment-replies", {id:row.id, page, limit:20}, "GET", signal);
           if (version !== routeVersion || !replies.isConnected) return;
-          const rows = rowsOf(data);
-          if (page === 1 || rows.length) renderComments(content, rows, signal, version);
+          appendReplies(rowsOf(data));
           state.textContent = "";
           more.textContent = t("loadMore");
           const pages = Number(data.pages ?? resultOf(data)?.pages) || Math.ceil(count / 20);
@@ -3164,7 +3271,7 @@ function renderComments(target, rows, signal, version) {
         } finally { more.disabled = false; }
       }, "text-button");
       more.hidden = true;
-      let started = false;
+      let started = inline.length >= count || row.id == null;
       replies.append(content, state, more);
       replies.addEventListener("toggle", () => {
         if (!replies.open || started) return;
@@ -3215,7 +3322,16 @@ async function renderLibrary(route, version, signal) {
     if (["continue", "history", "recent"].includes(tab)) {
       const refreshed = await refreshHistory();
       if (version !== routeVersion || render !== libraryRenderVersion) return;
-      if (!refreshed && !sharedHistoryReady) throw new Error("loadFailed");
+      if (tab === "history") {
+        const requested = requestedHistoryPage();
+        if (refreshed && lastHistoryPage !== requested) {
+          location.replace(libraryRoute("history", {page:lastHistoryPage}));
+          return;
+        }
+        if (!historyPages.has(requested)) throw new Error("loadFailed");
+      } else if (!refreshed && !sharedHistoryReady) {
+        throw new Error("loadFailed");
+      }
       renderHistoryLibrary(content, tab);
       if (!refreshed) content.prepend(make("p", t("loadFailed"), "note"));
     } else if (tab === "links") {
@@ -3234,10 +3350,9 @@ async function renderLibrary(route, version, signal) {
   finally { if (version === routeVersion) content.removeAttribute("aria-busy"); }
 }
 function renderHistoryLibrary(target, tab) {
-  const items = tab === "continue" ? recentItems() : tab === "recent" ? sharedRecent :
-    sharedEntries.length ? sharedEntries : sharedRecent.filter(item => {
-      const h = histories.get(item.ref) || item.history; return h && (h.current || h.watched?.length || Object.keys(h.offsets || {}).length);
-    });
+  const number = requestedHistoryPage();
+  const snapshot = tab === "history" ? historyPages.get(number) : null;
+  const items = tab === "continue" ? recentItems() : tab === "recent" ? sharedRecent : snapshot?.entries || [];
   const heading = make("div", "", "content-heading");
   const key = {continue:"continueWatching",history:"history",recent:"recentTitles"}[tab];
   heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => { if (!await refreshHistory()) throw new Error("loadFailed"); renderHistoryLibrary(target, tab); }, "synced"), "text-button"));
@@ -3264,7 +3379,7 @@ function renderHistoryLibrary(target, tab) {
   target.replaceChildren(heading, make("p", t("historyPrivacy"), "note"), grid.children.length ? grid : emptyState("emptyHistory", "emptyHistoryNote", (() => {
     const link = make("a", t("navBrowse"), "button primary"); link.href = "#browse?"; return link;
   })()));
-  if (tab === "history") target.append(pageNavigation({pages: sharedHistoryPages}, sharedHistoryPage, page => libraryRoute("history", {page}), 100000));
+  if (snapshot) target.append(pageNavigation({pages:snapshot.pages}, number, page => libraryRoute("history", {page}), 100000));
 }
 function renderLinkHistory(target, items) {
   const heading = make("div", "", "content-heading"); heading.append(make("h2", t("videoLinks")), actionButton(t("openLink"), openVideoLinkPanel, "primary"));
@@ -3319,7 +3434,10 @@ async function renderAccountSection(target, tab, params, version, signal) {
     const checkbox = make("input"); checkbox.type = "checkbox"; checkbox.checked = params.get("unread") === "true";
     const label = make("label", "", "check"); label.append(checkbox, make("span", t("unreadOnly"))); toolbar.append(label);
     checkbox.addEventListener("change", () => go(libraryRoute("notifications", {unread:checkbox.checked})));
-    toolbar.append(actionButton(t("markAllRead"), event => runAction(event.currentTarget, async () => { await accountAction("notifications.read", {}, {all:true}); navigate(true); }), "quiet"));
+    toolbar.append(actionButton(t("markAllRead"), event => runAction(event.currentTarget, async () => {
+      await accountAction("notifications.read", {}, {all:true});
+      if (version === routeVersion && target.isConnected) navigate(true);
+    }), "quiet"));
   }
   if (tab === "collections") heading.append(actionButton(t("newCollection"), () => openCollectionEditor(), "primary"));
   if (tab === "collection" && params.get("id")) {
@@ -3376,7 +3494,16 @@ async function renderAccountSection(target, tab, params, version, signal) {
         actions.append(actionButton(t("edit"), () => openListEditor(anime.ref, row), "text-button"));
         actions.append(actionButton(t("addToCollection"), () => openCollectionPicker(anime.ref), "text-button"));
       } else if (tab === "subscriptions") actions.append(actionButton(t("edit"), () => openSubscriptionEditor(anime.ref, row), "text-button"));
-      else if (tab === "collection") actions.append(actionButton(t("remove"), event => confirmAction(event.currentTarget, async () => { await accountAction("collection.remove", {id:params.get("id"),ref:anime.ref}); card.remove(); }), "text-button"));
+      else if (tab === "collection") actions.append(actionButton(t("remove"), event => confirmAction(event.currentTarget, async () => {
+        await accountAction("collection.remove", {id:params.get("id"),ref:anime.ref});
+        if (version !== routeVersion || !target.isConnected) return;
+        card.remove();
+        if (!grid.children.length && number > 1) {
+          go(libraryRoute(tab, {...Object.fromEntries(params),page:number-1}));
+        } else {
+          navigate(true);
+        }
+      }), "text-button"));
       card.append(actions); grid.append(card);
     }
   }
@@ -3385,11 +3512,16 @@ async function renderAccountSection(target, tab, params, version, signal) {
 async function openListEditor(ref, provided = null) {
   const dialog = openDialog(t("listEntry"), body => body.append(make("p", t("loading"), "note")));
   const body = dialog.querySelector(".dialog-body");
-  let entry = provided || {};
-  if(!provided){try{entry=resultOf(await request("account",{section:"entry",ref}))||{};}catch(error){
-    if(error.status!==404){editorLoadFailed(dialog,error,()=>openListEditor(ref));return;}
-  }}
-  entry = entry.entry || entry;
+  let entry = provided;
+  if (!entry) {
+    try {
+      entry = resultOf(await request("account", {section:"entry",ref}));
+    } catch (error) {
+      if (error.status !== 404) { editorLoadFailed(dialog, error, () => openListEditor(ref)); return; }
+    }
+  }
+  entry = entry?.entry || entry || {};
+  const existing = typeof entry.status === "string";
   if (!dialog.isConnected) return;
   const form = make("form", "", "editor-form"), grid = make("div", "", "filter-grid");
   const status = selectControl("status", metadataOptions("listStatuses", ["planned","watching","completed","paused","dropped"]), entry.status || "planned");
@@ -3403,23 +3535,100 @@ async function openListEditor(ref, provided = null) {
   const extra = make("details", "", "editor-advanced"); extra.append(make("summary", t("overview")));
   const dates = make("div", "", "filter-grid");
   const started = textInput("startedAt", textOf(entry.startedAt).slice(0,10), "date"), finished = textInput("finishedAt", textOf(entry.finishedAt).slice(0,10), "date");
-  started.required = !!started.value; finished.required = !!finished.value;
   const rewatches = textInput("rewatches", String(Number(entry.rewatches) || 0), "number"); rewatches.min="0"; rewatches.max="100000"; rewatches.step="1";
   dates.append(field(t("startedAt"),started),field(t("finishedAt"),finished),field(t("rewatches"),rewatches));
+  const draft = () => ({
+    status:status.value, episodes:Number(episodes.value),
+    score:score.value === "" ? null : Number(score.value), note:note.value,
+    startedAt:started.value, finishedAt:finished.value, rewatches:Number(rewatches.value)
+  });
+  const saved = draft();
   const more = make("div", "", "actions");
-  more.append(actionButton(t("rewatch"), event => runAction(event.currentTarget, () => accountAction("rewatch.start", {ref})), "text-button"),
-    actionButton(t("clearRewatch"), event => runAction(event.currentTarget, () => accountAction("rewatch.cancel", {ref})), "text-button"),
-    actionButton(t("deleteListEntry"), event => confirmAction(event.currentTarget, async () => { await accountAction("list.delete", {ref}); dialog.close(); if (currentView === "library") navigate(true); }), "text-button danger"));
-  extra.append(dates,more); form.append(grid, field(t("notes"), note), actions, extra);
+  const rewatchState = make("p", "", "note");
+  rewatchState.setAttribute("role", "status");
+  const rewatch = actionButton("", event => runAction(event.currentTarget, async () => {
+    save.disabled = true;
+    try {
+      const action = entry.rewatching === true ? "rewatch.cancel" : "rewatch.start";
+      const response = resultOf(await accountAction(action, {ref}));
+      let next = response?.entry || response?.result || response;
+      if (typeof next?.rewatching !== "boolean" || !Number.isInteger(next.episodes)) {
+        const verified = resultOf(await request("account", {section:"entry",ref}));
+        next = verified?.entry || verified;
+        if (typeof next?.rewatching !== "boolean" || !Number.isInteger(next.episodes))
+          throw new Error("apiShape");
+      }
+      if (!dialog.open || !dialog.isConnected) return;
+      const was = draft();
+      entry = {...entry,...next};
+      episodes.value = String(entry.episodes);
+      saved.episodes = entry.episodes;
+      if (typeof next.status === "string") {
+        if (was.status === saved.status) status.value = next.status;
+        saved.status = next.status;
+      }
+      if (Number.isInteger(next.rewatches)) {
+        if (was.rewatches === saved.rewatches) rewatches.value = String(next.rewatches);
+        saved.rewatches = next.rewatches;
+      }
+      paintRewatch();
+    } finally { save.disabled = false; }
+  }), "text-button");
+  function paintRewatch() {
+    const active = entry.rewatching === true;
+    rewatch.hidden = !active && entry.status !== "completed";
+    rewatch.textContent = t(active ? "clearRewatch" : "rewatch");
+    rewatchState.textContent = active ? t("rewatchInProgress") : "";
+    rewatchState.hidden = !active;
+  }
+  paintRewatch();
+  more.append(rewatch, rewatchState);
+  if (existing) {
+    more.append(actionButton(t("deleteListEntry"), event => confirmAction(event.currentTarget, async () => {
+      await accountAction("list.delete", {ref}); dialog.close(); if (currentView === "library") navigate(true);
+    }), "text-button danger"));
+  }
+  extra.append(dates);
+  if (saved.startedAt || saved.finishedAt) extra.append(make("p", t("savedWatchDateNote"), "note"));
+  extra.append(more); form.append(grid, field(t("notes"), note), actions, extra);
   form.addEventListener("submit", event => { event.preventDefault(); runAction(save, async () => {
-    await accountAction("list.put", {ref}, {status:status.value,episodes:Number(episodes.value),score:score.value === "" ? null : Number(score.value),note:note.value,
-      ...(started.value?{startedAt:started.value}:{}),...(finished.value?{finishedAt:finished.value}:{}),
-      ...(Number(rewatches.value)!==(Number(entry.rewatches)||0)?{rewatches:Number(rewatches.value)}:{})});
-    dialog.close(); if (currentView === "library") navigate(true);
-  }); }); body.replaceChildren(form);
+    const values = draft();
+    const payload = Object.fromEntries(Object.entries(values).filter(([key,value]) => {
+      if ((key === "startedAt" || key === "finishedAt") && !value) return false;
+      return existing ? value !== saved[key] : key !== "rewatches" || value !== 0;
+    }));
+    if (Object.keys(payload).length) await accountAction("list.put", {ref}, payload);
+    dialog.close(); if (currentView === "library" && Object.keys(payload).length) navigate(true);
+  }, ""); }); body.replaceChildren(form);
 }
-en.subscriptionUseList = "Use list settings";
-uk.subscriptionUseList = "Використовувати налаштування списку";
+Object.assign(en, {
+  subscriptionUseList:"Use list settings",
+  subscriptionInheritedOn:"List settings currently enable notifications for this title.",
+  subscriptionInheritedOff:"List settings currently disable notifications for this title.",
+  subscriptionTeamLimit:"Enter up to 50 team keys.",
+  scheduleKyivTime:"Times shown in Kyiv time.",
+  playerSourceFailed:"This episode’s release is no longer available for PC handoff.",
+  updateSourceUnavailable:"The advertised release, episode, or provider is unavailable. The available choices are listed below.",
+  updateSourceProvider:"Provider from this update:",
+  revealCommentSpoiler:"Reveal spoiler",
+  hideCommentSpoiler:"Hide spoiler",
+  rewatchInProgress:"Rewatch in progress",
+  savedWatchDateNote:"Enter a new value to change a saved date. Leaving it blank keeps the current date."
+});
+Object.assign(uk, {
+  subscriptionUseList:"Використовувати налаштування списку",
+  subscriptionInheritedOn:"Налаштування списку наразі вмикають сповіщення для цього тайтлу.",
+  subscriptionInheritedOff:"Налаштування списку наразі вимикають сповіщення для цього тайтлу.",
+  subscriptionTeamLimit:"Введіть до 50 ключів команд.",
+  scheduleKyivTime:"Розклад за київським часом.",
+  playerSourceFailed:"Реліз цієї серії більше недоступний для відтворення на ПК.",
+  updateSourceUnavailable:"Зазначений реліз, серія або джерело недоступні. Доступні варіанти наведено нижче.",
+  updateSourceProvider:"Джерело з цього оновлення:",
+  revealCommentSpoiler:"Показати спойлер",
+  hideCommentSpoiler:"Приховати спойлер",
+  rewatchInProgress:"Триває повторний перегляд",
+  savedWatchDateNote:"Щоб змінити збережену дату, введіть нову. Порожнє поле залишає поточну дату."
+});
 
 async function openSubscriptionEditor(ref, provided = null) {
   const dialog = openDialog(t("subscriptions"), body => body.append(make("p", t("loading"), "note")));
@@ -3427,14 +3636,26 @@ async function openSubscriptionEditor(ref, provided = null) {
   if(!provided){try{value=resultOf(await request("account",{section:"subscription",ref}))||{};}catch(error){
     if(error.status!==404){editorLoadFailed(dialog,error,()=>openSubscriptionEditor(ref));return;}
   }}
+  const inherited = value.fromList === true || (value.subscription === null && !value.kind);
+  const subscribed = value.subscribed === true;
   value = value.subscription || value;
   if (!dialog.isConnected) return;
-  const form = make("form", "", "editor-form"), kind = selectControl("kind", ["all","voice","sub","none"], value.kind || "all");
-  const teams = textInput("teams", Array.isArray(value.teams) ? value.teams.join(", ") : ""); teams.maxLength = 1000;
+  const kinds = ["all","voice","sub","none"];
+  const choices = inherited ? [{value:"inherit",label:t("subscriptionUseList")}, ...kinds] : kinds;
+  const form = make("form", "", "editor-form"), kind = selectControl("kind", choices, inherited ? "inherit" : (value.kind || "all"));
+  const teams = textInput("teams", Array.isArray(value.teams) ? value.teams.join(", ") : "");
+  const teamKeys = () => [...new Set(teams.value.split(",").map(x=>x.trim()).filter(Boolean))];
   const allTeams = make("input"); allTeams.type = "checkbox"; allTeams.checked = value.allTeams !== false;
   const all = make("label", "", "check"); all.append(allTeams, make("span", t("all") + " · " + t("teams")));
-  teams.disabled = allTeams.checked; allTeams.addEventListener("change", () => { teams.disabled = allTeams.checked; });
+  function syncTeamControls() {
+    allTeams.disabled = kind.value === "inherit";
+    teams.disabled = allTeams.disabled || allTeams.checked;
+    teams.setCustomValidity(!teams.disabled && teamKeys().length > 50 ? t("subscriptionTeamLimit") : "");
+  }
+  for (const control of [kind, allTeams, teams]) control.addEventListener("input", syncTeamControls);
+  syncTeamControls();
   const save = make("button", t("save"), "primary"); save.type = "submit";
+  if (inherited) form.append(make("p", t(subscribed ? "subscriptionInheritedOn" : "subscriptionInheritedOff"), "note"));
   form.append(field(t("release"),kind),all,field(t("teams"),teams),save,
     actionButton(t("unsubscribe"), event => confirmAction(event.currentTarget, async () => {
       await accountAction("subscription.put", {ref}, {kind:"none", allTeams:true, teams:[]});
@@ -3445,11 +3666,14 @@ async function openSubscriptionEditor(ref, provided = null) {
       dialog.close(); if (currentView === "library") navigate(true);
     }), "text-button"));
   form.addEventListener("submit", event => { event.preventDefault(); runAction(save, async () => {
-    await accountAction("subscription.put",{ref},{kind:kind.value,allTeams:allTeams.checked,teams:allTeams.checked ? [] : teams.value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,50)});
+    if (kind.value === "inherit") { dialog.close(); return; }
+    syncTeamControls();
+    if (!form.reportValidity()) return;
+    await accountAction("subscription.put", {ref}, {kind:kind.value,allTeams:allTeams.checked,teams:allTeams.checked ? [] : teamKeys()});
     dialog.close(); if (currentView === "library") navigate(true);
   }, "subscriptionSaved"); }); dialog.querySelector(".dialog-body").replaceChildren(form);
 }
-async function openCollectionEditor(id = "", provided = null) {
+async function openCollectionEditor(id = "", provided = null, initialAnime = "") {
   const dialog = openDialog(t(id ? "edit" : "newCollection"), body => body.append(make("p", t("loading"), "note")));
   let value = provided || {};
   if (id && !provided) { try { value = resultOf(await request("account",{section:"collection",id})) || {}; } catch { dialog.querySelector(".dialog-body").textContent=t("loadFailed"); return; } }
@@ -3469,7 +3693,8 @@ async function openCollectionEditor(id = "", provided = null) {
   if (id) form.append(actionButton(t("deleteCollection"),event=>confirmAction(event.currentTarget,async()=>{await accountAction("collection.delete",{id});dialog.close();go(libraryRoute("collections"));}),"text-button danger"));
   form.addEventListener("submit",event=>{event.preventDefault();runAction(save,async()=>{
     await accountAction(id?"collection.update":"collection.create",id?{id}:{},{name:name.value.trim(),description:description.value,visibility:visibility.value,
-      ...(icon.value?{icon:icon.value}:{}),linkEnabled:linkEnabled.checked,spoiler:spoiler.checked});
+      ...(icon.value?{icon:icon.value}:{}),...(!id && initialAnime ? {anime:initialAnime} : {}),
+      linkEnabled:linkEnabled.checked,spoiler:spoiler.checked});
     dialog.close();if(currentView==="library")navigate(true);
   },"collectionUpdated");});dialog.querySelector(".dialog-body").replaceChildren(form);
 }
@@ -3495,7 +3720,7 @@ async function openCollectionPicker(ref) {
       }
       if (page === 1 && !rows.length) {
         choices.append(make("p", t("noCollections")), actionButton(t("newCollection"), () => {
-          dialog.close(); openCollectionEditor();
+          dialog.close(); openCollectionEditor("", null, ref);
         }, "primary"));
       }
       state.textContent = "";
@@ -3535,19 +3760,30 @@ async function openCollectionOrder(id) {
     const rows=await collectionOrder(id); if(!dialog.isConnected)return;
     if(!rows.length){body.replaceChildren(emptyState());return;}
     const original=rows.map(row=>row.id), list=make("div","","link-history"),state=make("p","","note");state.setAttribute("role","status");
-    const save=actionButton(t("save"),event=>runAction(event.currentTarget,async()=>{
-      const current = await collectionOrder(id);
-      if (current.length !== original.length || current.some((row, index) => row.id !== original[index]))
-        throw new Error("collectionChanged");
-      if (!dialog.open || !dialog.isConnected) return;
-      await accountAction("collection.reorder",{id},{animeIds:rows.map(row=>row.id)});dialog.close();if(currentView==="library")navigate(true);
-    }),"primary");
+    let pending = false;
+    const save=actionButton(t("save"), async event => {
+      await runAction(event.currentTarget, async () => {
+        pending = true;
+        const order = rows.map(row=>row.id);
+        draw();
+        try {
+          const current = await collectionOrder(id);
+          if (current.length !== original.length || current.some((row, index) => row.id !== original[index]))
+            throw new Error("collectionChanged");
+          if (!dialog.open || !dialog.isConnected) return;
+          await accountAction("collection.reorder", {id}, {animeIds:order});
+          dialog.close();
+          if (currentView === "library") navigate(true);
+        } finally { pending = false; }
+      });
+      if (dialog.open && dialog.isConnected) draw();
+    }, "primary");
     const draw=(focusIndex=-1,focusDirection="")=>{
       list.replaceChildren(...rows.map((row,index)=>{
         const item=make("div","","link-history-row"),title=make("span",(index+1)+". "+rowTitle(row.anime),"link-history-copy"),actions=make("div","","actions");
         for(const [direction,delta] of [["moveUp",-1],["moveDown",1]]) {
           const button=actionButton(t(direction),()=>{const next=index+delta;[rows[index],rows[next]]=[rows[next],rows[index]];draw(next,direction);state.textContent=rowTitle(row.anime)+" · "+(next+1)+" / "+rows.length;},"quiet");
-          button.dataset.direction=direction;button.disabled=index+delta<0||index+delta>=rows.length;
+          button.dataset.direction=direction;button.disabled=pending||index+delta<0||index+delta>=rows.length;
           button.setAttribute("aria-label",t(direction)+" · "+rowTitle(row.anime));actions.append(button);
         }
         item.append(title,actions);return item;
@@ -3556,7 +3792,7 @@ async function openCollectionOrder(id) {
         const target=list.children[focusIndex],button=target?.querySelector('[data-direction="'+focusDirection+'"]');
         (button&&!button.disabled?button:target?.querySelector('button:not([disabled])'))?.focus({preventScroll:true});
       }
-      save.disabled=rows.every((row,index)=>row.id===original[index]);
+      save.disabled=pending||rows.every((row,index)=>row.id===original[index]);
     };
     draw();body.replaceChildren(make("p",t("reorderNote"),"note"),list,state,save);
   }catch(error){if(dialog.isConnected)body.replaceChildren(make("p",t(localizedErrorKey(error.message)||"loadFailed"),"note"));}
@@ -4172,12 +4408,25 @@ function renderPlayerDesktop() {
   const target=el("player-desktop-content");if(!target||!playing)return;
   renderDesktopPlayer(target);
   let tools=el("player-desktop-tools");if(tools)tools.remove();tools=make("div","","player-desktop-tools");tools.id="player-desktop-tools";
-  tools.append(actionButton(t(playing.ref?"playerOpenOnPc":"openOnDesktop"),event=>runAction(event.currentTarget,()=>{
-    const current=playing;if(!current)return;
-    const release=playerSourceData?.releases.find(row=>row.id===current.release)||(details?.ref===current.ref?details.releases.find(row=>row.id===current.release):null);
-    const provider=release?.providers?.[0],team=release?.teams?.[0]?.slug;
-    return current.ref?desktopAction("title",{ref:current.ref,episode:current.episode,timeSeconds:Math.min(86400,Math.trunc(absolutePosition())),...(typeof provider==="string"?{provider}:{}),...(typeof team==="string"?{team}:{})}):desktopAction("media",{url:current.source?.url});
-  },""),"primary"));
+  tools.append(actionButton(t(playing.ref ? "playerOpenOnPc" : "openOnDesktop"), event => runAction(event.currentTarget, async () => {
+    const current = playing;
+    if (!current) return;
+    if (!current.ref) { await desktopAction("media", {url:current.source?.url}); return; }
+    const matches = row => row.id === current.release && row.episodes.some(entry => entry.number === current.episode);
+    const source = details?.ref === current.ref ? details : await request("title", {ref:current.ref});
+    const selected = normalizedPlayerReleases(source).find(matches);
+    if (!selected) throw new Error("playerSourceFailed");
+    if (playing !== current) return;
+    const episodeProviders = selected.episodes.find(row => row.number === current.episode)?.providers;
+    const provider = current.source?.provider || episodeProviders?.[0] || selected.providers?.[0];
+    const team = selected.teams?.[0]?.slug;
+    await desktopAction("title", {
+      ref:current.ref, episode:current.episode,
+      timeSeconds:Math.min(86400, Math.trunc(absolutePosition())),
+      ...(typeof provider === "string" ? {provider} : {}),
+      ...(typeof team === "string" ? {team} : {})
+    });
+  }, ""), "primary"));
   const actions=make("div","","actions native-tools");
   for(const [label,section] of [["desktopSettings","customization/general"],["manageModels","processing"],["manageComponents","components"]])actions.append(actionButton(t(label),event=>runAction(event.currentTarget,()=>desktopAction("settings",{section}),""),"text-button"));
   tools.append(make("h3",t("playerPcSettings")),actions);target.append(tools);
