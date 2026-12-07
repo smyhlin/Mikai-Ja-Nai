@@ -1258,7 +1258,7 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     QFETCH(bool, deferredContext);
     QTemporaryDir files;
     QVERIFY(files.isValid());
-    const QString audio = files.filePath(QStringLiteral("external.m4a"));
+    const QString audio = files.filePath(QStringLiteral("external.mka"));
     QVERIFY(QFile::copy(fixtureClip("two_audio_tones_320x180.mp4"), audio));
     const QString subtitle = files.filePath(QStringLiteral("external.smi"));
     QFile sub(subtitle);
@@ -1339,6 +1339,13 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     QCOMPARE(session->sourceEpoch(), loadedEpoch);
     QVERIFY(!controller.statusText().isEmpty());
 
+    controller.retryPlayback();
+    QVERIFY(settleUntil([&] {
+        return session->sourceEpoch() != loadedEpoch && session->hasVideo() &&
+               hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
+    }, 15000));
+    const uint64_t refreshedEpoch = session->sourceEpoch();
+
     // Order-independent multi-file drop: the audio file appears before the new
     // video, but remains a track on that video after asynchronous loadfile.
     const QString replacement = fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
@@ -1348,7 +1355,7 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     controller.handleDroppedUrls({QUrl::fromLocalFile(audio), QUrl::fromLocalFile(replacement),
                                   QUrl::fromLocalFile(subtitle)});
     QVERIFY(settleUntil([&] {
-        return session->sourceEpoch() != loadedEpoch && session->sourceUrl() == expectedSource &&
+        return session->sourceEpoch() != refreshedEpoch && session->sourceUrl() == expectedSource &&
                hasTrack(audio, mplayer::MediaTrackType::Audio) &&
                hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
     }, 15000));

@@ -707,7 +707,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsStateRetry_ = new QPushButton(tr("Retry"), resultsStateCard_);
     resultsStateRetry_->setObjectName(QStringLiteral("searchResultsRetry"));
     theme::applyActionRole(resultsStateRetry_, theme::ActionRole::Primary);
-    connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(page_); });
+    connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(requestedResultsPage_); });
     resultsStateClearFilters_ = new QPushButton(tr("Clear filters"), resultsStateCard_);
     theme::applyActionRole(resultsStateClearFilters_, theme::ActionRole::Secondary);
     connect(resultsStateClearFilters_, &QPushButton::clicked, this,
@@ -1514,7 +1514,6 @@ void SearchPage::returnHome() {
         ++requestSeq_;
         ++catalogueRequestSeq_;
         ++teamRequestSeq_;
-        ++formatTotalsSeq_;
     } else {
         loadOngoing();
     }
@@ -2388,7 +2387,6 @@ void SearchPage::loadOngoing() {
     ++requestSeq_;
     ++catalogueRequestSeq_;
     ++teamRequestSeq_;
-    ++formatTotalsSeq_;
     if (teamHeroCard_ != nullptr) teamHeroCard_->hide();
     if (teamBackButton_ != nullptr) teamBackButton_->hide();
     if (teamDetailLabel_ != nullptr) teamDetailLabel_->hide();

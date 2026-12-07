@@ -32,7 +32,7 @@ bool ClipController::estimatedSizeReady() const {
 
 QString ClipController::estimatedSize() const {
     if (!estimatedSizeReady()) {
-        return estimateUnavailable_ || invalidated_ || stopped_
+        return estimateUnavailable_ || estimateFeatures_.has_value() || invalidated_ || stopped_
             ? tr("Size estimate unavailable") : tr("Analysing size…");
     }
     const QLocale locale;
@@ -49,6 +49,8 @@ QString ClipController::estimatedSizeDetails() const {
         return tr("A size estimate needs known source dimensions and frame rate.");
     }
     if (!estimatedSizeReady()) {
+        if (estimateFeatures_ && source_ && !source_->mediaTracks().ready)
+            return tr("Audio track information is unavailable.");
         return estimateUnavailable_ ? tr("No usable source frames could be analysed.")
                                     : tr("Decoding a few frames from the selected clip; no trial encoding.");
     }

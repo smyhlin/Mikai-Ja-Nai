@@ -187,7 +187,7 @@ ClipController::ClipController(VideoSession* source, QString caption, QObject* p
             progress_ = 1.0;
             exportState_ = ExportState::Saved;
             setStatus(QT_TR_NOOP("Saved %1"), {QFileInfo(path).fileName()});
-        } else if (cancelled && reason.isEmpty()) {
+        } else if (cancelled) {
             exportState_ = ExportState::Editing;
             setStatus(QT_TR_NOOP("Export cancelled."));
         } else {
@@ -515,7 +515,7 @@ void ClipController::syncPreviewAudio() {
         if (preview_->mediaTrackSelection().audio.value_or(0) != id)
             preview_->selectMediaTrack(MediaTrackType::Audio, id, snapshot.coreIdentity, snapshot.sourceEpoch);
     };
-    if (!audioTrack_) {
+    if (audioTrack_.value_or(0) == 0) {
         select(0);
         return;
     }

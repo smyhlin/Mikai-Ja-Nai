@@ -50,18 +50,6 @@ bool isLocalPath(const QString& url) {
     return QUrl::fromUserInput(url).isLocalFile();
 }
 
-QStringList subtitleLanguageCodes() {
-    QStringList codes;
-    const QString system = QLocale::system().name().left(2).toLower();
-    if (system.size() == 2) codes.append(system);
-    for (const QString& code :
-         {QStringLiteral("uk"), QStringLiteral("en"), QStringLiteral("ru"),
-          QStringLiteral("pl"), QStringLiteral("de"), QStringLiteral("es")}) {
-        if (!codes.contains(code)) codes.append(code);
-    }
-    return codes;
-}
-
 bool isSubtitleFile(const QString& path) {
     const QString suffix = QFileInfo(path).suffix().toLower();
     return suffix == QLatin1String("srt") || suffix == QLatin1String("ass") ||
@@ -74,7 +62,7 @@ bool isSubtitleFile(const QString& path) {
 bool isAudioFile(const QString& path) {
     const QString suffix = QFileInfo(path).suffix().toLower();
     static const QStringList supported = {
-        QStringLiteral("m4a"), QStringLiteral("aac"), QStringLiteral("mp3"),
+        QStringLiteral("mka"), QStringLiteral("m4a"), QStringLiteral("aac"), QStringLiteral("mp3"),
         QStringLiteral("opus"), QStringLiteral("flac"), QStringLiteral("wav"),
         QStringLiteral("ac3"), QStringLiteral("eac3"), QStringLiteral("dts"),
         QStringLiteral("ogg"), QStringLiteral("aiff"), QStringLiteral("aif"),
@@ -110,10 +98,11 @@ PlayerController::VariantInfo PlayerController::variantFromMap(const QVariantMap
 void PlayerController::startPlayer() {
     if (closed_ || url_.isEmpty()) return;
     episodeStartPending_ = episodeStartSeconds_;
-    episodeStartSeconds_.reset();
     episodeSeekPending_ = episodeStartPending_.has_value() ? 0.0 : episodeResumeSeconds_;
-    episodeResumeSeconds_ = 0.0;
-    if (!openStream(url_, 0, /*resume=*/false)) {
+    if (openStream(url_, currentHeight_, /*resume=*/false)) {
+        episodeStartSeconds_.reset();
+        episodeResumeSeconds_ = 0.0;
+    } else {
         episodeSeekPending_ = 0.0;
         episodeStartPending_.reset();
         ensureOpenFailureVisible();
@@ -276,6 +265,7 @@ void PlayerController::applyEpisodeInternal(const QString& label, const QString&
 void PlayerController::applyEpisode(const QString& label, const QString& embed, int index,
                                     const QList<shell::QualityEntry>& qualities,
                                     const QVector<QVariantMap>& variants) {
+    if (index != episodeIndex_) publishFinalEpisodeProgress();
     episodeStartPending_ = episodeStartSeconds_;
     episodeStartSeconds_.reset();
     episodeSeekPending_ = episodeStartPending_.has_value() ? 0.0 : episodeResumeSeconds_;
@@ -452,6 +442,18 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
             emit qualityChanged();
         }
     }
+    if (resume) {
+        rememberExternalSubtitles();
+        if (carriedSubtitleOff_) {
+            MediaTrackSelection selection;
+            selection.subtitle = 0;
+            session_->setNextMediaTrackSelection(selection);
+        }
+    } else {
+        carriedExternalSubtitles_.clear();
+        carriedSelectedSubtitle_.clear();
+        carriedSubtitleOff_ = false;
+    }
     url_ = url;
     mediaOrigin_ = directMedia_ ? caption_ : mediaOrigin_;
     engineReady_ = session_->open(url, episodeMediaToken());
@@ -487,8 +489,7 @@ void PlayerController::restoreResumePoint(bool seek) {
 void PlayerController::settleCarriedResume() {
     if (!resumePending_ || session_ == nullptr || loadedMediaEpoch_ != session_->sourceEpoch()) return;
     const double duration = session_->duration();
-    if (!std::isfinite(duration) || duration <= 0.0) return;
-    if (duration + 0.25 >= resumePosition_) {
+    if (std::isfinite(duration) && duration > 0.0 && duration + 0.25 >= resumePosition_) {
         restoreResumePoint();
         return;
     }
@@ -499,8 +500,8 @@ void PlayerController::settleCarriedResume() {
         if (closed_ || session_ == nullptr || session_->sourceEpoch() != epoch || !resumePending_) return;
         resumeFallbackScheduled_ = false;
         const double measured = session_->duration();
-        if (!std::isfinite(measured) || measured <= 0.0) return;
-        restoreResumePoint(measured + 0.25 >= resumePosition_);
+        restoreResumePoint(std::isfinite(measured) && measured > 0.0 &&
+                           measured + 0.25 >= resumePosition_);
     });
 }
 
@@ -518,6 +519,7 @@ void PlayerController::onMediaLoaded(quint64 mediaToken) {
     if (mediaToken != episodeMediaToken()) return;
     loadedMediaEpoch_ = session_->sourceEpoch();
     settleCarriedResume();
+    restoreExternalSubtitles();
     attachPendingDroppedTracks();
     if (errorActive_) {
         errorActive_ = false;
@@ -828,6 +830,32 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
     // loadfile is asynchronous. Sidecars in a multi-file drop belong to the new
     // file and are attached only once its FILE_LOADED notification arrives.
     if (loadedMediaEpoch_ == pendingDroppedTracksEpoch_) attachPendingDroppedTracks();
+}
+
+void PlayerController::rememberExternalSubtitles() {
+    const auto& snapshot = session_->mediaTracks();
+    if (!snapshot.ready) return;
+    carriedExternalSubtitles_.clear();
+    carriedSelectedSubtitle_.clear();
+    const auto selection = session_->mediaTrackSelection().subtitle;
+    carriedSubtitleOff_ = selection == 0;
+    for (const auto& track : snapshot.tracks) {
+        if (track.type != MediaTrackType::Subtitle || !track.external ||
+            !QFileInfo(track.externalFilename).isFile()) continue;
+        if (!carriedExternalSubtitles_.contains(track.externalFilename))
+            carriedExternalSubtitles_.append(track.externalFilename);
+        if (selection == track.id) carriedSelectedSubtitle_ = track.externalFilename;
+    }
+}
+
+void PlayerController::restoreExternalSubtitles() {
+    const auto paths = std::exchange(carriedExternalSubtitles_, {});
+    const auto selected = std::exchange(carriedSelectedSubtitle_, {});
+    carriedSubtitleOff_ = false;
+    for (const auto& path : paths) {
+        if (path != selected) session_->addExternalTrack(path, true, nullptr, {}, false);
+    }
+    if (!selected.isEmpty()) session_->addExternalTrack(selected, true);
 }
 
 void PlayerController::attachPendingDroppedTracks() {
@@ -1353,7 +1381,7 @@ void PlayerController::openSubtitleSearch() {
     subtitleSearchQuery_ = subtitleSearchSeed();
     const QString system = QLocale::system().name().left(2).toLower();
     subtitleSearchLanguage_ =
-        subtitleLanguageCodes().contains(system) ? system : QStringLiteral("en");
+        subtitleSearchLanguages().contains(system) ? system : QStringLiteral("en");
     subtitleSearchStatus_.clear();
     subtitleHits_.clear();
     subtitleSearchBusy_ = false;
@@ -1539,6 +1567,7 @@ void PlayerController::closeSubtitleSearch() {
     subtitleSearchBusy_ = false;
     subtitleDownloadBusy_ = false;
     subtitleSearchStatus_.clear();
+    subtitleHits_.clear();
     publishSubtitleSearch();
     armIdleTimer();
 }

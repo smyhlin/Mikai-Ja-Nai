@@ -196,6 +196,7 @@ public:
     Q_PROPERTY(QString subtitleSearchSeed READ subtitleSearchSeed NOTIFY subtitleSearchChanged)
     Q_PROPERTY(QString subtitleSearchQuery READ subtitleSearchQuery NOTIFY subtitleSearchChanged)
     Q_PROPERTY(QString subtitleSearchLanguage READ subtitleSearchLanguage NOTIFY subtitleSearchChanged)
+    Q_PROPERTY(QStringList subtitleSearchLanguages READ subtitleSearchLanguages CONSTANT)
     Q_PROPERTY(QString subtitleSearchStatus READ subtitleSearchStatus NOTIFY subtitleSearchChanged)
     Q_PROPERTY(bool subtitleSearchBusy READ subtitleSearchBusy NOTIFY subtitleSearchChanged)
     Q_PROPERTY(bool subtitleDownloadBusy READ subtitleDownloadBusy NOTIFY subtitleSearchChanged)
@@ -503,6 +504,7 @@ public:
     bool subtitleSearchVisible() const { return subtitleSearchVisible_; }
     QString subtitleSearchQuery() const { return subtitleSearchQuery_; }
     QString subtitleSearchLanguage() const { return subtitleSearchLanguage_; }
+    QStringList subtitleSearchLanguages() const;
     QString subtitleSearchStatus() const { return subtitleSearchStatus_; }
     bool subtitleSearchBusy() const { return subtitleSearchBusy_; }
     bool subtitleDownloadBusy() const { return subtitleDownloadBusy_; }
@@ -620,6 +622,7 @@ private:
     void flashStatus(const QString& message, bool failure = false);
     void showErrorStatus(const QString& message);
     void ensureOpenFailureVisible();
+    void publishFinalEpisodeProgress();
     void showProcessingStatus(const QString& reason);
     void showProcessingFailure(const QString& reasonKey, const QString& reason);
     bool hasProcessingFailure() const { return processingActive_; }
@@ -687,6 +690,8 @@ private:
 
     void onMediaDropped(const QString& path);
     void attachPendingDroppedTracks();
+    void rememberExternalSubtitles();
+    void restoreExternalSubtitles();
     void copyStreamUrl();
     void openMediaFolder();
     void openMediaInformationWindow();
@@ -927,6 +932,9 @@ private:
     double subtitleDelay_ = 0.0;
     std::unique_ptr<DownloadedSubtitleStore> subtitleStore_;
     QStringList pendingDroppedSubtitles_;
+    QStringList carriedExternalSubtitles_;
+    QString carriedSelectedSubtitle_;
+    bool carriedSubtitleOff_ = false;
     QStringList pendingDroppedAudio_;
     QString pendingDroppedTracksSource_;
     uint64_t pendingDroppedTracksEpoch_ = 0;

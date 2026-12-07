@@ -9782,6 +9782,26 @@ This removes only work a cancelled or crashed build left behind; a proven artifa
         <source>Back</source>
         <translation>Назад</translation>
     </message>
+    <message>
+        <source>Find posters attributed to this team among the 50 most recent Ukrainian posters</source>
+        <translation>Знайти постери цієї команди серед 50 найновіших українських постерів</translation>
+    </message>
+    <message>
+        <source>Results include posters attributed to this team among the 50 most recent Ukrainian posters.</source>
+        <translation>Показано постери, приписані цій команді, серед 50 найновіших українських постерів.</translation>
+    </message>
+    <message>
+        <source>No posters attributed to this team were found in the recent results.</source>
+        <translation>Серед нещодавніх результатів немає постерів, приписаних цій команді.</translation>
+    </message>
+    <message>
+        <source>Team filter: %1</source>
+        <translation>Фільтр за командою: %1</translation>
+    </message>
+    <message>
+        <source>%1 (%2 on this page)</source>
+        <translation>%1 (%2 на цій сторінці)</translation>
+    </message>
 </context>
 <context>
     <name>mikai::app::SettingsDialog</name>
@@ -13260,6 +13280,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <source>Decoded source samples: %1.</source>
         <translation>Декодованих кадрів джерела: %1.</translation>
     </message>
+    <message>
+        <source>Audio track information is unavailable.</source>
+        <translation>Інформація про звукові доріжки недоступна.</translation>
+    </message>
 </context>
 <context>
     <name>mplayer::quick::ClipWindow</name>
@@ -14227,6 +14251,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <location filename="../src/player/quick/PlayerControllerMenus.cpp" line="1066"/>
         <source>Jump to %1</source>
         <translation>Перейти до %1</translation>
+    </message>
+    <message>
+        <source>Audio Off</source>
+        <translation>Вимкнути звук</translation>
     </message>
 </context>
 <context>
