@@ -25,6 +25,7 @@ const histories = new Map([['anime-1', {current:'7',watched:['1','2','3'],offset
 let favorite = null;
 let favouriteDelay = 0;
 let favouriteReleaseFixture = false;
+let providerContinuityFixture = false;
 let accountEntryStatus = 200;
 let accountEntry = {status:'watching',episodes:6,score:8.5,note:'A quiet story.'};
 let notificationsRead = false;
@@ -98,6 +99,17 @@ function api(route, query, body) {
   if (route==='search'||route==='popular'||route==='ongoing') return pageResult(Array.from({length:query.get('genres')?3:12},(_,i)=>summary(i+1)),2);
   if (route==='title') {
     const result = title(query.get('ref'));
+    if (providerContinuityFixture && result.ref === 'anime-1') {
+      const first = result.releases[0];
+      first.providers = ['ashdi','moon'];
+      first.episodes = [
+        {number:'7',providers:['ashdi','moon']},
+        {number:'8',providers:['ashdi']},
+        {number:'9',providers:['moon']}
+      ];
+      result.releases.push({...first,id:'release-other',name:'Other release',
+        providers:['ashdi'],episodes:first.episodes.slice(0,2)});
+    }
     if (favouriteReleaseFixture && result.ref === 'anime-1') {
       result.releases.push({...result.releases[0], id:'release-preferred', name:'Preferred collaboration',
         teams:[{slug:'team-one'}, {slug:'team-two'}], providers:['moon']});
@@ -133,7 +145,9 @@ function api(route, query, body) {
   if(route==='url-history')return {items:['https://example.invalid/long-video-title-with-lots-of-detail.m3u8']};
   if(route==='url-history-action')return {items:[]};
   if(route==='random')return title('anime-2');
-  if(route==='updates')return pageResult([{anime:summary(1),episode:7,teamName:'Team One',publishedAt:'2026-12-01T08:00:00Z'}]);
+  if(route==='updates')return pageResult([{anime:summary(1),episode:7,teamName:'Team One',
+    publishedAt:'2026-12-01T08:00:00Z',...(providerContinuityFixture ? {releaseId:'release-1',provider:'moon'} : {})}]);
+  if(route==='progress')return {};
   if(route==='schedule')return {days:{monday:[{anime:summary(1),episode:7,airing:'2026-12-01T19:00:00Z'}],tuesday:[{anime:summary(2),episode:4,airing:'2026-12-02T20:00:00Z'}]}};
   if(route==='teams')return pageResult([{ref:'team-one',id:42,name:'Team One',description:'Ukrainian translation and dubbing.',poster:origin+'/art/2.svg',hasVoice:true,hasSubs:true,animeCount:24}]);
   if(route==='team')return {ref:'team-one',id:42,name:'Team One',description:'Ukrainian translation and dubbing.'};
@@ -215,6 +229,75 @@ const server=http.createServer(async(req,res)=>{
   }catch(error){errors.push('server: '+error.message);res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'invalidRequest'}));}
 });
 function record(name,data={}){results.push({name,pass:true,...data});console.log('PASS '+name);}
+async function providerContinuityContracts(page, navigate) {
+  providerContinuityFixture = true;
+  const lastPlay = () => requests.findLast(row => row.route === 'play')?.body;
+  const settle = async previous => {
+    await page.waitForFunction(old => ownedReceipt?.id && ownedReceipt.id !== old && !ownedReceipt.pending, previous);
+    await page.evaluate(() => {
+      pollController?.abort();
+      setPreparing(false);
+      screen.hidden = false;
+      updateTransport();
+    });
+    return lastPlay();
+  };
+  await navigate('#explore/updates');
+  await page.locator('.explore-results a[href*="provider=moon"]').click();
+  await page.waitForFunction(() => details?.opening?.provider === 'moon' && !el('play').disabled);
+  await page.evaluate(() => { el('height').value = '1080'; });
+  const before = lastPlay()?.requestId || '';
+  await page.locator('#play').click();
+  let active = await settle(before);
+  assert.equal(active.source.provider, 'moon');
+  assert.equal(active.source.episode, '7');
+
+  await page.evaluate(() => { seekTarget = 96; openPlayerPanel('source'); });
+  await page.locator('#player-source-quality').selectOption('720');
+  assert.equal(await page.locator('#player-episode-list [data-episode="8"]').count(), 0);
+  await page.locator('#player-apply-source').click();
+  active = await settle(active.requestId);
+  assert.deepEqual(active.source, {kind:'catalogue', ref:'anime-1', release:'release-1', episode:'7', height:720, provider:'moon'});
+  assert.equal(active.startSeconds, 96);
+
+  await page.evaluate(() => {
+    mediaUrl = "/fixture/provider-playback";
+    Object.defineProperty(video, "currentSrc", {configurable:true,value:mediaUrl});
+    mediaFinished = true;
+    completionHandled = false;
+    el("autoplay-next").checked = true;
+    updateTransport();
+    finishEpisode();
+    delete video.currentSrc;
+  });
+  active = await settle(active.requestId);
+  assert.equal(active.source.episode, '9');
+  assert.equal(active.source.provider, 'moon');
+  assert.deepEqual(await page.evaluate(() => activePlaybackEpisodes().map(item => item.number)), ['7','9']);
+
+  await page.evaluate(() => adjacentEpisode(1));
+  assert.equal(lastPlay().requestId, active.requestId);
+  await page.evaluate(() => adjacentEpisode(-1));
+  active = await settle(active.requestId);
+  assert.equal(active.source.episode, '7');
+  assert.equal(active.source.provider, 'moon');
+
+  await page.evaluate(() => openPlayerPanel('source'));
+  await page.locator('#player-release').selectOption('release-other');
+  await page.locator('#player-apply-source').click();
+  active = await settle(active.requestId);
+  assert.equal(active.source.release, 'release-other');
+  assert.equal(Object.hasOwn(active.source, 'provider'), false);
+  await page.evaluate(() => adjacentEpisode(1));
+  active = await settle(active.requestId);
+  assert.equal(active.source.episode, '8');
+  assert.equal(Object.hasOwn(active.source, 'provider'), false);
+  await page.locator('#stop').click();
+  await page.locator('#watch-dock').waitFor({state:'hidden'});
+  providerContinuityFixture = false;
+  record('quality changes retain the provider and playhead; autoplay and navigation follow provider availability');
+}
+
 async function fullscreenContracts(page) {
   const playRequests=()=>requests.filter(row=>row.route==='play');
   const enterFullscreen=async()=>{
@@ -675,6 +758,7 @@ async function run(){
     assert(requests.some(row=>row.route==='stop'&&row.method==='POST'&&row.query.id===stoppedOwner&&row.body===null));
     assert.equal(webPlayback,null);assert(retiredWebRequests.has(stoppedOwner));
     record('Stop uses the production query-based owner request and retires the synthetic stream');
+    await providerContinuityContracts(page, navigate);
     const layouts=[];
     for(const [name,width,height]of [['phone',390,844],['phone-wide',430,932],['split',694,1024],['ipad-portrait',1024,1366],['ipad-landscape',1366,1024]]){
       await page.setViewportSize({width,height});
