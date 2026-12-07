@@ -535,9 +535,10 @@ class CannedApi : public QObject {
       QJsonObject payload;
       payload.insert(QStringLiteral("ok"), true);
       payload.insert(QStringLiteral("result"), items);
-      payload.insert(QStringLiteral("total"), served);
+      const bool pagedMovie = filtered && rows == 30;
+      payload.insert(QStringLiteral("total"), pagedMovie ? 21 : served);
       payload.insert(QStringLiteral("page"), 1);
-      payload.insert(QStringLiteral("pages"), served == 0 ? 0 : 1);
+      payload.insert(QStringLiteral("pages"), pagedMovie ? 2 : served == 0 ? 0 : 1);
       return QJsonDocument(payload).toJson(QJsonDocument::Compact);
     }
     if (rest == QStringLiteral("/updates")) {
@@ -2384,8 +2385,10 @@ void TestFeedRender::loadedResultsRetranslateWithoutRefetchingOrLosingViewState(
   // new search the reader cannot ask for. The active tab is the filter itself.
   QTRY_VERIFY_WITH_TIMEOUT(formatBar->isVisible(), 5000);
   QCOMPARE(formatBar->tabData(formatBar->currentIndex()).toString(), QStringLiteral("movie"));
-  QVERIFY2(tabIndexWithData(*formatBar, QStringLiteral("all")) >= 0,
-           "the filtered format bar has no All escape");
+  const int scopedAllTab = tabIndexWithData(*formatBar, QStringLiteral("all"));
+  QVERIFY2(scopedAllTab >= 0, "the filtered format bar has no All escape");
+  QCOMPARE(formatBar->tabText(scopedAllTab), allTabEnglish);
+  QCOMPARE(formatBar->tabText(formatBar->currentIndex()), QStringLiteral("MOVIE (21)"));
 
   results->setCurrentRow(6);
   QCOMPARE(results->currentRow(), 6);

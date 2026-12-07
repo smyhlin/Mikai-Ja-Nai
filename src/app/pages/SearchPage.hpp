@@ -306,6 +306,7 @@ private:
     void runResultsRequest(int page);
     void loadDictionaries();
     void showCatalogueFilters();
+    void showCatalogueFiltersForTeam(const backend::Team& additionalTeam);
     void applyCatalogueFilters();
     void resetCatalogueFilters();
     void showTeamDirectory();
@@ -340,7 +341,6 @@ private:
     /// Refresh the per-format counts from the whole result set. Each count is a
     /// one-row request, so this is only worth running for the formats the
     /// current page actually shows.
-    void refreshFormatTotals();
     void applyFormatFilter();
     void populateRows();
     void populateResultCards();
@@ -372,6 +372,7 @@ private:
     bool browseMode_ = true;
     QString currentQuery_;
     int page_ = 1;
+    int requestedResultsPage_ = 1;
     int pages_ = 1;
     int total_ = 0;
     int pageSize_ = 0;
@@ -394,6 +395,7 @@ private:
     int catalogueRequestSeq_ = 0;
     backend::UpdateFeedState updateFeedState_;
     bool teamBrowseMode_ = false;
+    QString teamSearchQuery_;
     /// The format tab the last request was made with, as the API's own value.
     /// Empty means no filtering; the server applies it, so a result set's total
     /// and page count are the filtered ones.
@@ -401,10 +403,10 @@ private:
     /// Per-format totals for the result set in hand, keyed by the API's format
     /// value. The bar labels these; a missing key means "not counted yet".
     QHash<QString, int> formatTotals_;
-    /// Guards the count requests so a tab change cannot re-label the bar with
-    /// counts from the result set it just replaced.
-    int formatTotalsSeq_ = 0;
-    QString formatTotalsQuery_;
+    /// Scope of the totals learned from regular catalogue requests.
+    backend::AnimeQuery formatTotalsQuery_;
+    QString formatTotalsTeam_;
+    std::optional<int> allFormatsTotal_;
 
     QSet<QString> thumbsInFlight_;
     QHash<QString, PendingThumb> pendingThumbs_;

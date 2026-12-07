@@ -335,7 +335,9 @@ void PlayerController::connectSession() {
         cancelPendingReferenceCapture(
             QStringLiteral("native.reference.sourceChanged"),
             tr("The media source changed before the reference frame could be captured."));
-        if (subtitleSearchBusy_ || subtitleDownloadBusy_) {
+        if (subtitleSearchVisible_) {
+            closeSubtitleSearch();
+        } else if (subtitleSearchBusy_ || subtitleDownloadBusy_) {
             ++subtitleSearchToken_;
             subtitleSearchBusy_ = false;
             subtitleDownloadBusy_ = false;
@@ -556,17 +558,22 @@ void PlayerController::minimizeWindow() {
     if (window_ != nullptr) window_->showMinimized();
 }
 
+void PlayerController::publishFinalEpisodeProgress() {
+    if (!closed_ && session_ != nullptr && session_->hasVideo() &&
+        loadedMediaEpoch_ == session_->sourceEpoch() && session_->duration() > 0.0 &&
+        episodeIndex_ >= 0 && !resumePending_ && episodeSeekPending_ <= 0.0 &&
+        !episodeStartPending_.has_value() && !resumeSheetVisible_) {
+        emit episodeProgress(episodeIndex_, seekGateTarget_.value_or(session_->position()),
+                             session_->duration());
+    }
+}
+
 bool PlayerController::requestClose() {
     if (shutdownComplete_ || closed_) return true;
     if (shuttingDown_) return shutdownComplete_;
     if (window_ == nullptr) return true;
 
-    if (session_->hasVideo() && session_->duration() > 0.0 && episodeIndex_ >= 0 &&
-        !resumePending_ && episodeSeekPending_ <= 0.0 && !episodeStartPending_.has_value() &&
-        !resumeSheetVisible_) {
-        emit episodeProgress(episodeIndex_, seekGateTarget_.value_or(session_->position()),
-                             session_->duration());
-    }
+    publishFinalEpisodeProgress();
 
     const bool pauseIntentAtClose = session_->playbackPauseIntent();
     const quint64 pauseGenerationAtClose = session_->pauseRequestGeneration();
@@ -861,10 +868,10 @@ void PlayerController::retryPlayback() {
     if (!engineReady_) {
         if (native::runtimeResolutionPending()) {
             showRuntimePendingStatus();
-        } else if (!errorActive_) {
-            showErrorStatus(tr("Could not play the stream"));
+            emit runtimeRequested();
+        } else {
+            startPlayer();
         }
-        emit runtimeRequested();
         return;
     }
     if (!openStream(url_, currentHeight_, /*resume=*/true)) ensureOpenFailureVisible();
@@ -1515,14 +1522,22 @@ QString PlayerController::stateName() const {
 
 // ── sheets: subtitle search language ─────────────────────────────────────
 
+QStringList PlayerController::subtitleSearchLanguages() const {
+    const QString system = QLocale::system().name().left(2).toLower();
+    QStringList codes = {QStringLiteral("uk"), QStringLiteral("en"), QStringLiteral("ja"),
+                         QStringLiteral("fr"), QStringLiteral("de"), QStringLiteral("es"),
+                         QStringLiteral("pt"), QStringLiteral("it"), QStringLiteral("pl"),
+                         QStringLiteral("ko"), QStringLiteral("zh"), QStringLiteral("ru")};
+    if (system.size() == 2) {
+        codes.removeAll(system);
+        codes.prepend(system);
+    }
+    return codes;
+}
+
 void PlayerController::setSubtitleSearchLanguage(const QString& code) {
-    if (code.size() != 2) return;
-    const QString normalized = code.toLower();
-    static const QStringList kFixedCodes = {QStringLiteral("uk"), QStringLiteral("en"),
-                                            QStringLiteral("ru"), QStringLiteral("pl"),
-                                            QStringLiteral("de"), QStringLiteral("es")};
-    const QString systemCode = QLocale::system().name().left(2).toLower();
-    if (normalized != systemCode && !kFixedCodes.contains(normalized)) return;
+    const QString normalized = code.trimmed().toLower();
+    if (!normalized.isEmpty() && !subtitleSearchLanguages().contains(normalized)) return;
     if (subtitleSearchLanguage_ == normalized) return;
     subtitleSearchLanguage_ = normalized;
     emit subtitleSearchChanged();

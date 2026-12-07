@@ -68,6 +68,10 @@ void SearchPage::loadDictionaries() {
 }
 
 void SearchPage::showCatalogueFilters() {
+    showCatalogueFiltersForTeam({});
+}
+
+void SearchPage::showCatalogueFiltersForTeam(const backend::Team& additionalTeam) {
     QDialog dialog(this);
     dialog.setWindowTitle(tr("Catalogue filters"));
     dialog.setObjectName(QStringLiteral("catalogueFiltersDialog"));
@@ -77,6 +81,11 @@ void SearchPage::showCatalogueFilters() {
     layout->setContentsMargins(theme::kSpacingLarge, theme::kSpacingMedium,
                                theme::kSpacingLarge, theme::kSpacingMedium);
     layout->setSpacing(theme::kSpacingMedium);
+    if (additionalTeam.id > 0) {
+        auto* scope = new QLabel(tr("Team filter: %1").arg(additionalTeam.name), &dialog);
+        scope->setObjectName(QStringLiteral("muted"));
+        layout->addWidget(scope);
+    }
     QFrame* dictionaryBanner = nullptr;
     QLabel* dictionaryFailure = nullptr;
     QPushButton* dictionaryRetry = nullptr;
@@ -290,8 +299,18 @@ void SearchPage::showCatalogueFilters() {
         }
         return qMakePair(labels, canonical);
     };
-    const auto genreNames = namesFor(genres_);
-    const auto tagNames = namesFor(tags_);
+    const auto namesWithSelections = [namesFor](const QVector<backend::GenreTag>& values,
+                                               const QStringList& selections) {
+        auto names = namesFor(values);
+        for (const auto& value : selections) {
+            if (names.second.contains(value)) continue;
+            names.first.append(value);
+            names.second.append(value);
+        }
+        return names;
+    };
+    const auto genreNames = namesWithSelections(genres_, catalogueQuery_.genres + catalogueQuery_.genres_exclude);
+    const auto tagNames = namesWithSelections(tags_, catalogueQuery_.tags + catalogueQuery_.tags_exclude);
     auto* genreInclude = checkedList(QStringLiteral("genreIncludeList"), genreNames.first,
                                       genreNames.second, catalogueQuery_.genres);
     auto* genreExclude = checkedList(QStringLiteral("genreExcludeList"), genreNames.first,
@@ -578,6 +597,9 @@ void SearchPage::showCatalogueFilters() {
                         .arg(yearTo->value());
         }
         QStringList badTokens;
+        for (const int year : {yearFrom->value(), yearTo->value()}) {
+            if (year != 0 && year < 1950) badTokens << QString::number(year);
+        }
         for (const QString& part : years->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
             bool ok = false;
             const int y = part.trimmed().toInt(&ok);
@@ -757,7 +779,7 @@ void SearchPage::showCatalogueFilters() {
     connect(savePresetBtn, &QPushButton::clicked, &dialog,
             [presetNameEdit, genreInclude, genreExclude, tagInclude, tagExclude, formatList,
              statusList, seasonList, studioList, yearFrom, yearTo, years, sort, order,
-             reloadPresetsUi]() {
+             genreMatch, tagMatch, reloadPresetsUi]() {
                 const QString name = presetNameEdit->text().trimmed();
                 if (name.isEmpty()) return;
                 auto toJsonArr = [](QListWidget* list) {
@@ -772,8 +794,10 @@ void SearchPage::showCatalogueFilters() {
                 obj.insert(QStringLiteral("name"), name);
                 obj.insert(QStringLiteral("genres"), toJsonArr(genreInclude));
                 obj.insert(QStringLiteral("genres_exclude"), toJsonArr(genreExclude));
+                obj.insert(QStringLiteral("genres_match"), genreMatch->currentData().toString());
                 obj.insert(QStringLiteral("tags"), toJsonArr(tagInclude));
                 obj.insert(QStringLiteral("tags_exclude"), toJsonArr(tagExclude));
+                obj.insert(QStringLiteral("tags_match"), tagMatch->currentData().toString());
                 obj.insert(QStringLiteral("formats"), toJsonArr(formatList));
                 obj.insert(QStringLiteral("statuses"), toJsonArr(statusList));
                 obj.insert(QStringLiteral("seasons"), toJsonArr(seasonList));
@@ -801,11 +825,28 @@ void SearchPage::showCatalogueFilters() {
 
     connect(loadPresetBtn, &QPushButton::clicked, &dialog,
             [presetsList, genreInclude, genreExclude, tagInclude, tagExclude, formatList,
-             statusList, seasonList, studioList, yearFrom, yearTo, years, sort, order]() {
+             statusList, seasonList, studioList, yearFrom, yearTo, years, sort, order,
+             genreMatch, tagMatch, fitChoiceList, rebuildGenreChips, rebuildTagChips]() {
                 QListWidgetItem* item = presetsList->currentItem();
                 if (item == nullptr) return;
                 const QJsonObject obj = item->data(Qt::UserRole).toJsonObject();
-                auto applyArr = [](QListWidget* list, const QJsonArray& arr) {
+                const auto addMissing = [fitChoiceList](QListWidget* list, const QJsonArray& values) {
+                    QSet<QString> present;
+                    for (int i = 0; i < list->count(); ++i)
+                        present.insert(list->item(i)->data(Qt::UserRole).toString());
+                    const QSignalBlocker blocker(list);
+                    for (const auto& raw : values) {
+                        const auto value = raw.toString();
+                        if (value.isEmpty() || present.contains(value)) continue;
+                        present.insert(value);
+                        auto* choice = new QListWidgetItem(value, list);
+                        choice->setData(Qt::UserRole, value);
+                        choice->setFlags(choice->flags() | Qt::ItemIsUserCheckable);
+                        choice->setCheckState(Qt::Unchecked);
+                    }
+                    fitChoiceList(list);
+                };
+                const auto applyArr = [](QListWidget* list, const QJsonArray& arr) {
                     QSet<QString> vals;
                     for (const QJsonValue& v : arr) vals.insert(v.toString());
                     for (int r = 0; r < list->count(); ++r) {
@@ -813,14 +854,38 @@ void SearchPage::showCatalogueFilters() {
                         list->item(r)->setCheckState(hit ? Qt::Checked : Qt::Unchecked);
                     }
                 };
-                applyArr(genreInclude, obj.value(QStringLiteral("genres")).toArray());
-                applyArr(genreExclude, obj.value(QStringLiteral("genres_exclude")).toArray());
-                applyArr(tagInclude, obj.value(QStringLiteral("tags")).toArray());
-                applyArr(tagExclude, obj.value(QStringLiteral("tags_exclude")).toArray());
-                applyArr(formatList, obj.value(QStringLiteral("formats")).toArray());
-                applyArr(statusList, obj.value(QStringLiteral("statuses")).toArray());
-                applyArr(seasonList, obj.value(QStringLiteral("seasons")).toArray());
-                applyArr(studioList, obj.value(QStringLiteral("studios")).toArray());
+                const auto applyPair = [&](QListWidget* include, QListWidget* exclude,
+                                           const QString& key, const QString& excludeKey) {
+                    const auto accepted = obj.value(key).toArray();
+                    const auto rejected = obj.value(excludeKey).toArray();
+                    auto allValues = accepted;
+                    for (const auto& value : rejected) allValues.append(value);
+                    addMissing(include, allValues);
+                    addMissing(exclude, allValues);
+                    applyArr(include, accepted);
+                    applyArr(exclude, rejected);
+                };
+                applyPair(genreInclude, genreExclude, QStringLiteral("genres"), QStringLiteral("genres_exclude"));
+                applyPair(tagInclude, tagExclude, QStringLiteral("tags"), QStringLiteral("tags_exclude"));
+                rebuildGenreChips();
+                rebuildTagChips();
+                for (const auto& [list, key] : {
+                         std::pair{formatList, QStringLiteral("formats")},
+                         std::pair{statusList, QStringLiteral("statuses")},
+                         std::pair{seasonList, QStringLiteral("seasons")},
+                         std::pair{studioList, QStringLiteral("studios")}}) {
+                    const auto values = obj.value(key).toArray();
+                    addMissing(list, values);
+                    applyArr(list, values);
+                }
+                const auto restoreMode = [&](QComboBox* combo, const QString& key) {
+                    const auto mode = obj.value(key).toString(QStringLiteral("all"));
+                    const int index = combo->findData(mode);
+                    if (index >= 0) combo->setCurrentIndex(index);
+                    else combo->setCurrentIndex(qMax(0, combo->findData(QStringLiteral("all"))));
+                };
+                restoreMode(genreMatch, QStringLiteral("genres_match"));
+                restoreMode(tagMatch, QStringLiteral("tags_match"));
                 yearFrom->setValue(obj.value(QStringLiteral("year_from")).toInt());
                 yearTo->setValue(obj.value(QStringLiteral("year_to")).toInt());
                 years->setText(obj.value(QStringLiteral("years")).toString());
@@ -862,7 +927,7 @@ void SearchPage::showCatalogueFilters() {
     auto* previewTimer = new QTimer(&dialog);
     previewTimer->setSingleShot(true);
     previewTimer->setInterval(400);
-    const auto buildDraftQuery = [this, genreInclude, genreExclude, tagInclude, tagExclude,
+    const auto buildDraftQuery = [this, additionalTeam, genreInclude, genreExclude, tagInclude, tagExclude,
                                   genreMatch, tagMatch, yearFrom, yearTo, years, formatList,
                                   statusList, seasonList, studioList, sort, order]() {
         auto collectChecked = [](QListWidget* list) {
@@ -875,12 +940,16 @@ void SearchPage::showCatalogueFilters() {
             return vals;
         };
         backend::AnimeQuery q = catalogueQuery_;
+        if (additionalTeam.id > 0 && !q.teams.contains(additionalTeam.id))
+            q.teams.append(additionalTeam.id);
         q.search = query_ != nullptr ? query_->text().trimmed() : QString();
         q.genres = collectChecked(genreInclude);
         q.genres_exclude = collectChecked(genreExclude);
         q.genres_match = genreMatch->currentData().toString();
         q.tags = collectChecked(tagInclude);
         q.tags_exclude = collectChecked(tagExclude);
+        for (const auto& genre : q.genres) q.genres_exclude.removeAll(genre);
+        for (const auto& tag : q.tags) q.tags_exclude.removeAll(tag);
         q.tags_match = tagMatch->currentData().toString();
         q.year_from = yearFrom->value() ? std::optional<int>(yearFrom->value()) : std::nullopt;
         q.year_to = yearTo->value() ? std::optional<int>(yearTo->value()) : std::nullopt;
@@ -901,9 +970,9 @@ void SearchPage::showCatalogueFilters() {
         return q;
     };
     connect(previewTimer, &QTimer::timeout, &dialog,
-            [this, previewSeq, buildDraftQuery, applyBtn = QPointer<QPushButton>(applyButton)] {
-                if (applyBtn.isNull()) return;
-                const int seq = ++(*previewSeq);
+            [this, previewSeq, buildDraftQuery, validateYears, applyBtn = QPointer<QPushButton>(applyButton)] {
+                if (applyBtn.isNull() || !validateYears()) return;
+                const int seq = *previewSeq;
                 const backend::AnimeQuery req = buildDraftQuery();
                 backend::MikaiClient* client = &client_;
                 runner_.run(
@@ -925,7 +994,14 @@ void SearchPage::showCatalogueFilters() {
                         applyBtn->setText(tr("Apply"));
                     });
             });
-    const auto schedulePreview = [previewTimer]() { previewTimer->start(); };
+    const auto schedulePreview = [previewTimer, previewSeq, applyButton, validateYears]() {
+        ++(*previewSeq);
+        const bool valid = validateYears();
+        applyButton->setText(tr("Apply"));
+        applyButton->setEnabled(valid);
+        if (valid) previewTimer->start();
+        else previewTimer->stop();
+    };
     for (QListWidget* list : {genreInclude, genreExclude, tagInclude, tagExclude, formatList,
                               statusList, seasonList, studioList}) {
         connect(list, &QListWidget::itemChanged, &dialog,
@@ -939,6 +1015,9 @@ void SearchPage::showCatalogueFilters() {
             [schedulePreview](int) { schedulePreview(); });
     connect(tagMatch, &QComboBox::currentIndexChanged, &dialog,
             [schedulePreview](int) { schedulePreview(); });
+    connect(sort, &QComboBox::currentIndexChanged, &dialog, [schedulePreview](int) { schedulePreview(); });
+    connect(order, &QComboBox::currentIndexChanged, &dialog, [schedulePreview](int) { schedulePreview(); });
+    applyButton->setEnabled(validateYears());
     auto* clearDraft = new QPushButton(tr("Clear draft"), &dialog);
     clearDraft->setObjectName(QStringLiteral("catalogueClearDraftButton"));
     clearDraft->setToolTip(tr("Reset all controls in this dialog without closing"));
@@ -978,7 +1057,11 @@ void SearchPage::showCatalogueFilters() {
     }
     auto* applyShortcut1 = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return), &dialog);
     auto* applyShortcut2 = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Enter), &dialog);
-    const auto triggerApply = [&dialog] {
+    const auto triggerApply = [&dialog, validateYears, navRail] {
+        if (!validateYears()) {
+            navRail->setCurrentRow(2);
+            return;
+        }
         dialog.setProperty("applyRequested", true);
         dialog.accept();
     };
@@ -986,13 +1069,13 @@ void SearchPage::showCatalogueFilters() {
     connect(applyShortcut2, &QShortcut::activated, &dialog, triggerApply);
 
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    connect(buttons, &QDialogButtonBox::clicked, &dialog, [&dialog, buttons](QAbstractButton* button) {
+    connect(buttons, &QDialogButtonBox::clicked, &dialog,
+            [&dialog, buttons, triggerApply](QAbstractButton* button) {
         if (buttons->standardButton(button) == QDialogButtonBox::Reset) {
             dialog.setProperty("resetRequested", true);
             dialog.accept();
         } else if (buttons->standardButton(button) == QDialogButtonBox::Apply) {
-            dialog.setProperty("applyRequested", true);
-            dialog.accept();
+            triggerApply();
         }
     });
     // Dictionary retries refresh these same controls. Canonical draft choices,
@@ -1072,33 +1155,8 @@ void SearchPage::showCatalogueFilters() {
     if (dialog.exec() == QDialog::Accepted) {
         if (dialog.property("resetRequested").toBool()) resetCatalogueFilters();
         else if (dialog.property("applyRequested").toBool()) {
-            auto selected = [](QListWidget* list) {
-                QStringList values;
-                for (int row = 0; row < list->count(); ++row) {
-                    auto* item = list->item(row);
-                    if (item->checkState() == Qt::Checked) values << item->data(Qt::UserRole).toString();
-                }
-                return values;
-            };
-            catalogueQuery_.genres = selected(genreInclude);
-            catalogueQuery_.genres_exclude = selected(genreExclude);
-            catalogueQuery_.genres_match = genreMatch->currentData().toString();
-            catalogueQuery_.tags = selected(tagInclude);
-            catalogueQuery_.tags_exclude = selected(tagExclude);
-            catalogueQuery_.tags_match = tagMatch->currentData().toString();
-            catalogueQuery_.year_from = yearFrom->value() ? std::optional<int>(yearFrom->value()) : std::nullopt;
-            catalogueQuery_.year_to = yearTo->value() ? std::optional<int>(yearTo->value()) : std::nullopt;
-            catalogueQuery_.years.clear();
-            for (const QString& part : years->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-                bool ok = false; const int year = part.trimmed().toInt(&ok);
-                if (ok) catalogueQuery_.years.append(year);
-            }
-            catalogueQuery_.formats = selected(formatList);
-            catalogueQuery_.statuses = selected(statusList);
-            catalogueQuery_.seasons = selected(seasonList);
-            catalogueQuery_.studios = selected(studioList);
-            catalogueQuery_.sort = sort->currentData().toString();
-            catalogueQuery_.order = order->currentData().toString();
+            catalogueQuery_ = buildDraftQuery();
+            activeFormat_.clear();
             applyCatalogueFilters();
         }
     }

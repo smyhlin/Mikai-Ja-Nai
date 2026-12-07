@@ -541,7 +541,15 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsSortBox_->addItem(tr("Release year"), QStringLiteral("year"));
     resultsSortBox_->addItem(tr("Views"), QStringLiteral("views"));
     resultsSortBox_->addItem(tr("Recently updated"), QStringLiteral("updated"));
-    connect(resultsSortBox_, &QComboBox::currentIndexChanged, this, [this](int index) {
+    const auto applyResultOrdering = [this] {
+        if (teamBrowseMode_) {
+            if (teamFilterEdit_ != nullptr) teamSearchQuery_ = teamFilterEdit_->text().trimmed();
+            loadTeamAnime(1);
+        } else {
+            applyCatalogueFilters();
+        }
+    };
+    connect(resultsSortBox_, &QComboBox::currentIndexChanged, this, [this, applyResultOrdering](int index) {
         if (syncingSortToolbar_ || index < 0) return;
         const QString sortKey = resultsSortBox_->itemData(index).toString();
         if (catalogueQuery_.sort != sortKey) {
@@ -550,8 +558,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
                 catalogueQuery_.order = QStringLiteral("desc");
             }
             syncResultsSortToolbar();
-            if (teamBrowseMode_) loadTeamAnime(1);
-            else applyCatalogueFilters();
+            applyResultOrdering();
         }
     });
     toolbarLayout->addWidget(resultsSortBox_, 0, Qt::AlignVCenter);
@@ -561,13 +568,12 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsOrderButton_->setMinimumWidth(78);
     resultsOrderButton_->setFixedHeight(theme::kControlHeight);
     theme::applyActionRole(resultsOrderButton_, theme::ActionRole::Secondary);
-    connect(resultsOrderButton_, &QToolButton::clicked, this, [this] {
+    connect(resultsOrderButton_, &QToolButton::clicked, this, [this, applyResultOrdering] {
         catalogueQuery_.order =
             catalogueQuery_.order == QLatin1String("asc") ? QStringLiteral("desc")
                                                           : QStringLiteral("asc");
         syncResultsSortToolbar();
-        if (teamBrowseMode_) loadTeamAnime(1);
-        else applyCatalogueFilters();
+        applyResultOrdering();
     });
     toolbarLayout->addWidget(resultsOrderButton_, 0, Qt::AlignVCenter);
 
@@ -707,7 +713,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsStateRetry_ = new QPushButton(tr("Retry"), resultsStateCard_);
     resultsStateRetry_->setObjectName(QStringLiteral("searchResultsRetry"));
     theme::applyActionRole(resultsStateRetry_, theme::ActionRole::Primary);
-    connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(page_); });
+    connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(requestedResultsPage_); });
     resultsStateClearFilters_ = new QPushButton(tr("Clear filters"), resultsStateCard_);
     theme::applyActionRole(resultsStateClearFilters_, theme::ActionRole::Secondary);
     connect(resultsStateClearFilters_, &QPushButton::clicked, this,
@@ -1514,7 +1520,6 @@ void SearchPage::returnHome() {
         ++requestSeq_;
         ++catalogueRequestSeq_;
         ++teamRequestSeq_;
-        ++formatTotalsSeq_;
     } else {
         loadOngoing();
     }
@@ -2388,7 +2393,6 @@ void SearchPage::loadOngoing() {
     ++requestSeq_;
     ++catalogueRequestSeq_;
     ++teamRequestSeq_;
-    ++formatTotalsSeq_;
     if (teamHeroCard_ != nullptr) teamHeroCard_->hide();
     if (teamBackButton_ != nullptr) teamBackButton_->hide();
     if (teamDetailLabel_ != nullptr) teamDetailLabel_->hide();

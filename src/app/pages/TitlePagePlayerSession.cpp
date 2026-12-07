@@ -241,7 +241,8 @@ void TitlePage::openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qual
                 const QString number = session->playlist.value(playlistIndex)
                                            .value(QStringLiteral("number"))
                                            .toString();
-                if (!number.isEmpty()) {
+                if (!number.isEmpty() && sessionId >= episodeProgressOwners_.value(number)) {
+                    episodeProgressOwners_.insert(number, sessionId);
                     noteEpisodeStarted(number);
                 }
             });
@@ -254,7 +255,7 @@ void TitlePage::openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qual
                 const QString number = session->playlist.value(playlistIndex)
                                            .value(QStringLiteral("number"))
                                            .toString();
-                if (!number.isEmpty()) {
+                if (!number.isEmpty() && episodeProgressOwners_.value(number) == sessionId) {
                     noteEpisodeProgress(number, position, duration);
                 }
             });
@@ -275,7 +276,7 @@ void TitlePage::openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qual
                 const QString number = session->playlist.value(playlistIndex)
                                            .value(QStringLiteral("number"))
                                            .toString();
-                if (!number.isEmpty()) {
+                if (!number.isEmpty() && episodeProgressOwners_.value(number) == sessionId) {
                     // "Start over" means the stored position is not a resume
                     // point any more, and the indicator must stop claiming it.
                     watchHistory_.clearOffset(ref_, number);
@@ -291,7 +292,7 @@ void TitlePage::openPlayer(EpisodeEntryPtr entry, const QMap<int, QString>& qual
                 const QString number = session->playlist.value(playlistIndex)
                                            .value(QStringLiteral("number"))
                                            .toString();
-                if (!number.isEmpty()) {
+                if (!number.isEmpty() && episodeProgressOwners_.value(number) == sessionId) {
                     setEpisodeWatched(number, true);
                     WatchHistory::flushHistoryWrites();
                 }

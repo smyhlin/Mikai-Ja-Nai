@@ -2216,7 +2216,7 @@ void VideoSession::setSubtitleDelay(double seconds) {
 }
 
 bool VideoSession::addExternalTrack(const QString& file, bool subtitle, QString* reason,
-                                    std::function<void(const QString&)> settled) {
+                                    std::function<void(const QString&)> settled, bool select) {
     if (reason != nullptr) reason->clear();
     const auto fail = [reason](const QString& text) {
         if (reason != nullptr) *reason = text;
@@ -2228,7 +2228,7 @@ bool VideoSession::addExternalTrack(const QString& file, bool subtitle, QString*
         const auto core = mpv_->coreIdentity();
         const auto epoch = mpv_->sourceEpoch();
         const AsyncRequestId request = mpv_->commandAsync(
-            {subtitle ? "sub-add" : "audio-add", file.toStdString(), "select"},
+            {subtitle ? "sub-add" : "audio-add", file.toStdString(), select ? "select" : "auto"},
             [this, core, epoch, settled = std::move(settled)](const AsyncReply& reply) {
                 if (mpv_ == nullptr || core != mpv_->coreIdentity() || epoch != mpv_->sourceEpoch()) return;
                 if (reply.ok()) {

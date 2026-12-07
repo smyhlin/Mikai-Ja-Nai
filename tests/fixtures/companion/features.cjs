@@ -144,7 +144,7 @@ function api(route, query, body) {
   if(route==='collections')return wrapped({items:[{id:41,name:'Quiet journeys',description:'Stories that take their time.',covers:[{poster:rawAnime(4).images.poster}],animeCount:2}],page:1,pages:1});
   if(route==='collection')return wrapped({ref:'quiet',name:'Quiet journeys',description:'Stories that take their time.'});
   if(route==='blog')return wrapped({items:[{id:15,slug:'new-season',title:'A new season',excerpt:'Notes from the community.',publishedAt:'2026-12-01'}],page:1,pages:1});
-  if(route==='blog-post')return wrapped({slug:'new-season',title:'A new season',content:'<p>Verified article text <strong>with emphasis</strong>.</p><script>window.fixtureUnsafe=true</script><iframe src="https://bad.invalid"></iframe><a href="javascript:alert(1)">Unsafe link</a>'});
+  if(route==='blog-post')return wrapped({slug:'new-season',title:'A new season',contentHtml:'<h2>Fixture heading</h2><p>Verified article text <span style="font-weight:700">with emphasis</span>.</p><p><a href="https://example.invalid/journal">Fixture link</a></p><script>window.fixtureUnsafe=true</script><iframe src="https://bad.invalid"></iframe><a href="javascript:alert(1)">Unsafe link</a>'});
   if(route==='character-anime')return pageResult([{id:1001,slug:'series-1',name:names[0],nameEn:names[0],year:2023,format:'TV',role:'main'}]);
   if(route.endsWith('-anime'))return pageResult([rawAnime(1),rawAnime(2)]);
   if(route.endsWith('-characters'))return pageResult([{character:rawCharacter(),role:'main'}]);
@@ -639,6 +639,9 @@ async function run(){
     await page.locator('.entity-card[href="#entity/blog/new-season"]').click();
     await page.locator('.article-body').waitFor();
     assert.equal(requests.findLast(r=>r.route==='blog-post').query.slug,'new-season');
+    await page.getByRole('heading',{name:'Fixture heading',exact:true}).waitFor();
+    assert.equal(await page.locator('.article-body strong').innerText(),'with emphasis');
+    assert.equal(await page.getByRole('link',{name:'Fixture link',exact:true}).getAttribute('href'),'https://example.invalid/journal');
     await navigate('#entity/anime/anime-1?section=comments');
     await page.locator('.comment-card').first().waitFor();
     assert.equal(await page.getByText('Fixture plot twist',{exact:true}).isVisible(),false);

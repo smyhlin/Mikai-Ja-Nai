@@ -10,6 +10,7 @@
 #include <state/WatchHistory.hpp>
 #include <support/PlaybackLink.hpp>
 
+#include <QHash>
 #include <QMap>
 #include <QPair>
 #include <QPoint>
@@ -663,6 +664,7 @@ protected:
     std::vector<std::unique_ptr<PlayerSession>> sessions_;
     /// Next stable session id; never reused, so a disposed id can never name
     /// a replacement session.
+    QHash<QString, quint64> episodeProgressOwners_;
     quint64 nextSessionId_ = 1;
     QMap<QString, QVector<EpisodeEntryPtr>> fetchWaiters_;
     struct TrackWaiter {

@@ -617,7 +617,8 @@ void SettingsDialog::save() {
     saveAppearance(appearanceDraft_);
     mplayer::shell::setAccent(theme::accentColor(appearanceDraft_));
     mplayer::shell::setCornerRadius(theme::radiusSmall(appearanceDraft_));
-    appearanceCommitted_ = true;
+    openingAppearance_ = appearanceDraft_;
+    appearanceCommitted_ = false;
     QSettings settings;
     settings.setValue(QString::fromLatin1(kUiLanguageSettingKey), chosenLanguage);
     settings.setValue(feeds::settingsKey(), feeds::serialize(chosen));
@@ -717,8 +718,9 @@ void SettingsDialog::save() {
     }
     settings.endGroup();
 
-    // From here the choice is the committed one: closing must not undo it.
-    languageCommitted_ = true;
+    openingLanguageCode_ = activeInterfaceLanguage();
+    openingLanguagePreference_ = chosenLanguage;
+    languageCommitted_ = false;
     emit settingsSaved();
     // Save commits, it does not leave: the window stays where the viewer put it,
     // so one pass through several pages ends with the same button. The footer

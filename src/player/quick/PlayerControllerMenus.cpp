@@ -406,15 +406,13 @@ QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& ki
             .arg(static_cast<qulonglong>(snapshot.sourceEpoch));
     };
     const MediaTrackSelection selection = session_->mediaTrackSelection();
-    if (type == MediaTrackType::Subtitle) {
-        Row off;
-        off.id = QStringLiteral("track.off");
-        off.label = tr("Off");
-        off.selected = selection.subtitle == 0;
-        off.action = Action::SelectTrack;
-        off.value = token(0);
-        rows.append(off);
-    }
+    Row off;
+    off.id = QStringLiteral("track.off");
+    off.label = type == MediaTrackType::Audio ? tr("Audio Off") : tr("Off");
+    off.selected = type == MediaTrackType::Audio ? selection.audio == 0 : selection.subtitle == 0;
+    off.action = Action::SelectTrack;
+    off.value = token(0);
+    rows.append(off);
     for (const MediaTrack& track : snapshot.tracks) {
         if (track.type != type || (externalOnly && !track.external)) continue;
         QStringList details;

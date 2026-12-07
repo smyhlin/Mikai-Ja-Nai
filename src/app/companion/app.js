@@ -2684,6 +2684,22 @@ function articleNode(value) {
       return;
     }
     const child = allowed.has(node.tagName) ? make(node.tagName.toLowerCase()) : make("span");
+    if (node.tagName === "SPAN" && node.style) {
+      let content = child;
+      if (["bold", "700"].includes(node.style.fontWeight)) {
+        const strong = make("strong");
+        content.append(strong);
+        content = strong;
+      }
+      if (node.style.fontStyle === "italic") {
+        const emphasis = make("em");
+        content.append(emphasis);
+        content = emphasis;
+      }
+      for (const nested of node.childNodes) copy(nested, content, depth + 1);
+      target.append(child);
+      return;
+    }
     if (node.tagName === "A") {
       const href = safeUrl(node.getAttribute("href"));
       if (href) { child.href = href; child.target = "_blank"; child.rel = "noopener noreferrer"; }
