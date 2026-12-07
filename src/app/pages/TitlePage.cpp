@@ -1107,6 +1107,8 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
     updateWatchPanel();
     player_ = player;
     updateLicenseInfo(player_);
+    const bool exactReleaseRequested = pendingPlaybackLink_ && pendingPlaybackLink_->ref == ref_ &&
+                                       !pendingPlaybackLink_->releaseId.isEmpty();
     if (releases_.isEmpty()) {
         {
             const QSignalBlocker blocker(tabs_);
@@ -1122,7 +1124,9 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
         tabs_->hide();
         episodeLegend_->hide();
         updateEpisodeSummary();
-        setStatusKind(playbackRestricted ? BaseStatus::Licensed : BaseStatus::NoReleases);
+        pendingPlaybackLink_.reset();
+        setStatusKind(playbackRestricted ? BaseStatus::Licensed :
+            exactReleaseRequested ? BaseStatus::SharedReleaseUnavailable : BaseStatus::NoReleases);
         return;
     }
     // Resolve opening release & provider deterministically:
@@ -1147,6 +1151,7 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
         selIn.sharedTeamSlug = pendingPlaybackLink_->teamSlug;
         selIn.sharedEpisode = pendingPlaybackLink_->episode;
         selIn.sharedTimeSec = pendingPlaybackLink_->timeSec;
+        selIn.sharedReleaseId = pendingPlaybackLink_->releaseId;
     }
     pendingPlaybackLink_.reset();
 
@@ -1164,6 +1169,7 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
     resolvedOpeningTimeSec_ = resolved.valid ? resolved.startTimeSec : std::nullopt;
     releaseChips_.at(openingRelease)->setChecked(true);
     fillEpisodes(openingRelease);
+    if (exactReleaseRequested && !resolved.valid) setStatusKind(BaseStatus::SharedReleaseUnavailable);
 }
 
 void TitlePage::onError(const backend::Failure& failure) {
@@ -1683,7 +1689,8 @@ void TitlePage::setStatusKind(BaseStatus kind) {
         const bool episodeProblem = kind == BaseStatus::Loading ||
                                     kind == BaseStatus::Licensed ||
                                     kind == BaseStatus::NoReleases ||
-                                    kind == BaseStatus::NoSources;
+                                    kind == BaseStatus::NoSources ||
+                                    kind == BaseStatus::SharedReleaseUnavailable;
         episodeStatus_->setText(baseStatus_);
         episodeStatus_->setAccessibleName(tr("Episode status"));
         setLabelState(episodeStatus_, "base");
@@ -1701,6 +1708,8 @@ QString TitlePage::baseStatusText(BaseStatus kind) const {
         return tr("No releases available");
     case BaseStatus::NoSources:
         return tr("No sources in this release");
+    case BaseStatus::SharedReleaseUnavailable:
+        return tr("The requested release, episode or provider is no longer available.");
     case BaseStatus::Empty:
         return {};
     case BaseStatus::Raw:
@@ -1805,7 +1814,8 @@ void TitlePage::retranslateUi() {
             episodeStatus_->setVisible(statusKind_ == BaseStatus::Loading ||
                                        statusKind_ == BaseStatus::Licensed ||
                                        statusKind_ == BaseStatus::NoReleases ||
-                                       statusKind_ == BaseStatus::NoSources);
+                                       statusKind_ == BaseStatus::NoSources ||
+                                       statusKind_ == BaseStatus::SharedReleaseUnavailable);
         }
     }
 

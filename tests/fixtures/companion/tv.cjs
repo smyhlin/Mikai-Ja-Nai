@@ -149,6 +149,25 @@ async function verifyTvRemote(browser, origin, output, upstream) {
     await lgKey(461);
     assert.ok(Math.abs(Number(await page.locator("#timeline").inputValue()) - await playbackClock()) < 1);
     assert.equal(requests.length, 1, "Canceling a TV seek preview must keep the current job");
+    // Give the inline player a route it could accidentally leave.
+    await page.waitForFunction(() => !history.state?.mikaiTvTransient);
+    await page.locator("#nav-browse").click();
+    await page.waitForURL("**/#browse?");
+    const titleRoute = await page.locator("#results a.card").first().getAttribute("href");
+    await page.locator("#results a.card").first().click();
+    await page.locator("#title-content").waitFor();
+    await page.locator("#timeline").focus();
+    await press("Enter");
+    await press("ArrowRight");
+    await page.waitForFunction(() => history.state?.mikaiTvTransient === true);
+    await page.evaluate(() => history.back());
+    await page.waitForFunction(() => !el("timeline").hasAttribute("data-tv-editing") && !history.state?.mikaiTvTransient);
+    assert.equal(await page.evaluate(() => location.hash), titleRoute);
+    assert.ok(Math.abs(Number(await page.locator("#timeline").inputValue()) - await playbackClock()) < 1);
+    assert.equal(requests.length, 1);
+    await page.evaluate(() => history.back());
+    await page.waitForURL("**/#browse?");
+    check("Browser Back cancels a standalone timeline draft before a second Back leaves the route");
     await lgKey(417);
     await page.waitForFunction(position => {
       const node = document.getElementById("video");
@@ -156,6 +175,39 @@ async function verifyTvRemote(browser, origin, output, upstream) {
         seekTarget === null && absolutePosition() > position + 5;
     }, pausedAt, {timeout:45000});
     check("OK and media keys play, pause, seek, and cancel a timeline edit without a replacement");
+
+    // Hold each real replacement response until the remote sets the new
+    // intent. This exercises the same receipt later used by attachment.
+    const seekRoute = /\/api\/state\?/;
+    for (const [startPlaying,key,expectedPaused,target] of [[true,19,true,29],[false,415,false,36]]) {
+      if (startPlaying) await lgKey(415);
+      await page.waitForFunction(paused => el("video").paused === paused, !startPlaying);
+      const before = requests.length;
+      let resumeState;
+      const held = new Promise(resolve => { resumeState = resolve; });
+      const oldOwner = await page.evaluate(() => ownedReceipt.id);
+      const holdReplacementState = async route => {
+        if (new URL(route.request().url()).searchParams.get('id') !== oldOwner) await held;
+        await route.continue();
+      };
+      await page.route(seekRoute, holdReplacementState);
+      try {
+        assert.equal(await page.evaluate(time => restartAt(time), target), true);
+        await page.waitForFunction(old => !mediaUrl && ownedReceipt?.id !== old, oldOwner);
+        await lgKey(key);
+        await lgKey(key);
+        assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem(receiptKey)).paused), expectedPaused);
+        resumeState();
+        await page.waitForFunction(({previous,target,paused}) => ownedReceipt?.id !== previous &&
+          playing?.startSeconds === target && video.readyState >= 2 && video.paused === paused,
+          {previous:oldOwner,target,paused:expectedPaused},{timeout:45000});
+        assert.equal(requests.length,before+1);
+      } finally {
+        resumeState();
+        await page.unroute(seekRoute, holdReplacementState);
+      }
+    }
+    check("Discrete Play and Pause change a pending seek's saved transport intent without creating another job");
 
     await page.locator("#fullscreen").focus();
     await press("Enter");

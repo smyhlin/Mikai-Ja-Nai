@@ -355,6 +355,41 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(playRequests.at(-1).source.url, upstream + "/fixture.mp4");
     assert.equal(await page.locator("#stop").isVisible(), true);
     assert.equal(await page.locator("#now-playing").innerText(), "Direct video");
+    // The first tab retains the finished EVENT playlist while a browser-original
+    // attachment in a second tab treats the same, ended playlist as seekable VOD.
+    await page.waitForFunction(() => mediaFinished && !!mediaUrl, null, {timeout:45000});
+    const originalHls = await context.newPage();
+    try {
+      const finishedPlaylist = await page.evaluate(() => mediaUrl);
+      await originalHls.goto(origin);
+      await chooseCompatible(originalHls);
+      await originalHls.locator("#nav-open-link").click();
+      await originalHls.locator("#direct-original").check();
+      await originalHls.locator("#external-url").fill(finishedPlaylist);
+      await originalHls.locator("#link-form button").click();
+      await originalHls.waitForFunction(() => hls && video.readyState >= 2 && video.seekable.length);
+      await originalHls.evaluate(async () => {
+        video.pause();
+        const seeked = new Promise(resolve => video.addEventListener("seeked", resolve, {once:true}));
+        video.currentTime = 18;
+        await seeked;
+        playbackFailure("videoFailed");
+      });
+      await clickPlayer(originalHls, "#retry-playback");
+      await originalHls.waitForFunction(() => hls && video.readyState >= 2 && video.paused &&
+        !video.seeking && Math.abs(video.currentTime - 18) < .25);
+      const liveCheckpoint = await originalHls.evaluate(() => {
+        const level = hls.levels[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel];
+        level.details.live = true;
+        playbackFailure("videoFailed");
+        return failedPlaybackCheckpoint().position;
+      });
+      assert.equal(liveCheckpoint,null,"A live HLS playlist must not offer a VOD retry position");
+      await clickPlayer(originalHls, "#stop");
+    } finally {
+      await originalHls.close();
+    }
+    check("Browser-original HLS retry retains the paused VOD position and rejects live offsets");
     await openPlayerPanel(page, "information");
     assert.equal(await page.locator("#preparation").isVisible(), true);
     await closePlayerDrawer(page);
@@ -370,9 +405,41 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(playRequests.length, beforeOriginal,
       "Explicit browser-original playback does not start a PC job");
     assert.equal(await page.locator("#preparation").isVisible(), false);
+    await page.evaluate(async () => {
+      video.pause();
+      const seeked = new Promise(resolve => video.addEventListener("seeked", resolve, {once:true}));
+      video.currentTime = 18;
+      await seeked;
+      playbackFailure("videoFailed");
+    });
+    await clickPlayer(page, "#retry-playback");
+    await page.waitForFunction(() => video.readyState >= 2 && !video.seeking && video.paused &&
+      Math.abs(video.currentTime - 18) < .25);
+    assert.equal(playRequests.length, beforeOriginal);
     await clickPlayer(page, "#stop");
     await page.locator("#player-session").waitFor({state: "hidden"});
-    check("Browser-original direct playback requires an explicit choice with picture processing off");
+    await page.locator("#external-url").fill(upstream + "/fixture.mp4?different-source=1");
+    await page.locator("#link-form button").click();
+    await playing();
+    assert.ok(await page.evaluate(() => video.currentTime < 5));
+    await clickPlayer(page, "#stop");
+    await page.locator("#player-session").waitFor({state: "hidden"});
+    check("Browser-original MP4 retry preserves a paused seekable playhead and scopes it to the original source");
+
+    const earlyFailure = /fixture\.mp4\?early-failure=1$/;
+    await page.route(earlyFailure, route => route.abort("failed"));
+    await page.locator("#external-url").fill(upstream + "/fixture.mp4?early-failure=1");
+    await page.locator("#link-form button").click();
+    await page.locator("#retry-playback").waitFor({state:"visible"});
+    assert.equal(await page.evaluate(() => video.readyState),0);
+    assert.equal(await page.evaluate(() => failedPlaybackCheckpoint().position),null);
+    await page.unroute(earlyFailure);
+    await clickPlayer(page, "#retry-playback");
+    await playing();
+    assert.ok(await page.evaluate(() => video.currentTime < 5));
+    await clickPlayer(page, "#stop");
+    await page.locator("#player-session").waitFor({state:"hidden"});
+    check("Browser-original Retry starts normally after an error before metadata");
 
     let failTitle = true;
     await page.route("**/api/title?**", async route => {

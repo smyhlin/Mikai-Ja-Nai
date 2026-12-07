@@ -384,6 +384,8 @@ let timelineScrubbing = false;
 let queuedSeek = null;
 let queuedSeekPlayIntent = null;
 let failedResume = null;
+let directRetrySeek = null;
+let playbackProvider = "";
 let pendingHistoryRewind = null;
 let seekTarget = null;
 let desiredPlaying = true;
@@ -1226,7 +1228,7 @@ function modelNote() {
   updateTransport();
 }
 
-async function loadCapabilities() {
+async function loadCapabilities(usePcSelection = false) {
   const version = ++capabilitiesVersion;
   capabilitiesLoading = true;
   renderProcessing();
@@ -1241,14 +1243,21 @@ async function loadCapabilities() {
     found.selections = found.selections.filter(item => typeof item?.id === "string" &&
       typeof item.family === "string" && Array.isArray(item.backends));
     found.anime4k = found.anime4k.filter(item => typeof item?.id === "string");
+    const imported = usePcSelection ? normalizedProcessingChoice(found.current) : null;
+    if (usePcSelection && !imported) throw new Error("capabilitiesFailed");
     capabilities = found;
-    if (!processingChoice) {
+    if (imported) {
+      processingChoice = imported;
+      storage.write("mikai-web-processing", JSON.stringify(processingChoice));
+    } else if (!processingChoice) {
       let saved;
       try { saved = JSON.parse(storage.read("mikai-web-processing") || "null"); } catch { /* Use the declared Web default. */ }
       processingChoice = normalizedProcessingChoice(saved) || defaultProcessingChoice(found);
     }
-  } catch {
+    return true;
+  } catch (error) {
     if (version !== capabilitiesVersion) return;
+    if (usePcSelection) throw error;
     capabilities = null;
   } finally {
     if (version === capabilitiesVersion) {
@@ -1524,6 +1533,7 @@ function setPreparing(active, state = null) {
 }
 
 function detachVideo() {
+  directRetrySeek = null;
   pendingHistoryRewind = null;
   timelineScrubbing = false;
   el("timeline-message").hidden = true;
@@ -1574,6 +1584,7 @@ function stopPlayback() {
   clearPlaybackRecovery();
   saveProgress();
   clearExternalSubtitles();
+  playbackProvider = "";
   const version = ++playbackVersion;
   pollController?.abort();
   pollController = null;
@@ -1653,7 +1664,6 @@ function startEpisode(selection = selectedPlayback()) {
   if (!selection.explicitSeek) {
     setPlayerSize(false);
     saveProgress();
-    if (playing && (playing.ref !== selection.ref || playing.release !== selection.release || playing.episode !== selection.episode || playing.source?.url !== selection.source?.url)) clearExternalSubtitles();
   }
   const previous = ownedReceipt?.id || playbackId;
   let receipt;
@@ -1681,6 +1691,12 @@ function startEpisode(selection = selectedPlayback()) {
       error.message, {error: true});
     return;
   }
+  const previousProvider = playbackProvider || playing?.source?.provider || "";
+  const requestedProvider = receipt.selection.source.provider || "";
+  const sameEpisodeSource = playing && playing.ref === selection.ref && playing.release === selection.release &&
+    playing.episode === selection.episode && playing.source?.url === receipt.selection.source.url;
+  if (!sameEpisodeSource || (requestedProvider && previousProvider !== requestedProvider)) clearExternalSubtitles();
+  playbackProvider = requestedProvider || (sameEpisodeSource ? previousProvider : "");
   failedResume = null;
   detachVideo();
   mediaFinished = false;
@@ -1752,11 +1768,51 @@ function continuePlaybackHere() {
   recoverPlayback(receipt);
 }
 
+function directVodSeekable(position) {
+  if (!currentMedia() || !Number.isFinite(video.duration) || video.duration <= 0) return false;
+  if (hls && hls.levels?.[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel]?.details?.live !== false) return false;
+  for (let i = 0; i < video.seekable.length; ++i) {
+    // Native HLS may expose a finite duration for a sliding live window.
+    if (i === 0 && video.seekable.start(i) > 0 &&
+        new URL(directUrl).pathname.toLowerCase().endsWith(".m3u8") && !hls) return false;
+    if (position >= video.seekable.start(i) && position <= video.seekable.end(i)) return true;
+  }
+  return false;
+}
+
 function rememberFailedPlayhead() {
-  if (!playing || !ownedReceipt || ownedReceipt.pending || !mediaUrl || video.readyState === 0) return;
+  if (!playing || !mediaUrl || ownedReceipt?.pending) return;
+  const identity = directUrl || ownedReceipt?.id;
+  if (!identity) return;
+  const ready = video.readyState > 0;
   const position = absolutePosition();
-  if (!Number.isFinite(position) || position < 0) return;
-  failedResume = {id:ownedReceipt.id, version:playbackVersion, position, play:!video.paused};
+  const canResume = ready && Number.isFinite(position) && position >= 0 &&
+    (!directUrl || directVodSeekable(position));
+  if (!canResume && failedPlaybackCheckpoint()?.position != null) return;
+  if (canResume || directUrl)
+    failedResume = {identity, version:playbackVersion, attachment:mediaAttachment,
+      position:directRetrySeek?.position ?? (canResume ? position : null),
+      play:ready ? !video.paused : desiredPlaying};
+}
+
+function failedPlaybackCheckpoint() {
+  const identity = directUrl || ownedReceipt?.id;
+  return identity && failedResume?.identity === identity &&
+    failedResume.version === playbackVersion &&
+    (!directUrl || failedResume.attachment === mediaAttachment) ? failedResume : null;
+}
+
+function currentPlaybackCheckpoint() {
+  return failedPlaybackCheckpoint() ||
+    {position:absolutePosition(), play:mediaUrl ? !video.paused : desiredPlaying};
+}
+
+function restoreDirectRetrySeek() {
+  if (!directRetrySeek || directRetrySeek.version !== playbackVersion || directRetrySeek.url !== directUrl ||
+      !directVodSeekable(directRetrySeek.position)) return;
+  const {position} = directRetrySeek;
+  directRetrySeek = null;
+  video.currentTime = position;
 }
 
 function playbackFailure(message, raw = false, detail = "") {
@@ -1791,6 +1847,14 @@ async function monitor(id, version, signal) {
     }
     if (version !== playbackVersion) return;
     mediaFinished = state.finished === true;
+    const provider = state.sourceProvider;
+    if (typeof provider === "string" && provider && provider !== playbackProvider) {
+      if (playbackProvider) {
+        clearExternalSubtitles();
+        renderTrackControls();
+      }
+      playbackProvider = provider;
+    }
     updateProducer(state);
     if (state.error) {
       rememberFailedPlayhead();
@@ -2235,6 +2299,7 @@ function seekTo(offset, playIntent = null) {
     for (let index = 0; index < ranges.length; ++index) {
       if (local >= ranges.start(index) - 0.05 && local <= ranges.end(index)) {
         const target = Math.max(ranges.start(index), local);
+        directRetrySeek = null;
         pendingHistoryRewind = ownedReceipt && marksHistoryRewind(origin + target, playIntent)
           ? {id:ownedReceipt.id, attachment:mediaAttachment, position:origin + target} : null;
         video.currentTime = target;
@@ -3910,12 +3975,8 @@ function renderPreferences(target) {
   const actions=make("div","","actions");
   for(const [label,section] of [["desktopSettings","customization/general"],["manageModels","processing"],["manageComponents","components"]]) actions.append(actionButton(t(label),event=>runAction(event.currentTarget,()=>desktopAction("settings",{section}),"")));
   actions.append(actionButton(t("usePcSettings"),event=>runAction(event.currentTarget,async()=>{
-    const fresh=await request("capabilities");
-    const choice=normalizedProcessingChoice(fresh.current);
-    if(fresh.schema!=="mikai.companion.capabilities/1"||!choice)throw new Error("capabilitiesFailed");
-    capabilities=fresh;processingChoice=choice;
-    storage.write("mikai-web-processing",JSON.stringify(processingChoice));renderProcessing();
-  },"pcSettingsApplied")));native.append(actions);
+    if (await loadCapabilities(true)) showToast(t("pcSettingsApplied"));
+  },"")));native.append(actions);
   const version=desktopInfo?.build&&typeof desktopInfo.build==="object"?[desktopInfo.build.version,desktopInfo.build.revision].filter(Boolean).join(" · "):textOf(desktopInfo?.build);
   const about=detailRows([[t("build"),version||t("unavailable")],[t("builtAt"),dateLabel(desktopInfo?.build?.stamp,true)],[t("processingBackend"),textOf(desktopInfo?.player?.processing?.backend)],[t("accountList"),desktopInfo?.accountAvailable?t("accountConnected"):t("accountUnavailable")]]);
   target.replaceChildren(sectionBlock(t("appearance"),appearance),sectionBlock(t("desktopSettings"),native),sectionBlock(t("aboutConnection"),about));
@@ -4430,9 +4491,9 @@ function applyPlayerSource() {
   const selection=sourceSelectionForEpisode(sameEpisode?playing.episode:available[0]?.number);if(!selection)return;
   el("height").value=String(selection.height);storage.write("mikai-web-quality",selection.height);
   const sameRelease=selection.release===playing.release;
-  const offset=sameEpisode?absolutePosition():0,paused=mediaUrl?video.paused:!desiredPlaying;
+  const checkpoint = currentPlaybackCheckpoint();
   closePlayerPanel(false);
-  startEpisode({...selection,startSeconds:offset,durationHint:sameRelease?timelineExtent().total:0,explicitSeek:sameRelease,resumePositioned:sameEpisode,playAfterSeek:sameEpisode?!paused:true});
+  startEpisode({...selection,startSeconds:sameEpisode ? checkpoint.position : 0,durationHint:sameRelease?timelineExtent().total:0,explicitSeek:sameRelease,resumePositioned:sameEpisode,playAfterSeek:!sameEpisode || checkpoint.play});
 }
 function playerSettingsChanged() {
   if(!playing)return false;
@@ -4449,8 +4510,8 @@ function updatePlayerSettingsState() {
 }
 function applyPlayerSettings() {
   if(!playing||preparing||stopping||ownedReceipt?.pending||!processingAdmission().ok||!playerSettingsChanged())return;
-  const processing=processingSnapshot(),offset=absolutePosition(),paused=mediaUrl?video.paused:!desiredPlaying;
-  const selection={...playing,processing,processingLabel:processingLabel(processing),model:processing.selectionId,videoEncoder:videoEncoderChoice(),streamEncoding:streamEncodingChoice(),startSeconds:offset,durationHint:timelineExtent().total,explicitSeek:true,playAfterSeek:!paused};
+  const processing=processingSnapshot(), checkpoint=currentPlaybackCheckpoint();
+  const selection={...playing,processing,processingLabel:processingLabel(processing),model:processing.selectionId,videoEncoder:videoEncoderChoice(),streamEncoding:streamEncodingChoice(),startSeconds:checkpoint.position,durationHint:timelineExtent().total,explicitSeek:true,playAfterSeek:checkpoint.play};
   closePlayerPanel(false);startEpisode(selection);showPlayerChrome();
 }
 function renderPlayerDesktop() {
@@ -4467,11 +4528,11 @@ function renderPlayerDesktop() {
     if (!selected) throw new Error("playerSourceFailed");
     if (playing !== current) return;
     const episodeProviders = selected.episodes.find(row => row.number === current.episode)?.providers;
-    const provider = current.source?.provider || episodeProviders?.[0] || selected.providers?.[0];
+    const provider = playbackProvider || current.source?.provider || episodeProviders?.[0] || selected.providers?.[0];
     const team = selected.teams?.[0]?.slug;
     await desktopAction("title", {
-      ref:current.ref, episode:current.episode,
-      timeSeconds:Math.min(86400, Math.trunc(absolutePosition())),
+      ref:current.ref, releaseId:current.release, episode:current.episode,
+      timeSeconds:Math.min(86400, Math.trunc(currentPlaybackCheckpoint().position)),
       ...(typeof provider === "string" ? {provider} : {}),
       ...(typeof team === "string" ? {team} : {})
     });
@@ -4654,7 +4715,7 @@ model.addEventListener("change", event => changeProcessing("selectionId", event.
 el("processing-backend").addEventListener("change", event => changeProcessing("backend", event.target.value));
 el("anime4k").addEventListener("change", event => changeProcessing("anime4kId", event.target.value));
 el("anime4k-scale").addEventListener("change", event => changeProcessing("anime4kScale", Number(event.target.value)));
-el("refresh-processing").addEventListener("click", loadCapabilities);
+el("refresh-processing").addEventListener("click", () => loadCapabilities());
 el("reset-processing")?.addEventListener("click", resetProcessingChoice);
 el("direct-original").addEventListener("change", updateTransport);
 el("configure-processing").addEventListener("click", () => {
@@ -4674,13 +4735,19 @@ el("next-episode").addEventListener("click", () => adjacentEpisode(1));
 el("retry-playback").addEventListener("click", () => {
   if (playing?.direct && directUrl) {
     const url = directUrl;
+    const retry = failedPlaybackCheckpoint();
     const version = ++playbackVersion;
     detachVideo();
+    failedResume = null;
+    if (retry) {
+      desiredPlaying = retry.play;
+      if (retry.position !== null) directRetrySeek = {url, version, position:retry.position};
+    }
     el("retry-playback").hidden = true;
     try { attachVideo(url, version); } catch (error) { playbackFailure(error.message); }
   } else if (ownedReceipt?.pending) recoverPlayback(ownedReceipt);
   else if (playing?.ref || playing?.source) {
-    const retry = failedResume?.id === ownedReceipt?.id && failedResume?.version === playbackVersion ? failedResume : null;
+    const retry = failedPlaybackCheckpoint();
     startEpisode(retry ? {...playing, startSeconds:retry.position, playAfterSeek:retry.play,
       explicitSeek:true, resumePositioned:true, clearHistoryAtStart:false} : {...playing, clearHistoryAtStart:false});
   }
@@ -4727,14 +4794,20 @@ el("reset-encoding").addEventListener("click", () => {
   }
   renderEncoderNote();
 });
-el("toggle-play").addEventListener("click", () => {
+function setPlaybackIntent(play) {
+  desiredPlaying = play;
   if (!mediaUrl) {
-    desiredPlaying = !desiredPlaying;
-    if (ownedReceipt) { ownedReceipt.paused = !desiredPlaying; rememberReceipt(ownedReceipt); }
-    updatePlayerChrome(); return;
-  }
-  if (video.paused || video.ended) tryPlay(); else video.pause();
-});
+    if (queuedSeek !== null) queuedSeekPlayIntent = play;
+    if (ownedReceipt && ownedReceipt.paused !== !play) {
+      ownedReceipt.paused = !play;
+      rememberReceipt(ownedReceipt);
+    }
+    updatePlayerChrome();
+  } else if (play && (video.paused || video.ended)) tryPlay();
+  else if (!play && !video.paused) video.pause();
+}
+el("toggle-play").addEventListener("click", () =>
+  setPlaybackIntent(mediaUrl ? video.paused || video.ended : !desiredPlaying));
 video.addEventListener("click", () => {
   if(playerDismissedPointer){playerDismissedPointer=false;showPlayerChrome();return;}
   if(playerPanelIsOpen()){closePlayerPanel(false);return;}
@@ -4752,6 +4825,8 @@ el("timeline").addEventListener("pointercancel", () => { timelineScrubbing = fal
 el("timeline").addEventListener("blur", () => { timelineScrubbing = false; updatePlayerChrome(); });
 for (const event of ["loadeddata", "canplay", "seeked"])
   video.addEventListener(event, settleHistoryRewind);
+for (const event of ["loadedmetadata", "durationchange", "progress", "canplay"])
+  video.addEventListener(event, restoreDirectRetrySeek);
 for (const event of ["loadedmetadata", "durationchange", "progress", "timeupdate", "play", "pause", "ended", "volumechange", "seeking", "seeked", "emptied"]) {
   video.addEventListener(event, updatePlayerChrome);
 }
@@ -4781,6 +4856,7 @@ video.addEventListener("loadeddata", () => {
 });
 video.addEventListener("playing", () => {
   if (!currentMedia()) return;
+  failedResume = null;
   seekTarget = null;
   updatePlayerChrome();
   el("retry-playback").hidden = true;
@@ -4828,8 +4904,8 @@ if (tvMode) tvRemote = window.MikaiTv.install({
     if (!playing) return false;
     const action = {
       MediaPlayPause: () => el("toggle-play").click(),
-      MediaPlay: () => { if (mediaUrl && video.paused) tryPlay(); },
-      MediaPause: () => { if (mediaUrl && !video.paused) video.pause(); },
+      MediaPlay: () => setPlaybackIntent(true),
+      MediaPause: () => setPlaybackIntent(false),
       MediaStop: stopPlayback,
       MediaRewind: () => el("seek-back").click(),
       MediaFastForward: () => el("seek-forward").click(),

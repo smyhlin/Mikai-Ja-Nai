@@ -12148,6 +12148,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>У цьому релізі немає джерел</translation>
     </message>
     <message>
+        <source>The requested release, episode or provider is no longer available.</source>
+        <translation>Запитаний реліз, серія або провайдер більше недоступні.</translation>
+    </message>
+    <message>
         <location filename="../src/app/pages/TitlePage.cpp" line="1713"/>
         <source>Related titles</source>
         <translation>Пов’язані тайтли</translation>

@@ -10,6 +10,7 @@ class TestPlaybackSelection : public QObject {
   void aVariantPlaylistKeepsItsReleaseProviderAndMissingEpisodes();
   void emptyReleasesReturnsInvalid();
   void sharedLinkOverridesFavouriteAndDefault();
+  void sharedReleaseMustMatchExactly();
   void favouriteTeamWinsOverDefaultProvider();
   void missingFavouriteProviderFallsBackCleanly();
   void watchesAdvanceToNextNumericOrSpecialEpisode();
