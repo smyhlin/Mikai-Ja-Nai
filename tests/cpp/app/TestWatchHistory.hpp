@@ -23,6 +23,7 @@ class TestWatchHistory : public QObject {
   void clearingHistoryRemovesThePersistedAndPendingSnapshot();
   void aCorruptedBlobReadsAsEmpty();
   void storesAOffsetAndResumesFromIt();
+  void shortEpisodeCompletesBeforeTheResumeFloor();
   void finishingAnEpisodeWatchedClearsItsOffset();
   void aBarelyStartedEpisodeIsNotResumed();
   // P0-04 §5: two threads hammering one shared store must not lose a write.

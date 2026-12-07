@@ -17,13 +17,15 @@ Current Windows DEV input:
 
 | Field | Value |
 |---|---|
-| Release tag | `2026-10-24-b4f9f5bfed` |
-| Build run | [40115095739](https://github.com/the-database/mpv-winbuild/actions/runs/40115095739) |
-| mpv commit | `b4f9f5bfed18` (full: `packaging/provenance/windows-runtime.json`) |
-| Asset | `mpv-dev-x86_64-20261024-git-b4f9f5bfed.7z` (33.0 MB (32,965,168 B); SHA-256 `2efe77b9e302`; full: `native/manifest/components.json`, `native/manifest/sources.json`, `packaging/provenance/windows-runtime.json`, `packaging/third-party.json`, `packaging/licenses/NOTICE.txt`) |
-| Extracted DLL | `libmpv-2.dll` (122.6 MB (122,579,968 B); SHA-256 `d22a8a765abe`; full: same locations as the asset) |
-| DLL identity | `mpv v0.41.0-dev-gb4f9f5bfe` |
-| FFmpeg (runtime-reported) | `N-128018-ga881f0a9a` — not verified source provenance |
+| Release tag | `2026-11-15-41868e1757-addons-43698509897` |
+| Build run | [43698509897](https://github.com/the-database/mpv-winbuild/actions/runs/43698509897) |
+| mpv commit | `41868e1757bea768b07b0e020aa11b9654772c22` |
+| Asset | `mpv-dev-x86_64-20261115-git-41868e1757.7z` (33,296,381 bytes, SHA-256 prefix `790ec5b0371f`) |
+| Extracted DLL | `libmpv-2.dll` |
+| DLL identity | `mpv v0.42.0-dev-g41868e175` |
+| FFmpeg (runtime-reported) | `N-128820-g72f8c3376` |
+
+The full archive and DLL digests are recorded in [Windows runtime provenance](../packaging/provenance/windows-runtime.json).
 
 Caveats:
 
@@ -79,11 +81,14 @@ cmake -S . -B build/release -G "MinGW Makefiles" `
   -DCMAKE_BUILD_TYPE=Release `
   -DCMAKE_CXX_COMPILER="C:/path/to/mingw64/bin/g++.exe" `
   -DCMAKE_MAKE_PROGRAM="C:/path/to/mingw64/bin/mingw32-make.exe" `
+  -DMIKAI_DISABLE_IPO=ON `
   -DCMAKE_PREFIX_PATH="C:/path/to/Qt/6.12.x/mingw_64"
 
 powershell -NoProfile -File packaging/windows/package.ps1 `
   -BuildDir build/release -OutputDir release-artifacts
 ```
+
+Keep `-DMIKAI_DISABLE_IPO=ON` when building with Qt's MinGW GCC 13 kit. That linker can reject the weak destructor thunks produced with interprocedural optimization. For other toolchains, use the default IPO setting.
 
 If Inno Setup's `ISCC.exe` is not on `PATH`, pass its actual path with `-ISCC`. The script builds `mikai` and stages packages freshly from that build, rather than copying an existing populated `dist-mikai/`. Use a new/empty output directory; do not point it at user data or a populated release directory.
 

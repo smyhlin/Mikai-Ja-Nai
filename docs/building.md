@@ -193,7 +193,7 @@ ctest --test-dir build/release --output-on-failure --label-exclude mikai_tests_b
 ```
 
 ```bash
-cmake --build build/linux-release --target mikai_tests --parallel
+cmake --build build/linux-release --target mikai mikai_tests --parallel
 ctest --test-dir build/linux-release --output-on-failure --label-exclude mikai_tests_blob
 ```
 

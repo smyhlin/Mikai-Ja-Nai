@@ -108,7 +108,7 @@
     { "name": "app-native", "configurePreset": "native", "targets": ["mikai"] },
     { "name": "tests-native", "configurePreset": "native", "targets": ["mikai_tests"] },
     { "name": "app-linux", "configurePreset": "linux-release", "targets": ["mikai"] },
-    { "name": "tests-linux", "configurePreset": "linux-release", "targets": ["mikai_tests"] },
+    { "name": "tests-linux", "configurePreset": "linux-release", "targets": ["mikai", "mikai_tests"] },
     { "name": "tests-linux-tsan", "configurePreset": "linux-tsan", "targets": ["mikai_tests", "mikai_launcher_child"] },
     { "name": "tests-linux-asan", "configurePreset": "linux-asan", "targets": ["mikai_tests", "mikai_launcher_child"] },
     { "name": "tests-linux-ubsan", "configurePreset": "linux-ubsan", "targets": ["mikai_tests", "mikai_launcher_child"] }

@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTextDocument>
 #include <QUrl>
 #include <cmath>
 #include <limits>
@@ -608,7 +609,18 @@ QJsonObject executeApiRequest(backend::MikaiClient& client, const QByteArray& ro
     }
     if (route == "api/comment-replies") return wrap(client.getCommentReplies(required(query, "id"), page, limit), page);
     if (route == "api/blog") return wrap(client.getBlogPosts(page, limit, text(query, "tag"), search, sort, order), page);
-    if (route == "api/blog-post") return wrap(client.getBlogPost(required(query, "slug")));
+    if (route == "api/blog-post") {
+        auto post = client.getBlogPost(required(query, "slug"));
+        const auto markdown = post.value(QStringLiteral("content")).toString();
+        if (!markdown.isEmpty()) {
+            QTextDocument document;
+            auto features = QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub);
+            features.setFlag(QTextDocument::MarkdownNoHTML);
+            document.setMarkdown(markdown, features);
+            post.insert(QStringLiteral("contentHtml"), document.toHtml());
+        }
+        return wrap(post);
+    }
     if (route == "api/blog-comments") return wrap(client.getBlogPostComments(required(query, "slug"), page, limit), page);
     if (route == "api/blog-tags") return wrap(client.getBlogTags());
     if (route == "api/licenses") return wrap(client.getLicenses(page, limit, text(query, "since"), text(query, "holder"), text(query, "platform"), text(query, "type"), order), page);

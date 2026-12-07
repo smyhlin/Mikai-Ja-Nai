@@ -26,6 +26,7 @@ let favorite = null;
 let favouriteDelay = 0;
 let favouriteReleaseFixture = false;
 let accountEntryStatus = 200;
+let accountEntry = {status:'watching',episodes:6,score:8.5,note:'A quiet story.'};
 let notificationsRead = false;
 let webPlayback = null;
 const retiredWebRequests = new Set();
@@ -142,7 +143,7 @@ function api(route, query, body) {
   if(route==='person')return wrapped({...rawPerson(),biography:'Director.'});
   if(route==='collections')return wrapped({items:[{id:41,name:'Quiet journeys',description:'Stories that take their time.',covers:[{poster:rawAnime(4).images.poster}],animeCount:2}],page:1,pages:1});
   if(route==='collection')return wrapped({ref:'quiet',name:'Quiet journeys',description:'Stories that take their time.'});
-  if(route==='blog')return wrapped({items:[{slug:'new-season',title:'A new season',excerpt:'Notes from the community.',publishedAt:'2026-12-01'}],page:1,pages:1});
+  if(route==='blog')return wrapped({items:[{id:15,slug:'new-season',title:'A new season',excerpt:'Notes from the community.',publishedAt:'2026-12-01'}],page:1,pages:1});
   if(route==='blog-post')return wrapped({slug:'new-season',title:'A new season',content:'<p>Verified article text <strong>with emphasis</strong>.</p><script>window.fixtureUnsafe=true</script><iframe src="https://bad.invalid"></iframe><a href="javascript:alert(1)">Unsafe link</a>'});
   if(route==='character-anime')return pageResult([{id:1001,slug:'series-1',name:names[0],nameEn:names[0],year:2023,format:'TV',role:'main'}]);
   if(route.endsWith('-anime'))return pageResult([rawAnime(1),rawAnime(2)]);
@@ -151,7 +152,7 @@ function api(route, query, body) {
   if(route==='character-voices')return wrapped([{language:'ja',actors:[{person:rawPerson(),animeIds:[1001]}]}]);
   if(route==='person-voices')return pageResult([{anime:rawAnime(1),character:rawCharacter(),role:'main',language:'ja'}]);
   if(route==='person-staff')return pageResult([{anime:rawAnime(1),roles:[{slug:'director',en:'Director',ua:'Режисер'}]}]);
-  if(route.endsWith('-comments'))return wrapped({items:[{id:1,author:{name:'Viewer'},text:'A thoughtful episode.',repliesCount:1,createdAt:'2026-12-01T09:00:00Z'}]});
+  if(route.endsWith('-comments'))return wrapped({items:[{id:1,author:{name:'Viewer'},text:'A thoughtful episode. <span data-text-spoiler>Fixture plot twist</span>',replies:[{id:2,author:{name:'Another viewer'},text:'Agreed.'}],repliesCount:1,createdAt:'2026-12-01T09:00:00Z'}]});
   if(route==='comment-replies')return wrapped({items:[{id:2,author:{name:'Another viewer'},text:'Agreed.',createdAt:'2026-12-01T09:10:00Z'}]});
   if(route==='licenses')return wrapped({items:[{anime:rawAnime(1),licensedBy:'Licensed Studio',link:'https://example.invalid/license',type:'anime',uaDub:true,uaSubs:false,updatedAt:'2026-12-01'}]});
   if(route==='posters')return wrapped({items:[{anime:rawAnime(1),poster:{id:81,author:'Poster artist',images:{medium:{webp:origin+'/art/1.svg'}}}}]});
@@ -159,7 +160,7 @@ function api(route, query, body) {
   if(route==='transliterate')return wrapped({text:'Pryvit'});
   if(route==='account'){
     const section=query.get('section');
-    if(section==='entry')return wrapped({anime:summary(1),status:'watching',episodes:6,score:8.5,note:'A quiet story.'});
+    if(section==='entry')return wrapped({anime:summary(1),...accountEntry});
     if(section==='subscription')return wrapped({subscribed:true,fromList:false,subscription:{kind:'sub',allTeams:false,teams:['t_108'],anime:rawAnime(1)}});
     if(section==='collection')return wrapped({id:41,uid:'not-an-api-id',name:'Favorites',description:'The keepers.',visibility:'private',icon:'heart',linkEnabled:false,spoiler:false});
     if(section==='collections')return wrapped({items:[{id:41,uid:'not-an-api-id',name:'Favorites',description:'The keepers.',visibility:'private',animeCount:2}],page:1,pages:1});
@@ -169,7 +170,16 @@ function api(route, query, body) {
     if(section==='subscriptions')return wrapped({items:[{anime:rawAnime(1),subscription:{kind:'sub',allTeams:false,teams:['t_108']}}],page:1,pages:1});
     return wrapped({items:[{anime:rawAnime(1),status:'watching',episodes:6,score:8.5,note:'A quiet story.'}],page:1,pages:1});
   }
-  if(route==='account-action'){if(body.action==='notifications.read')notificationsRead=true;if(body.action==='collection.reorder')collectionIds=body.payload.animeIds;return wrapped({ok:true});}
+  if(route==='account-action'){
+    if(body.action==='notifications.read')notificationsRead=true;
+    if(body.action==='collection.reorder')collectionIds=body.payload.animeIds;
+    if(body.action==='rewatch.start' || body.action==='rewatch.cancel'){
+      const active=body.action==='rewatch.start';
+      accountEntry={...accountEntry,rewatching:active,episodes:active?0:12};
+      return wrapped(accountEntry);
+    }
+    return wrapped({ok:true});
+  }
   if(route==='batch')return {items:query.get('refs').split(',').map(ref=>({...summary(1),ref}))};
   throw new Error('Unexpected UI fixture API: '+route);
 }
@@ -588,6 +598,26 @@ async function run(){
     await page.locator('dialog').waitFor({state:'detached'});const listWrite=requests.findLast(r=>r.route==='account-action'&&r.body.action==='list.put');assert.deepEqual(listWrite.body.payload,{status:'completed',episodes:28,score:9.5,note:'Excellent ending.'});record('account list editor sends verified field names and numeric values');
     await page.getByRole('button',{name:'Add to my list',exact:true}).click();await page.locator('dialog select[name="status"]').waitFor();await page.locator('dialog select[name="status"]').selectOption('paused');await page.locator('dialog .editor-advanced summary').click();await page.locator('dialog input[name="startedAt"]').fill('2026-11-01');await page.locator('dialog input[name="finishedAt"]').fill('2026-12-01');await page.locator('dialog input[name="rewatches"]').fill('2');await page.locator('dialog button[type="submit"]').click();await page.locator('dialog').waitFor({state:'detached'});
     const dated=requests.findLast(r=>r.route==='account-action'&&r.body.action==='list.put').body.payload;assert.equal(dated.status,'paused');assert.equal(dated.startedAt,'2026-11-01');assert.equal(dated.finishedAt,'2026-12-01');assert.equal(dated.rewatches,2);record('documented hold status, dates and rewatches');
+    accountEntry={status:'completed',episodes:12,score:9,rewatching:false,note:'A quiet story.',startedAt:'2026-11-01'};
+    await page.getByRole('button',{name:'Add to my list',exact:true}).click();
+    await page.locator('dialog textarea[name="note"]').fill('Note only');
+    await page.locator('dialog .editor-advanced summary').click();
+    await page.locator('dialog input[name="startedAt"]').fill('');
+    await page.locator('dialog button[type="submit"]').click();
+    await page.locator('dialog').waitFor({state:'detached'});
+    assert.deepEqual(requests.findLast(r=>r.route==='account-action'&&r.body.action==='list.put').body.payload,{note:'Note only'});
+    await page.getByRole('button',{name:'Add to my list',exact:true}).click();
+    await page.locator('dialog textarea[name="note"]').fill('Kept draft');
+    await page.locator('dialog .editor-advanced summary').click();
+    await page.locator('dialog').getByRole('button',{name:'Record a rewatch',exact:true}).click();
+    await page.locator('dialog').getByText('Rewatch in progress',{exact:true}).waitFor();
+    assert.equal(await page.locator('dialog input[name="episodes"]').inputValue(),'0');
+    assert.equal(await page.locator('dialog textarea[name="note"]').inputValue(),'Kept draft');
+    await page.locator('dialog').getByRole('button',{name:'Clear rewatch',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('dialog input[name="episodes"]')?.value==='12');
+    await page.locator('dialog').getByRole('button',{name:'Close',exact:true}).click();
+    accountEntry={status:'watching',episodes:6,score:8.5,note:'A quiet story.'};
+    record('note-only write and rewatch reconciliation keep unrelated fields');
     accountEntryStatus=403;const beforeDenied=requests.filter(r=>r.route==='account-action').length;await page.getByRole('button',{name:'Add to my list',exact:true}).click();await page.locator('dialog').getByText('This account section is unavailable. Check the account permissions on your PC.',{exact:true}).waitFor();assert.equal(await page.locator('dialog button[type="submit"]').count(),0);assert.equal(requests.filter(r=>r.route==='account-action').length,beforeDenied);await page.locator('dialog').getByRole('button',{name:'Close',exact:true}).click();
     accountEntryStatus=404;await page.getByRole('button',{name:'Add to my list',exact:true}).click();await page.locator('dialog select[name="status"]').waitFor();assert.equal(await page.locator('dialog select[name="status"]').inputValue(),'planned');assert.equal(await page.locator('dialog input[name="episodes"]').inputValue(),'0');await page.locator('dialog').getByRole('button',{name:'Close',exact:true}).click();accountEntryStatus=200;record('account editor distinguishes a missing entry from a denied read without overwriting defaults');
     await navigate('#library?tab=history');await page.locator('.history-card').first().waitFor();assert.equal(await page.locator('.history-card').count(),2);record('library includes history older than recent-title window');
@@ -605,7 +635,20 @@ async function run(){
     await navigate('#explore/characters');await page.locator('.feature-search input').fill('Fr');await page.locator('.feature-search button').click();await page.locator('.entity-card').waitFor();assert(requests.some(r=>r.route==='characters'&&r.query.q==='Fr'));
     await navigate('#explore/people');await page.locator('.person-lookup input').fill('director');await page.locator('.person-lookup button').click();await page.locator('.entity-section').waitFor();assert.equal(requests.some(r=>r.route==='people'),false);record('character search and person lookup respect live API boundaries');
     await navigate('#entity/blog/new-season?section=overview');await page.locator('.article-body').waitFor();assert.equal(await page.evaluate(()=>window.fixtureUnsafe),undefined);assert.equal(await page.locator('.article-body script,.article-body iframe,.article-body a[href^="javascript:"]').count(),0);record('article rendering removes executable HTML and unsafe links');
-    await navigate('#entity/anime/anime-1?section=comments');await page.locator('.comment-card').first().waitFor();await page.locator('.comment-replies summary').click();await page.getByText('Agreed.',{exact:true}).waitFor();record('discussion and lazy replies');
+    await navigate('#explore/blog');
+    await page.locator('.entity-card[href="#entity/blog/new-season"]').click();
+    await page.locator('.article-body').waitFor();
+    assert.equal(requests.findLast(r=>r.route==='blog-post').query.slug,'new-season');
+    await navigate('#entity/anime/anime-1?section=comments');
+    await page.locator('.comment-card').first().waitFor();
+    assert.equal(await page.getByText('Fixture plot twist',{exact:true}).isVisible(),false);
+    await page.getByRole('button',{name:'Reveal spoiler',exact:true}).click();
+    await page.getByText('Fixture plot twist',{exact:true}).waitFor();
+    const replyRequests=requests.filter(r=>r.route==='comment-replies').length;
+    await page.locator('.comment-replies summary').click();
+    await page.getByText('Agreed.',{exact:true}).waitFor();
+    assert.equal(requests.filter(r=>r.route==='comment-replies').length,replyRequests);
+    record('blog slug, accessible spoiler reveal, and inline discussion replies');
     await navigate('#library?tab=collections');await page.getByRole('button',{name:'New collection',exact:true}).waitFor();await page.getByRole('button',{name:'New collection',exact:true}).click();await page.locator('dialog input[name="name"]').fill('Quiet favorites');await page.locator('dialog button[type="submit"]').click();await page.locator('dialog').waitFor({state:'detached'});assert.equal(requests.findLast(r=>r.route==='account-action'&&r.body.action==='collection.create').body.payload.name,'Quiet favorites');record('collection creation payload');
     await navigate('#library?tab=collection&id=41');await page.getByRole('button',{name:'Reorder titles',exact:true}).waitFor();await page.getByRole('button',{name:'Reorder titles',exact:true}).click();await page.locator('dialog .link-history-row').first().waitFor();await page.locator('dialog .link-history-row').first().locator('[data-direction="moveDown"]').click();await page.locator('dialog').getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'detached'});const reordered=requests.findLast(r=>r.route==='account-action'&&r.body.action==='collection.reorder');assert.equal(reordered.body.id,'41');assert.deepEqual(reordered.body.payload,{animeIds:[1002,1001]});record('collection order sends all numeric anime IDs and the numeric collection ID');
     await navigate('#library?tab=subscriptions');await page.locator('.history-card').first().waitFor();assert.equal(await page.locator('.history-card a[href="#title/1001"]').count(),1);await page.getByRole('button',{name:'Edit',exact:true}).click();await page.locator('dialog select[name="kind"]').waitFor();assert.equal(await page.locator('dialog select[name="kind"]').inputValue(),'sub');assert.equal(await page.locator('dialog input[name="teams"]').inputValue(),'t_108');await page.locator('dialog select[name="kind"]').selectOption('voice');await page.locator('dialog button[type="submit"]').click();await page.locator('dialog').waitFor({state:'detached'});assert.deepEqual(requests.findLast(r=>r.route==='account-action'&&r.body.action==='subscription.put').body.payload,{kind:'voice',allTeams:false,teams:['t_108']});record('nested subscription response preserves kind and team choices');
