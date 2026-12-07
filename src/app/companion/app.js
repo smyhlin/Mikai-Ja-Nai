@@ -2299,6 +2299,7 @@ function seekTo(offset, playIntent = null) {
     for (let index = 0; index < ranges.length; ++index) {
       if (local >= ranges.start(index) - 0.05 && local <= ranges.end(index)) {
         const target = Math.max(ranges.start(index), local);
+        directRetrySeek = null;
         pendingHistoryRewind = ownedReceipt && marksHistoryRewind(origin + target, playIntent)
           ? {id:ownedReceipt.id, attachment:mediaAttachment, position:origin + target} : null;
         video.currentTime = target;

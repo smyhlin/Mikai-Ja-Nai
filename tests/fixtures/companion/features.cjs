@@ -301,9 +301,9 @@ async function failedGenerationContracts(page, navigate) {
     const previous = await page.evaluate(() => ownedReceipt?.id || '');
     await page.evaluate(({provider,height,episode}) => {
       const selection = selectedPlayback();
-      const source = {...selection.source,height,episode};
+      const source = {...selection.source,release:'release-1',height,episode};
       if (provider) source.provider = provider; else delete source.provider;
-      startEpisode({...selection,source,height,episode});
+      startEpisode({...selection,source,release:source.release,height,episode});
     }, {provider,height,episode});
     await page.waitForFunction(old => ownedReceipt?.id && ownedReceipt.id !== old && !ownedReceipt.pending, previous);
   };
