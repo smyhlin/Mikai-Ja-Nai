@@ -11,9 +11,11 @@
 
 #pragma once
 
+#include <functional>
 #include <optional>
 
 #include <QtCore/QByteArray>
+#include <QtCore/QMetaType>
 #include <QtCore/QString>
 #include <QtCore/QStringView>
 #include <QtCore/QVector>
@@ -72,6 +74,36 @@ QString installUpscalerBytes(const UpscalerModel& model, const QByteArray& bytes
 QString installUpscalerFile(const UpscalerModel& model, const QString& sourcePath,
                             QString* reasonOut = nullptr);
 
+enum class UpscalerState { Absent, Invalid, Verified };
+
+struct UpscalerInstallation {
+    UpscalerState state = UpscalerState::Absent;
+    QString reason;
+    QString registeredId;
+};
+
+/// Off-thread proof of the exact catalogue path, digest and owned registration.
+UpscalerInstallation verifyInstalledUpscaler(const UpscalerModel& model);
+
+enum class UpscalerTransferStage { Joining, Downloading, Installing };
+using UpscalerProgress = std::function<void(UpscalerTransferStage, qint64, qint64)>;
+
+/// Reuses a verified installation, or joins the current transfer for the same
+/// digest in this store. An invalid installation is never silently overwritten.
+QString acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
+                       QString* reasonOut);
+
+namespace detail {
+using UpscalerFetch = std::function<bool(const QString& destination,
+                                         const std::function<void(qint64, qint64)>& progress,
+                                         QString* reason)>;
+QString acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
+                       QString* reasonOut, const UpscalerFetch& fetch);
+}  // namespace detail
+
+/// Explicit recovery for invalid app-owned files at this exact catalogue path.
+bool discardInvalidUpscaler(const UpscalerModel& model, QString* reasonOut = nullptr);
+
 /// Removes a stored upscaler and its integrity record. False when nothing owned
 /// matches, which is not an error the caller has to invent words for.
 bool removeInstalledUpscaler(const UpscalerModel& model, QString* reasonOut = nullptr);
@@ -81,3 +113,5 @@ QString installedUpscalerPath(const UpscalerModel& model);
 
 }  // namespace native
 }  // namespace mplayer
+
+Q_DECLARE_METATYPE(mplayer::native::UpscalerInstallation)

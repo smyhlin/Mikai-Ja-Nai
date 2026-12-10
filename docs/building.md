@@ -153,9 +153,8 @@ The pinned Linux runtime is `mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.
 
 - The archive carries OpenSSL 3.0, not a CA bundle. `MpvHandle` supplies a host CA file; `MIKAI_TLS_CA_FILE` overrides discovery. A missing host trust store still prevents certificate verification.
 - The prior TLS rebuild passed local and certificate-verified HTTPS HEVC decoding and scene-detector ABI 1 initialization. The streaming rebuild additionally produced H.264/AAC HLS with encoded Anime4K on the GPU and with libx264 software encoding. End-to-end native processing and browser playback are checked separately by the isolated companion fixture; these checks do not establish physical receiver or Qt fullscreen/VRR behavior.
-- A rebuild of the TLS runtime is not byte-reproducible — `packaging/mpv/build-tls-archive.sh` compiles FFmpeg inside a distribution image whose package set drifts — so CI builds its own, passes `-DMIKAI_LINUX_MPV_EXPECTED_SHA256=<digest of that build>` and records the digest in `evidence/linux-mpv-runtime.json`.
+- A rebuild of the TLS runtime is not byte-reproducible. For a local rebuild, add `-DMIKAI_LINUX_MPV_EXPECTED_SHA256=SHA256` to the configure example, replacing `SHA256` with the digest printed by `packaging/mpv/build-tls-archive.sh`. Without it, configure requires the published digest. CI likewise passes its rebuild's digest explicitly and records it in `evidence/linux-mpv-runtime.json`.
 - The runtime receipt then reports `archivePinnedRelease: false`, and configure still refuses any archive that does not match the digest it was given.
-- Without the override the shipped pin applies, so an ordinary configure cannot bundle a different runtime.
 
 `MIKAI_DIST_MPV_ARCHIVE` is Windows-only. On Linux it is rejected by CMake; Linux developer builds use system headers/library selection or the separate `MIKAI_LINUX_MPV_ARCHIVE` override. The two archive variables and their SHA checks are intentionally separate.
 

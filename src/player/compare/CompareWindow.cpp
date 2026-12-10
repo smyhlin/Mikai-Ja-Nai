@@ -448,7 +448,7 @@ void CompareWindow::showEvent(QShowEvent* event) {
     }
     // Reusing the window always captures the current position again.
     if (session_ != nullptr && session_->hasVideo()) {
-        captureNow();
+        captureCurrentFrame();
     }
 }
 
@@ -641,6 +641,7 @@ void CompareWindow::closeEvent(QCloseEvent* event) {
 }
 
 void CompareWindow::hideEvent(QHideEvent* event) {
+    if (canvas_ != nullptr) canvas_->setHeldSide(-1);
     if (togglingPin_ || presentationTransition_) {
         QDialog::hideEvent(event);
         return;
@@ -657,6 +658,10 @@ void CompareWindow::hideEvent(QHideEvent* event) {
 }
 
 bool CompareWindow::event(QEvent* event) {
+    // The key release can go to another window after activation changes.
+    if (event->type() == QEvent::WindowDeactivate && canvas_ != nullptr) {
+        canvas_->setHeldSide(-1);
+    }
     // DevicePixelRatioChange and ScreenChangeInternal are consumed by
     // QWidget::event and never forwarded to changeEvent, so the ratio a window
     // moves to is only visible here.
@@ -778,6 +783,12 @@ void CompareWindow::retranslateUi() {
 }
 
 void CompareWindow::captureNow() {
+    // Recapture explicitly retries render failures, not catalogue refusals.
+    renderErrors_.clear();
+    captureCurrentFrame();
+}
+
+void CompareWindow::captureCurrentFrame() {
     QPointer<CompareWindow> self(this);
     ++selectionGeneration_;
     playbackNeedsRecapture_ = false;
@@ -875,7 +886,7 @@ void CompareWindow::onNativeStatusSettled() {
     lockRetryArmed_ = false;
     QTimer::singleShot(0, this, [this] {
         if (ensurePlanLock()) {
-            captureNow();
+            captureCurrentFrame();
         } else {
             render();
         }
@@ -1174,7 +1185,7 @@ void CompareWindow::buildUi() {
         ++selectionGeneration_;
         if (preparationTask_) preparationTask_->cancelled.store(true, std::memory_order_release);
         if (!pendingAjiId_.isEmpty())
-            ajiErrors_.insert(pendingAjiId_, tr("Comparison engine build cancelled."));
+            renderErrors_.insert(pendingAjiId_, tr("Comparison engine build cancelled."));
         renderQueued_ = true;
     });
 
@@ -1398,7 +1409,7 @@ void CompareWindow::chooseDefaultSelection() {
 }
 
 void CompareWindow::populateCandidates() {
-    ajiErrors_.clear();
+    renderErrors_.clear();
     rebuildCandidates();
     chooseDefaultSelection();
     // The requested chain may be outside what the catalogue offers. The second
@@ -1677,7 +1688,7 @@ void CompareWindow::tryRecaptureAfterPause() {
     }
     if (isVisible() && playbackHoldActive_ && playbackHoldOwned()) {
         playbackNeedsRecapture_ = false;
-        captureNow();
+        captureCurrentFrame();
     } else if (!isVisible()) {
         playbackNeedsRecapture_ = false;
     }
@@ -1719,7 +1730,7 @@ void CompareWindow::setAjiBackend(native::Backend backend) {
     for (auto it = ajiBackends_.begin(); it != ajiBackends_.end(); ++it) {
         it.value() = backend;
     }
-    ajiErrors_.clear();
+    renderErrors_.clear();
 }
 
 void CompareWindow::setCurrentCandidateId(const QString& candidateId) {
@@ -1771,8 +1782,7 @@ QString CompareWindow::selectedCandidateId(int side) const {
 }
 
 QString CompareWindow::candidateError(const QString& id) const {
-    const QString engineError = ajiErrors_.value(id);
-    return engineError.isEmpty() ? unavailableReason(id) : engineError;
+    return candidates_.contains(id) ? renderErrors_.value(id) : unavailableReason(id);
 }
 
 QImage CompareWindow::grabSettledFrame() {
@@ -2057,7 +2067,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         if (self == nullptr) return {};
         if (!captured) {
             pendingAjiId_.clear();
-            if (!cancelled()) ajiErrors_.insert(id, renderer->error());
+            if (!cancelled()) renderErrors_.insert(id, renderer->error());
             abandonIsolatedRenderer();
             return {};
         }
@@ -2069,7 +2079,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         }
         if (isolatedOriginal_.isNull()) {
             pendingAjiId_.clear();
-            ajiErrors_.insert(id, renderer->error());
+            renderErrors_.insert(id, renderer->error());
             abandonIsolatedRenderer();
             return {};
         }
@@ -2135,9 +2145,9 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         plan = std::move(*task->plan);
         if (!plan.available) {
             pendingAjiId_.clear();
-            ajiErrors_.insert(id, plan.reasonKey.isEmpty()
-                                      ? plan.reason
-                                      : tr("%1 (%2)").arg(plan.reason, plan.reasonKey));
+            renderErrors_.insert(id, plan.reasonKey.isEmpty()
+                                         ? plan.reason
+                                         : tr("%1 (%2)").arg(plan.reason, plan.reasonKey));
             return {};
         }
     }
@@ -2199,7 +2209,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         }
         if (!reason.isEmpty()) {
             renderer->stop();
-            ajiErrors_.insert(id, reason);
+            renderErrors_.insert(id, reason);
             finishIsolatedBuild(BuildSummaryKind::Failed, reason);
             pendingAjiId_.clear();
             return {};
@@ -2207,7 +2217,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
     }
     if (!stopped && image.isNull()) {
         const QString reason = renderer->error();
-        ajiErrors_.insert(id, reason);
+        renderErrors_.insert(id, reason);
         finishIsolatedBuild(BuildSummaryKind::Failed, reason);
     } else if (image.isNull()) {
         finishIsolatedBuild(BuildSummaryKind::Cancelled);
@@ -2319,7 +2329,7 @@ void CompareWindow::renderOnce() {
         // asking the isolated core for it would compare against a model that is
         // not there. The side stays empty and updateInfo() names the refusal.
         if (id.isEmpty() || !candidates_.contains(id)) return QImage();
-        if (ajiErrors_.contains(id)) return QImage();
+        if (renderErrors_.contains(id)) return QImage();
         const bool backendMatches = !ajiBackends_.contains(id) || renderedBackend_ == ajiBackend_;
         if (backendMatches && id == renderedAId_ && !renderedA_.isNull()) return renderedA_;
         if (backendMatches && id == renderedBId_ && !renderedB_.isNull()) return renderedB_;
@@ -2572,10 +2582,10 @@ void CompareWindow::onCandidateChosen(int side, const QString& id) {
     // Ignore duplicate re-entrant activation for the exact same side and model
     // while that side is already actively rendering.
     const QString currentSideId = side == 0 ? sideA() : sideB();
-    if (rendering_ && currentSideId == id && !ajiErrors_.contains(id)) {
+    if (rendering_ && currentSideId == id && !renderErrors_.contains(id)) {
         return;
     }
-    ajiErrors_.remove(id);
+    renderErrors_.remove(id);
     // The badge menus are the only chooser, so this is the whole selection: A
     // first, B second. Picking the same chain on both sides is allowed - two
     // frames of one chain is a legitimate way to look at it.
@@ -2716,8 +2726,8 @@ void CompareWindow::updateInfo() {
         }
         if (!candidates_.contains(id)) {
             parts.append(tr("%1 unavailable: %2").arg(labelFor(id), unavailableReason(id)));
-        } else if (ajiErrors_.contains(id)) {
-            const QString reason = ajiErrors_.value(id);
+        } else if (renderErrors_.contains(id)) {
+            const QString reason = renderErrors_.value(id);
             parts.append(tr("%1 unavailable: %2")
                              .arg(labelFor(id),
                                   reason.isEmpty() ? catalogueRefusalReason() : reason));

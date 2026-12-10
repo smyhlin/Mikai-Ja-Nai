@@ -11,8 +11,11 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTemporaryFile>
+#include <chrono>
 #include <cstring>
 #include <functional>
+#include <future>
+#include <semaphore>
 
 #include "native/models/NativeUpscalers.hpp"
 #include "native/components/AnimeJanaiRuntime.hpp"
@@ -307,6 +310,103 @@ void TestUpscalerCatalog::aModelFileIsPublishedWithoutConsumingItsSource() {
     QVERIFY(installUpscalerFile(model, source, &reason).isEmpty());
     QCOMPARE(readModelFile(target), graph);
     QCOMPARE(readModelFile(target + QStringLiteral(".source.json")), QByteArrayLiteral("{}"));
+}
+
+void TestUpscalerCatalog::installedUpscalersDistinguishVerificationCorruptionAndAbsence() {
+    const QByteArray graph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+    const UpscalerModel model = modelForFixture(graph, QStringLiteral("audit-upscaler-verification.onnx"));
+    const QString target = QDir(customAnimeJanaiModelsDir()).filePath(model.fileName);
+    const QString record = target + QStringLiteral(".source.json");
+    const auto cleanup = qScopeGuard([&] {
+        QFile::remove(record);
+        QFile::remove(target);
+    });
+    QCOMPARE(verifyInstalledUpscaler(model).state, UpscalerState::Absent);
+    QString reason;
+    const QString id = installUpscalerBytes(model, graph, &reason);
+    QVERIFY2(!id.isEmpty(), qPrintable(reason));
+    const UpscalerInstallation verified = verifyInstalledUpscaler(model);
+    QCOMPARE(verified.state, UpscalerState::Verified);
+    QCOMPARE(verified.registeredId, id);
+    QVERIFY(!discardInvalidUpscaler(model));
+    QCOMPARE(readModelFile(target), graph);
+
+    QByteArray corrupt = graph;
+    corrupt[corrupt.size() - 1] ^= 1;
+    QVERIFY(writeModelFile(target, corrupt));
+    QCOMPARE(QFileInfo(target).size(), model.bytes);
+    const UpscalerInstallation badDigest = verifyInstalledUpscaler(model);
+    QCOMPARE(badDigest.state, UpscalerState::Invalid);
+    QVERIFY2(badDigest.reason.contains(QStringLiteral("digest")), qPrintable(badDigest.reason));
+
+    // A repaired byte stream still cannot satisfy the catalogue without its
+    // matching owned registration, and explicitly discarding it recovers cleanly.
+    QVERIFY(writeModelFile(target, graph));
+    QVERIFY(writeModelFile(record, QByteArrayLiteral("{}")));
+    const UpscalerInstallation badRecord = verifyInstalledUpscaler(model);
+    QCOMPARE(badRecord.state, UpscalerState::Invalid);
+    QVERIFY2(badRecord.reason.contains(QStringLiteral("integrity record")), qPrintable(badRecord.reason));
+    QVERIFY2(discardInvalidUpscaler(model, &reason), qPrintable(reason));
+    QCOMPARE(verifyInstalledUpscaler(model).state, UpscalerState::Absent);
+    QVERIFY(!QFileInfo::exists(record));
+}
+
+void TestUpscalerCatalog::concurrentAndQueuedRequestsReuseOneUpscalerTransfer() {
+    using namespace std::chrono_literals;
+    const QByteArray graph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+    const UpscalerModel model = modelForFixture(graph, QStringLiteral("audit-upscaler-joined.onnx"));
+    const QString target = QDir(customAnimeJanaiModelsDir()).filePath(model.fileName);
+    const auto cleanup = qScopeGuard([&] {
+        QFile::remove(target + QStringLiteral(".source.json"));
+        QFile::remove(target);
+    });
+    QCOMPARE(verifyInstalledUpscaler(model).state, UpscalerState::Absent);
+
+    std::binary_semaphore publisherEntered(0), releasePublisher(0), followerJoined(0);
+    std::atomic_int requests{0};
+    const detail::UpscalerFetch fetch = [&](const QString& path, const auto&, QString* reason) {
+        if (requests.fetch_add(1) != 0) {
+            *reason = QStringLiteral("duplicate request");
+            return false;
+        }
+        publisherEntered.release();
+        if (!releasePublisher.try_acquire_for(5s)) {
+            *reason = QStringLiteral("fixture transfer timed out");
+            return false;
+        }
+        if (writeModelFile(path, graph)) return true;
+        *reason = QStringLiteral("cannot write fixture graph");
+        return false;
+    };
+
+    QString ownerReason, followerReason, queuedReason;
+    auto owner = std::async(std::launch::async, [&] {
+        return detail::acquireUpscaler(model, {}, &ownerReason, fetch);
+    });
+    std::future<QString> follower;
+    auto unblock = qScopeGuard([&] { releasePublisher.release(); });
+    QVERIFY(publisherEntered.try_acquire_for(3s));
+    follower = std::async(std::launch::async, [&] {
+        const auto deadline = std::chrono::steady_clock::now() + 8s;
+        const std::function<bool()> expired = [&] { return std::chrono::steady_clock::now() >= deadline; };
+        const mikai::backend::WorkCancellationScope scope(expired);
+        return detail::acquireUpscaler(model, [&](UpscalerTransferStage stage, qint64, qint64) {
+            if (stage == UpscalerTransferStage::Joining) followerJoined.release();
+        }, &followerReason, fetch);
+    });
+    QVERIFY(followerJoined.try_acquire_for(3s));
+    releasePublisher.release();
+    unblock.dismiss();
+    const QString installed = owner.get();
+    QVERIFY2(!installed.isEmpty(), qPrintable(ownerReason));
+    const QString joined = follower.get();
+    QVERIFY2(joined == installed, qPrintable(followerReason));
+
+    // The queued caller first saw an absent store, but the other surface
+    // finished before its worker reached this model.
+    QCOMPARE(detail::acquireUpscaler(model, {}, &queuedReason, fetch), installed);
+    QCOMPARE(requests.load(), 1);
+    QCOMPARE(readModelFile(target), graph);
 }
 
 void TestUpscalerCatalog::invalidModelFilesLeaveNoPublishedGraphOrPartial() {

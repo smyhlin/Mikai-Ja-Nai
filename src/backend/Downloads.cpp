@@ -294,20 +294,13 @@ QByteArray fetchUrlBytes(const QUrl& url, const QMap<QString, QString>& headers,
     return result.body;
 }
 
-bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
-                    const QString& expectedSha256,
-                    const std::function<void(qint64 received, qint64 total)>& progress,
-                    const std::function<bool()>& cancelled, QString* reason,
-                    const std::function<bool(const QUrl&)>& acceptUrl) {
-    return downloadToFile(url, destination, expectedBytes, expectedSha256, progress,
-                          cancelled, reason, acceptUrl, 0);
-}
-
-bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
-                    const QString& expectedSha256,
-                    const std::function<void(qint64 received, qint64 total)>& progress,
-                    const std::function<bool()>& cancelled, QString* reason,
-                    const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs) {
+static bool streamDownloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
+                                 const QString& expectedSha256,
+                                 const std::function<void(qint64 received, qint64 total)>& progress,
+                                 const std::function<bool()>& cancelled, QString* reason,
+                                 const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs,
+                                 const QNetworkRequest* customRequest = nullptr, int* httpStatus = nullptr) {
+    if (httpStatus) *httpStatus = 0;
     const QDeadlineTimer deadline = timeoutMs > 0
         ? QDeadlineTimer(timeoutMs, Qt::PreciseTimer)
         : QDeadlineTimer(QDeadlineTimer::Forever);
@@ -457,8 +450,8 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     }
 
     QNetworkAccessManager manager;
-    QNetworkRequest request(url);
-    request.setRawHeader("User-Agent", "MPVBackend");
+    QNetworkRequest request = customRequest ? *customRequest : QNetworkRequest(url);
+    if (!request.hasRawHeader("User-Agent")) request.setRawHeader("User-Agent", "MPVBackend");
     if (acceptUrl) {
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                              QNetworkRequest::UserVerifiedRedirectPolicy);
@@ -595,6 +588,7 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
     const QString error =
         reply->error() == QNetworkReply::NoError ? QString{} : reply->errorString();
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (httpStatus) *httpStatus = status;
     reply->deleteLater();
     if (wasCancelled) {
         return fail(QStringLiteral("cancelled while downloading %1").arg(namedUrl));
@@ -638,6 +632,33 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
         return fail(QStringLiteral("sha256 mismatch for %1").arg(namedDestination));
     }
     return publish();
+}
+
+bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
+                    const QString& expectedSha256,
+                    const std::function<void(qint64 received, qint64 total)>& progress,
+                    const std::function<bool()>& cancelled, QString* reason,
+                    const std::function<bool(const QUrl&)>& acceptUrl) {
+    return streamDownloadToFile(url, destination, expectedBytes, expectedSha256, progress,
+                                cancelled, reason, acceptUrl, 0);
+}
+
+bool downloadToFile(const QUrl& url, const QString& destination, qint64 expectedBytes,
+                    const QString& expectedSha256,
+                    const std::function<void(qint64 received, qint64 total)>& progress,
+                    const std::function<bool()>& cancelled, QString* reason,
+                    const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs) {
+    return streamDownloadToFile(url, destination, expectedBytes, expectedSha256, progress,
+                                cancelled, reason, acceptUrl, timeoutMs);
+}
+
+bool downloadToFile(const QNetworkRequest& request, const QString& destination, qint64 expectedBytes,
+                    const QString& expectedSha256,
+                    const std::function<void(qint64 received, qint64 total)>& progress,
+                    const std::function<bool()>& cancelled, QString* reason, int* httpStatus,
+                    const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs) {
+    return streamDownloadToFile(request.url(), destination, expectedBytes, expectedSha256, progress,
+                                cancelled, reason, acceptUrl, timeoutMs, &request, httpStatus);
 }
 
 QString ensureSevenZip(const QString& toolsDirectory) {

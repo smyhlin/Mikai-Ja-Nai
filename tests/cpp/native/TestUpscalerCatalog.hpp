@@ -18,6 +18,8 @@ private slots:
     void modelPublisherHostsAreExplicitAndHttpsOnly();
     void modelCopyReadsBoundedChunksAndStopsAtThePin();
     void aModelFileIsPublishedWithoutConsumingItsSource();
+    void installedUpscalersDistinguishVerificationCorruptionAndAbsence();
+    void concurrentAndQueuedRequestsReuseOneUpscalerTransfer();
     void invalidModelFilesLeaveNoPublishedGraphOrPartial();
     void cancellingWhileStagingAModelRemovesOnlyTheNewCopy();
     void spatialFilePublicationRejectsWrongPinsAndCancellation();

@@ -3801,6 +3801,31 @@
 <context>
     <name>NativeUpscalers</name>
     <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp"/>
+        <source>The model integrity record exists but the graph is missing.</source>
+        <translation>Запис цілісності моделі існує, але граф відсутній.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp"/>
+        <source>The model could not be installed.</source>
+        <translation>Не вдалося встановити модель.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp"/>
+        <source>Cannot create temporary model storage.</source>
+        <translation>Не вдалося створити тимчасове сховище моделей.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp"/>
+        <source>The model is no longer invalid. Refresh before removing it.</source>
+        <translation>Модель більше не позначена як пошкоджена. Оновіть стан перед видаленням.</translation>
+    </message>
+    <message>
+        <location filename="../src/player/native/models/NativeUpscalers.cpp"/>
+        <source>The invalid model or integrity record is not an app-owned regular file.</source>
+        <translation>Пошкоджена модель або запис цілісності не є звичайним файлом у сховищі застосунку.</translation>
+    </message>
+    <message>
         <location filename="../src/player/native/models/NativeUpscalers.cpp" line="126"/>
         <source>The model filename is invalid.</source>
         <translation>Назва файлу моделі недійсна.</translation>
@@ -5188,6 +5213,21 @@ If a portable folder was moved, disable startup from the old location before mov
 <context>
     <name>UpdateCheck</name>
     <message>
+        <location filename="../src/backend/UpdateCheck.cpp"/>
+        <source>This release has no package for your installation format.</source>
+        <translation>У цьому випуску немає пакунка для вашого формату встановлення.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/UpdateCheck.cpp"/>
+        <source>The selected update channel changed. Check for updates again before downloading.</source>
+        <translation>Вибраний канал оновлень змінився. Перед завантаженням перевірте наявність оновлень ще раз.</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/UpdateCheck.cpp"/>
+        <source>The offered release is no longer available. Check for updates again before downloading.</source>
+        <translation>Запропонований випуск більше недоступний. Перед завантаженням перевірте наявність оновлень ще раз.</translation>
+    </message>
+    <message>
         <location filename="../src/backend/UpdateCheck.cpp" line="389"/>
         <location filename="../src/backend/UpdateCheck.cpp" line="416"/>
         <location filename="../src/backend/UpdateCheck.cpp" line="448"/>
@@ -5277,11 +5317,6 @@ If a portable folder was moved, disable startup from the old location before mov
         <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="332"/>
         <source>Download cancelled.</source>
         <translation>Завантаження скасовано.</translation>
-    </message>
-    <message>
-        <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="317"/>
-        <source>Cannot create temporary model storage.</source>
-        <translation>Не вдалося створити тимчасове сховище моделі.</translation>
     </message>
 </context>
 <context>
@@ -6530,6 +6565,21 @@ If a portable folder was moved, disable startup from the old location before mov
 <context>
     <name>mikai::app::ComponentStoreTab</name>
     <message>
+        <location filename="../src/app/dialogs/ComponentStoreTab.cpp"/>
+        <source>invalid</source>
+        <translation>пошкоджено</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/ComponentStoreTab.cpp"/>
+        <source>%1 of %2 upscale models verified</source>
+        <translation>Перевірено %1 із %2 моделей масштабування</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/ComponentStoreTabAcquisition.cpp"/>
+        <source>Remove the invalid models in Settings → Playback → Upscalers, then download them again.</source>
+        <translation>Видаліть пошкоджені моделі в розділі Налаштування → Відтворення → Масштабування, а потім завантажте їх знову.</translation>
+    </message>
+    <message>
         <location filename="../src/app/dialogs/ComponentStoreTab.cpp" line="1570"/>
         <location filename="../src/app/dialogs/ComponentStoreTab.cpp" line="1671"/>
         <source>%1 MB</source>
@@ -7420,9 +7470,9 @@ Continue?</source>
         <translation>Завантажити й встановити</translation>
     </message>
     <message>
-        <location filename="../src/app/pages/MainWindow.cpp" line="1161"/>
-        <source>This installation is managed externally. Please update via your package manager or GitHub Releases.</source>
-        <translation>Цим встановленням керує система. Оновіть програму через менеджер пакетів або GitHub Releases.</translation>
+        <location filename="../src/app/pages/MainWindow.cpp"/>
+        <source>The installation format changed. Check for updates again before installing.</source>
+        <translation>Формат встановлення змінився. Перед встановленням перевірте наявність оновлень ще раз.</translation>
     </message>
     <message>
         <location filename="../src/app/pages/MainWindow.cpp" line="1165"/>
@@ -12189,6 +12239,41 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mikai::app::UpscalersPanel</name>
     <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>Checking…</source>
+        <translation>Перевірка…</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>verified</source>
+        <translation>перевірено</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>invalid</source>
+        <translation>пошкоджено</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>Remove invalid files</source>
+        <translation>Видалити пошкоджені файли</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>%1 Remove the invalid files, then download the model again.</source>
+        <translation>%1 Видаліть пошкоджені файли, а потім завантажте модель знову.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>%1 of %2 models verified</source>
+        <translation>Перевірено %1 із %2 моделей</translation>
+    </message>
+    <message>
+        <location filename="../src/app/dialogs/UpscalersPanel.cpp"/>
+        <source>Waiting for the shared download…</source>
+        <translation>Очікування спільного завантаження…</translation>
+    </message>
+    <message>
         <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="81"/>
         <location filename="../src/app/dialogs/UpscalersPanel.cpp" line="212"/>
         <source>Upscale models</source>
@@ -13577,14 +13662,24 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
         <translation>Зовнішній звук потребує локального відео</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1158"/>
-        <source>Subtitles (*.srt *.ass *.ssa *.vtt *.sub);;All files (*)</source>
-        <translation>Субтитри (*.srt *.ass *.ssa *.vtt *.sub);;Усі файли (*)</translation>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp"/>
+        <source>Subtitles (%1)</source>
+        <translation>Субтитри (%1)</translation>
     </message>
     <message>
-        <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1159"/>
-        <source>Audio (*.mka *.aac *.ac3 *.flac *.mp3 *.opus *.ogg *.wav);;All files (*)</source>
-        <translation>Аудіо (*.mka *.aac *.ac3 *.flac *.mp3 *.opus *.ogg *.wav);;Усі файли (*)</translation>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp"/>
+        <source>Audio (%1)</source>
+        <translation>Аудіо (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp"/>
+        <source>All files (*)</source>
+        <translation>Усі файли (*)</translation>
+    </message>
+    <message>
+        <location filename="../src/player/quick/PlayerControllerMedia.cpp"/>
+        <source>Search again with the new title or language.</source>
+        <translation>Виконайте пошук знову з новою назвою або мовою.</translation>
     </message>
     <message>
         <location filename="../src/player/quick/PlayerControllerMedia.cpp" line="1162"/>

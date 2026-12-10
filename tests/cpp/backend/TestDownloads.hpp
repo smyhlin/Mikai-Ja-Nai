@@ -27,6 +27,7 @@ class TestDownloads : public QObject {
   // The verdict has to describe the disk, not the socket: same length, same
   // digest, and the progress callback's final number matching the file.
   void aDownloadedFileIsTheBytesThatWereSentAndWritten();
+  void streamsWithCallerSuppliedRequestHeaders();
   void anHttpErrorDoesNotPublishMatchingResponseBytes();
   void fetchUrlBytesPrefersHttpStatusToQtReplyError();
   void anHttpRedirectWithoutLocationDoesNotPublishMatchingResponseBytes();

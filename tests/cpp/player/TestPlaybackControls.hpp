@@ -36,6 +36,10 @@ private slots:
     void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp();
     void queuedDroppedTracksAreRetiredBeforeDeferredReplacement_data();
     void queuedDroppedTracksAreRetiredBeforeDeferredReplacement();
+    void sidecarPickersExposeDropFormats_data();
+    void sidecarPickersExposeDropFormats();
+    void subtitleCriteriaEditsRetireResultsAndQueuedReplies_data();
+    void subtitleCriteriaEditsRetireResultsAndQueuedReplies();
     void downloadedSubtitlesRemainAvailableUntilStoreDestruction();
     void skipForwardUsesEightyFiveSecondsWhenReachable();
     void skipAtEndDoesNotRestartTheSource();

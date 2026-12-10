@@ -29,6 +29,7 @@ class QSpinBox;
 class QStackedWidget;
 class QTimer;
 class QToolButton;
+class TestComparePipeline;
 
 namespace mplayer::native {
 class AnimeJanaiCatalogWatcher;
@@ -90,6 +91,7 @@ public:
     int queuedNativeChanges() const {
         return session_ != nullptr ? session_->queuedNativeTransitions() : 0;
     }
+    /// Explicit Recapture, including retrying previous render failures.
     void captureNow();
     void setAjiBackend(native::Backend backend);
     void setCurrentCandidateId(const QString& candidateId);
@@ -114,6 +116,8 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    friend class ::TestComparePipeline;
+
     /// The app-owned words of the last settled build. Kept typed, never as
     /// display text, so a language switch can restate the summary in place.
     enum class BuildSummaryKind { None, Ready, Failed, Cancelled };
@@ -152,6 +156,7 @@ private:
     void invalidateFrozenPlayback(const QString& reason);
     void clearGridPanes();
     void flushDeferredGridClear();
+    void captureCurrentFrame();
     void captureFrame();
     QImage grabSettledFrame();
     std::optional<double> readPlaybackTimestamp();
@@ -251,7 +256,8 @@ private:
     /// Presets whose chain interpolates frames, decided from the preset and its
     /// activation ranges rather than from an id prefix.
     QHash<QString, bool> presetTemporal_;
-    QHash<QString, QString> ajiErrors_;
+    // Cached render attempts, independent of availability in the catalogue.
+    QHash<QString, QString> renderErrors_;
     QStringList selection_;
     QString currentCandidateId_;
     native::Backend ajiBackend_ = native::Backend::TensorRT;

@@ -27,7 +27,6 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QKeySequence>
-#include <QLocale>
 #include <QPalette>
 #include <QScreen>
 #include <QSettings>
@@ -208,7 +207,10 @@ PlayerController::~PlayerController() {
     }
     ++animeJanaiSequence_;
     if (animeJanaiCancellation_) animeJanaiCancellation_->store(true);
-    if (workerSlot_) workerSlot_->controller.store(nullptr, std::memory_order_release);
+    if (workerSlot_) {
+        ++workerSlot_->subtitleToken;
+        workerSlot_->controller.store(nullptr, std::memory_order_release);
+    }
     enginePreparationActive_ = false;
     enginePreparationVisible_ = false;
     if (session_ != nullptr) {
@@ -335,15 +337,7 @@ void PlayerController::connectSession() {
         cancelPendingReferenceCapture(
             QStringLiteral("native.reference.sourceChanged"),
             tr("The media source changed before the reference frame could be captured."));
-        if (subtitleSearchVisible_) {
-            closeSubtitleSearch();
-        } else if (subtitleSearchBusy_ || subtitleDownloadBusy_) {
-            ++subtitleSearchToken_;
-            subtitleSearchBusy_ = false;
-            subtitleDownloadBusy_ = false;
-            subtitleSearchStatus_.clear();
-            emit subtitleSearchChanged();
-        }
+        closeSubtitleSearch();
         hideHoverPreview();
         if (previewService_ != nullptr && session_ != nullptr) {
             previewService_->setSource(previewSourceUrl(session_->sourceUrl()), epoch);
@@ -631,13 +625,7 @@ bool PlayerController::requestClose() {
     }
 
     closeResumeSheet();
-    if (subtitleSearchVisible_) {
-        subtitleSearchVisible_ = false;
-        ++subtitleSearchToken_;
-        subtitleSearchBusy_ = false;
-        subtitleDownloadBusy_ = false;
-        emit subtitleSearchChanged();
-    }
+    closeSubtitleSearch();
     leavePipInternal(/*closing=*/true);
     if (preparationWindow_) {
         preparationWindow_->dismiss();
@@ -1488,13 +1476,7 @@ bool PlayerController::dismissOverlay() {
         return true;
     }
     if (subtitleSearchVisible_) {
-        subtitleSearchVisible_ = false;
-        subtitleSearchBusy_ = false;
-        subtitleDownloadBusy_ = false;
-        subtitleSearchStatus_.clear();
-        if (subtitleSearchToken_ != 0) ++subtitleSearchToken_;
-        emit subtitleSearchChanged();
-        armIdleTimer();
+        closeSubtitleSearch();
         return true;
     }
     if (menuStackVisible_) {
@@ -1518,29 +1500,6 @@ QString PlayerController::stateName() const {
             break;
     }
     return QStringLiteral("DEFAULT_FIT");
-}
-
-// ── sheets: subtitle search language ─────────────────────────────────────
-
-QStringList PlayerController::subtitleSearchLanguages() const {
-    const QString system = QLocale::system().name().left(2).toLower();
-    QStringList codes = {QStringLiteral("uk"), QStringLiteral("en"), QStringLiteral("ja"),
-                         QStringLiteral("fr"), QStringLiteral("de"), QStringLiteral("es"),
-                         QStringLiteral("pt"), QStringLiteral("it"), QStringLiteral("pl"),
-                         QStringLiteral("ko"), QStringLiteral("zh"), QStringLiteral("ru")};
-    if (system.size() == 2) {
-        codes.removeAll(system);
-        codes.prepend(system);
-    }
-    return codes;
-}
-
-void PlayerController::setSubtitleSearchLanguage(const QString& code) {
-    const QString normalized = code.trimmed().toLower();
-    if (!normalized.isEmpty() && !subtitleSearchLanguages().contains(normalized)) return;
-    if (subtitleSearchLanguage_ == normalized) return;
-    subtitleSearchLanguage_ = normalized;
-    emit subtitleSearchChanged();
 }
 
 // ── auxiliaries ──────────────────────────────────────────────────────────

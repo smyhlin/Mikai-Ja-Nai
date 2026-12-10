@@ -8,6 +8,8 @@
 #include <functional>
 #include <optional>
 
+class QNetworkRequest;
+
 namespace mikai::backend {
 
 enum class UpdateCheckStatus { UpdateAvailable, UpToDate, Failed };
@@ -38,7 +40,7 @@ enum class InstallKind {
 
 struct UpdateAsset {
     QString name;
-    QUrl downloadUrl;
+    qint64 id = 0;
     qint64 size = 0;
 };
 
@@ -50,8 +52,15 @@ struct UpdateCheckResult {
     QUrl releaseUrl;
     QString tagName;
     QVector<UpdateAsset> assets;
-    bool isPrerelease = false;
+    UpdateChannel channel = UpdateChannel::Stable;
     QString commitSha;
+};
+
+enum class UpdateInstallBlock { None, ChannelChanged, ManagedExternally, MissingPackage, MissingChecksums };
+
+struct UpdateOfferDecision {
+    UpdateInstallBlock block;
+    bool automaticallyDownload;
 };
 
 struct StagedUpdate {
@@ -84,6 +93,15 @@ InstallKind detectInstallKind(const QString& applicationFilePath = {},
                               const QString& appImageEnv = {});
 bool isSelfUpdatable(InstallKind kind);
 
+// Decide what can be offered without downloading any assets. Staging still
+// selects and verifies the uniquely checksummed package from the same offer.
+UpdateOfferDecision decideUpdateOffer(const UpdateCheckResult& release, InstallKind kind,
+                                      UpdateChannel currentChannel, bool allowAutomaticDownload = false);
+QString updateInstallBlockReason(UpdateInstallBlock block);
+
+// Resolve bytes by immutable asset ID, not by a tag/name that could be reused.
+QNetworkRequest updateAssetRequest(const UpdateAsset& asset);
+
 // Deterministic release asset & SHA256SUMS helpers.
 // Stable packages match the release version. Legacy nightly releases must
 // contain exactly one checksummed package for the requested installation type.
@@ -95,7 +113,7 @@ QString parseSha256Sums(const QByteArray& content, const QString& assetName);
 // Download SHA256SUMS + platform release asset into a staging folder and verify
 // exact byte length and SHA-256 digest before returning true. Blocking; run on
 // a worker thread.
-bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
+bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind, UpdateChannel currentChannel,
                              const std::function<void(qint64 received, qint64 total)>& progress,
                              StagedUpdate* out, QString* error,
                              const std::function<bool()>& cancelled = {});

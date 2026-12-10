@@ -36,7 +36,7 @@ placebo_tag='v7.387.0'
 placebo_commit='275f7dea27924cdd34ab2e6c20e448b6bc4fab65'
 vulkan_headers_tag='v1.4.363'
 vulkan_headers_commit='6802bb4733b63ed5efd3adb308a6c885ef180ea1'
-result_name='mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst'
+read -r _ result_name < "$script_dir/linux-runtime.sha256"
 
 command -v docker >/dev/null 2>&1 || { printf 'docker is required\n' >&2; exit 1; }
 command -v curl >/dev/null 2>&1 || { printf 'curl is required\n' >&2; exit 1; }

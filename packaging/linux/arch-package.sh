@@ -6,21 +6,23 @@
 # worktree is refused because the tarball must name the revision it came from.
 set -euo pipefail
 usage() {
-  printf '%s\n' 'Usage: bash packaging/linux/arch-package.sh --output-dir FRESH_DIR [--work-dir DIR] [--mpv-archive FILE] [--skip-check]'
+  printf '%s\n' 'Usage: bash packaging/linux/arch-package.sh --output-dir FRESH_DIR [--work-dir DIR] [--mpv-archive FILE] [--mpv-expected-sha256 SHA256] [--anime4k-archive FILE] [--skip-check]'
 }
 output_dir=''
 work_dir=''
 mpv_archive=''
+mpv_digest=''
 anime4k_archive_arg=''
 skip_check=0
 while (($#)); do
   case "$1" in
-    --output-dir|--work-dir|--mpv-archive|--anime4k-archive)
+    --output-dir|--work-dir|--mpv-archive|--mpv-expected-sha256|--anime4k-archive)
       if (($# < 2)) || [[ -z "$2" ]]; then usage >&2; exit 2; fi
       case "$1" in
         --output-dir) output_dir="$2" ;;
         --work-dir) work_dir="$2" ;;
         --mpv-archive) mpv_archive="$2" ;;
+        --mpv-expected-sha256) mpv_digest="$2" ;;
         --anime4k-archive) anime4k_archive_arg="$2" ;;
       esac
       shift 2 ;;
@@ -57,11 +59,12 @@ repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
 # Resolve caller-supplied paths before changing directories for makepkg.
 if [[ "$output_dir" != /* ]]; then output_dir="$PWD/$output_dir"; fi
 if [[ -n "$work_dir" && "$work_dir" != /* ]]; then work_dir="$PWD/$work_dir"; fi
-if [[ -n "$mpv_archive" && "$mpv_archive" != /* ]]; then mpv_archive="$PWD/$mpv_archive"; fi
 anime4k_archive_arg="${anime4k_archive_arg:-${MIKAI_ANIME4K_ARCHIVE:-}}"
 if [[ -n "$anime4k_archive_arg" && "$anime4k_archive_arg" != /* ]]; then
   anime4k_archive_arg="$PWD/$anime4k_archive_arg"
 fi
+source "$script_dir/mpv-input.sh"
+resolve_mpv_input
 cd "$repo_root"
 
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
@@ -93,14 +96,6 @@ tarball="$work_dir/mikai-$version.tar.gz"
 git archive --format=tar.gz --prefix="mikai-$version/" -o "$tarball" HEAD
 digest="$(sha256sum "$tarball" | cut -d' ' -f1)"
 
-mpv_archive="${mpv_archive:-$repo_root/release-artifacts/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst}"
-if [[ ! -f "$mpv_archive" ]]; then
-  printf 'The bundled runtime archive is missing: %s\n' "$mpv_archive" >&2
-  printf 'Build it with: bash packaging/mpv/build-tls-archive.sh\n' >&2
-  exit 1
-fi
-mpv_digest="$(sha256sum "$mpv_archive" | cut -d' ' -f1)"
-
 anime4k_pin="$(sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' \
   "$repo_root/packaging/shaders/anime4k-manifest.json" | head -1)"
 anime4k_archive="$anime4k_archive_arg"
@@ -119,10 +114,10 @@ fi
 build_dir="$work_dir/pkgbuild"
 mkdir -p "$build_dir/out"
 sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$digest/" -e "s/@MPV_SHA256@/$mpv_digest/" \
-  -e "s/@REVISION@/$revision/" \
+  -e "s/@REVISION@/$revision/" -e "s/@MPV_ARCHIVE_NAME@/$mpv_archive_name/" \
   packaging/arch/PKGBUILD > "$build_dir/PKGBUILD"
 cp "$tarball" "$build_dir/mikai-$version.tar.gz"
-cp "$mpv_archive" "$build_dir/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst"
+cp "$mpv_archive" "$build_dir/$mpv_archive_name"
 
 # Dependency resolution is done above: the host may carry a build tool outside
 # pacman (patchelf is commonly installed from source), and makepkg would refuse

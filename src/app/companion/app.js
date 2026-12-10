@@ -52,6 +52,7 @@ const en = {
   monitorRetry: "Connection interrupted. Reconnecting to the PC…", stopped: "Playback stopped.",
   presentationFailed: "This display mode is unavailable. You can keep watching in the page.",
   elapsed: "elapsed", ready: "Ready", preparing: "Preparing your episode", finished: "Episode finished.",
+  completionSyncFailed: "Episode finished, but Mikai Web could not confirm it was marked watched on your PC.",
   continueAt: "Continue at", chooseEpisode: "Choose an episode", qualityNote: "Requested quality is used when available."
 };
 Object.assign(en, {
@@ -126,6 +127,7 @@ const uk = {
   monitorRetry: "З’єднання перервано. Підключаємося до ПК…", stopped: "Відтворення зупинено.",
   presentationFailed: "Цей режим показу недоступний. Продовжуйте перегляд на сторінці.",
   elapsed: "минуло", ready: "Готово", preparing: "Готуємо вашу серію", finished: "Серію завершено.",
+  completionSyncFailed: "Серію завершено, але Mikai Web не вдалося підтвердити, що її позначено переглянутою на ПК.",
   continueAt: "Продовжити з", chooseEpisode: "Виберіть серію", qualityNote: "Вибрана якість використовується, якщо вона доступна."
 };
 
@@ -645,7 +647,7 @@ function applyLocale() {
   if (pendingResume) showResume();
   updatePreparation();
   renderRecent();
-  if (["home","browse"].includes(currentView)) { updateNavigation(currentView); renderCatalogueTools(); }
+  if (["home","browse"].includes(currentView)) { updateNavigation(currentView); refreshCatalogueTools(); }
   if (details) renderTitleExtras();
   renderTrackControls(); updatePlayerLink();
   setPlayerSize(el("watch-dock").dataset.playerSize === "compact");
@@ -658,7 +660,9 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
   if (signal?.aborted) controller.abort();
   else signal?.addEventListener("abort", abort, {once: true});
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, route === "metadata" ? 45000 : 15000);
+  const terminalProgress = route === "progress" && params.finished === "1";
+  const deadline = route === "metadata" ? 45000 : terminalProgress ? 5000 : 15000;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, deadline);
   try {
     const jsonRequest = method === "POST" && (params.schema === "mikai.companion.play/2" ||
       ["history-action","url-history-action","desktop-action","account-action","favourite-action","stop-active"].includes(route));
@@ -669,7 +673,12 @@ async function request(route, params = {}, method = "GET", signal = undefined) {
       ...(jsonRequest ? {body: JSON.stringify(params)} : {}),
       signal: controller.signal
     });
-    const body = await response.json().catch(() => null);
+    const body = await response.json().catch(error => {
+      // A connection can drop after headers but before the JSON body arrives.
+      // Preserve that transport failure instead of treating it as bad JSON.
+      if (terminalProgress && response.ok && (error instanceof TypeError || error.name === "AbortError")) throw error;
+      return null;
+    });
     if (!response.ok) {
       const key = route.startsWith("account") && [401,403].includes(response.status) ? "accountAccessFailed" :
         response.status === 429 ? "rateLimited" : response.status === 409 && body?.error === "busy" ? "playbackBusy" :
@@ -1961,12 +1970,18 @@ function tryPlay() {
   });
 }
 
-function finishEpisode() {
-  if (!currentMedia() || !mediaFinished || completionHandled) return;
+async function finishEpisode() {
+  if (!currentMedia() || !video.ended || !mediaFinished || completionHandled) return;
   completionHandled = true;
-  if (progressKey()) storage.write(progressKey(), 0);
-  remember(0);
-  reportProgress(absolutePosition(), {finished:true});
+  if (playing?.ref) {
+    const version = playbackVersion, attachment = mediaAttachment;
+    const synced = await reportProgress(absolutePosition(), {finished:true});
+    if (version !== playbackVersion || attachment !== mediaAttachment) return;
+    if (!synced) {
+      status("player-status", "completionSyncFailed", {error:true});
+      return;
+    }
+  }
   if (el("autoplay-next").checked && !el("next-episode").hidden) adjacentEpisode(1);
   else status("player-status", "finished");
 }
@@ -2051,27 +2066,59 @@ async function refreshHistory() {
 }
 
 function reportProgress(position, {finished=false, reset=false} = {}) {
-  const id = ownedReceipt?.id, ref = playing?.ref;
-  if (!id || !ref || ownedReceipt.pending || !mediaUrl || !Number.isFinite(position) ||
+  const target = playing, receipt = ownedReceipt;
+  const id = receipt?.id, ref = target?.ref;
+  if (!id || !ref || receipt.pending || !mediaUrl || !Number.isFinite(position) ||
       position < 0 || (!finished && !reset && position < 30)) return;
-  const signature = id + ":" + Math.floor(position) + ":" + finished + ":" + reset;
-  if (!finished && !reset && (signature === lastProgressReport || progressPending)) return;
-  lastProgressReport = signature;
-  progressPending = true;
+  if (!finished) {
+    const signature = id + ":" + Math.floor(position) + ":" + reset;
+    if (!reset && (signature === lastProgressReport || progressPending)) return;
+    lastProgressReport = signature;
+    progressPending = true;
+  }
   const payload = {id, position: reset ? 0 : position.toFixed(3),
     finished: finished ? "1" : "0", reset: reset ? "1" : "0"};
-  // Progress writes precede a queued replacement/stop, so a retired receipt
-  // cannot overwrite the new episode's history.
-  queueCommand(async () => {
-    try {
-      const response = await request("progress", payload, "POST");
-      if (response.history) {
-        histories.set(ref, response.history);
-        if (details?.ref === ref) selectEpisode(false);
-        renderRecent();
+  const version = playbackVersion, attachment = mediaAttachment;
+  const signal = finished ? pollController?.signal : undefined;
+  const current = finished
+    ? () => version === playbackVersion && attachment === mediaAttachment && ownedReceipt === receipt
+    : null;
+  // Writes precede queued replacements/stops. Only completion retries; never
+  // send its payload against (or act on its response in) a newer generation.
+  return queueCommand(async () => {
+    let response;
+    for (let attempt = 0; ; ++attempt) {
+      if (current && !current()) return false;
+      try {
+        response = await request("progress", payload, "POST", signal);
+        break;
+      } catch (error) {
+        if (!finished) {
+          lastProgressReport = "";
+          progressPending = false;
+          return false;
+        }
+        if (attempt > 0 || !current() ||
+            !(["offline", "timeout"].includes(error.message) || error.status >= 500 || [408, 429].includes(error.status)))
+          return false;
+        await new Promise(resolve => setTimeout(resolve, 250));
       }
-    } catch { lastProgressReport = ""; }
-    finally { progressPending = false; }
+    }
+    if (finished) {
+      if (!current() || response.episode !== target.episode || !response.history) return false;
+      ++historyVersion; // An earlier history poll must not overwrite this acknowledgement.
+      storage.write(progressKey(target), 0);
+      remember(0);
+    } else progressPending = false;
+    if (response.history) {
+      histories.set(ref, response.history);
+      if (details?.ref === ref) {
+        selectEpisode(false);
+        if (finished) paintTitleHistoryActions();
+      }
+      renderRecent();
+    }
+    return true;
   });
 }
 
@@ -2389,6 +2436,7 @@ Object.assign(en, {
   excludeTags: "Exclude tags", matchAll: "Match all", matchAny: "Match any", matchMode: "Matching",
   format: "Format", titleStatus: "Status", season: "Season", studio: "Studio", studios: "Studios",
   yearFrom: "From year", yearTo: "To year", sort: "Sort by", sortOrder: "Order",
+  reversedYearRange: "From year must be earlier than or equal to To year.",
   ascending: "Ascending", descending: "Descending", licensedFilter: "Licensed titles", yes: "Yes", no: "No",
   licenseHolders: "License holders", licensePlatforms: "License platforms", teamIds: "Team IDs",
   teamIdsHint: "Comma-separated IDs from team pages", filterSearch: "Find an option", noOptions: "No matching options",
@@ -2457,6 +2505,7 @@ Object.assign(uk, {
   excludeTags: "Виключити теги", matchAll: "Усі вибрані", matchAny: "Будь-який", matchMode: "Збіг",
   format: "Формат", titleStatus: "Статус", season: "Сезон", studio: "Студія", studios: "Студії",
   yearFrom: "Від року", yearTo: "До року", sort: "Сортувати за", sortOrder: "Порядок",
+  reversedYearRange: "Початковий рік не може бути пізнішим за кінцевий.",
   ascending: "За зростанням", descending: "За спаданням", licensedFilter: "Ліцензовані тайтли", yes: "Так", no: "Ні",
   licenseHolders: "Правовласники", licensePlatforms: "Платформи", teamIds: "ID команд",
   teamIdsHint: "ID зі сторінок команд через кому", filterSearch: "Знайти варіант", noOptions: "Немає збігів",
@@ -2878,7 +2927,21 @@ function catalogueFormValues(form) {
   return values;
 }
 
-function renderCatalogueTools(draft = browseFilters, open = false, advancedOpen = false) {
+function refreshCatalogueTools() {
+  const disclosure = el("catalogue-filters");
+  if (!disclosure) {
+    renderCatalogueTools();
+    return;
+  }
+  renderCatalogueTools({
+    draft: catalogueFormValues(disclosure.querySelector("form")),
+    open: disclosure.open,
+    advancedOpen: el("catalogue-filters-advanced").open,
+    showYearRangeError: !!el("catalogue-year-range-error").textContent
+  });
+}
+
+function renderCatalogueTools({draft = browseFilters, open = false, advancedOpen = false, showYearRangeError = false} = {}) {
   const target = el("catalogue-tools"); if (!target) return;
   const content = [discoveryTabs("catalogue")];
   const row = make("div", "", "filter-row");
@@ -2894,16 +2957,41 @@ function renderCatalogueTools(draft = browseFilters, open = false, advancedOpen 
     ["seasons", "season", metadataOptions("seasons")],
     ["licensed", "licensedFilter", [{value: "true", label: t("yes")}, {value: "false", label: t("no")}]]
   ]) grid.append(field(t(label), selectControl(name, options, draft[name] || "", true)));
-  for (const [name, label] of [["year_from", "yearFrom"], ["year_to", "yearTo"]]) {
-    const input = textInput(name, draft[name] || "", "number"); input.min = "1900"; input.max = String(new Date().getFullYear() + 5); input.inputMode = "numeric";
-    grid.append(field(t(label), input));
+  const yearFrom = textInput("year_from", draft.year_from || "", "number");
+  const yearTo = textInput("year_to", draft.year_to || "", "number");
+  const yearInputs = [yearFrom, yearTo];
+  const yearRangeError = make("p", "", "note");
+  yearRangeError.id = "catalogue-year-range-error";
+  yearRangeError.setAttribute("role", "status");
+  yearRangeError.dataset.error = "true";
+  const reversed = () => yearFrom.valueAsNumber > yearTo.valueAsNumber;
+  const showRangeError = visible => {
+    yearRangeError.textContent = visible ? t("reversedYearRange") : "";
+    for (const input of yearInputs) {
+      if (visible) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    }
+  };
+  const maxYear = String(new Date().getFullYear() + 5);
+  for (const input of yearInputs) {
+    input.min = "1900"; input.max = maxYear; input.inputMode = "numeric";
+    input.setAttribute("aria-describedby", yearRangeError.id);
+    input.addEventListener("input", () => {
+      if (yearRangeError.textContent && !reversed()) showRangeError(false);
+    });
   }
+  const yearEnd = make("div");
+  yearEnd.append(field(t("yearTo"), yearTo), yearRangeError);
+  grid.append(field(t("yearFrom"), yearFrom), yearEnd);
+  if (showYearRangeError) showRangeError(true);
   const genreOptions = metadataOptions("genres"), tagOptions = metadataOptions("tags");
   for (const [name, label, options] of [["genres", "genres", genreOptions], ["genres_exclude", "excludeGenres", genreOptions],
     ["tags", "tags", tagOptions], ["tags_exclude", "excludeTags", tagOptions], ["studios", "studios", metadataOptions("studios")]]) {
     grid.append(multiFilter(name, t(label), options, draft[name]));
   }
-  const advanced = make("details", "", "filter-section"); advanced.append(make("summary", t("filters") + " · " + t("matchMode")));
+  const advanced = make("details", "", "filter-section");
+  advanced.id = "catalogue-filters-advanced";
+  advanced.append(make("summary", t("filters") + " · " + t("matchMode")));
   const advancedGrid = make("div", "", "filter-grid");
   for (const [name, label] of [["genres_match", "genres"], ["tags_match", "tags"]]) advancedGrid.append(field(t(label) + " · " + t("matchMode"),
     selectControl(name, [{value: "all", label: t("matchAll")}, {value: "any", label: t("matchAny")}], draft[name] || "all")));
@@ -2922,6 +3010,11 @@ function renderCatalogueTools(draft = browseFilters, open = false, advancedOpen 
   form.append(grid, advanced, actions);
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (reversed()) {
+      showRangeError(true);
+      yearTo.focus();
+      return;
+    }
     browseFilters = catalogueFormValues(form);
     go(browseRoute(query, 1, browseFilters));
   });
@@ -2947,9 +3040,8 @@ function renderCatalogueTools(draft = browseFilters, open = false, advancedOpen 
     ensureMetadata().then(() => {
       if (disclosure.isConnected && ["home", "browse"].includes(currentView)) {
         // Do not replace an open form while someone is choosing filters.
-        if (!disclosure.open) renderCatalogueTools();
-        else loading.replaceWith(actionButton(t("syncNow"), () =>
-          renderCatalogueTools(catalogueFormValues(form), disclosure.open, advanced.open), "text-button"));
+        if (!disclosure.open) refreshCatalogueTools();
+        else loading.replaceWith(actionButton(t("syncNow"), refreshCatalogueTools, "text-button"));
       }
     }).catch(() => { loading.textContent = t("loadFailed"); });
   }

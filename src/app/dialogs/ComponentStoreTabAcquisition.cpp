@@ -274,11 +274,11 @@ void ComponentStoreTab::downloadMissing(bool showReview) {
                     if (row == nullptr || !row->verified) pendingModels_.append(index);
                 }
             }
-            const QVector<mplayer::native::UpscalerModel> upscalers =
-                mplayer::native::upscalerCatalog();
+            QStringList invalidUpscalers;
             if (selected.contains(QStringLiteral("upscaler:all"))) {
-                for (const mplayer::native::UpscalerModel& model : upscalers) {
-                    if (mplayer::native::installedUpscalerPath(model).isEmpty())
+                invalidUpscalers = upscalerFailures(false);
+                for (const native::UpscalerModel& model : native::upscalerCatalog()) {
+                    if (storedUpscalers_.value(model.sha256).state == native::UpscalerState::Absent)
                         pendingUpscalers_.append(model);
                 }
             }
@@ -303,7 +303,13 @@ void ComponentStoreTab::downloadMissing(bool showReview) {
                 acquisitionChecking_ = false;
                 acquisitionSequenceActive_ = false;
                 acquisitionCheckCancelFlag_.reset();
-                applyStatus(QString(), StatusReason{.kind = StatusReason::Kind::NothingToInstall});
+                if (invalidUpscalers.isEmpty()) {
+                    applyStatus(QString(), StatusReason{.kind = StatusReason::Kind::NothingToInstall});
+                } else {
+                    invalidUpscalers.append(upscalerRecoveryText());
+                    applyStatus(QStringLiteral("native.components.digest"),
+                                invalidUpscalers.join(QStringLiteral("; ")));
+                }
                 updateControls();
                 return;
             }
@@ -319,14 +325,18 @@ void ComponentStoreTab::downloadMissing(bool showReview) {
             acquisitionCheckCancelFlag_.reset();
             updateControls();
             if (showReview) {
+                QString reviewDetail = review.join(QLatin1Char('\n'));
+                if (!invalidUpscalers.isEmpty()) {
+                    reviewDetail += QStringLiteral("\n\n") + invalidUpscalers.join(QLatin1Char('\n')) +
+                                    QLatin1Char('\n') + upscalerRecoveryText();
+                }
                 const QString prompt = tr("The following selected packs are missing or need repair:\n%1\n\nEstimated download size: %2\n\nContinue?")
-                    .arg(review.join(QStringLiteral("\n")),
-                         bytes > 0 ? QLocale().formattedDataSize(bytes) : tr("Unknown"));
+                    .arg(reviewDetail, bytes > 0 ? QLocale().formattedDataSize(bytes) : tr("Unknown"));
                 if (QMessageBox::question(this, tr("Review installation"), prompt,
                                           QMessageBox::Yes | QMessageBox::Cancel,
                                           QMessageBox::Cancel) != QMessageBox::Yes) {
                     pendingModels_.clear();
-                pendingUpscalers_.clear();
+                    pendingUpscalers_.clear();
                     acquisitionSequenceActive_ = false;
                     // The transient "Checking selected components..." label was
                     // set before the check ran; a cancelled review must clear it
@@ -835,6 +845,9 @@ void ComponentStoreTab::startAcquisitionVerification() {
                                             : QStringLiteral("%1: %2").arg(asset.name, row->reason));
                 }
             }
+            if (selectedPacks_.contains(QStringLiteral("upscaler:all"))) {
+                failures.append(upscalerFailures(true));
+            }
             acquisitionFailures_.clear();
             if (failures.isEmpty()) {
                 if (rifeSelected) rifeVerified_ = true;
@@ -942,6 +955,7 @@ void ComponentStoreTab::updateControls() {
     if (rifeCheck_ != nullptr) rifeCheck_->setEnabled(!busy);
     if (spatialCheck_ != nullptr) spatialCheck_->setEnabled(!busy);
     if (kernelsCheck_ != nullptr) kernelsCheck_->setEnabled(!busy);
+    if (upscalerCheck_ != nullptr) upscalerCheck_->setEnabled(!busy);
     if (animeJanaiBackendCombo_ != nullptr) animeJanaiBackendCombo_->setEnabled(!busy);
     publishAcquisition();
 }
@@ -1130,45 +1144,22 @@ void ComponentStoreTab::downloadNextUpscaler() {
     const ProgressPublisher publish{runner_->post(), this, alive_, generation};
     runner_->runTransfer(
         [model, cancelFlag, publish]() -> QVariant {
-            if (cancelFlag != nullptr && cancelFlag->load()) return QVariant{};
             const backend::WorkCancellationScope scope(cancelFlag.get());
-            QTemporaryDir scratch;
-            if (!scratch.isValid()) {
-                throw std::runtime_error(QCoreApplication::translate(
-                    "ComponentStoreTab", "Cannot create temporary model storage.").toStdString());
-            }
-            const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
-            const QUrl source(model.url);
-            QString downloadReason;
-            if (!backend::downloadToFile(
-                source, downloaded, model.bytes, model.sha256,
-                [publish, model](qint64 received, qint64 total) {
-                    const native::ComponentProvisionProgress progress{
-                        model.sha256, received, total, native::ComponentProvisionStage::Downloading};
-                    publish([progress](ComponentStoreTab& tab) {
-                        tab.applyDownloadProgress(progress);
-                    });
-                }, {}, &downloadReason,
-                [source](const QUrl& target) {
-                    return native::modelDownloadUrlAllowed(source, target);
-                }, kModelDownloadTimeoutMs)) {
-                throw std::runtime_error(downloadReason.toStdString());
-            }
-            if (cancelFlag != nullptr && cancelFlag->load()) return QVariant{};
-            const native::ComponentProvisionProgress installing{
-                model.sha256, model.bytes, model.bytes,
-                native::ComponentProvisionStage::Installing};
-            publish([installing](ComponentStoreTab& tab) {
-                tab.applyDownloadProgress(installing);
-            });
             QString reason;
-            const QString registered = mplayer::native::installUpscalerFile(model, downloaded, &reason);
-            if (registered.isEmpty()) {
-                throw std::runtime_error(reason.isEmpty() ? "not installed" : reason.toStdString());
-            }
-            return QVariant(registered);
+            const QString registered = native::acquireUpscaler(
+                model,
+                [publish, digest = model.sha256](native::UpscalerTransferStage stage,
+                                                 qint64 received, qint64 total) {
+                    const auto provisionStage = stage == native::UpscalerTransferStage::Installing
+                        ? native::ComponentProvisionStage::Installing
+                        : native::ComponentProvisionStage::Downloading;
+                    const native::ComponentProvisionProgress event{digest, received, total, provisionStage};
+                    publish([event](ComponentStoreTab& tab) { tab.applyDownloadProgress(event); });
+                }, &reason);
+            if (registered.isEmpty()) throw std::runtime_error(reason.toStdString());
+            return registered;
         },
-        [this, alive = alive_, model, generation, cancelFlag](const QVariant&) {
+        [this, alive = alive_, model, generation, cancelFlag](const QVariant& result) {
             if (!alive->load() || runGeneration_ != generation) return;
             if (cancelFlag != nullptr && cancelFlag->load()) {
                 settleProgressItem(model.sha256, false, true);
@@ -1179,6 +1170,8 @@ void ComponentStoreTab::downloadNextUpscaler() {
                 finishAcquisitionUnit(tr("Upscale model download cancelled."), true);
                 return;
             }
+            storedUpscalers_.insert(model.sha256,
+                                    {native::UpscalerState::Verified, {}, result.toString()});
             settleProgressItem(model.sha256, true, false);
             updateCardStates();
             downloadNextUpscaler();
@@ -1186,12 +1179,15 @@ void ComponentStoreTab::downloadNextUpscaler() {
         [this, alive = alive_, model, generation, cancelFlag](const backend::Failure& failure) {
             if (!alive->load() || runGeneration_ != generation) return;
             const bool cancelled = cancelFlag != nullptr && cancelFlag->load();
-            settleProgressItem(model.sha256, false, cancelled);
+            const QString detail = cancelled ? QString() : backend::failureLine(failure);
+            settleProgressItem(model.sha256, false, cancelled, detail);
             for (const auto& pending : std::exchange(pendingUpscalers_, {}))
                 settleProgressItem(pending.sha256, false, cancelled);
             upscalersDownloading_ = false;
             upscalerCancelFlag_.reset();
-            finishAcquisitionUnit(cancelled ? QString() : backend::failureLine(failure), cancelled);
+            finishAcquisitionUnit(cancelled ? QString()
+                                           : QStringLiteral("%1: %2").arg(model.displayName, detail),
+                                  cancelled);
         });
 }
 

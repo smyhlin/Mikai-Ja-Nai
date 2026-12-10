@@ -25,6 +25,7 @@
 #include <QtCore/QtGlobal>
 #include <QtNetwork/QAbstractSocket>
 #include <QtNetwork/QHostAddress>
+#include <QtNetwork/QNetworkRequest>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 
@@ -78,6 +79,7 @@ class LoopbackServer : public QObject {
 
   void setChunkBytes(int bytes) { chunkBytes_ = qMax(1, bytes); }
   void setStatus(int status) { status_ = status; }
+  void setRequiredAccept(QByteArray accept) { requiredAccept_ = std::move(accept); }
   void setDelayMs(int ms) { delayMs_ = ms; }
   void setOmitContentLength(bool omit) { omitLength_ = omit; }
 
@@ -114,6 +116,14 @@ class LoopbackServer : public QObject {
   void onReadyRead() {
     auto* socket = qobject_cast<QTcpSocket*>(sender());
     if (socket == nullptr || served_.contains(socket)) return;
+    if (!requiredAccept_.isEmpty()) {
+      const QByteArray request = socket->peek(socket->bytesAvailable()).toLower();
+      const auto headerEnd = request.indexOf("\r\n\r\n");
+      if (headerEnd < 0) return;
+      if (!request.first(headerEnd + 2).contains("\r\naccept: " + requiredAccept_ + "\r\n")) {
+        status_ = 406;
+      }
+    }
     served_.insert(socket, true);
     serve(socket);
   }
@@ -178,6 +188,7 @@ class LoopbackServer : public QObject {
 
   QTcpServer server_;
   QByteArray body_;
+  QByteArray requiredAccept_;
   int status_ = 200;
   int chunkBytes_ = 1024;
   int delayMs_ = 0;
@@ -275,6 +286,25 @@ void TestDownloads::aDownloadedFileIsTheBytesThatWereSentAndWritten() {
   QCOMPARE(server.chunksServed(), 1);
 }
 
+void TestDownloads::streamsWithCallerSuppliedRequestHeaders() {
+  const QByteArray body = payload();
+  LoopbackServer server(body);
+  server.setRequiredAccept(QByteArrayLiteral("application/octet-stream"));
+  QString reason;
+  QVERIFY2(server.start(&reason), qPrintable(reason));
+
+  QTemporaryDir directory;
+  QVERIFY(directory.isValid());
+  const QString destination = directory.filePath(QStringLiteral("asset.bin"));
+  QNetworkRequest request(server.url());
+  request.setRawHeader("Accept", "application/octet-stream");
+  int status = 0;
+  QVERIFY2(downloadToFile(request, destination, body.size(), sha256Of(body), {},
+                          {}, &reason, &status, {}, 3000), qPrintable(reason));
+  QCOMPARE(status, 200);
+  QCOMPARE(readFile(destination), body);
+}
+
 void TestDownloads::anHttpErrorDoesNotPublishMatchingResponseBytes() {
   const QByteArray body = payload();
   LoopbackServer server(body);
@@ -287,8 +317,10 @@ void TestDownloads::anHttpErrorDoesNotPublishMatchingResponseBytes() {
   const QString destination = QDir(directory.path()).filePath(QStringLiteral("not-found.bin"));
 
   QString reason;
-  const bool ok = downloadToFile(server.url(), destination, body.size(), sha256Of(body), {},
-                                 {}, &reason);
+  int status = 0;
+  const bool ok = downloadToFile(QNetworkRequest(server.url()), destination, body.size(),
+                                 sha256Of(body), {}, {}, &reason, &status);
+  QCOMPARE(status, 404);
 
   QVERIFY2(!ok, "a matching response body from HTTP 404 was accepted");
   QVERIFY2(!reason.isEmpty(), "an HTTP failure must report a reason");

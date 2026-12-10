@@ -47,11 +47,9 @@ if(NOT MIKAI_LINUX_DEPLOY_QT)
     "Configure the build with -DMIKAI_LINUX_DEPLOY_QT=ON so the image carries Qt "
     "instead of requiring the host's Qt 6.12.")
 endif()
-# libmpv may come from the host instead. The pinned Linux archive is built
-# without an FFmpeg TLS backend, so a bundled image cannot open any https
-# stream - which is every provider stream - and carrying it would ship a player
-# that fails on real catalogue playback. A host libmpv is then a dependency of
-# the image rather than a bundled copy, and that is stated instead of hidden.
+# The upstream archive lacks an FFmpeg TLS backend, so only a TLS-enabled
+# rebuild can be bundled. An image without a bundle needs a host libmpv
+# that can open HTTPS streams.
 if(MIKAI_LINUX_MPV_BUNDLE)
   if(DEFINED MIKAI_LINUX_MPV_TLS AND NOT MIKAI_LINUX_MPV_TLS)
     message(FATAL_ERROR
@@ -115,11 +113,15 @@ foreach(clip IN LISTS appimage_benchmark_clips)
   list(APPEND required_paths
     "${appdir}/usr/${MIKAI_LINUX_DATADIR}/mikai/benchmarks/${clip_name}")
 endforeach()
+set(_mpv_dir_shell "")
 if(MIKAI_LINUX_MPV_BUNDLE)
-  list(APPEND required_paths "${appdir}/usr/bin/mpv/libmpv.so.2")
+  list(APPEND required_paths "${appdir}/usr/${MIKAI_LINUX_MPV_MODULE_RELATIVE}")
+  get_filename_component(_mpv_dir "${MIKAI_LINUX_MPV_MODULE_RELATIVE}" DIRECTORY)
+  # AppRun substitutes this as a single-quoted shell literal.
+  string(REPLACE "'" "'\"'\"'" _mpv_dir_shell "${_mpv_dir}")
 endif()
 foreach(required_path IN LISTS required_paths)
-  if(NOT EXISTS "${required_path}")
+  if(NOT EXISTS "${required_path}" OR IS_DIRECTORY "${required_path}")
     message(FATAL_ERROR "The install tree is incomplete, missing ${required_path}")
   endif()
 endforeach()
@@ -228,7 +230,7 @@ message(STATUS "Qt QML import tree present: ${_qt_qml_dir}")
 
 # AppImage's own layout: AppRun, the desktop entry, the icon and the AppStream
 # file at the AppDir root.
-file(COPY_FILE "${CMAKE_CURRENT_LIST_DIR}/AppRun" "${appdir}/AppRun")
+configure_file("${CMAKE_CURRENT_LIST_DIR}/AppRun" "${appdir}/AppRun" @ONLY)
 execute_process(COMMAND chmod 0755 "${appdir}/AppRun" RESULT_VARIABLE chmod_result)
 if(NOT chmod_result EQUAL 0)
   message(FATAL_ERROR "Could not make AppRun executable (${chmod_result})")

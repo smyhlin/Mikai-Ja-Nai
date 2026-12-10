@@ -3,6 +3,7 @@
 #include "state/WatchHistory.hpp"
 #include "state/FavouriteTeams.hpp"
 #include "state/SettingsKeys.hpp"
+#include "support/PlaybackSelection.hpp"
 #include "workers/Runner.hpp"
 #include <QSettings>
 
@@ -1205,6 +1206,38 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
         if (makeClip.exitCode() == 0 && video.open(QIODevice::ReadOnly)) clip = video.readAll();
     }
 
+    const auto mediaUrl = base + QStringLiteral("/fixture.mp4");
+    const auto catalogue = QByteArray(R"({"ok":true,"result":{"licensed":false,"releases":[
+        {"id":"release-1","isCollab":false,"teams":[{"name":"Fixture dub"}],"episodes":[
+            {"number":1,"sources":[{"embedUrl":")") + mediaUrl.toUtf8() +
+        R"("}]},{"number":2,"sources":[{"provider":"moon","embedUrl":")" + mediaUrl.toUtf8() +
+        R"("}]}]},{"id":"other-dub","isCollab":false,"teams":[{"name":"Other dub"}],"episodes":[
+            {"number":1,"sources":[{"provider":"direct","embedUrl":")" + mediaUrl.toUtf8() + R"("}]}]}]}})";
+    const auto releases = mikai::backend::parsePlayer(QJsonDocument::fromJson(catalogue).object()
+        .value(QStringLiteral("result")).toObject()).releases;
+    QCOMPARE(releases.size(), 2);
+    const auto checkHandoff = [&](const QJsonObject& state, const QString& episode) {
+        using namespace mikai::app::selection;
+        SelectionInput input;
+        input.releases = releases;
+        input.sharedReleaseId = QStringLiteral("release-1");
+        input.sharedProvider = state.value(QStringLiteral("sourceProvider")).toString();
+        input.sharedEpisode = episode;
+        input.sharedTimeSec = 4;
+        QCOMPARE(input.sharedProvider, QStringLiteral("direct"));
+        const auto handoff = resolve(input);
+        QVERIFY(handoff.valid);
+        QCOMPARE(handoff.releaseIndex, 0);
+        QCOMPARE(handoff.episodeNumber, episode);
+        QCOMPARE(handoff.startTimeSec.value_or(-1), 4);
+        QCOMPARE(input.releases[handoff.releaseIndex].episodes[handoff.episodeIndex]
+            .sources[handoff.sourceIndex].embed_url, mediaUrl);
+
+        // The other dub can still play episode 1 on this provider, but must
+        // not be chosen for an exact-release handoff after that source vanishes.
+        input.releases[handoff.releaseIndex].episodes[handoff.episodeIndex].sources.clear();
+        QVERIFY(!resolve(input).valid);
+    };
     QString receivedQuery;
     connect(&upstream, &QTcpServer::newConnection, this, [&] {
         while (upstream.hasPendingConnections()) {
@@ -1224,8 +1257,7 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
                 } else if (path == QLatin1String("/anime/sample")) {
                     body = R"({"ok":true,"result":{"ids":{"mikai":"sample"},"titles":{"ua":"Випробування"},"description":"Sample synopsis","licensed":false}})";
                 } else if (path == QLatin1String("/anime/sample/player")) {
-                    body = R"({"ok":true,"result":{"licensed":false,"releases":[{"id":"release-1","isCollab":false,"teams":[{"name":"Fixture dub"}],"episodes":[{"number":1,"sources":[{"provider":"direct","embedUrl":")"
-                        + base.toUtf8() + R"(/fixture.mp4"}]}]}]}})";
+                    body = catalogue;
                 } else if (path == QLatin1String("/fixture.mp4")) {
                     type = "video/mp4";
                     body = clip;
@@ -1436,6 +1468,7 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
              !progress.value(QStringLiteral("error")).toString().isEmpty()), 14000);
         QVERIFY2(progress.value(QStringLiteral("ready")).toBool(),
                  qPrintable(progress.value(QStringLiteral("error")).toString()));
+        checkHandoff(progress, QStringLiteral("1"));
         const QUrl playlist(progress.value(QStringLiteral("url")).toString());
         QVERIFY(get(browser, playlist, false).body.startsWith("#EXTM3U"));
         QVERIFY(progress.contains(QStringLiteral("progress")));
@@ -1449,10 +1482,36 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
         QCOMPARE(get(browser, contenderStop, true, true).status, 200);
         QCOMPARE(get(browser, contender, true, true).status, 410);
         QCOMPARE(get(browser, state).object().value(QStringLiteral("url")).toString(), playlist.toString());
+        QTRY_VERIFY_WITH_TIMEOUT((progress = get(browser, state).object()).value(QStringLiteral("finished")).toBool(), 5000);
+        const auto sourceDuration = progress.value(QStringLiteral("producer")).toObject()
+            .value(QStringLiteral("sourceDurationSeconds")).toDouble();
+        QVERIFY(sourceDuration > 0);
+        const auto ref = QStringLiteral("sample");
+        mikai::app::WatchHistory history;
+        const auto cleanHistory = qScopeGuard([&] { history.removeTitle(ref); });
+        history.setOffset(ref, QStringLiteral("1"), 40, 120);
+        QSignalSpy historyChanges(&sharing, &mikai::app::CompanionSession::watchHistoryChanged);
+        const auto completion = first.resolved(QUrl(QStringLiteral("api/progress?id=") + id +
+            QStringLiteral("&finished=1&position=") + QString::number(sourceDuration)));
+        const auto written = get(browser, completion, true, true);
+        QCOMPARE(written.status, 200);
+        QCOMPARE(written.object().value(QStringLiteral("episode")).toString(), QStringLiteral("1"));
+        QVERIFY(history.isWatched(ref, QStringLiteral("1")));
+        QCOMPARE(history.offset(ref, QStringLiteral("1")), 0.0);
+        // Replaying an accepted completion after a response was lost must not
+        // override a newer desktop choice, even before the Web receipt stops.
+        history.setCurrent(ref, QStringLiteral("2"));
+        const auto retry = get(browser, completion, true, true);
+        QCOMPARE(retry.status, 200);
+        const auto retriedHistory = retry.object().value(QStringLiteral("history")).toObject();
+        QVERIFY(retriedHistory.value(QStringLiteral("watched")).toArray().contains(QJsonValue(QStringLiteral("1"))));
+        QCOMPARE(retriedHistory.value(QStringLiteral("current")).toString(), QStringLiteral("2"));
+        QCOMPARE(historyChanges.size(), 1);
         QCOMPARE(get(browser, play, true, true).status, 409);
         QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true).status, 200);
         QCOMPARE(get(browser, state).status, 404);
         QVERIFY(get(browser, playlist, false).status != 200);
+        QCOMPARE(get(browser, completion, true, true).status, 404);
 
         // Encoding completion does not relinquish a browser's playing session.
         // Another browser must not replace it after the file finishes growing.
@@ -1476,12 +1535,17 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
                  qPrintable(progress.value(QStringLiteral("error")).toString()));
         QCOMPARE(progress.value(QStringLiteral("progress")).toInt(), 100);
         QCOMPARE(get(browser, play, true, true).status, 409);
-        auto replacement = play;
-        auto replacementQuery = QUrlQuery(replacement);
-        replacementQuery.addQueryItem(QStringLiteral("previous"), secondId);
-        replacement.setQuery(replacementQuery);
-        QCOMPARE(get(browser, replacement, true, true).status, 202);
+        const auto replacement = first.resolved(QUrl(QStringLiteral(
+            "api/play?ref=sample&release=release-1&episode=2&height=1080&previous=") + secondId));
+        const auto replaced = get(browser, replacement, true, true);
+        QCOMPARE(replaced.status, 202);
         QCOMPARE(get(browser, secondState).status, 404);
+        const auto replacementState = first.resolved(QUrl(QStringLiteral("api/state?id=") +
+            replaced.object().value(QStringLiteral("id")).toString()));
+        QTRY_VERIFY_WITH_TIMEOUT(!(progress = get(browser, replacementState).object())
+            .value(QStringLiteral("sourceProvider")).toString().isEmpty(), 5000);
+        checkHandoff(progress, QStringLiteral("2"));
+        QCOMPARE(get(browser, completion, true, true).status, 404);
         // Leave replacement work active so Stop/restart and the drain guard
         // exercise cancellation before the first playable segment is published.
     } else {

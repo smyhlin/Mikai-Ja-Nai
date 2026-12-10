@@ -74,9 +74,16 @@
 #include <QVBoxLayout>
 #include <QWindow>
 
+Q_DECLARE_METATYPE(mikai::backend::UpdateCheckResult)
+
 namespace mikai::app {
 
 namespace {
+
+backend::UpdateChannel currentUpdateChannel() {
+    return backend::parseUpdateChannel(
+        QSettings().value(QString::fromLatin1(kUpdateChannel), QStringLiteral("stable")).toString());
+}
 
 /// The player that currently owns playback: the one on the page on screen when it
 /// has an active source, otherwise the standalone media player. PiP keeps that
@@ -1009,63 +1016,46 @@ void MainWindow::checkForUpdates(bool manual, bool forceChannelSwitch) {
     }
     updateCheckInFlight_ = true;
     updateCheckManualRequested_ = manual;
-    const backend::UpdateChannel channel = backend::parseUpdateChannel(
-        QSettings().value(QString::fromLatin1(kUpdateChannel), QStringLiteral("stable")).toString());
+    const auto channel = currentUpdateChannel();
     const auto alive = updateCheckAlive_;
     runner_->run(
         [channel, forceChannelSwitch] {
-            const backend::UpdateCheckResult checked = backend::checkForUpdates(
+            return QVariant::fromValue(backend::checkForUpdates(
                 QStringLiteral(MIKAI_PROJECT_VERSION), channel,
-                QStringLiteral(MIKAI_BUILD_REVISION), forceChannelSwitch);
-            QVariantMap value;
-            value.insert(QStringLiteral("status"), static_cast<int>(checked.status));
-            value.insert(QStringLiteral("errorKind"), static_cast<int>(checked.errorKind));
-            value.insert(QStringLiteral("errorDetail"), checked.errorDetail);
-            value.insert(QStringLiteral("version"), checked.version);
-            value.insert(QStringLiteral("url"), checked.releaseUrl);
-            value.insert(QStringLiteral("forceSwitch"), forceChannelSwitch);
-            return value;
+                QStringLiteral(MIKAI_BUILD_REVISION), forceChannelSwitch));
         },
-        [this, alive](const QVariant& value) {
+        [this, alive, forceChannelSwitch](const QVariant& value) {
             if (!alive->load()) return;
             updateCheckInFlight_ = false;
+            const bool manual = std::exchange(updateCheckManualRequested_, false);
             if (std::exchange(updateCheckPendingChannelSwitch_, false)) {
-                const bool pendingManual = std::exchange(updateCheckManualRequested_, false);
-                checkForUpdates(pendingManual || true, true);
+                checkForUpdates(true, true);
                 return;
             }
-            const bool manual = std::exchange(updateCheckManualRequested_, false);
-            const auto status = static_cast<backend::UpdateCheckStatus>(
-                value.toMap().value(QStringLiteral("status")).toInt());
-            const QString version = value.toMap().value(QStringLiteral("version")).toString();
-            const QUrl url = value.toMap().value(QStringLiteral("url")).toUrl();
-            QSettings().setValue(QString::fromLatin1(kUpdateNotificationsLastChecked),
-                                 QDateTime::currentDateTimeUtc());
-            if (status == backend::UpdateCheckStatus::UpdateAvailable) {
-                QSettings settings;
-                if (manual || settings.value(QString::fromLatin1(kUpdateNotificationsEnabled), true)
-                                  .toBool()) {
-                    if (manual || settings.value(
-                            QString::fromLatin1(kUpdateNotificationsDismissedVersion))
-                                      .toString() != version) {
-                        const bool forceSwitch = value.toMap().value(QStringLiteral("forceSwitch")).toBool();
-                        const bool autoDownload =
-                            settings.value(QString::fromLatin1(kUpdateAutoDownloadEnabled), false).toBool();
-                        if (((forceSwitch && autoDownload) || (!manual && autoDownload)) &&
-                            backend::isSelfUpdatable(backend::detectInstallKind())) {
-                            startUpdateDownload(version, url, forceSwitch);
-                        } else {
-                            showUpdateResult(QStringLiteral("available"), version, url, manual);
-                        }
-                    }
+            const auto checked = value.value<backend::UpdateCheckResult>();
+            QSettings settings;
+            settings.setValue(QString::fromLatin1(kUpdateNotificationsLastChecked),
+                              QDateTime::currentDateTimeUtc());
+            if (checked.status == backend::UpdateCheckStatus::UpdateAvailable) {
+                if (!manual && (!settings.value(QString::fromLatin1(kUpdateNotificationsEnabled), true).toBool() ||
+                                settings.value(QString::fromLatin1(kUpdateNotificationsDismissedVersion))
+                                        .toString() == checked.version)) {
+                    return;
+                }
+                const bool autoDownload = (!manual || forceChannelSwitch) &&
+                    settings.value(QString::fromLatin1(kUpdateAutoDownloadEnabled), false).toBool();
+                const auto decision = backend::decideUpdateOffer(
+                    checked, backend::detectInstallKind(), currentUpdateChannel(), autoDownload);
+                if (decision.automaticallyDownload) {
+                    startUpdateDownload(checked);
+                } else {
+                    showUpdateResult(checked, backend::updateInstallBlockReason(decision.block),
+                                     decision.block == backend::UpdateInstallBlock::None);
                 }
             } else if (manual) {
                 QString detail;
-                if (status != backend::UpdateCheckStatus::UpToDate) {
-                    const auto errorKind = static_cast<backend::UpdateCheckErrorKind>(
-                        value.toMap().value(QStringLiteral("errorKind")).toInt());
-                    const QString rawDetail = value.toMap().value(QStringLiteral("errorDetail")).toString();
-                    switch (errorKind) {
+                if (checked.status == backend::UpdateCheckStatus::Failed) {
+                    switch (checked.errorKind) {
                         case backend::UpdateCheckErrorKind::Offline:
                             detail = tr("Could not reach GitHub. Check your internet connection and try again.");
                             break;
@@ -1082,58 +1072,53 @@ void MainWindow::checkForUpdates(bool manual, bool forceChannelSwitch) {
                             detail = tr("Received an unexpected release response from GitHub.");
                             break;
                         case backend::UpdateCheckErrorKind::HttpError:
-                            detail = rawDetail.isEmpty()
+                            detail = checked.errorDetail.isEmpty()
                                          ? tr("GitHub returned an error while checking for updates.")
-                                         : tr("GitHub returned %1 while checking for updates.").arg(rawDetail);
+                                         : tr("GitHub returned %1 while checking for updates.").arg(checked.errorDetail);
                             break;
                         default:
                             break;
                     }
                 }
-                showUpdateResult(status == backend::UpdateCheckStatus::UpToDate
-                                     ? QStringLiteral("current") : QStringLiteral("failed"),
-                                 version, url, true, detail);
+                showUpdateResult(checked, detail);
             }
         },
         [this, alive](const backend::Failure&) {
             if (!alive->load()) return;
             updateCheckInFlight_ = false;
+            const bool manual = std::exchange(updateCheckManualRequested_, false);
             if (std::exchange(updateCheckPendingChannelSwitch_, false)) {
-                const bool pendingManual = std::exchange(updateCheckManualRequested_, false);
-                checkForUpdates(pendingManual || true, true);
+                checkForUpdates(true, true);
                 return;
             }
-            const bool manual = std::exchange(updateCheckManualRequested_, false);
             QSettings().setValue(QString::fromLatin1(kUpdateNotificationsLastChecked),
                                  QDateTime::currentDateTimeUtc());
-            if (manual) showUpdateResult(QStringLiteral("failed"), {}, {}, true);
+            if (manual) showUpdateResult({});
         });
 }
 
-void MainWindow::showUpdateResult(const QString& status, const QString& version,
-                                  const QUrl& releaseUrl, bool manual,
-                                  const QString& detail) {
+void MainWindow::showUpdateResult(const backend::UpdateCheckResult& result,
+                                  const QString& detail, bool canInstall) {
     auto* dialog = new QMessageBox(this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setIcon(status == QStringLiteral("available") ? QMessageBox::Information
-                                                           : status == QStringLiteral("failed")
-                                                                 ? QMessageBox::Warning
-                                                                 : QMessageBox::Information);
-    if (status == QStringLiteral("available")) {
+    dialog->setIcon(result.status == backend::UpdateCheckStatus::Failed
+                        ? QMessageBox::Warning : QMessageBox::Information);
+    if (result.status == backend::UpdateCheckStatus::UpdateAvailable) {
         dialog->setWindowTitle(tr("Update available"));
         dialog->setText(tr("A newer version is available: %1 (current: %2).")
-                            .arg(version, QStringLiteral(MIKAI_PROJECT_VERSION)));
+                            .arg(result.version, QStringLiteral(MIKAI_PROJECT_VERSION)));
+        dialog->setInformativeText(detail);
         auto* dismissVersion = new QCheckBox(
-            tr("Don't remind me about version %1").arg(version), dialog);
+            tr("Don't remind me about version %1").arg(result.version), dialog);
         dialog->setCheckBox(dismissVersion);
-        if (backend::isSelfUpdatable(backend::detectInstallKind())) {
+        if (canInstall) {
             QPushButton* downloadBtn = dialog->addButton(tr("Download & install"), QMessageBox::ActionRole);
-            connect(downloadBtn, &QPushButton::clicked, this, [this, version, releaseUrl] {
-                startUpdateDownload(version, releaseUrl);
+            connect(downloadBtn, &QPushButton::clicked, this, [this, result] {
+                startUpdateDownload(result);
             });
         }
         QPushButton* open = dialog->addButton(tr("Open release"), QMessageBox::AcceptRole);
-        connect(open, &QPushButton::clicked, dialog, [releaseUrl] {
+        connect(open, &QPushButton::clicked, dialog, [releaseUrl = result.releaseUrl] {
             const QString host = releaseUrl.host().toLower();
             if (releaseUrl.scheme() == QLatin1String("https") &&
                 (host == QLatin1String("github.com") || host == QLatin1String("www.github.com")) &&
@@ -1141,13 +1126,13 @@ void MainWindow::showUpdateResult(const QString& status, const QString& version,
                 QDesktopServices::openUrl(releaseUrl);
             }
         });
-        connect(dialog, &QMessageBox::finished, this, [dismissVersion, version] {
+        connect(dialog, &QMessageBox::finished, this, [dismissVersion, version = result.version] {
             if (dismissVersion->isChecked()) {
                 QSettings().setValue(QString::fromLatin1(kUpdateNotificationsDismissedVersion),
                                      version);
             }
         });
-    } else if (status == QStringLiteral("current")) {
+    } else if (result.status == backend::UpdateCheckStatus::UpToDate) {
         dialog->setWindowTitle(tr("You're up to date"));
         dialog->setText(tr("You are using the latest available version (%1).")
                             .arg(QStringLiteral(MIKAI_PROJECT_VERSION)));
@@ -1158,24 +1143,20 @@ void MainWindow::showUpdateResult(const QString& status, const QString& version,
                             : detail);
     }
     dialog->addButton(tr("Dismiss"), QMessageBox::RejectRole);
-    Q_UNUSED(manual);
     dialog->setModal(false);
     dialog->show();
 }
 
-void MainWindow::startUpdateDownload(const QString& version, const QUrl& releaseUrl,
-                                     bool forceChannelSwitch) {
-    const backend::UpdateChannel channel = backend::parseUpdateChannel(
-        QSettings().value(QString::fromLatin1(kUpdateChannel), QStringLiteral("stable")).toString());
+void MainWindow::startUpdateDownload(const backend::UpdateCheckResult& offer) {
+    const auto channel = currentUpdateChannel();
     const auto kind = backend::detectInstallKind();
-    if (!backend::isSelfUpdatable(kind)) {
-        QMessageBox::information(
-            this, tr("Update available"),
-            tr("This installation is managed externally. Please update via your package manager or GitHub Releases."));
+    const auto decision = backend::decideUpdateOffer(offer, kind, channel);
+    if (decision.block != backend::UpdateInstallBlock::None) {
+        QMessageBox::information(this, tr("Update available"), backend::updateInstallBlockReason(decision.block));
         return;
     }
     auto* progress = new QProgressDialog(
-        tr("Downloading and verifying update %1…").arg(version), tr("Cancel"), 0, 100, this);
+        tr("Downloading and verifying update %1…").arg(offer.version), tr("Cancel"), 0, 100, this);
     progress->setWindowTitle(tr("Updating Mikai Ja Nai"));
     progress->setWindowModality(Qt::WindowModal);
     progress->setAutoClose(false);
@@ -1193,32 +1174,23 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
     });
     QPointer<QProgressDialog> progressGuard(progress);
     QProgressDialog* progressRaw = progress;
-    QObject* appTarget = QCoreApplication::instance();
-    runner_->run(
-        [kind, progressRaw, progressAlive, appTarget, channel, forceChannelSwitch, alive,
-         cancelRequested] {
+    const auto post = runner_->post();
+    runner_->runTransfer(
+        [offer, kind, channel, progressRaw, progressAlive, post, alive, cancelRequested] {
             const auto isCancelled = [alive, cancelRequested]() {
                 return cancelRequested->load(std::memory_order_acquire) ||
                        !alive->load(std::memory_order_acquire);
             };
-            const backend::UpdateCheckResult latest = backend::checkForUpdates(
-                QStringLiteral(MIKAI_PROJECT_VERSION), channel,
-                QStringLiteral(MIKAI_BUILD_REVISION), forceChannelSwitch);
             backend::StagedUpdate staged;
             QString error;
             const bool ok = backend::downloadAndVerifyUpdate(
-                latest, kind,
-                [progressRaw, progressAlive, appTarget](qint64 received, qint64 total) {
-                    if (total <= 0 || appTarget == nullptr) return;
+                offer, kind, channel,
+                [progressRaw, progressAlive, post](qint64 received, qint64 total) {
+                    if (total <= 0) return;
                     const int pct = static_cast<int>(qBound(qint64{0}, (received * 100) / total, qint64{100}));
-                    QMetaObject::invokeMethod(
-                        appTarget,
-                        [progressRaw, progressAlive, pct] {
-                            if (progressAlive->load(std::memory_order_acquire)) {
-                                progressRaw->setValue(pct);
-                            }
-                        },
-                        Qt::QueuedConnection);
+                    post([progressRaw, progressAlive, pct] {
+                        if (progressAlive->load(std::memory_order_acquire)) progressRaw->setValue(pct);
+                    });
                 },
                 &staged, &error, isCancelled);
             QVariantMap result;
@@ -1231,7 +1203,7 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
             result.insert(QStringLiteral("kind"), static_cast<int>(staged.installKind));
             return result;
         },
-        [this, alive, progressGuard, releaseUrl](const QVariant& value) {
+        [this, alive, progressGuard, channel](const QVariant& value) {
             if (progressGuard) {
                 progressGuard->close();
                 progressGuard->deleteLater();
@@ -1256,7 +1228,17 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
                 tr("Version %1 has been downloaded and verified (SHA-256). Restart now to apply the update?")
                     .arg(staged.version),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-            if (answer == QMessageBox::Yes) {
+            if (answer == QMessageBox::Yes && alive->load()) {
+                if (currentUpdateChannel() != channel) {
+                    QMessageBox::information(this, tr("Update available"),
+                        backend::updateInstallBlockReason(backend::UpdateInstallBlock::ChannelChanged));
+                    return;
+                }
+                if (backend::detectInstallKind() != staged.installKind) {
+                    QMessageBox::information(this, tr("Update available"),
+                        tr("The installation format changed. Check for updates again before installing."));
+                    return;
+                }
                 QString launchError;
                 if (backend::launchUpdateInstaller(staged, QCoreApplication::applicationPid(), &launchError)) {
                     QApplication::quit();

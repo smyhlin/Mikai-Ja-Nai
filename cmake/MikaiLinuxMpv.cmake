@@ -48,13 +48,13 @@ endfunction()
 # same-tag FFmpeg rebuilt with TLS, libplacebo filters and software H.264;
 # packaging/mpv/build-tls-archive.sh
 # produces it and release-artifacts/ carries the result.
-set(MIKAI_LINUX_MPV_ARCHIVE_NAME "mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst")
-set(MIKAI_LINUX_MPV_ARCHIVE_SHA256
-  "ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92")
-set(MIKAI_LINUX_MPV_ARCHIVE_SIZE "43506313")
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../packaging/mpv/linux-runtime.sha256" _mikai_linux_mpv_pin)
+separate_arguments(_mikai_linux_mpv_pin UNIX_COMMAND "${_mikai_linux_mpv_pin}")
+list(GET _mikai_linux_mpv_pin 0 MIKAI_LINUX_MPV_ARCHIVE_SHA256)
+list(GET _mikai_linux_mpv_pin 1 MIKAI_LINUX_MPV_ARCHIVE_NAME)
 
 set(MIKAI_LINUX_MPV_ARCHIVE "" CACHE FILEPATH
-  "Optional local copy of the pinned Linux mpv archive (its published SHA-256 is always checked)")
+  "Local Linux mpv archive (checked against MIKAI_LINUX_MPV_EXPECTED_SHA256)")
 # The pinned digest identifies the archive this project ships. Rebuilding that
 # archive is not byte-reproducible - packaging/mpv/build-tls-archive.sh compiles
 # FFmpeg inside a distribution image whose package set drifts - so CI builds its
@@ -62,7 +62,7 @@ set(MIKAI_LINUX_MPV_ARCHIVE "" CACHE FILEPATH
 # is the shipped pin, so an unqualified configure still refuses every other
 # archive.
 set(MIKAI_LINUX_MPV_EXPECTED_SHA256 "${MIKAI_LINUX_MPV_ARCHIVE_SHA256}" CACHE STRING
-  "SHA-256 the archive at MIKAI_LINUX_MPV_ARCHIVE must have (CI passes its own rebuild)")
+  "Expected SHA-256 of the Linux mpv archive (defaults to the release pin)")
 set(MIKAI_LINUX_MPV_CACHE_DIR "${CMAKE_BINARY_DIR}/_dist-cache/mpv-linux")
 
 set(MIKAI_LINUX_MPV_BUNDLE OFF)
@@ -106,6 +106,7 @@ else()
       "The TLS-enabled Linux mpv runtime is not available: ${MIKAI_LINUX_MPV_ARCHIVE_NAME} "
       "was not found in release-artifacts/ or the build cache. Build it with "
       "'bash packaging/mpv/build-tls-archive.sh' or pass -DMIKAI_LINUX_MPV_ARCHIVE=<path>. "
+      "For a local rebuild pass -DMIKAI_LINUX_MPV_EXPECTED_SHA256=<digest printed by the rebuild>. "
       "The archive published at the pinned commit has no FFmpeg TLS backend, so "
       "bundling it would ship a player that cannot open https streams.")
   endif()

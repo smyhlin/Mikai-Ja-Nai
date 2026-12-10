@@ -2,6 +2,7 @@
 #include "NativeModelFiles.hpp"
 
 #include <backend/Cancellation.hpp>
+#include <backend/Downloads.hpp>
 
 #include "native/components/AnimeJanaiConfig.hpp"
 #include "native/bundle/NativePaths.hpp"
@@ -13,8 +14,17 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QLockFile>
+#include <QtCore/QMap>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryFile>
+
+#include <chrono>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
+#include <utility>
 
 namespace mplayer {
 namespace native {
@@ -30,8 +40,8 @@ const QString kUndeclaredLicense = QStringLiteral(
     "The model card declares no licence. Downloaded by the viewer for private use; "
     "this project does not redistribute these bytes.");
 
-QVector<UpscalerModel> makeCatalog() {
-    return {
+const QVector<UpscalerModel>& pinnedUpscalers() {
+    static const QVector<UpscalerModel> catalog{
         {QStringLiteral("sha256:78baa685a1a92cac6e14ab2af2a8ad0ef56fa48629563b1414e3a7acc54d86e2"),
          QStringLiteral("4x Real-ESRGAN AnimeVideo v3 (fp32)"),
          QStringLiteral("realesr-animevideov3-4x-fp32.onnx"),
@@ -78,6 +88,38 @@ QVector<UpscalerModel> makeCatalog() {
          QStringLiteral("https://huggingface.co/nesaorg/2xHFA2k_compact_multijpg_fp32_opset17"),
          kUndeclaredLicense},
     };
+    return catalog;
+}
+
+bool validUpscalerFilename(const QString& fileName) {
+    static const QRegularExpression safeName(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*\\.onnx$"));
+    return safeName.match(fileName).hasMatch();
+}
+
+bool ownedStore(const QString& directory) {
+    const QString root = nativeRoot();
+    return !directory.isEmpty() && nativePathTrust(directory, true).trusted &&
+           pathWithinRoot(root, directory) && pathHasNoReparsePoints(root, directory);
+}
+
+bool present(const QFileInfo& info) {
+    return info.exists() || info.isSymLink();
+}
+
+bool ownedRegularFile(const QFileInfo& info) {
+    return info.isFile() && !info.isSymLink() &&
+           pathHasNoReparsePoints(nativeRoot(), info.absoluteFilePath());
+}
+
+std::optional<CustomAnimeJanaiModel> matchingRegistration(const UpscalerModel& model,
+                                                           const QFileInfo& graph) {
+    const auto registered = findCustomAnimeJanaiModel(model.fileName);
+    if (registered && registered->bytes == model.bytes &&
+        registered->sha256.compare(model.sha256, Qt::CaseInsensitive) == 0 &&
+        QFileInfo(registered->filePath).canonicalFilePath() == graph.canonicalFilePath()) {
+        return registered;
+    }
+    return std::nullopt;
 }
 
 }  // namespace
@@ -110,6 +152,38 @@ QString installedUpscalerPath(const UpscalerModel& model) {
     return QFileInfo(path).isFile() ? path : QString();
 }
 
+UpscalerInstallation verifyInstalledUpscaler(const UpscalerModel& model) {
+    const auto invalid = [](const QString& reason) {
+        return UpscalerInstallation{UpscalerState::Invalid, reason, {}};
+    };
+    if (!validUpscalerFilename(model.fileName)) {
+        return invalid(QCoreApplication::translate("NativeUpscalers", "The model filename is invalid."));
+    }
+    const QString directory = customAnimeJanaiModelsDir();
+    const QFileInfo graph(QDir(directory).filePath(model.fileName));
+    const QFileInfo sidecar(graph.filePath() + QStringLiteral(".source.json"));
+    if (!present(graph) && !present(sidecar)) return {};
+    if (!ownedStore(directory)) {
+        return invalid(QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected."));
+    }
+    if (!present(graph)) {
+        return invalid(QCoreApplication::translate("NativeUpscalers", "The model integrity record exists but the graph is missing."));
+    }
+    if (!ownedRegularFile(graph)) {
+        return invalid(QCoreApplication::translate("NativeUpscalers", "The existing model is not an app-owned regular file."));
+    }
+    QFile input(graph.filePath());
+    if (!input.open(QIODevice::ReadOnly)) return invalid(input.errorString());
+    QString reason;
+    if (!detail::copyPinnedModel(input, nullptr, model.bytes, model.sha256, &reason))
+        return invalid(reason);
+    const auto registered = matchingRegistration(model, graph);
+    if (!registered) {
+        return invalid(QCoreApplication::translate("NativeUpscalers", "The existing model integrity record does not match its pin."));
+    }
+    return {UpscalerState::Verified, {}, registered->id};
+}
+
 namespace {
 
 QString installUpscalerInput(const UpscalerModel& model, QIODevice& input, QString* reasonOut) {
@@ -118,20 +192,11 @@ QString installUpscalerInput(const UpscalerModel& model, QIODevice& input, QStri
         return QString();
     };
     QString reason;
-    if (!detail::copyPinnedModel(input, nullptr, model.bytes, model.sha256, &reason)) {
-        return fail(reason);
-    }
-    static const QRegularExpression safeName(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*\\.onnx$"));
-    if (!safeName.match(model.fileName).hasMatch()) {
+    if (!validUpscalerFilename(model.fileName)) {
         return fail(QCoreApplication::translate("NativeUpscalers", "The model filename is invalid."));
     }
     const QString directory = customAnimeJanaiModelsDir();
-    const auto owned = [&] {
-        return !directory.isEmpty() && nativePathTrust(directory, true).trusted &&
-               pathWithinRoot(nativeRoot(), directory) &&
-               pathHasNoReparsePoints(nativeRoot(), directory);
-    };
-    if (!owned() || !QDir().mkpath(directory) || !owned()) {
+    if (!ownedStore(directory) || !QDir().mkpath(directory) || !ownedStore(directory)) {
         return fail(QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected."));
     }
     const QString target = QDir(directory).filePath(model.fileName);
@@ -150,9 +215,10 @@ QString installUpscalerInput(const UpscalerModel& model, QIODevice& input, QStri
     // matching graph is a no-op only when its owned integrity record also
     // matches; an orphan/corrupt record must never be treated as registration.
     const QFileInfo existingInfo(target);
-    if (existingInfo.exists() || existingInfo.isSymLink()) {
-        if (!existingInfo.isFile() || existingInfo.isSymLink() ||
-            !pathHasNoReparsePoints(nativeRoot(), target)) {
+    if (present(existingInfo)) {
+        if (!detail::copyPinnedModel(input, nullptr, model.bytes, model.sha256, &reason))
+            return fail(reason);
+        if (!ownedRegularFile(existingInfo)) {
             return fail(QCoreApplication::translate("NativeUpscalers", "The existing model is not an app-owned regular file."));
         }
         QFile existing(target);
@@ -160,10 +226,7 @@ QString installUpscalerInput(const UpscalerModel& model, QIODevice& input, QStri
             !detail::copyPinnedModel(existing, nullptr, model.bytes, model.sha256, &reason)) {
             return fail(reason.isEmpty() ? existing.errorString() : reason);
         }
-        const auto registered = findCustomAnimeJanaiModel(model.fileName);
-        if (registered && registered->bytes == model.bytes &&
-            registered->sha256.compare(model.sha256, Qt::CaseInsensitive) == 0 &&
-            QFileInfo(registered->filePath).canonicalFilePath() == existingInfo.canonicalFilePath()) {
+        if (const auto registered = matchingRegistration(model, existingInfo)) {
             if (reasonOut) reasonOut->clear();
             return registered->id;
         }
@@ -200,7 +263,7 @@ QString installUpscalerInput(const UpscalerModel& model, QIODevice& input, QStri
     if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
         return fail(QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled."));
     }
-    if (!owned() || QFileInfo::exists(sidecar) || QFileInfo(sidecar).isSymLink() ||
+    if (!ownedStore(directory) || present(QFileInfo(sidecar)) ||
         !staged.rename(target)) {
         return fail(QCoreApplication::translate("NativeUpscalers", "The verified model could not be published without replacing an existing file."));
     }
@@ -241,6 +304,154 @@ QString installUpscalerFile(const UpscalerModel& model, const QString& sourcePat
     return installUpscalerInput(model, input, reasonOut);
 }
 
+QString detail::acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
+                                QString* reasonOut, const UpscalerFetch& fetch) {
+    using mikai::backend::WorkCancellationScope;
+    const auto cancelled = [&]() -> QString {
+        if (reasonOut) {
+            *reasonOut = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
+        }
+        return {};
+    };
+    if (WorkCancellationScope::cancellationRequested()) return cancelled();
+
+    struct Transfer {
+        std::condition_variable changed;
+        QString id;
+        QString reason;
+        bool done = false;
+    };
+    static std::mutex mutex;
+    static QMap<std::pair<QString, QString>, std::shared_ptr<Transfer>> inFlight;
+    QString store = QDir::cleanPath(customAnimeJanaiModelsDir());
+    if (pathCaseSensitivity() == Qt::CaseInsensitive) store = store.toCaseFolded();
+    const auto key = std::pair{store, model.sha256.toLower()};
+    std::unique_lock lock(mutex);
+    if (const auto existing = inFlight.constFind(key); existing != inFlight.cend()) {
+        const auto transfer = existing.value();
+        lock.unlock();
+        if (progress) progress(UpscalerTransferStage::Joining, 0, model.bytes);
+        lock.lock();
+        while (!transfer->done && !WorkCancellationScope::cancellationRequested())
+            transfer->changed.wait_for(lock, std::chrono::milliseconds(100));
+        if (WorkCancellationScope::cancellationRequested()) return cancelled();
+        if (reasonOut) *reasonOut = transfer->reason;
+        return transfer->id;
+    }
+
+    const auto transfer = std::make_shared<Transfer>();
+    inFlight.insert(key, transfer);
+    lock.unlock();
+    // Joiners only read the outcome after observing done with the mutex held.
+    QString& id = transfer->id;
+    QString& reason = transfer->reason;
+    const auto publishResult = qScopeGuard([&] {
+        if (id.isEmpty() && reason.isEmpty()) {
+            reason = QCoreApplication::translate("NativeUpscalers", "The model could not be installed.");
+        }
+        if (reasonOut) *reasonOut = reason;
+        {
+            const std::lock_guard doneLock(mutex);
+            transfer->done = true;
+            inFlight.remove(key);
+        }
+        transfer->changed.notify_all();
+    });
+
+    // The row may have been queued while the other page installed this graph.
+    // Only this full proof can skip the publisher request.
+    const UpscalerInstallation stored = verifyInstalledUpscaler(model);
+    if (stored.state == UpscalerState::Verified) {
+        id = stored.registeredId;
+    } else if (stored.state == UpscalerState::Invalid) {
+        reason = stored.reason;
+    } else if (!ownedStore(customAnimeJanaiModelsDir())) {
+        reason = QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected.");
+    } else {
+        QTemporaryDir scratch;
+        if (!scratch.isValid()) {
+            reason = QCoreApplication::translate("NativeUpscalers", "Cannot create temporary model storage.");
+            return {};
+        }
+        const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
+        if (WorkCancellationScope::cancellationRequested()) {
+            reason = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
+            return {};
+        }
+        if (progress) progress(UpscalerTransferStage::Downloading, 0, model.bytes);
+        if (!fetch(downloaded, [&progress](qint64 received, qint64 total) {
+                if (progress) progress(UpscalerTransferStage::Downloading, received, total);
+            }, &reason)) {
+            return {};
+        }
+        if (WorkCancellationScope::cancellationRequested()) {
+            reason = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
+            return {};
+        }
+        if (progress) progress(UpscalerTransferStage::Installing, model.bytes, model.bytes);
+        id = installUpscalerFile(model, downloaded, &reason);
+    }
+    return id;
+}
+
+QString acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
+                       QString* reasonOut) {
+    const QUrl source(model.url);
+    return detail::acquireUpscaler(model, progress, reasonOut,
+        [&](const QString& destination,
+            const std::function<void(qint64, qint64)>& bytes, QString* reason) {
+            constexpr int kModelDownloadTimeoutMs = 120000;
+            return mikai::backend::downloadToFile(
+                source, destination, model.bytes, model.sha256, bytes, {}, reason,
+                [&source](const QUrl& target) { return modelDownloadUrlAllowed(source, target); },
+                kModelDownloadTimeoutMs);
+        });
+}
+
+bool discardInvalidUpscaler(const UpscalerModel& model, QString* reasonOut) {
+    const auto fail = [reasonOut](const QString& reason) {
+        if (reasonOut) *reasonOut = reason;
+        return false;
+    };
+    if (!validUpscalerFilename(model.fileName)) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The model filename is invalid."));
+    }
+    const QString directory = customAnimeJanaiModelsDir();
+    if (!ownedStore(directory)) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected."));
+    }
+    const QString target = QDir(directory).filePath(model.fileName);
+    const QString lockPath = target + QStringLiteral(".install.lock");
+    if (QFileInfo(lockPath).isSymLink()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The model installation lock is redirected."));
+    }
+    QLockFile lock(lockPath);
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock(0)) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "This model is already being installed."));
+    }
+    const UpscalerInstallation stored = verifyInstalledUpscaler(model);
+    if (mikai::backend::WorkCancellationScope::cancellationRequested()) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled."));
+    }
+    if (stored.state != UpscalerState::Invalid) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The model is no longer invalid. Refresh before removing it."));
+    }
+    const QFileInfo graph(target);
+    const QFileInfo sidecar(target + QStringLiteral(".source.json"));
+    if ((present(graph) && !ownedRegularFile(graph)) ||
+        (present(sidecar) && !ownedRegularFile(sidecar))) {
+        return fail(QCoreApplication::translate("NativeUpscalers", "The invalid model or integrity record is not an app-owned regular file."));
+    }
+    for (const QFileInfo& file : {graph, sidecar}) {
+        if (!present(file)) continue;
+        QFile owned(file.filePath());
+        if (!owned.remove()) return fail(owned.errorString());
+    }
+    if (reasonOut) reasonOut->clear();
+    return true;
+}
+
 bool removeInstalledUpscaler(const UpscalerModel& model, QString* reasonOut) {
     const QString path = installedUpscalerPath(model);
     if (path.isEmpty()) {
@@ -258,13 +469,13 @@ bool removeInstalledUpscaler(const UpscalerModel& model, QString* reasonOut) {
 }
 
 QVector<UpscalerModel> upscalerCatalog() {
-    return makeCatalog();
+    return pinnedUpscalers();
 }
 
 std::optional<UpscalerModel> upscalerForId(QStringView idOrName) {
     const QString key = idOrName.toString().trimmed();
     if (key.isEmpty()) return std::nullopt;
-    for (const UpscalerModel& model : makeCatalog()) {
+    for (const UpscalerModel& model : pinnedUpscalers()) {
         // The row's own stem, never the caller's: comparing the key with a stem
         // derived from itself would match the first row for every input.
         if (key == model.id || key == model.fileName ||
@@ -277,7 +488,7 @@ std::optional<UpscalerModel> upscalerForId(QStringView idOrName) {
 
 std::optional<UpscalerModel> upscalerForDigest(QStringView sha256) {
     const QString key = sha256.toString().trimmed().toLower();
-    for (const UpscalerModel& model : makeCatalog()) {
+    for (const UpscalerModel& model : pinnedUpscalers()) {
         if (key == model.sha256) return model;
     }
     return std::nullopt;
