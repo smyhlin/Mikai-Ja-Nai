@@ -448,7 +448,7 @@ void CompareWindow::showEvent(QShowEvent* event) {
     }
     // Reusing the window always captures the current position again.
     if (session_ != nullptr && session_->hasVideo()) {
-        captureNow();
+        captureCurrentFrame();
     }
 }
 
@@ -612,8 +612,9 @@ void CompareWindow::keyPressEvent(QKeyEvent* event) {
                 event->accept();
                 return;
             case Qt::Key_Space:
-                if (!event->isAutoRepeat() && canvas_ != nullptr) {
-                    canvas_->setHeldSide(0);
+                if (!event->isAutoRepeat()) {
+                    if (canvas_ != nullptr) canvas_->setHeldSide(CompareCanvas::kHeldOriginal);
+                    if (grid_ != nullptr) grid_->setPeekOriginal(true);
                 }
                 event->accept();
                 return;
@@ -625,8 +626,9 @@ void CompareWindow::keyPressEvent(QKeyEvent* event) {
 }
 
 void CompareWindow::keyReleaseEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Space && !event->isAutoRepeat() && canvas_ != nullptr) {
-        canvas_->setHeldSide(-1);
+    if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
+        if (canvas_ != nullptr) canvas_->setHeldSide(-1);
+        if (grid_ != nullptr) grid_->setPeekOriginal(false);
         event->accept();
         return;
     }
@@ -641,6 +643,8 @@ void CompareWindow::closeEvent(QCloseEvent* event) {
 }
 
 void CompareWindow::hideEvent(QHideEvent* event) {
+    if (canvas_ != nullptr) canvas_->setHeldSide(-1);
+    if (grid_ != nullptr) grid_->setPeekOriginal(false);
     if (togglingPin_ || presentationTransition_) {
         QDialog::hideEvent(event);
         return;
@@ -657,6 +661,11 @@ void CompareWindow::hideEvent(QHideEvent* event) {
 }
 
 bool CompareWindow::event(QEvent* event) {
+    // The key release can go to another window after activation changes.
+    if (event->type() == QEvent::WindowDeactivate) {
+        if (canvas_ != nullptr) canvas_->setHeldSide(-1);
+        if (grid_ != nullptr) grid_->setPeekOriginal(false);
+    }
     // DevicePixelRatioChange and ScreenChangeInternal are consumed by
     // QWidget::event and never forwarded to changeEvent, so the ratio a window
     // moves to is only visible here.
@@ -778,6 +787,12 @@ void CompareWindow::retranslateUi() {
 }
 
 void CompareWindow::captureNow() {
+    // Recapture explicitly retries render failures, not catalogue refusals.
+    renderErrors_.clear();
+    captureCurrentFrame();
+}
+
+void CompareWindow::captureCurrentFrame() {
     QPointer<CompareWindow> self(this);
     ++selectionGeneration_;
     playbackNeedsRecapture_ = false;
@@ -875,7 +890,7 @@ void CompareWindow::onNativeStatusSettled() {
     lockRetryArmed_ = false;
     QTimer::singleShot(0, this, [this] {
         if (ensurePlanLock()) {
-            captureNow();
+            captureCurrentFrame();
         } else {
             render();
         }
@@ -906,7 +921,9 @@ void CompareWindow::buildUi() {
     header->addWidget(modeCaption_);
     modeBox_ = new QComboBox(toolbarCard);
     modeBox_->setObjectName(QStringLiteral("compareMode"));
-    modeBox_->setFocusPolicy(Qt::NoFocus);
+    modeBox_->setFocusPolicy(Qt::StrongFocus);
+    modeCaption_->setBuddy(modeBox_);
+    modeBox_->setAccessibleName(tr("Mode"));
     for (const CompareMode mode : {CompareMode::SplitH, CompareMode::SplitV,
                                    CompareMode::SideBySide, CompareMode::Flicker,
                                    CompareMode::Difference}) {
@@ -927,7 +944,8 @@ void CompareWindow::buildUi() {
     header->addWidget(filterCaption_);
     filterBox_ = new QComboBox(toolbarCard);
     filterBox_->setObjectName(QStringLiteral("compareFilter"));
-    filterBox_->setFocusPolicy(Qt::NoFocus);
+    filterBox_->setFocusPolicy(Qt::StrongFocus);
+    filterCaption_->setBuddy(filterBox_);
     filterBox_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     filterBox_->addItem(tr("Bilinear"), true);
     filterBox_->addItem(tr("Nearest Neighbor"), false);
@@ -1001,7 +1019,7 @@ void CompareWindow::buildUi() {
 
     exportButton_ = new QPushButton(tr("Export…"), toolbarCard);
     exportButton_->setObjectName(QStringLiteral("compareExport"));
-    exportButton_->setFocusPolicy(Qt::NoFocus);
+    exportButton_->setFocusPolicy(Qt::StrongFocus);
     exportButton_->setCursor(Qt::PointingHandCursor);
     exportButton_->setToolTip(tr("Export the two comparison images"));
     exportButton_->setAccessibleName(tr("Export comparison"));
@@ -1151,7 +1169,20 @@ void CompareWindow::buildUi() {
         const bool smooth = filterBox_->currentData().toBool();
         canvas_->setSmoothScaling(smooth);
         grid_->setSmoothScaling(smooth);
+        if (mode_ == CompareMode::Difference) updateCanvasImages();
     });
+    const auto returnFocusToSurface = [this](int) {
+        QWidget* target = mode_ == CompareMode::SideBySide
+                              ? static_cast<QWidget*>(grid_)
+                              : static_cast<QWidget*>(canvas_);
+        if (target != nullptr) {
+            target->setFocus();
+        } else {
+            setFocus();
+        }
+    };
+    connect(modeBox_, qOverload<int>(&QComboBox::activated), this, returnFocusToSurface);
+    connect(filterBox_, qOverload<int>(&QComboBox::activated), this, returnFocusToSurface);
     right->addWidget(stack_, 1);
 
     info_ = new QLabel(this);
@@ -1170,7 +1201,7 @@ void CompareWindow::buildUi() {
         ++selectionGeneration_;
         if (preparationTask_) preparationTask_->cancelled.store(true, std::memory_order_release);
         if (!pendingAjiId_.isEmpty())
-            ajiErrors_.insert(pendingAjiId_, tr("Comparison engine build cancelled."));
+            renderErrors_.insert(pendingAjiId_, tr("Comparison engine build cancelled."));
         renderQueued_ = true;
     });
 
@@ -1394,7 +1425,7 @@ void CompareWindow::chooseDefaultSelection() {
 }
 
 void CompareWindow::populateCandidates() {
-    ajiErrors_.clear();
+    renderErrors_.clear();
     rebuildCandidates();
     chooseDefaultSelection();
     // The requested chain may be outside what the catalogue offers. The second
@@ -1673,7 +1704,7 @@ void CompareWindow::tryRecaptureAfterPause() {
     }
     if (isVisible() && playbackHoldActive_ && playbackHoldOwned()) {
         playbackNeedsRecapture_ = false;
-        captureNow();
+        captureCurrentFrame();
     } else if (!isVisible()) {
         playbackNeedsRecapture_ = false;
     }
@@ -1715,7 +1746,7 @@ void CompareWindow::setAjiBackend(native::Backend backend) {
     for (auto it = ajiBackends_.begin(); it != ajiBackends_.end(); ++it) {
         it.value() = backend;
     }
-    ajiErrors_.clear();
+    renderErrors_.clear();
 }
 
 void CompareWindow::setCurrentCandidateId(const QString& candidateId) {
@@ -1767,8 +1798,7 @@ QString CompareWindow::selectedCandidateId(int side) const {
 }
 
 QString CompareWindow::candidateError(const QString& id) const {
-    const QString engineError = ajiErrors_.value(id);
-    return engineError.isEmpty() ? unavailableReason(id) : engineError;
+    return candidates_.contains(id) ? renderErrors_.value(id) : unavailableReason(id);
 }
 
 QImage CompareWindow::grabSettledFrame() {
@@ -1977,6 +2007,7 @@ void CompareWindow::captureFrame() {
     isolatedRenderer_.reset();
     isolatedOriginal_ = QImage();
     frozenSourceEpoch_ = sourceEpoch;
+    frozenSource_ = session_->sourceUrl();
     frozenPlaybackTimestamp_ = playbackTimestamp;
 }
 
@@ -2052,7 +2083,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         if (self == nullptr) return {};
         if (!captured) {
             pendingAjiId_.clear();
-            if (!cancelled()) ajiErrors_.insert(id, renderer->error());
+            if (!cancelled()) renderErrors_.insert(id, renderer->error());
             abandonIsolatedRenderer();
             return {};
         }
@@ -2064,7 +2095,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         }
         if (isolatedOriginal_.isNull()) {
             pendingAjiId_.clear();
-            ajiErrors_.insert(id, renderer->error());
+            renderErrors_.insert(id, renderer->error());
             abandonIsolatedRenderer();
             return {};
         }
@@ -2130,9 +2161,9 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         plan = std::move(*task->plan);
         if (!plan.available) {
             pendingAjiId_.clear();
-            ajiErrors_.insert(id, plan.reasonKey.isEmpty()
-                                      ? plan.reason
-                                      : tr("%1 (%2)").arg(plan.reason, plan.reasonKey));
+            renderErrors_.insert(id, plan.reasonKey.isEmpty()
+                                         ? plan.reason
+                                         : tr("%1 (%2)").arg(plan.reason, plan.reasonKey));
             return {};
         }
     }
@@ -2194,7 +2225,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
         }
         if (!reason.isEmpty()) {
             renderer->stop();
-            ajiErrors_.insert(id, reason);
+            renderErrors_.insert(id, reason);
             finishIsolatedBuild(BuildSummaryKind::Failed, reason);
             pendingAjiId_.clear();
             return {};
@@ -2202,7 +2233,7 @@ QImage CompareWindow::renderIsolated(const QString& id) {
     }
     if (!stopped && image.isNull()) {
         const QString reason = renderer->error();
-        ajiErrors_.insert(id, reason);
+        renderErrors_.insert(id, reason);
         finishIsolatedBuild(BuildSummaryKind::Failed, reason);
     } else if (image.isNull()) {
         finishIsolatedBuild(BuildSummaryKind::Cancelled);
@@ -2314,7 +2345,7 @@ void CompareWindow::renderOnce() {
         // asking the isolated core for it would compare against a model that is
         // not there. The side stays empty and updateInfo() names the refusal.
         if (id.isEmpty() || !candidates_.contains(id)) return QImage();
-        if (ajiErrors_.contains(id)) return QImage();
+        if (renderErrors_.contains(id)) return QImage();
         const bool backendMatches = !ajiBackends_.contains(id) || renderedBackend_ == ajiBackend_;
         if (backendMatches && id == renderedAId_ && !renderedA_.isNull()) return renderedA_;
         if (backendMatches && id == renderedBId_ && !renderedB_.isNull()) return renderedB_;
@@ -2337,6 +2368,7 @@ void CompareWindow::renderOnce() {
         captureError_ = session_ == nullptr ? tr("The playback surface was destroyed")
                                             : tr("The source changed during comparison rendering");
         canvas_->clear(captureError_);
+        canvas_->setOriginalImage(QImage());
         canvas_->setSideImages(QImage(), QImage(), QImage());
         clearGridPanes();
         updateInfo();
@@ -2357,6 +2389,7 @@ void CompareWindow::renderOnce() {
         canvas_->clear(captureError_.isEmpty()
                            ? tr("Playback changed during comparison.")
                            : captureError_);
+        canvas_->setOriginalImage(QImage());
         canvas_->setSideImages(QImage(), QImage(), QImage());
         updateInfo();
         return;
@@ -2367,6 +2400,26 @@ void CompareWindow::renderOnce() {
     renderedAId_ = renderAId;
     renderedBId_ = renderBId;
     renderedBackend_ = ajiBackend_;
+    canvas_->setSideNames(labelFor(sideA()), labelFor(sideB()));
+    canvas_->setChoices(choices_, sideA(), sideB());
+    canvas_->setMode(mode_);
+    updateCanvasImages();
+    stack_->setCurrentIndex(mode_ == CompareMode::SideBySide ? 1 : 0);
+    if (mode_ == CompareMode::SideBySide) {
+        // A deferred teardown never outlives a fresh pair: the panes it would
+        // delete are still alive, so republishing them cancels the deletion.
+        gridTeardownDeferred_ = false;
+        grid_->setChoices(choices_, {sideA(), sideB()});
+        grid_->setOriginalImage(frame_);
+        grid_->setItems({sideA(), sideB()}, {a, b},
+                        {labelFor(sideA()), labelFor(sideB())});
+    }
+    updateInfo();
+}
+
+void CompareWindow::updateCanvasImages() {
+    const QImage& a = renderedA_;
+    const QImage& b = renderedB_;
     QImage difference;
     if (mode_ == CompareMode::Difference && !a.isNull() && !b.isNull()) {
         QImage diffA = a;
@@ -2386,20 +2439,8 @@ void CompareWindow::renderOnce() {
         difference = gain_->value() > 1 ? differenceGrayscale(diffA, diffB, gain_->value())
                                         : differenceJet(diffA, diffB);
     }
-    canvas_->setSideNames(labelFor(sideA()), labelFor(sideB()));
-    canvas_->setChoices(choices_, sideA(), sideB());
-    canvas_->setMode(mode_);
+    canvas_->setOriginalImage(frame_);
     canvas_->setSideImages(a, b, difference);
-    stack_->setCurrentIndex(mode_ == CompareMode::SideBySide ? 1 : 0);
-    if (mode_ == CompareMode::SideBySide) {
-        // A deferred teardown never outlives a fresh pair: the panes it would
-        // delete are still alive, so republishing them cancels the deletion.
-        gridTeardownDeferred_ = false;
-        grid_->setChoices(choices_, {sideA(), sideB()});
-        grid_->setItems({sideA(), sideB()}, {a, b},
-                        {labelFor(sideA()), labelFor(sideB())});
-    }
-    updateInfo();
 }
 
 void CompareWindow::updateFlickerTimer() {
@@ -2426,7 +2467,7 @@ void CompareWindow::updateExport() {
     exportButton_->setEnabled(!busy && !comparisonPending() &&
                               !renderedA_.isNull() && !renderedB_.isNull() &&
                               renderedAId_ == sideA() && renderedBId_ == sideB() &&
-                              playbackHoldOwned());
+                              playbackHoldOwned() && frozenSourceEpoch_ == session_->sourceEpoch());
     exportButton_->setText((gifExport_ || clipExport_) ? tr("Exporting…") : tr("Export…"));
 }
 
@@ -2437,7 +2478,8 @@ void CompareWindow::exportComparison() {
     const QImage b = renderedB_;
     const int delay = 1000 / std::max(1, flicker_->value());
     const QPointer<CompareWindow> self(this);
-    QPointer<CompareExportDialog> dialog = new CompareExportDialog(this);
+    const QString source = frozenSource_;
+    QPointer<CompareExportDialog> dialog = new CompareExportDialog(this, source);
     exportDialogActive_ = true;
     updateExport();
     const int result = dialog->exec();
@@ -2466,14 +2508,14 @@ void CompareWindow::exportComparison() {
         auto* job = new CompareGifExport;
         gifExport_ = job;
         connect(job, &CompareGifExport::finished, this, finish, Qt::QueuedConnection);
-        job->start(path, a, b, delay);
+        job->start(path, a, b, delay, source);
     } else {
         auto* job = new CompareClipExport;
         clipExport_ = job;
         connect(job, &CompareClipExport::finished, this, finish, Qt::QueuedConnection);
         job->start(path, a, b, delay, format == CompareExportFormat::Mp4
                                          ? CompareClipFormat::Mp4
-                                         : CompareClipFormat::AnimatedWebP);
+                                         : CompareClipFormat::AnimatedWebP, source);
     }
     updateExport();
 }
@@ -2560,10 +2602,10 @@ void CompareWindow::onCandidateChosen(int side, const QString& id) {
     // Ignore duplicate re-entrant activation for the exact same side and model
     // while that side is already actively rendering.
     const QString currentSideId = side == 0 ? sideA() : sideB();
-    if (rendering_ && currentSideId == id && !ajiErrors_.contains(id)) {
+    if (rendering_ && currentSideId == id && !renderErrors_.contains(id)) {
         return;
     }
-    ajiErrors_.remove(id);
+    renderErrors_.remove(id);
     // The badge menus are the only chooser, so this is the whole selection: A
     // first, B second. Picking the same chain on both sides is allowed - two
     // frames of one chain is a legitimate way to look at it.
@@ -2617,6 +2659,8 @@ void CompareWindow::clearGridPanes() {
         QTimer::singleShot(0, this, [this] { flushDeferredGridClear(); });
         return;
     }
+    grid_->setOriginalImage(QImage());
+    grid_->setPeekOriginal(false);
     grid_->setItems({}, {}, {});
 }
 
@@ -2629,6 +2673,8 @@ void CompareWindow::flushDeferredGridClear() {
         return;
     }
     gridTeardownDeferred_ = false;
+    grid_->setOriginalImage(QImage());
+    grid_->setPeekOriginal(false);
     grid_->setItems({}, {}, {});
 }
 
@@ -2704,8 +2750,8 @@ void CompareWindow::updateInfo() {
         }
         if (!candidates_.contains(id)) {
             parts.append(tr("%1 unavailable: %2").arg(labelFor(id), unavailableReason(id)));
-        } else if (ajiErrors_.contains(id)) {
-            const QString reason = ajiErrors_.value(id);
+        } else if (renderErrors_.contains(id)) {
+            const QString reason = renderErrors_.value(id);
             parts.append(tr("%1 unavailable: %2")
                              .arg(labelFor(id),
                                   reason.isEmpty() ? catalogueRefusalReason() : reason));

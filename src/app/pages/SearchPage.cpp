@@ -188,6 +188,20 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     });
     sidebarLayout->addWidget(keysButton_);
 
+    companionButton_ = new QToolButton(sidebar_);
+    companionButton_->setObjectName(QStringLiteral("mikaiWebButton"));
+    companionButton_->setText(tr("Mikai Web"));
+    companionButton_->setToolTip(tr("Browse and play on another device"));
+    companionButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    companionButton_->setIcon(theme::webIcon());
+    companionButton_->setIconSize(sidebarGlyphBox);
+    companionButton_->setAccessibleName(tr("Mikai Web"));
+    companionButton_->setFixedHeight(theme::kControlHeight);
+    companionButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    theme::applyActionRole(companionButton_, theme::ActionRole::Secondary);
+    connect(companionButton_, &QToolButton::clicked, this, &SearchPage::companionRequested);
+    sidebarLayout->addWidget(companionButton_);
+
     settingsButton_ = new QToolButton(sidebar_);
     settingsButton_->setObjectName(QStringLiteral("settingsChip"));
     settingsButton_->setText(tr("Settings"));
@@ -274,25 +288,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     suggestList_->setFrameShape(QFrame::NoFrame);
     suggestList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     suggestList_->setFocusPolicy(Qt::NoFocus);
-    connect(suggestList_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
-        if (item == nullptr) return;
-        const QString kind = item->data(Qt::UserRole).toString();
-        const QString val = item->data(Qt::UserRole + 1).toString();
-        hideSearchSuggestions();
-        if (kind == QLatin1String("clear")) {
-            QSettings s;
-            s.remove(QStringLiteral("search/recentQueries"));
-            return;
-        }
-        if (kind == QLatin1String("anime") && !val.isEmpty()) {
-            Q_EMIT openRequested(val, item->data(Qt::UserRole + 2).toString());
-            return;
-        }
-        if (!val.isEmpty() && query_ != nullptr) {
-            query_->setText(val);
-            search();
-        }
-    });
+    connect(suggestList_, &QListWidget::itemClicked, this, &SearchPage::activateSearchSuggestion);
     popLayout->addWidget(suggestList_);
     suggestPopup_->hide();
 
@@ -332,6 +328,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
         search();
     });
     connect(query_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        hideSearchSuggestions();
         if (searchKeycap_ != nullptr && searchField_ != nullptr) {
             searchKeycap_->setVisible(!query_->hasFocus() && text.isEmpty() &&
                                       searchField_->width() >= theme::kSearchKeycapMinFieldWidth);
@@ -544,7 +541,15 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsSortBox_->addItem(tr("Release year"), QStringLiteral("year"));
     resultsSortBox_->addItem(tr("Views"), QStringLiteral("views"));
     resultsSortBox_->addItem(tr("Recently updated"), QStringLiteral("updated"));
-    connect(resultsSortBox_, &QComboBox::currentIndexChanged, this, [this](int index) {
+    const auto applyResultOrdering = [this] {
+        if (teamBrowseMode_) {
+            if (teamFilterEdit_ != nullptr) teamSearchQuery_ = teamFilterEdit_->text().trimmed();
+            loadTeamAnime(1);
+        } else {
+            applyCatalogueFilters();
+        }
+    };
+    connect(resultsSortBox_, &QComboBox::currentIndexChanged, this, [this, applyResultOrdering](int index) {
         if (syncingSortToolbar_ || index < 0) return;
         const QString sortKey = resultsSortBox_->itemData(index).toString();
         if (catalogueQuery_.sort != sortKey) {
@@ -553,8 +558,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
                 catalogueQuery_.order = QStringLiteral("desc");
             }
             syncResultsSortToolbar();
-            if (teamBrowseMode_) loadTeamAnime(1);
-            else applyCatalogueFilters();
+            applyResultOrdering();
         }
     });
     toolbarLayout->addWidget(resultsSortBox_, 0, Qt::AlignVCenter);
@@ -564,13 +568,12 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsOrderButton_->setMinimumWidth(78);
     resultsOrderButton_->setFixedHeight(theme::kControlHeight);
     theme::applyActionRole(resultsOrderButton_, theme::ActionRole::Secondary);
-    connect(resultsOrderButton_, &QToolButton::clicked, this, [this] {
+    connect(resultsOrderButton_, &QToolButton::clicked, this, [this, applyResultOrdering] {
         catalogueQuery_.order =
             catalogueQuery_.order == QLatin1String("asc") ? QStringLiteral("desc")
                                                           : QStringLiteral("asc");
         syncResultsSortToolbar();
-        if (teamBrowseMode_) loadTeamAnime(1);
-        else applyCatalogueFilters();
+        applyResultOrdering();
     });
     toolbarLayout->addWidget(resultsOrderButton_, 0, Qt::AlignVCenter);
 
@@ -710,7 +713,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     resultsStateRetry_ = new QPushButton(tr("Retry"), resultsStateCard_);
     resultsStateRetry_->setObjectName(QStringLiteral("searchResultsRetry"));
     theme::applyActionRole(resultsStateRetry_, theme::ActionRole::Primary);
-    connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(page_); });
+    connect(resultsStateRetry_, &QPushButton::clicked, this, [this] { fetchPage(requestedResultsPage_); });
     resultsStateClearFilters_ = new QPushButton(tr("Clear filters"), resultsStateCard_);
     theme::applyActionRole(resultsStateClearFilters_, theme::ActionRole::Secondary);
     connect(resultsStateClearFilters_, &QPushButton::clicked, this,
@@ -951,6 +954,11 @@ void SearchPage::refreshHeaderIcons() {
     if (keysButton_ != nullptr) {
         keysButton_->setIcon(theme::keyboardIcon(sidebarGlyph, ink.name(), trailing));
     }
+    if (companionButton_ != nullptr) {
+        companionButton_->setText(tr("Mikai Web"));
+        companionButton_->setToolTip(tr("Browse and play on another device"));
+        companionButton_->setIcon(theme::webIcon(sidebarGlyph, ink.name(), trailing));
+    }
     if (settingsButton_ != nullptr) {
         settingsButton_->setIcon(theme::outlineGearIcon(sidebarGlyph, ink.name(), trailing));
     }
@@ -979,7 +987,7 @@ void SearchPage::updateSidebarPresentation(bool force) {
     const Qt::Alignment actionAlignment = expanded ? Qt::Alignment() : Qt::AlignHCenter;
     if (auto* rail = qobject_cast<QVBoxLayout*>(sidebar_->layout())) {
         rail->setContentsMargins(inset, inset, inset, inset);
-        for (QToolButton* action : {mediaButton_, keysButton_, settingsButton_}) {
+        for (QToolButton* action : {mediaButton_, keysButton_, companionButton_, settingsButton_}) {
             if (action == nullptr) continue;
             rail->setAlignment(action, actionAlignment);
         }
@@ -993,12 +1001,12 @@ void SearchPage::updateSidebarPresentation(bool force) {
                                                          : Qt::AlignHCenter);
     }
     for (QToolButton* button : {homeButton_, filtersButton_, teamsButton_, mediaButton_,
-                                keysButton_, settingsButton_, updatesButton_}) {
+                                keysButton_, companionButton_, settingsButton_, updatesButton_}) {
         if (button == nullptr) continue;
         button->setToolButtonStyle(expanded ? Qt::ToolButtonTextBesideIcon
                                             : Qt::ToolButtonIconOnly);
     }
-    for (QToolButton* action : {mediaButton_, keysButton_, settingsButton_}) {
+    for (QToolButton* action : {mediaButton_, keysButton_, companionButton_, settingsButton_}) {
         if (action == nullptr) continue;
         action->setProperty("compact", !expanded);
         if (expanded) {
@@ -1364,6 +1372,24 @@ void SearchPage::renderFeedLine(const QString& key, FeedSection& section) {
         case FeedSection::Line::Count:
             section.state->setText(feedCountLine(key, section.lineCount));
             break;
+        case FeedSection::Line::Stale:
+            section.state->setText(key == QLatin1String("schedule") ? tr("Showing last known schedule")
+                                                                    : tr("Showing last known updates"));
+            break;
+    }
+}
+
+void SearchPage::showFeedFailure(const QString& key, FeedSection& section,
+                                 const backend::Failure& failure) {
+    section.retry->setEnabled(true);
+    section.hasFailure = true;
+    const bool hasRows = !section.rowMeta.isEmpty();
+    section.rowsHost->setVisible(hasRows);
+    showBlockFailure(section.failure, section.state, failure, blockFailureContext(key));
+    if (hasRows) {
+        section.line = FeedSection::Line::Stale;
+        renderFeedLine(key, section);
+        section.state->show();
     }
 }
 
@@ -1494,14 +1520,37 @@ void SearchPage::returnHome() {
         ++requestSeq_;
         ++catalogueRequestSeq_;
         ++teamRequestSeq_;
-        ++formatTotalsSeq_;
     } else {
         loadOngoing();
     }
     query_->clearFocus();
 }
 
+void SearchPage::activateSearchSuggestion(QListWidgetItem* item) {
+    if (item == nullptr || !suggestPopup_->isVisible()) return;
+    const QString kind = item->data(Qt::UserRole).toString();
+    const QString val = item->data(Qt::UserRole + 1).toString();
+    hideSearchSuggestions();
+    if (kind == QLatin1String("clear")) {
+        QSettings s;
+        s.remove(QStringLiteral("search/recentQueries"));
+        return;
+    }
+    if (kind == QLatin1String("anime") && !val.isEmpty()) {
+        Q_EMIT openRequested(val, item->data(Qt::UserRole + 2).toString());
+        return;
+    }
+    if (!val.isEmpty() && query_ != nullptr) {
+        query_->setText(val);
+        search();
+    }
+}
+
 bool SearchPage::escapeSearch() {
+    if (suggestPopup_ != nullptr && suggestPopup_->isVisible()) {
+        hideSearchSuggestions();
+        return true;
+    }
     if (keyHints_ != nullptr && keyHints_->isVisible()) {
         keyHints_->close();
         return true;
@@ -1773,6 +1822,21 @@ bool SearchPage::eventFilter(QObject* watched, QEvent* event) {
         if (ke->key() == Qt::Key_Escape && escapeSearch()) {
             ke->accept();
             return true;
+        }
+        if (watched == query_ && suggestPopup_ != nullptr && suggestPopup_->isVisible() &&
+            suggestList_->count() > 0) {
+            if (ke->key() == Qt::Key_Down || ke->key() == Qt::Key_Up) {
+                const int row = suggestList_->currentRow();
+                const int next = row < 0 ? (ke->key() == Qt::Key_Down ? 0 : suggestList_->count() - 1)
+                                         : qBound(0, row + (ke->key() == Qt::Key_Down ? 1 : -1),
+                                                  suggestList_->count() - 1);
+                suggestList_->setCurrentRow(next);
+                return true;
+            }
+            if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) && suggestList_->currentItem()) {
+                activateSearchSuggestion(suggestList_->currentItem());
+                return true;
+            }
         }
         if (watched == query_ && ke->key() == Qt::Key_Down && results_ != nullptr &&
             results_->isVisible() && results_->count() > 0) {
@@ -2052,6 +2116,14 @@ void SearchPage::persistRecentTitles() {
                       QString::fromUtf8(QJsonDocument(records).toJson(QJsonDocument::Compact)));
 }
 
+void SearchPage::refreshSharedRecentTitles() {
+    recentItems_ = readRecentTitles();
+    if (auto* section = carouselSection(kRecentKey)) {
+        showCarousel(kRecentKey, recentItems_);
+        section->section->setVisible(!recentItems_.isEmpty());
+    }
+}
+
 void SearchPage::recordRecentTitle(const QString& ref, const QString& title,
                                    const QString& poster) {
     if (ref.isEmpty()) {
@@ -2321,7 +2393,6 @@ void SearchPage::loadOngoing() {
     ++requestSeq_;
     ++catalogueRequestSeq_;
     ++teamRequestSeq_;
-    ++formatTotalsSeq_;
     if (teamHeroCard_ != nullptr) teamHeroCard_->hide();
     if (teamBackButton_ != nullptr) teamBackButton_->hide();
     if (teamDetailLabel_ != nullptr) teamDetailLabel_->hide();
@@ -2403,6 +2474,8 @@ void SearchPage::loadUpdates() {
     section->line = FeedSection::Line::Loading;
     section->lineCount = 0;
     renderFeedLine(QStringLiteral("updates"), *section);
+    section->hasFailure = false;
+    clearBlockFailure(section->failure, section->state);
     section->retry->setEnabled(false);
     const backend::UpdateFeedState previousState = updateFeedState_;
     // The incremental feed refresh runs against the client the page was given,
@@ -2459,11 +2532,7 @@ void SearchPage::loadUpdates() {
             }
             self->rateLabel_->refresh();
             FeedSection* current = self->feedSection(QStringLiteral("updates"));
-            current->retry->setEnabled(true);
-            current->rowsHost->setVisible(!current->rowMeta.isEmpty());
-            current->hasFailure = true;
-            self->showBlockFailure(current->failure, current->state, failure,
-                                   self->blockFailureContext(QStringLiteral("updates")));
+            self->showFeedFailure(QStringLiteral("updates"), *current, failure);
         });
 }
 
@@ -2477,6 +2546,8 @@ void SearchPage::loadSchedule() {
     section->line = FeedSection::Line::Loading;
     section->lineCount = 0;
     renderFeedLine(QStringLiteral("schedule"), *section);
+    section->hasFailure = false;
+    clearBlockFailure(section->failure, section->state);
     section->retry->setEnabled(false);
     // The client is carried into the worker by value; the completion reaches
     // the page only through a guard.
@@ -2491,35 +2562,20 @@ void SearchPage::loadSchedule() {
             self->rateLabel_->refresh();
             FeedSection* current = self->feedSection(QStringLiteral("schedule"));
             current->retry->setEnabled(true);
-            // Today first, then the rest of the week in order: the top of a
-            // schedule is only useful if it starts with what airs next.
-            static const char* kDayKeys[] = {"monday", "tuesday", "wednesday", "thursday",
-                                             "friday",  "saturday", "sunday"};
-            const int today = QDate::currentDate().dayOfWeek() - 1;
-            const backend::ScheduleResult schedule = result.value<backend::ScheduleResult>();
-            // Every row keeps its weekday key rather than the label it was
-            // painted with, so a language switch re-words the whole list.
+            static const char* const kDayKeys[] = {"monday", "tuesday", "wednesday", "thursday",
+                                                   "friday", "saturday", "sunday"};
+            const auto schedule = result.value<backend::ScheduleResult>();
+            const QTimeZone zone = QTimeZone::systemTimeZone();
+            const QDate today = QDateTime::currentDateTime(zone).date();
             QList<std::pair<backend::AnimeSummary, FeedRowMeta>> rows;
-            for (int offset = 0; offset < 7 && rows.size() < theme::kHomeFeedMaxRows; ++offset) {
-                const int day = (today + offset) % 7;
-                QVector<backend::AiringEntry> airing = schedule.days.value(QLatin1String(kDayKeys[day]));
-                std::sort(airing.begin(), airing.end(),
-                          [](const backend::AiringEntry& left, const backend::AiringEntry& right) {
-                              return left.airing < right.airing;
-                          });
-                for (const backend::AiringEntry& entry : airing) {
-                    if (entry.finished || entry.anime.ref.isEmpty()) {
-                        continue;
-                    }
-                    FeedRowMeta meta;
-                    meta.dayKey = QLatin1String(kDayKeys[day]);
-                    meta.when = formatFeedTime(entry.airing, true);
-                    meta.episode = labels::variant(entry.episode);
-                    rows.append({entry.anime, meta});
-                    if (rows.size() >= theme::kHomeFeedMaxRows) {
-                        break;
-                    }
+            for (const LocalAiring& airing : orderedSchedule(schedule, zone, today)) {
+                FeedRowMeta meta;
+                if (airing.time.isValid()) {
+                    meta.dayKey = QLatin1String(kDayKeys[airing.time.date().dayOfWeek() - 1]);
+                    meta.when = airing.time.toString(QStringLiteral("HH:mm"));
                 }
+                meta.episode = labels::variant(airing.entry.episode);
+                rows.append({airing.entry.anime, meta});
             }
             self->showFeedRows(QStringLiteral("schedule"), rows);
         },
@@ -2529,11 +2585,7 @@ void SearchPage::loadSchedule() {
             }
             self->rateLabel_->refresh();
             FeedSection* current = self->feedSection(QStringLiteral("schedule"));
-            current->retry->setEnabled(true);
-            current->rowsHost->hide();
-            current->hasFailure = true;
-            self->showBlockFailure(current->failure, current->state, failure,
-                                   self->blockFailureContext(QStringLiteral("schedule")));
+            self->showFeedFailure(QStringLiteral("schedule"), *current, failure);
         });
 }
 

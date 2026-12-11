@@ -44,7 +44,7 @@ theme::Appearance loadAppearance() {
     appearance.gradientIntensity =
         qBound(0, settings.value(QString::fromUtf8(kCustomizationGradientIntensity), 30).toInt(), 100);
     appearance.gradientHeight =
-        qBound(10, settings.value(QString::fromUtf8(kCustomizationGradientHeight), 100).toInt(), 100);
+        qBound(0, settings.value(QString::fromUtf8(kCustomizationGradientHeight), 100).toInt(), 100);
     const QString gradient =
         settings.value(QString::fromUtf8(kCustomizationGradientColor)).toString();
     if (QColor(gradient).isValid()) {
@@ -83,15 +83,14 @@ void saveAppearance(const theme::Appearance& appearance) {
     settings.setValue(QString::fromUtf8(kCustomizationGradientIntensity),
                       qBound(0, appearance.gradientIntensity, 100));
     settings.setValue(QString::fromUtf8(kCustomizationGradientHeight),
-                      qBound(10, appearance.gradientHeight, 100));
+                      qBound(0, appearance.gradientHeight, 100));
     settings.setValue(QString::fromUtf8(kCustomizationGradientMode),
                       theme::gradientModeId(appearance.gradientMode));
-    // Only a Custom gradient is written: while Auto is selected the stored
-    // colour is the viewer's last custom choice, and saving the accent over it
-    // would silently destroy a preference they can return to.
-    if (appearance.gradientMode == theme::GradientMode::Custom) {
-        settings.setValue(QString::fromUtf8(kCustomizationGradientColor),
-                          theme::hexOf(theme::gradientColor(appearance)));
+    const QColor customGradient(appearance.gradientColor);
+    if (customGradient.isValid()) {
+        settings.setValue(QString::fromUtf8(kCustomizationGradientColor), theme::hexOf(customGradient));
+    } else {
+        settings.remove(QString::fromUtf8(kCustomizationGradientColor));
     }
     settings.sync();
     setCurrentAppearance(appearance);

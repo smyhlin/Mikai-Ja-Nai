@@ -18,6 +18,8 @@ private slots:
     void qualityMenuSortsAvailableHeightsDescendingAndMaintainsSelection();
     void keyboardStepsAreResolvedByTheSessionCore();
     void enginePauseHoldRetainsExplicitPauseIntent();
+    void processingSelectionDuringOpenTracksCurrentSource_data();
+    void processingSelectionDuringOpenTracksCurrentSource();
     void compactPipKeepsTheSameWindowAndSession();
     void quickTimelinePointerSeeksAndTimeLabelsFormat();
     void variantTransitionPreservesPositionPauseRateAndFirstReport();
@@ -34,6 +36,10 @@ private slots:
     void droppedSidecarsPreserveSourceAndPlaybackLinksRouteToApp();
     void queuedDroppedTracksAreRetiredBeforeDeferredReplacement_data();
     void queuedDroppedTracksAreRetiredBeforeDeferredReplacement();
+    void sidecarPickersExposeDropFormats_data();
+    void sidecarPickersExposeDropFormats();
+    void subtitleCriteriaEditsRetireResultsAndQueuedReplies_data();
+    void subtitleCriteriaEditsRetireResultsAndQueuedReplies();
     void downloadedSubtitlesRemainAvailableUntilStoreDestruction();
     void skipForwardUsesEightyFiveSecondsWhenReachable();
     void skipAtEndDoesNotRestartTheSource();

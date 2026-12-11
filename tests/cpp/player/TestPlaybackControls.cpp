@@ -1,6 +1,9 @@
 #include "TestPlaybackControls.hpp"
 
 #include <QHostAddress>
+#include <QApplication>
+#include <QEvent>
+#include <QFileDialog>
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -12,6 +15,10 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QScopeGuard>
+#include <QRunnable>
+#include <QSemaphore>
+#include <QThreadPool>
+#include <QTimer>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QThread>
@@ -26,6 +33,7 @@
 #include <QVector>
 
 #include "MpvApi.hpp"
+#include "MpvHandle.hpp"
 #include "PlayerController.hpp"
 #include "shell/OpenSubtitlesClient.hpp"
 #include "DownloadedSubtitleStore.hpp"
@@ -33,6 +41,8 @@
 #include "PlayerMenuModel.hpp"
 #include "PlayerWindow.hpp"
 #include "VideoSession.hpp"
+#include "native/components/AnimeJanaiConfig.hpp"
+#include "native/components/AnimeJanaiRuntime.hpp"
 
 using mplayer::MpvApi;
 using mplayer::MpvBundle;
@@ -155,11 +165,11 @@ QVector<QVariantMap> threeEpisodePlaylist() {
     return playlist;
 }
 
-QQuickItem* namedItem(QQuickItem* item, const QString& name) {
+QQuickItem* namedItem(QQuickItem* item, const QString& name, bool visibleOnly = false) {
     if (item == nullptr) return nullptr;
-    if (item->objectName() == name) return item;
+    if (item->objectName() == name && (!visibleOnly || item->isVisible())) return item;
     for (QQuickItem* child : item->childItems()) {
-        if (QQuickItem* match = namedItem(child, name)) return match;
+        if (QQuickItem* match = namedItem(child, name, visibleOnly)) return match;
     }
     return nullptr;
 }
@@ -404,6 +414,203 @@ void TestPlaybackControls::enginePauseHoldRetainsExplicitPauseIntent() {
     QVERIFY(settleUntil([&] {
                  return controller.playing() && !session->playbackPauseIntent() && !coreIsPaused(session);
              }, 10000));
+}
+
+void TestPlaybackControls::processingSelectionDuringOpenTracksCurrentSource_data() {
+    QTest::addColumn<QString>("scenario");
+    for (const char* name : {"first-source", "newer-preset", "off", "close",
+                             "metadata-before-result", "metadata-after-result"}) {
+        QTest::newRow(name) << QString::fromLatin1(name);
+    }
+}
+
+void TestPlaybackControls::processingSelectionDuringOpenTracksCurrentSource() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window and GL context");
+    if (!requireRuntime()) return;
+    QFETCH(QString, scenario);
+    const bool metadataCase = scenario.startsWith(QStringLiteral("metadata-"));
+    const bool metadataAfterResult = scenario == QLatin1String("metadata-after-result");
+    const QString fixture = fixtureClip();
+    QVERIFY2(QFileInfo::exists(fixture), qPrintable(fixture));
+
+    // The real source opens through libmpv, but planning must stop at the
+    // isolated store's missing backend; this regression never starts inference.
+    const auto installation = mplayer::native::describeAnimeJanaiInstallation(
+        mplayer::native::Backend::TensorRT);
+    QVERIFY2(!installation.installed, "use the launcher's isolated native store");
+    QCOMPARE(installation.reasonKey, QStringLiteral("animejanai.installation.recordMissing"));
+    QSettings settings;
+    const QStringList keys{QStringLiteral("player/animejanai/preset"),
+                           QStringLiteral("player/animejanai/backend"),
+                           QStringLiteral("player/anime4k")};
+    QList<QVariant> previousSettings;
+    for (const auto& key : keys) previousSettings.append(settings.value(key));
+    const auto restoreSettings = qScopeGuard([&] {
+        for (qsizetype i = 0; i < keys.size(); ++i) {
+            if (previousSettings[i].isValid()) settings.setValue(keys[i], previousSettings[i]);
+            else settings.remove(keys[i]);
+        }
+        settings.sync();
+    });
+    settings.setValue(keys[0], QString());
+    settings.setValue(keys[1], QStringLiteral("tensorrt"));
+    settings.setValue(keys[2], QStringLiteral("off"));
+
+    const QString configPath = mplayer::native::AnimeJanaiConfigStore::configFilePath();
+    bool ownsConfig = false;
+    const auto removeConfig = qScopeGuard([&] {
+        if (ownsConfig) QFile::remove(configPath);
+    });
+    if (metadataCase) {
+        QVERIFY2(!QFileInfo::exists(configPath), "the metadata fixture must own its config");
+        mplayer::native::AnimeJanaiConfig config;
+        const auto defaults = mplayer::native::AnimeJanaiConfigStore::defaultProfiles(config);
+        QVERIFY(!defaults.isEmpty() && !defaults.first().chains.isEmpty());
+        mplayer::native::AnimeJanaiChain chain;
+        chain.minResolution = QStringLiteral("1x1");
+        chain.maxResolution = QStringLiteral("4096x4096");
+        chain.minFps = 1;
+        chain.maxFps = 120;
+        chain.steps = defaults.first().chains.first().steps;
+        QVERIFY(!chain.steps.isEmpty());
+        chain.steps.prepend({1, mplayer::native::AnimeJanaiStepKind::Anime4K,
+                             QStringLiteral("fast_a"), 0, 100, 1});
+        for (qsizetype i = 0; i < chain.steps.size(); ++i)
+            chain.steps[i].number = static_cast<int>(i) + 1;
+        mplayer::native::AnimeJanaiSlot slot;
+        slot.number = 10;
+        slot.profileName = QStringLiteral("Source metadata regression");
+        slot.chains.append(chain);
+        config.customSlots.append(slot);
+        QString error;
+        QVERIFY2(mplayer::native::AnimeJanaiConfigStore::save(config, &error), qPrintable(error));
+        ownsConfig = true;
+    }
+
+    // Queue the actual planner behind a bounded gate. No production hook or
+    // fabricated epoch is used, and all early assertions release the worker.
+    QThreadPool* const pool = QThreadPool::globalInstance();
+    QVERIFY(pool->waitForDone(10000));
+    const int previousMaximum = pool->maxThreadCount();
+    const auto entered = std::make_shared<QSemaphore>();
+    const auto release = std::make_shared<QSemaphore>();
+    const auto restorePool = qScopeGuard([&] {
+        release->release();
+        pool->setMaxThreadCount(previousMaximum);
+        pool->waitForDone(10000);
+    });
+    pool->setMaxThreadCount(1);
+    pool->start(QRunnable::create([entered, release] {
+        entered->release();
+        release->tryAcquire(1, 60000);
+    }));
+    QVERIFY(entered->tryAcquire(1, 5000));
+
+    PlayerController controller(QStringLiteral("Early processing selection"), fixture);
+    VideoSession* const session = controller.session();
+    QVERIFY(session != nullptr);
+    QVERIFY(!session->animeJanaiPlan().enabled);
+    // Create the idle core and expose its renderer before admitting a source.
+    // With the state pump held, exposing an already-open hidden source can
+    // legitimately reload it to reattach the presentation context.
+    session->open(QString());
+    const auto core = session->coreLease();
+    QVERIFY(core != nullptr);
+    core->setString("hwdec", "no");
+    QCOMPARE(QString::fromStdString(core->getString("hwdec")), QStringLiteral("no"));
+    controller.showWindow();
+    QVERIFY(QTest::qWaitForWindowExposed(controller.window(), 15000));
+    QVERIFY(session->waitForContext(15000));
+    const uint64_t initialEpoch = session->sourceEpoch();
+    const QString requested = metadataCase ? QStringLiteral("builtin_slot:10")
+                                          : QStringLiteral("builtin1002");
+    if (metadataCase) {
+        session->setPumpSuspended(true);
+        controller.startPlayer();
+    } else {
+        controller.applyAnimeJanaiRequest(requested);
+        // Admit through the real session boundary without issuing another
+        // controller open, which deliberately cancels/reissues selections.
+        // This deterministically models the first deferred source admission
+        // whether this renderer creates its context immediately or later.
+        QVERIFY(session->open(fixture));
+    }
+    QVERIFY(settleUntil([&] { return session->sourceEpoch() != initialEpoch; }, 15000));
+    if (metadataCase) {
+        QCOMPARE(session->animeJanaiSourceContext().width, 0);
+        controller.applyAnimeJanaiRequest(requested);
+        if (!metadataAfterResult) session->setPumpSuspended(false);
+    }
+    if (!metadataAfterResult) {
+        QVERIFY(settleUntil([&] {
+            const auto source = session->animeJanaiSourceContext();
+            return source.width > 0 && source.height > 0 && source.fps > 0.0;
+        }, 15000));
+        QCOMPARE(coreText(session, "hwdec-current").value_or(QString()), QStringLiteral("no"));
+    }
+    const uint64_t loadedEpoch = session->sourceEpoch();
+    const QString loadedSource = session->sourceUrl();
+
+    release->release();
+    // Do not pump the GUI until the old result has actually been queued. The
+    // superseding action then exercises the completion's guards, not just a
+    // cancellation check before the worker starts.
+    QVERIFY(pool->waitForDone(10000));
+    QString expectedPreset = requested;
+    if (scenario == QLatin1String("newer-preset")) {
+        expectedPreset = QStringLiteral("builtin1003");
+        controller.applyAnimeJanaiRequest(expectedPreset);
+    } else if (scenario == QLatin1String("off")) {
+        expectedPreset.clear();
+        controller.applyAnimeJanaiRequest(expectedPreset);
+    } else if (scenario == QLatin1String("close")) {
+        QVERIFY(controller.requestClose());
+        QSignalSpy changes(&controller, &PlayerController::animeJanaiChanged);
+        QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
+        QVERIFY(settleUntil([&] { return !controller.isWindowVisible(); }, 5000));
+        QCOMPARE(changes.count(), 0);
+        QVERIFY(!session->animeJanaiPlan().enabled);
+        QVERIFY(session->sourceUrl().isEmpty());
+        return;
+    }
+    if (metadataAfterResult) {
+        QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
+        QCOMPARE(controller.animeJanaiStatus(), PlayerController::tr("Waiting for source metadata…"));
+        QCOMPARE(session->animeJanaiSourceContext().width, 0);
+        session->setPumpSuspended(false);
+    }
+    QVERIFY(settleUntil([&] {
+        const auto& plan = session->animeJanaiPlan();
+        return plan.presetId == expectedPreset &&
+               (expectedPreset.isEmpty()
+                    ? !plan.enabled && controller.animeJanaiStatus() == session->animeJanaiStatus()
+                    : plan.enabled && !plan.available && plan.reasonKey == installation.reasonKey);
+    }, 10000));
+    QVERIFY(pool->waitForDone(10000));
+    QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
+    QCOMPARE(controller.animeJanaiPresetId(), expectedPreset);
+    QCOMPARE(session->animeJanaiPlan().presetId, expectedPreset);
+    QCOMPARE(settings.value(keys[0]).toString(), expectedPreset);
+    QCOMPARE(coreText(session, "hwdec-current").value_or(QString()), QStringLiteral("no"));
+    if (metadataAfterResult) {
+        // Suspending the visible source's state pump also freezes idle-state
+        // observation, so the renderer may legitimately reattach during initial
+        // admission. Once the real plan has settled, require continued frames
+        // from that same source/epoch; a preparer restart loop must still fail.
+        const uint64_t settledEpoch = session->sourceEpoch();
+        const double settledPosition = session->position();
+        session->setPaused(false);
+        QVERIFY(settleUntil([&] {
+            return session->position() > settledPosition + 0.25 &&
+                   session->hasVisibleOutputFrame();
+        }, 5000));
+        QCOMPARE(session->sourceEpoch(), settledEpoch);
+        QCOMPARE(session->animeJanaiPlan().presetId, expectedPreset);
+        QCOMPARE(session->animeJanaiPlan().reasonKey, installation.reasonKey);
+    } else {
+        QCOMPARE(session->sourceEpoch(), loadedEpoch);
+    }
+    QCOMPARE(session->sourceUrl(), loadedSource);
 }
 
 void TestPlaybackControls::compactPipKeepsTheSameWindowAndSession() {
@@ -840,18 +1047,38 @@ void TestPlaybackControls::keyboardEpisodeAndFullscreenShortcutsReachScene() {
     QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY_WITH_TIMEOUT(controller.fullscreen(), 5000);
+    // Interacting with either volume rail must not leave keyboard focus in the
+    // controls that become hidden when the player changes presentation.
+    QQuickItem* playerSlider = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT((playerSlider = namedItem(window->contentItem(),
+        QStringLiteral("player.volume.slider"), true)) != nullptr, 5000);
+    playerSlider->forceActiveFocus(Qt::OtherFocusReason);
+    QVERIFY(playerSlider->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_P);
     QTRY_VERIFY_WITH_TIMEOUT(controller.isPipActive(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!playerSlider->hasActiveFocus(), 5000);
     QVERIFY(controller.fullscreen());
+    auto* pipVolume = namedItem(window->contentItem(), QStringLiteral("player.pip.volume"));
+    QVERIFY(pipVolume);
+    auto* pipSlider = namedItem(pipVolume, QStringLiteral("player.volume.slider"));
+    QVERIFY(pipSlider);
+    pipSlider->forceActiveFocus(Qt::OtherFocusReason);
+    QVERIFY(pipSlider->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(pipSlider->isVisible(), 1000);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY_WITH_TIMEOUT(!controller.isPipActive(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipSlider->hasActiveFocus(), 5000);
     QVERIFY(controller.fullscreen());
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY_WITH_TIMEOUT(!controller.fullscreen(), 5000);
     QTest::keyClick(window, Qt::Key_P);
     QTRY_VERIFY_WITH_TIMEOUT(controller.isPipActive(), 5000);
+    pipSlider->forceActiveFocus(Qt::OtherFocusReason);
+    QVERIFY(pipSlider->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(pipSlider->isVisible(), 1000);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY_WITH_TIMEOUT(!controller.isPipActive(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipSlider->hasActiveFocus(), 5000);
     QVERIFY(!controller.fullscreen());
 }
 
@@ -1035,7 +1262,7 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     QFETCH(bool, deferredContext);
     QTemporaryDir files;
     QVERIFY(files.isValid());
-    const QString audio = files.filePath(QStringLiteral("external.m4a"));
+    const QString audio = files.filePath(QStringLiteral("external.mka"));
     QVERIFY(QFile::copy(fixtureClip("two_audio_tones_320x180.mp4"), audio));
     const QString subtitle = files.filePath(QStringLiteral("external.smi"));
     QFile sub(subtitle);
@@ -1116,6 +1343,13 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     QCOMPARE(session->sourceEpoch(), loadedEpoch);
     QVERIFY(!controller.statusText().isEmpty());
 
+    controller.retryPlayback();
+    QVERIFY(settleUntil([&] {
+        return session->sourceEpoch() != loadedEpoch && session->hasVideo() &&
+               hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
+    }, 15000));
+    const uint64_t refreshedEpoch = session->sourceEpoch();
+
     // Order-independent multi-file drop: the audio file appears before the new
     // video, but remains a track on that video after asynchronous loadfile.
     const QString replacement = fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4");
@@ -1125,7 +1359,7 @@ void TestPlaybackControls::droppedSidecarsPreserveSourceAndPlaybackLinksRouteToA
     controller.handleDroppedUrls({QUrl::fromLocalFile(audio), QUrl::fromLocalFile(replacement),
                                   QUrl::fromLocalFile(subtitle)});
     QVERIFY(settleUntil([&] {
-        return session->sourceEpoch() != loadedEpoch && session->sourceUrl() == expectedSource &&
+        return session->sourceEpoch() != refreshedEpoch && session->sourceUrl() == expectedSource &&
                hasTrack(audio, mplayer::MediaTrackType::Audio) &&
                hasTrack(subtitle, mplayer::MediaTrackType::Subtitle);
     }, 15000));
@@ -1180,6 +1414,207 @@ void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacemen
     QVERIFY(settleUntil(hasRetiredAudio, 10000));
     QCOMPARE(session->sourceUrl(), expectedSource);
     QCOMPARE(loads.count(), 1);
+}
+
+void TestPlaybackControls::sidecarPickersExposeDropFormats_data() {
+    QTest::addColumn<bool>("subtitle");
+    QTest::addColumn<QString>("name");
+    QTest::newRow("pgs-subtitle") << true << QStringLiteral("sidecar.sup");
+    QTest::newRow("m4a-audio") << false << QStringLiteral("sidecar.m4a");
+}
+
+void TestPlaybackControls::sidecarPickersExposeDropFormats() {
+    QFETCH(bool, subtitle);
+    QFETCH(QString, name);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    for (const QString& leaf : {name, QStringLiteral("unlisted.txt")}) {
+        QFile file(files.filePath(leaf));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+
+    const bool nativeDisabled = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+    const auto restore = qScopeGuard([=] {
+        QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, nativeDisabled);
+    });
+
+    QString defaultFilter;
+    QString allFilesFilter;
+    QTimer dismiss;
+    dismiss.setInterval(5);
+    connect(&dismiss, &QTimer::timeout, this, [&] {
+        auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        dialog->setDirectory(files.path());
+        defaultFilter = dialog->selectedNameFilter();
+        allFilesFilter = dialog->nameFilters().value(1);
+        dialog->reject();
+    });
+    PlayerController player(QStringLiteral("Local video"), fixtureClip());
+    dismiss.start();
+    player.requestExternalTrack(subtitle);
+    dismiss.stop();
+
+    QVERIFY(!defaultFilter.isEmpty());
+    const auto patterns = [](const QString& filter) {
+        return filter.section(u'(', -1).section(u')', 0, 0).split(u' ', Qt::SkipEmptyParts);
+    };
+    QCOMPARE(QDir(files.path()).entryList(patterns(defaultFilter), QDir::Files), QStringList{name});
+    QCOMPARE(patterns(allFilesFilter), QStringList{QStringLiteral("*")});
+    QCOMPARE(QDir(files.path()).entryList(patterns(allFilesFilter), QDir::Files),
+             (QStringList{name, QStringLiteral("unlisted.txt")}));
+
+    if (!subtitle) {
+        PlayerController remote(QStringLiteral("Remote video"), QStringLiteral("https://example.invalid/video"));
+        defaultFilter.clear();
+        dismiss.start();
+        remote.requestExternalTrack(false);
+        dismiss.stop();
+        QVERIFY(defaultFilter.isEmpty());
+        QCOMPARE(remote.statusText(), PlayerController::tr("External audio needs a local video"));
+    }
+}
+
+void TestPlaybackControls::subtitleCriteriaEditsRetireResultsAndQueuedReplies_data() {
+    QTest::addColumn<bool>("editTitle");
+    QTest::newRow("title-edit-download-button") << true;
+    QTest::newRow("language-edit-result-keyboard") << false;
+}
+
+void TestPlaybackControls::subtitleCriteriaEditsRetireResultsAndQueuedReplies() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick scene needs a native window");
+    QFETCH(bool, editTitle);
+    QList<QPair<QString, QString>> searches;
+    QList<int> downloads;
+    QSemaphore staleWorkerStarted;
+    QSemaphore releaseStaleWorker;
+    const auto holdReply = [&] {
+        staleWorkerStarted.release();
+        releaseStaleWorker.acquire();
+    };
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    const auto releaseOnFailure = qScopeGuard([&] { releaseStaleWorker.release(2); });
+    PlayerController controller(QStringLiteral("Original title"), fixtureClip());
+    controller.subtitleService_ = {
+        &pool,
+        [] { return QStringLiteral("fixture-key"); },
+        [&](const QString&, const QString& query, const QString& language) {
+            searches.append({query, language});
+            if (searches.size() == 3) holdReply();
+            mplayer::shell::OpenSubtitlesHit hit;
+            hit.fileId = 100 + int(searches.size());
+            hit.language = language;
+            hit.releaseName = query;
+            return mplayer::shell::OpenSubtitlesSearch{{hit}, {}};
+        },
+        [&](const QString&, int id, QString* error) {
+            downloads.append(id);
+            if (id == 102) {
+                holdReply();
+                return QByteArray("1\n00:00:00,000 --> 00:00:02,000\nStale\n");
+            }
+            *error = QStringLiteral("Fixture download finished");
+            return QByteArray();
+        },
+    };
+
+    controller.showWindow();
+    auto* window = controller.window();
+    QVERIFY(QTest::qWaitForWindowExposed(window, 5000));
+    controller.openSubtitleSearch();
+    controller.setSubtitleSearchLanguage(QStringLiteral("en"));
+    auto* query = namedItem(window->contentItem(), QStringLiteral("player.subtitles.query"));
+    auto* download = namedItem(window->contentItem(), QStringLiteral("player.subtitles.download"));
+    auto* results = namedItem(window->contentItem(), QStringLiteral("player.subtitles.results"));
+    auto* ukrainian = namedItem(window->contentItem(), QStringLiteral("player.subtitles.language.uk"));
+    auto* japanese = namedItem(window->contentItem(), QStringLiteral("player.subtitles.language.ja"));
+    auto* french = namedItem(window->contentItem(), QStringLiteral("player.subtitles.language.fr"));
+    QVERIFY(query && download && results && ukrainian && japanese && french);
+    QTRY_VERIFY(query->hasActiveFocus());
+    const auto sourceEpoch = controller.session()->sourceEpoch();
+
+    const auto click = [&](QQuickItem* item) {
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, windowPoint(item, 0.5));
+    };
+    const auto activate = [&] {
+        if (editTitle) {
+            click(download);
+        } else {
+            results->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_Return);
+        }
+    };
+    const auto edit = [&](Qt::Key key, QQuickItem* language) {
+        if (editTitle) {
+            query->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+            QTest::keyClick(window, key);
+        } else {
+            click(language);
+        }
+    };
+    const auto deliverWorkerReplies = [&] {
+        if (!pool.waitForDone(2000)) return false;
+        QCoreApplication::sendPostedEvents(qApp, QEvent::MetaCall);
+        return true;
+    };
+
+    controller.searchSubtitles();
+    QVERIFY(deliverWorkerReplies());
+    QTRY_VERIFY(download->isEnabled());
+
+    // A completed result must stop being actionable immediately after an edit.
+    edit(Qt::Key_X, ukrainian);
+    const QString needsSearch = PlayerController::tr("Search again with the new title or language.");
+    QCOMPARE(controller.subtitleSearchStatus(), needsSearch);
+    QCOMPARE(controller.subtitleResults()->rowCount(), 0);
+    QTRY_VERIFY(!download->isEnabled());
+    activate();
+    controller.downloadSubtitle(0);
+    QVERIFY(deliverWorkerReplies());
+    QVERIFY(downloads.isEmpty());
+
+    // Hold a successful download until a criteria edit makes it obsolete.
+    controller.searchSubtitles();
+    QVERIFY(deliverWorkerReplies());
+    QTRY_VERIFY(download->isEnabled());
+    activate();
+    QVERIFY(controller.subtitleDownloadBusy());
+    QVERIFY(staleWorkerStarted.tryAcquire(1, 2000));
+    edit(Qt::Key_Y, japanese);
+    QVERIFY(!controller.subtitleDownloadBusy());
+    releaseStaleWorker.release();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(downloads, QList<int>{102});
+    QCOMPARE(controller.subtitleSearchStatus(), needsSearch);
+
+    // A late search reply must not repopulate the list or restore its selection.
+    controller.searchSubtitles();
+    QVERIFY(controller.subtitleSearchBusy());
+    QVERIFY(staleWorkerStarted.tryAcquire(1, 2000));
+    edit(Qt::Key_Z, french);
+    QVERIFY(!controller.subtitleSearchBusy());
+    releaseStaleWorker.release();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(controller.subtitleSearchStatus(), needsSearch);
+    QCOMPARE(controller.subtitleResults()->rowCount(), 0);
+    QTRY_COMPARE(results->property("currentIndex").toInt(), -1);
+    QVERIFY(!download->isEnabled());
+
+    controller.searchSubtitles();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(searches.size(), 4);
+    QCOMPARE(searches.back().first, editTitle ? QStringLiteral("z") : QStringLiteral("Original title"));
+    QCOMPARE(searches.back().second, editTitle ? QStringLiteral("en") : QStringLiteral("fr"));
+    QTRY_VERIFY(download->isEnabled());
+    activate();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(downloads, (QList<int>{102, 104}));
+    QCOMPARE(controller.subtitleSearchStatus(), QStringLiteral("Fixture download finished"));
+    QCOMPARE(controller.session()->sourceEpoch(), sourceEpoch);
+    QCOMPARE(controller.mediaPath(), fixtureClip());
 }
 
 void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestruction() {

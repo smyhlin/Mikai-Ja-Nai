@@ -9,6 +9,8 @@
 
 #include <functional>
 
+class QNetworkRequest;
+
 namespace mikai::backend {
 
 /// Outcome of a bounded, cancellation-aware wait on a child process.
@@ -80,6 +82,15 @@ bool downloadToFile(const QUrl& url, const QString& destination, qint64 expected
                     const std::function<void(qint64 received, qint64 total)>& progress,
                     const std::function<bool()>& cancelled, QString* reason,
                     const std::function<bool(const QUrl&)>& acceptUrl, int timeoutMs);
+
+// Same contract with caller-supplied request headers and optional final HTTP
+// status (0 if none was received).
+bool downloadToFile(const QNetworkRequest& request, const QString& destination, qint64 expectedBytes,
+                    const QString& expectedSha256,
+                    const std::function<void(qint64 received, qint64 total)>& progress,
+                    const std::function<bool()>& cancelled, QString* reason,
+                    int* httpStatus,
+                    const std::function<bool(const QUrl&)>& acceptUrl = {}, int timeoutMs = 0);
 
 QString ensureSevenZip(const QString& toolsDirectory);
 

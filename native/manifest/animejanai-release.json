@@ -11,7 +11,7 @@
     "tag": "v0.27.0",
     "abi": 9,
     "sourceCommit": "513febececcfce2645588d1c04cc9932661a0ee0",
-    "sourceRecord": "sources.json#sources[id=animejanai-inference].currentOfficialRelease"
+    "sourceRecord": "sources.json#sources[id=animejanai-inference].officialReleaseV027"
   },
   "runtimeIndexes": {
     "release": "https://github.com/the-database/animejanai-inference/releases/tag/runtime-2",

@@ -6,6 +6,7 @@
 #include "PlayerWindow.hpp"
 #include "PreparationWindow.hpp"
 
+#include "../cast/CastDialog.hpp"
 #include "../core/VideoSession.hpp"
 #include "../shell/FramePreviewService.hpp"
 #include "../shell/ShellTheme.hpp"
@@ -20,13 +21,13 @@
 #include <QAccessible>
 #include <QAccessibleEvent>
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QKeySequence>
-#include <QLocale>
 #include <QPalette>
 #include <QScreen>
 #include <QSettings>
@@ -207,7 +208,10 @@ PlayerController::~PlayerController() {
     }
     ++animeJanaiSequence_;
     if (animeJanaiCancellation_) animeJanaiCancellation_->store(true);
-    if (workerSlot_) workerSlot_->controller.store(nullptr, std::memory_order_release);
+    if (workerSlot_) {
+        ++workerSlot_->subtitleToken;
+        workerSlot_->controller.store(nullptr, std::memory_order_release);
+    }
     enginePreparationActive_ = false;
     enginePreparationVisible_ = false;
     if (session_ != nullptr) {
@@ -311,6 +315,7 @@ void PlayerController::connectSession() {
         }
     });
     connect(session_, &VideoSession::sourceEpochChanged, this, [this](uint64_t epoch) {
+        if (castDialog_) castDialog_->close();
         cumulativeSeekTimer_.stop();
         cumulativeSeekDelta_ = 0.0;
         cumulativeSeekAnchor_ = -1.0;
@@ -333,13 +338,7 @@ void PlayerController::connectSession() {
         cancelPendingReferenceCapture(
             QStringLiteral("native.reference.sourceChanged"),
             tr("The media source changed before the reference frame could be captured."));
-        if (subtitleSearchBusy_ || subtitleDownloadBusy_) {
-            ++subtitleSearchToken_;
-            subtitleSearchBusy_ = false;
-            subtitleDownloadBusy_ = false;
-            subtitleSearchStatus_.clear();
-            emit subtitleSearchChanged();
-        }
+        closeSubtitleSearch();
         hideHoverPreview();
         if (previewService_ != nullptr && session_ != nullptr) {
             previewService_->setSource(previewSourceUrl(session_->sourceUrl()), epoch);
@@ -389,7 +388,7 @@ void PlayerController::connectSession() {
     });
     connect(session_, &VideoSession::mediaTracksChanged, this, [this] {
         setVariantsVisibility();
-        if (directMedia_) refreshTrackMenus();
+        refreshTrackMenus();
     });
     connect(session_, &VideoSession::mediaTracksError, this, [this](const QString& reason) {
         if (!closed_ && directMedia_) flashStatus(reason);
@@ -405,6 +404,12 @@ void PlayerController::connectSession() {
     });
 
     // Processing-owned reactions.
+    connect(session_, &VideoSession::sourceEpochChanged, this,
+            &PlayerController::onAnimeJanaiSourceContextChanged);
+    connect(session_, &VideoSession::videoSizeChanged, this,
+            &PlayerController::onAnimeJanaiSourceContextChanged);
+    connect(session_, &VideoSession::streamStatsChanged, this,
+            &PlayerController::onAnimeJanaiSourceContextChanged);
     connect(session_, &VideoSession::animeJanaiStatusChanged, this,
             &PlayerController::onAnimeJanaiStatusChanged);
     connect(session_, &VideoSession::animeJanaiFailure, this,
@@ -548,17 +553,22 @@ void PlayerController::minimizeWindow() {
     if (window_ != nullptr) window_->showMinimized();
 }
 
+void PlayerController::publishFinalEpisodeProgress() {
+    if (!closed_ && session_ != nullptr && session_->hasVideo() &&
+        loadedMediaEpoch_ == session_->sourceEpoch() && session_->duration() > 0.0 &&
+        episodeIndex_ >= 0 && !resumePending_ && episodeSeekPending_ <= 0.0 &&
+        !episodeStartPending_.has_value() && !resumeSheetVisible_) {
+        emit episodeProgress(episodeIndex_, seekGateTarget_.value_or(session_->position()),
+                             session_->duration());
+    }
+}
+
 bool PlayerController::requestClose() {
     if (shutdownComplete_ || closed_) return true;
     if (shuttingDown_) return shutdownComplete_;
     if (window_ == nullptr) return true;
 
-    if (session_->hasVideo() && session_->duration() > 0.0 && episodeIndex_ >= 0 &&
-        !resumePending_ && episodeSeekPending_ <= 0.0 && !episodeStartPending_.has_value() &&
-        !resumeSheetVisible_) {
-        emit episodeProgress(episodeIndex_, seekGateTarget_.value_or(session_->position()),
-                             session_->duration());
-    }
+    publishFinalEpisodeProgress();
 
     const bool pauseIntentAtClose = session_->playbackPauseIntent();
     const quint64 pauseGenerationAtClose = session_->pauseRequestGeneration();
@@ -616,13 +626,7 @@ bool PlayerController::requestClose() {
     }
 
     closeResumeSheet();
-    if (subtitleSearchVisible_) {
-        subtitleSearchVisible_ = false;
-        ++subtitleSearchToken_;
-        subtitleSearchBusy_ = false;
-        subtitleDownloadBusy_ = false;
-        emit subtitleSearchChanged();
-    }
+    closeSubtitleSearch();
     leavePipInternal(/*closing=*/true);
     if (preparationWindow_) {
         preparationWindow_->dismiss();
@@ -853,10 +857,10 @@ void PlayerController::retryPlayback() {
     if (!engineReady_) {
         if (native::runtimeResolutionPending()) {
             showRuntimePendingStatus();
-        } else if (!errorActive_) {
-            showErrorStatus(tr("Could not play the stream"));
+            emit runtimeRequested();
+        } else {
+            startPlayer();
         }
-        emit runtimeRequested();
         return;
     }
     if (!openStream(url_, currentHeight_, /*resume=*/true)) ensureOpenFailureVisible();
@@ -903,6 +907,13 @@ void PlayerController::setChromeState(ChromeState state) {
         return;
     }
     chromeState_ = state;
+    if (window_ != nullptr) {
+        if (chromeState_ == ChromeState::FullscreenAutoHidden) {
+            window_->setCursor(Qt::BlankCursor);
+        } else {
+            window_->unsetCursor();
+        }
+    }
     publishChromeState();
     armIdleTimer();
 }
@@ -1473,13 +1484,7 @@ bool PlayerController::dismissOverlay() {
         return true;
     }
     if (subtitleSearchVisible_) {
-        subtitleSearchVisible_ = false;
-        subtitleSearchBusy_ = false;
-        subtitleDownloadBusy_ = false;
-        subtitleSearchStatus_.clear();
-        if (subtitleSearchToken_ != 0) ++subtitleSearchToken_;
-        emit subtitleSearchChanged();
-        armIdleTimer();
+        closeSubtitleSearch();
         return true;
     }
     if (menuStackVisible_) {
@@ -1503,21 +1508,6 @@ QString PlayerController::stateName() const {
             break;
     }
     return QStringLiteral("DEFAULT_FIT");
-}
-
-// ── sheets: subtitle search language ─────────────────────────────────────
-
-void PlayerController::setSubtitleSearchLanguage(const QString& code) {
-    if (code.size() != 2) return;
-    const QString normalized = code.toLower();
-    static const QStringList kFixedCodes = {QStringLiteral("uk"), QStringLiteral("en"),
-                                            QStringLiteral("ru"), QStringLiteral("pl"),
-                                            QStringLiteral("de"), QStringLiteral("es")};
-    const QString systemCode = QLocale::system().name().left(2).toLower();
-    if (normalized != systemCode && !kFixedCodes.contains(normalized)) return;
-    if (subtitleSearchLanguage_ == normalized) return;
-    subtitleSearchLanguage_ = normalized;
-    emit subtitleSearchChanged();
 }
 
 // ── auxiliaries ──────────────────────────────────────────────────────────
@@ -1559,6 +1549,12 @@ void PlayerController::raiseAuxiliaryWindows() const {
 }
 
 void PlayerController::closeAuxiliaryWindows() {
+    if (castDialog_) {
+        auto* dialog = castDialog_.data();
+        castDialog_.clear();
+        dialog->setAttribute(Qt::WA_DeleteOnClose, false);
+        delete dialog;
+    }
     // Compare owns renderer and session locks; release them before native teardown.
     QWidget* compare = compareWindow_.data();
     compareWindow_.clear();

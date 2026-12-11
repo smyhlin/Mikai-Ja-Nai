@@ -7,6 +7,7 @@
 #include <dialogs/ComponentStoreTab.hpp>
 #include <dialogs/SettingsDialog.hpp>
 #include <dialogs/UpscalersPanel.hpp>
+#include <native/components/AnimeJanaiConfig.hpp>
 #include <native/models/NativeUpscalers.hpp>
 #include <dialogs/settings/SettingsUi.hpp>
 #include <widgets/PageGlow.hpp>
@@ -20,6 +21,7 @@
 #include <player/shell/PlayerHost.hpp>
 #include <player/core/VideoSession.hpp>
 #include "../QuickPlayerTestSupport.hpp"
+#include "../../fixtures/IdentityOnnxFixture.hpp"
 #include <state/QualityCache.hpp>
 #include <state/WatchHistory.hpp>
 #include <support/I18n.hpp>
@@ -32,6 +34,7 @@
 #include <gui/Win32Support.hpp>
 
 #include <QtCore/QBuffer>
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -84,8 +87,11 @@
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QTabWidget>
+#include <chrono>
 #include <cstdio>
 #include <functional>
+#include <future>
+#include <semaphore>
 
 namespace {
 
@@ -2601,7 +2607,7 @@ void TestPublicApiUi::componentCardsKeepASingleLineBadgeAndASeparateCountLine() 
       // hidden box is a row a viewer cannot act on, which is what it used to be.
       auto* box = tab.findChild<QCheckBox*>(cardId + QStringLiteral("Check"));
       QVERIFY2(box != nullptr, "the upscaler card has no selection box");
-      QVERIFY2(box->isEnabled(), "the upscaler card cannot be selected");
+      QTRY_VERIFY_WITH_TIMEOUT(box->isEnabled(), 10000);
       QVERIFY2(!box->isHidden(), "the upscaler card selection is hidden");
       QVERIFY2(description->text().contains(QStringLiteral("Install selected")),
                qPrintable(description->text()));
@@ -2693,7 +2699,166 @@ void TestPublicApiUi::componentCardsKeepASingleLineBadgeAndASeparateCountLine() 
   }
 }
 
+void TestPublicApiUi::componentUpscalerProgressKeepsPrecisionVariantNames() {
+  using namespace mplayer::native;
+  mikai::app::ComponentStoreTab tab;
+  const auto models = upscalerCatalog();
+  const auto& fp32 = models.at(0);
+  const auto& fp16 = models.at(1);
+  const QString card = QStringLiteral("upscalerModelsCard");
+  auto* label = tab.findChild<QLabel*>(card + QStringLiteral("ProgressStatus"));
+  QVERIFY(label != nullptr);
+  for (const auto& model : {fp32, fp16}) {
+    tab.setProgressItem(model.sha256, card, model.displayName,
+                        ComponentProvisionStage::Downloading, 0, model.bytes, true);
+    QVERIFY(label->text().contains(QStringLiteral("Queued: ") + model.displayName));
+  }
+
+  tab.applyDownloadProgress({fp32.sha256, 512, fp32.bytes, ComponentProvisionStage::Downloading});
+  QVERIFY(label->text().contains(QStringLiteral("Downloading ") + fp32.displayName));
+  QVERIFY(label->text().contains(QStringLiteral("Queued: ") + fp16.displayName));
+  tab.applyDownloadProgress({fp32.sha256, fp32.bytes, fp32.bytes, ComponentProvisionStage::Installing});
+  QVERIFY(label->text().contains(QStringLiteral("Installing ") + fp32.displayName));
+  tab.settleProgressItem(fp32.sha256, true, false);
+  tab.applyDownloadProgress({fp16.sha256, 256, fp16.bytes, ComponentProvisionStage::Downloading});
+  tab.settleProgressItem(fp16.sha256, false, false);
+  QVERIFY(label->text().contains(QStringLiteral("Installed: ") + fp32.displayName));
+  QVERIFY(label->text().contains(QStringLiteral("Failed ") + fp16.displayName));
+  QVERIFY(!label->text().contains(fp16.sha256));
+  QVERIFY(!label->text().contains(fp32.sha256));
+}
+
+void TestPublicApiUi::componentsVerifyOptionalUpscalersBeforeAndAfterJoinedAcquisition() {
+  using namespace mplayer::native;
+  using namespace std::chrono_literals;
+  IsolatedSettings settings;
+  const auto catalog = upscalerCatalog();
+  const QDir store(customAnimeJanaiModelsDir());
+  QVERIFY(QDir().mkpath(store.path()));
+  const UpscalerModel& invalid = catalog.first();
+  const UpscalerModel& absent = catalog.at(1);
+  const QString invalidPath = store.filePath(invalid.fileName);
+  bool corruptFixtureCreated = false;
+  const auto removeCorrupt = qScopeGuard([&] {
+    if (corruptFixtureCreated) QFile::remove(invalidPath);
+  });
+  {
+    QFile file(invalidPath);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+    corruptFixtureCreated = true;
+    QVERIFY(file.resize(invalid.bytes));
+  }
+
+  const QByteArray firstGraph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+  QByteArray laterGraph = firstGraph;
+  mikai::tests::fixtures::detail::appendBytes(laterGraph, 3, QByteArrayLiteral("queued fixture"));
+  const auto pin = [](const QByteArray& data, const QString& name) {
+    UpscalerModel model;
+    model.fileName = name + QStringLiteral(".onnx");
+    model.displayName = name;
+    model.bytes = data.size();
+    model.sha256 = QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
+    return model;
+  };
+  const auto first = pin(firstGraph, QStringLiteral("joined-fixture-graph"));
+  const auto later = pin(laterGraph, QStringLiteral("queued-fixture-graph"));
+  const auto cleanup = qScopeGuard([&] {
+    for (const auto& model : {first, later}) {
+      const QString path = store.filePath(model.fileName);
+      QFile::remove(path + QStringLiteral(".source.json"));
+      QFile::remove(path);
+    }
+  });
+
+  mikai::backend::MikaiClient client(QString(), QStringLiteral("http://127.0.0.1:1"));
+  mikai::app::Runner runner;
+  const auto drain = qScopeGuard([&] {
+    runner.cancel();
+    if (!runner.waitForDone(10000)) qFatal("Component workers did not stop");
+  });
+  bool settledBoth = false;
+  mikai::app::ComponentStoreTab tab;
+  tab.setRunner(&runner);
+  tab.setClient(&client);
+  tab.refresh();
+  QTRY_VERIFY_WITH_TIMEOUT(tab.inventoryReady() && !tab.acquisitionRunning(), 10000);
+  tab.verifyAll();
+  QTRY_VERIFY_WITH_TIMEOUT(!tab.verifyActive(), 10000);
+  QCOMPARE(tab.statusKey(), QStringLiteral("native.components.digest"));
+  QVERIFY(tab.statusReason().contains(invalid.displayName + QStringLiteral(": The model digest")));
+  QVERIFY(!tab.statusReason().contains(absent.displayName));
+  auto* count = tab.findChild<QLabel*>(QStringLiteral("upscalerModelsCardCount"));
+  auto* progress = tab.findChild<QLabel*>(QStringLiteral("upscalerModelsCardProgressStatus"));
+  QVERIFY(count != nullptr && progress != nullptr);
+  QVERIFY(count->text().startsWith(QStringLiteral("0 of %1 upscale models verified").arg(catalog.size())));
+  QVERIFY(count->text().contains(QStringLiteral("then download them again")));
+
+  std::binary_semaphore publisherStarted(0), releasePublisher(0);
+  auto publisher = std::async(std::launch::async, [&] {
+    QString reason;
+    return detail::acquireUpscaler(first, {}, &reason, [&](const QString& target, const auto&, QString* error) {
+      publisherStarted.release();
+      if (!releasePublisher.try_acquire_for(10s)) {
+        *error = QStringLiteral("fixture transfer timed out");
+        return false;
+      }
+      QFile file(target);
+      if (file.open(QIODevice::WriteOnly) && file.write(firstGraph) == firstGraph.size()) return true;
+      *error = file.errorString();
+      return false;
+    });
+  });
+  auto unblock = qScopeGuard([&] { releasePublisher.release(); });
+  QVERIFY(publisherStarted.try_acquire_for(3s));
+
+  // Seed the reviewed queue with fixture graphs so the actual Components worker
+  // can join a controlled publisher and never use an external request.
+  tab.selectedPacks_ = {QStringLiteral("upscaler:all")};
+  tab.pendingUpscalers_ = {first, later};
+  tab.acquisitionSequenceActive_ = true;
+  connect(&tab, &mikai::app::ComponentStoreTab::acquisitionProgress, &tab, [&] {
+    const QString text = progress->text();
+    settledBoth |= text.contains(QStringLiteral("Installed: ")) &&
+                   text.contains(first.displayName) && text.contains(later.displayName) &&
+                   !text.contains(QStringLiteral("Queued: ")) &&
+                   !text.contains(QStringLiteral("Downloading "));
+  });
+  tab.downloadRemainingComponents();
+  QTRY_VERIFY_WITH_TIMEOUT(
+      progress->text().contains(QStringLiteral("Downloading ") + first.displayName) &&
+      progress->text().contains(QStringLiteral("Queued: ") + later.displayName), 5000);
+
+  // The second download finishes on the other surface while still queued.
+  QString reason;
+  QVERIFY2(!installUpscalerBytes(later, laterGraph, &reason).isEmpty(), qPrintable(reason));
+  releasePublisher.release();
+  unblock.dismiss();
+  QVERIFY(!publisher.get().isEmpty());
+  QTRY_VERIFY_WITH_TIMEOUT(!tab.acquisitionRunning(), 10000);
+  QVERIFY(settledBoth);
+  QCOMPARE(tab.statusKey(), QStringLiteral("native.components.digest"));
+  QVERIFY(tab.statusReason().contains(invalid.displayName + QStringLiteral(": The model digest")));
+  QVERIFY(tab.statusReason().contains(absent.displayName));
+}
+
 void TestPublicApiUi::theUpscalersPageListsEveryPinnedModel() {
+  using namespace mplayer::native;
+  const auto catalog = upscalerCatalog();
+  const QString invalidName = catalog.last().fileName;
+  const QDir store(customAnimeJanaiModelsDir());
+  QVERIFY(QDir().mkpath(store.path()));
+  const QString invalidPath = store.filePath(invalidName);
+  bool corruptFixtureCreated = false;
+  const auto cleanup = qScopeGuard([&] {
+    if (corruptFixtureCreated) QFile::remove(invalidPath);
+  });
+  {
+    QFile file(invalidPath);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+    corruptFixtureCreated = true;
+    QVERIFY(file.resize(catalog.last().bytes));
+  }
+
   mikai::backend::MikaiClient client(QString(), QStringLiteral("http://127.0.0.1:1"));
   mikai::app::Runner runner;
   const auto drain = qScopeGuard([&runner] {
@@ -2709,20 +2874,24 @@ void TestPublicApiUi::theUpscalersPageListsEveryPinnedModel() {
 
   auto* panel = dialog.findChild<mikai::app::UpscalersPanel*>();
   QVERIFY2(panel != nullptr, "the upscalers page is missing");
-  QCOMPARE(panel->rowIds().size(), mplayer::native::upscalerCatalog().size());
+  QCOMPARE(panel->rowIds().size(), catalog.size());
   QVERIFY(!panel->busy());
-  for (const mplayer::native::UpscalerModel& model : mplayer::native::upscalerCatalog()) {
+  for (const UpscalerModel& model : catalog) {
     auto* state = dialog.findChild<QLabel*>(QStringLiteral("upscalerState_%1").arg(model.fileName));
     auto* action =
         dialog.findChild<QPushButton*>(QStringLiteral("upscalerAction_%1").arg(model.fileName));
     QVERIFY2(state != nullptr, qPrintable(model.fileName));
     QVERIFY2(action != nullptr, qPrintable(model.fileName));
-    // A placeholder is a state, not an empty row: the action says what can be
-    // done now, and never reports a download that already happened.
-    const bool installed = !mplayer::native::installedUpscalerPath(model).isEmpty();
-    QCOMPARE(state->text(), installed ? QStringLiteral("installed")
-                                      : QStringLiteral("not installed"));
-    QCOMPARE(action->text(), installed ? QStringLiteral("Remove") : QStringLiteral("Download"));
+    if (model.fileName == invalidName) {
+      QTRY_COMPARE_WITH_TIMEOUT(state->text(), QStringLiteral("invalid"), 5000);
+      QCOMPARE(action->text(), QStringLiteral("Remove invalid files"));
+      action->click();
+      QTRY_COMPARE_WITH_TIMEOUT(state->text(), QStringLiteral("not installed"), 5000);
+      QVERIFY(!QFileInfo::exists(invalidPath));
+    } else {
+      QTRY_COMPARE_WITH_TIMEOUT(state->text(), QStringLiteral("not installed"), 5000);
+    }
+    QCOMPARE(action->text(), QStringLiteral("Download"));
   }
 }
 
@@ -3376,8 +3545,8 @@ void TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters() {
   const auto hasLicenseRequest = [&] {
     for (const auto& target : api.requests) {
       const QUrlQuery query{QUrl(target)};
-      if (query.queryItemValue(QStringLiteral("licenseHolders")) == QStringLiteral("Fixture Licensor") &&
-          query.queryItemValue(QStringLiteral("licensed")) == QStringLiteral("true") &&
+      if (query.queryItemValue(QStringLiteral("licensedBy")) == QStringLiteral("Fixture Licensor") &&
+          query.queryItemValue(QStringLiteral("hasUaLicense")) == QStringLiteral("true") &&
           query.queryItemValue(QStringLiteral("search")).isEmpty()) return true;
     }
     return false;
@@ -3397,8 +3566,8 @@ void TestPublicApiUi::licenseHolderChipUsesStructuredCatalogueFilters() {
     const QUrl url(api.requests.at(i));
     if (!url.path().endsWith(QStringLiteral("/anime"))) continue;
     const QUrlQuery params(url);
-    removed = !params.hasQueryItem(QStringLiteral("licenseHolders")) &&
-              !params.hasQueryItem(QStringLiteral("licensed"));
+    removed = !params.hasQueryItem(QStringLiteral("licensedBy")) &&
+              !params.hasQueryItem(QStringLiteral("hasUaLicense"));
   }
   QVERIFY(removed);
 }

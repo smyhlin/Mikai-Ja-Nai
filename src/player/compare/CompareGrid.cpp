@@ -51,10 +51,27 @@ void CompareGrid::setItems(const QStringList& ids, const std::vector<QImage>& im
         pane->setSideIndex(i);
         pane->setChoices(choices_, ids.at(i));
         pane->setContent(ids.at(i), images.at(i), names.value(i));
+        pane->setOriginalImage(originalImage_);
+        pane->setPeekOriginal(peekOriginal_);
         pane->setLocalView(zoom_, center_);
         pane->setSmoothScaling(smoothScaling_);
     }
     emit zoomChanged(static_cast<int>(std::lround(zoom_ * 100.0)));
+}
+
+void CompareGrid::setOriginalImage(const QImage& original) {
+    originalImage_ = original;
+    for (ComparePane* pane : panes_) {
+        pane->setOriginalImage(original);
+    }
+}
+
+void CompareGrid::setPeekOriginal(bool peek) {
+    if (peekOriginal_ == peek) return;
+    peekOriginal_ = peek;
+    for (ComparePane* pane : panes_) {
+        pane->setPeekOriginal(peek);
+    }
 }
 
 void CompareGrid::setSmoothScaling(bool smooth) {

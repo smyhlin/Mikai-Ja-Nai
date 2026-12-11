@@ -404,7 +404,8 @@ public:
     std::optional<ProbePropertyValue> probeMpvProperty(const QString& name,
                                                         ProbePropertyKind want);
     bool probeCycleMpvTrack(const QString& property);
-    bool addExternalTrack(const QString& file, bool subtitle, QString* reason = nullptr);
+    bool addExternalTrack(const QString& file, bool subtitle, QString* reason = nullptr,
+                          std::function<void(const QString&)> settled = {}, bool select = true);
     void setSubtitleDelay(double seconds);
     AsyncRequestId requestPlaybackTimestamp(
         std::function<void(uint64_t, std::optional<double>)> callback);

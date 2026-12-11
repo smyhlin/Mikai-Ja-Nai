@@ -1,0 +1,9 @@
+{
+  "name": "mikai-companion-browser-fixture",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Offline browser regression fixture for Mikai Web",
+  "dependencies": {
+    "playwright-core": "1.61.1"
+  }
+}

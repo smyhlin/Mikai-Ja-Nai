@@ -1,4 +1,5 @@
 #include "pages/MainWindow.hpp"
+#include "pages/CompanionSession.hpp"
 #include "gui/VideoDropTarget.hpp"
 
 #include "dialogs/SettingsDialog.hpp"
@@ -19,6 +20,13 @@
 #include "workers/Runner.hpp"
 
 #include <backend/MikaiClient.hpp>
+#include <backend/Streams.hpp>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QUuid>
+#include <cmath>
+#include <limits>
 #include <backend/UpdateCheck.hpp>
 #include <native/prepare/NativePreparationContext.hpp>
 #include <native/bundle/NativeRuntimeSelection.hpp>
@@ -66,9 +74,16 @@
 #include <QVBoxLayout>
 #include <QWindow>
 
+Q_DECLARE_METATYPE(mikai::backend::UpdateCheckResult)
+
 namespace mikai::app {
 
 namespace {
+
+backend::UpdateChannel currentUpdateChannel() {
+    return backend::parseUpdateChannel(
+        QSettings().value(QString::fromLatin1(kUpdateChannel), QStringLiteral("stable")).toString());
+}
 
 /// The player that currently owns playback: the one on the page on screen when it
 /// has an active source, otherwise the standalone media player. PiP keeps that
@@ -272,6 +287,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
     connect(search_, &SearchPage::openRequested, this,
             [this](const QString& ref, const QString& poster) { openTitle(ref, poster); });
     connect(search_, &SearchPage::settingsRequested, this, &MainWindow::openSettings);
+    connect(search_, &SearchPage::companionRequested, this, &MainWindow::openCompanion);
     connect(search_, &SearchPage::checkForUpdatesRequested, this,
             [this] { checkForUpdates(true); });
     connect(search_, &SearchPage::accessSettingsRequested, this,
@@ -288,6 +304,7 @@ MainWindow::MainWindow(backend::MikaiClient& client, StartupMode startupMode, QW
 
 MainWindow::~MainWindow() {
     destroying_ = true;
+    delete companion_;
     updateCheckAlive_->store(false);
     delete videoDrop_;
     videoDrop_ = nullptr;
@@ -417,6 +434,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     // interval cannot swallow the last write.
     QSettings().setValue(QStringLiteral("window/mainGeometry"), saveGeometry());
     qualityCache_->flushNow();
+    delete std::exchange(companion_, nullptr);
     QWidget::closeEvent(event);
 }
 
@@ -998,63 +1016,46 @@ void MainWindow::checkForUpdates(bool manual, bool forceChannelSwitch) {
     }
     updateCheckInFlight_ = true;
     updateCheckManualRequested_ = manual;
-    const backend::UpdateChannel channel = backend::parseUpdateChannel(
-        QSettings().value(QString::fromLatin1(kUpdateChannel), QStringLiteral("stable")).toString());
+    const auto channel = currentUpdateChannel();
     const auto alive = updateCheckAlive_;
     runner_->run(
         [channel, forceChannelSwitch] {
-            const backend::UpdateCheckResult checked = backend::checkForUpdates(
+            return QVariant::fromValue(backend::checkForUpdates(
                 QStringLiteral(MIKAI_PROJECT_VERSION), channel,
-                QStringLiteral(MIKAI_BUILD_REVISION), forceChannelSwitch);
-            QVariantMap value;
-            value.insert(QStringLiteral("status"), static_cast<int>(checked.status));
-            value.insert(QStringLiteral("errorKind"), static_cast<int>(checked.errorKind));
-            value.insert(QStringLiteral("errorDetail"), checked.errorDetail);
-            value.insert(QStringLiteral("version"), checked.version);
-            value.insert(QStringLiteral("url"), checked.releaseUrl);
-            value.insert(QStringLiteral("forceSwitch"), forceChannelSwitch);
-            return value;
+                QStringLiteral(MIKAI_BUILD_REVISION), forceChannelSwitch));
         },
-        [this, alive](const QVariant& value) {
+        [this, alive, forceChannelSwitch](const QVariant& value) {
             if (!alive->load()) return;
             updateCheckInFlight_ = false;
+            const bool manual = std::exchange(updateCheckManualRequested_, false);
             if (std::exchange(updateCheckPendingChannelSwitch_, false)) {
-                const bool pendingManual = std::exchange(updateCheckManualRequested_, false);
-                checkForUpdates(pendingManual || true, true);
+                checkForUpdates(true, true);
                 return;
             }
-            const bool manual = std::exchange(updateCheckManualRequested_, false);
-            const auto status = static_cast<backend::UpdateCheckStatus>(
-                value.toMap().value(QStringLiteral("status")).toInt());
-            const QString version = value.toMap().value(QStringLiteral("version")).toString();
-            const QUrl url = value.toMap().value(QStringLiteral("url")).toUrl();
-            QSettings().setValue(QString::fromLatin1(kUpdateNotificationsLastChecked),
-                                 QDateTime::currentDateTimeUtc());
-            if (status == backend::UpdateCheckStatus::UpdateAvailable) {
-                QSettings settings;
-                if (manual || settings.value(QString::fromLatin1(kUpdateNotificationsEnabled), true)
-                                  .toBool()) {
-                    if (manual || settings.value(
-                            QString::fromLatin1(kUpdateNotificationsDismissedVersion))
-                                      .toString() != version) {
-                        const bool forceSwitch = value.toMap().value(QStringLiteral("forceSwitch")).toBool();
-                        const bool autoDownload =
-                            settings.value(QString::fromLatin1(kUpdateAutoDownloadEnabled), false).toBool();
-                        if (((forceSwitch && autoDownload) || (!manual && autoDownload)) &&
-                            backend::isSelfUpdatable(backend::detectInstallKind())) {
-                            startUpdateDownload(version, url, forceSwitch);
-                        } else {
-                            showUpdateResult(QStringLiteral("available"), version, url, manual);
-                        }
-                    }
+            const auto checked = value.value<backend::UpdateCheckResult>();
+            QSettings settings;
+            settings.setValue(QString::fromLatin1(kUpdateNotificationsLastChecked),
+                              QDateTime::currentDateTimeUtc());
+            if (checked.status == backend::UpdateCheckStatus::UpdateAvailable) {
+                if (!manual && (!settings.value(QString::fromLatin1(kUpdateNotificationsEnabled), true).toBool() ||
+                                settings.value(QString::fromLatin1(kUpdateNotificationsDismissedVersion))
+                                        .toString() == checked.version)) {
+                    return;
+                }
+                const bool autoDownload = (!manual || forceChannelSwitch) &&
+                    settings.value(QString::fromLatin1(kUpdateAutoDownloadEnabled), false).toBool();
+                const auto decision = backend::decideUpdateOffer(
+                    checked, backend::detectInstallKind(), currentUpdateChannel(), autoDownload);
+                if (decision.automaticallyDownload) {
+                    startUpdateDownload(checked);
+                } else {
+                    showUpdateResult(checked, backend::updateInstallBlockReason(decision.block),
+                                     decision.block == backend::UpdateInstallBlock::None);
                 }
             } else if (manual) {
                 QString detail;
-                if (status != backend::UpdateCheckStatus::UpToDate) {
-                    const auto errorKind = static_cast<backend::UpdateCheckErrorKind>(
-                        value.toMap().value(QStringLiteral("errorKind")).toInt());
-                    const QString rawDetail = value.toMap().value(QStringLiteral("errorDetail")).toString();
-                    switch (errorKind) {
+                if (checked.status == backend::UpdateCheckStatus::Failed) {
+                    switch (checked.errorKind) {
                         case backend::UpdateCheckErrorKind::Offline:
                             detail = tr("Could not reach GitHub. Check your internet connection and try again.");
                             break;
@@ -1071,58 +1072,53 @@ void MainWindow::checkForUpdates(bool manual, bool forceChannelSwitch) {
                             detail = tr("Received an unexpected release response from GitHub.");
                             break;
                         case backend::UpdateCheckErrorKind::HttpError:
-                            detail = rawDetail.isEmpty()
+                            detail = checked.errorDetail.isEmpty()
                                          ? tr("GitHub returned an error while checking for updates.")
-                                         : tr("GitHub returned %1 while checking for updates.").arg(rawDetail);
+                                         : tr("GitHub returned %1 while checking for updates.").arg(checked.errorDetail);
                             break;
                         default:
                             break;
                     }
                 }
-                showUpdateResult(status == backend::UpdateCheckStatus::UpToDate
-                                     ? QStringLiteral("current") : QStringLiteral("failed"),
-                                 version, url, true, detail);
+                showUpdateResult(checked, detail);
             }
         },
         [this, alive](const backend::Failure&) {
             if (!alive->load()) return;
             updateCheckInFlight_ = false;
+            const bool manual = std::exchange(updateCheckManualRequested_, false);
             if (std::exchange(updateCheckPendingChannelSwitch_, false)) {
-                const bool pendingManual = std::exchange(updateCheckManualRequested_, false);
-                checkForUpdates(pendingManual || true, true);
+                checkForUpdates(true, true);
                 return;
             }
-            const bool manual = std::exchange(updateCheckManualRequested_, false);
             QSettings().setValue(QString::fromLatin1(kUpdateNotificationsLastChecked),
                                  QDateTime::currentDateTimeUtc());
-            if (manual) showUpdateResult(QStringLiteral("failed"), {}, {}, true);
+            if (manual) showUpdateResult({});
         });
 }
 
-void MainWindow::showUpdateResult(const QString& status, const QString& version,
-                                  const QUrl& releaseUrl, bool manual,
-                                  const QString& detail) {
+void MainWindow::showUpdateResult(const backend::UpdateCheckResult& result,
+                                  const QString& detail, bool canInstall) {
     auto* dialog = new QMessageBox(this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setIcon(status == QStringLiteral("available") ? QMessageBox::Information
-                                                           : status == QStringLiteral("failed")
-                                                                 ? QMessageBox::Warning
-                                                                 : QMessageBox::Information);
-    if (status == QStringLiteral("available")) {
+    dialog->setIcon(result.status == backend::UpdateCheckStatus::Failed
+                        ? QMessageBox::Warning : QMessageBox::Information);
+    if (result.status == backend::UpdateCheckStatus::UpdateAvailable) {
         dialog->setWindowTitle(tr("Update available"));
         dialog->setText(tr("A newer version is available: %1 (current: %2).")
-                            .arg(version, QStringLiteral(MIKAI_PROJECT_VERSION)));
+                            .arg(result.version, QStringLiteral(MIKAI_PROJECT_VERSION)));
+        dialog->setInformativeText(detail);
         auto* dismissVersion = new QCheckBox(
-            tr("Don't remind me about version %1").arg(version), dialog);
+            tr("Don't remind me about version %1").arg(result.version), dialog);
         dialog->setCheckBox(dismissVersion);
-        if (backend::isSelfUpdatable(backend::detectInstallKind())) {
+        if (canInstall) {
             QPushButton* downloadBtn = dialog->addButton(tr("Download & install"), QMessageBox::ActionRole);
-            connect(downloadBtn, &QPushButton::clicked, this, [this, version, releaseUrl] {
-                startUpdateDownload(version, releaseUrl);
+            connect(downloadBtn, &QPushButton::clicked, this, [this, result] {
+                startUpdateDownload(result);
             });
         }
         QPushButton* open = dialog->addButton(tr("Open release"), QMessageBox::AcceptRole);
-        connect(open, &QPushButton::clicked, dialog, [releaseUrl] {
+        connect(open, &QPushButton::clicked, dialog, [releaseUrl = result.releaseUrl] {
             const QString host = releaseUrl.host().toLower();
             if (releaseUrl.scheme() == QLatin1String("https") &&
                 (host == QLatin1String("github.com") || host == QLatin1String("www.github.com")) &&
@@ -1130,13 +1126,13 @@ void MainWindow::showUpdateResult(const QString& status, const QString& version,
                 QDesktopServices::openUrl(releaseUrl);
             }
         });
-        connect(dialog, &QMessageBox::finished, this, [dismissVersion, version] {
+        connect(dialog, &QMessageBox::finished, this, [dismissVersion, version = result.version] {
             if (dismissVersion->isChecked()) {
                 QSettings().setValue(QString::fromLatin1(kUpdateNotificationsDismissedVersion),
                                      version);
             }
         });
-    } else if (status == QStringLiteral("current")) {
+    } else if (result.status == backend::UpdateCheckStatus::UpToDate) {
         dialog->setWindowTitle(tr("You're up to date"));
         dialog->setText(tr("You are using the latest available version (%1).")
                             .arg(QStringLiteral(MIKAI_PROJECT_VERSION)));
@@ -1147,24 +1143,20 @@ void MainWindow::showUpdateResult(const QString& status, const QString& version,
                             : detail);
     }
     dialog->addButton(tr("Dismiss"), QMessageBox::RejectRole);
-    Q_UNUSED(manual);
     dialog->setModal(false);
     dialog->show();
 }
 
-void MainWindow::startUpdateDownload(const QString& version, const QUrl& releaseUrl,
-                                     bool forceChannelSwitch) {
-    const backend::UpdateChannel channel = backend::parseUpdateChannel(
-        QSettings().value(QString::fromLatin1(kUpdateChannel), QStringLiteral("stable")).toString());
+void MainWindow::startUpdateDownload(const backend::UpdateCheckResult& offer) {
+    const auto channel = currentUpdateChannel();
     const auto kind = backend::detectInstallKind();
-    if (!backend::isSelfUpdatable(kind)) {
-        QMessageBox::information(
-            this, tr("Update available"),
-            tr("This installation is managed externally. Please update via your package manager or GitHub Releases."));
+    const auto decision = backend::decideUpdateOffer(offer, kind, channel);
+    if (decision.block != backend::UpdateInstallBlock::None) {
+        QMessageBox::information(this, tr("Update available"), backend::updateInstallBlockReason(decision.block));
         return;
     }
     auto* progress = new QProgressDialog(
-        tr("Downloading and verifying update %1…").arg(version), tr("Cancel"), 0, 100, this);
+        tr("Downloading and verifying update %1…").arg(offer.version), tr("Cancel"), 0, 100, this);
     progress->setWindowTitle(tr("Updating Mikai Ja Nai"));
     progress->setWindowModality(Qt::WindowModal);
     progress->setAutoClose(false);
@@ -1182,32 +1174,23 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
     });
     QPointer<QProgressDialog> progressGuard(progress);
     QProgressDialog* progressRaw = progress;
-    QObject* appTarget = QCoreApplication::instance();
-    runner_->run(
-        [kind, progressRaw, progressAlive, appTarget, channel, forceChannelSwitch, alive,
-         cancelRequested] {
+    const auto post = runner_->post();
+    runner_->runTransfer(
+        [offer, kind, channel, progressRaw, progressAlive, post, alive, cancelRequested] {
             const auto isCancelled = [alive, cancelRequested]() {
                 return cancelRequested->load(std::memory_order_acquire) ||
                        !alive->load(std::memory_order_acquire);
             };
-            const backend::UpdateCheckResult latest = backend::checkForUpdates(
-                QStringLiteral(MIKAI_PROJECT_VERSION), channel,
-                QStringLiteral(MIKAI_BUILD_REVISION), forceChannelSwitch);
             backend::StagedUpdate staged;
             QString error;
             const bool ok = backend::downloadAndVerifyUpdate(
-                latest, kind,
-                [progressRaw, progressAlive, appTarget](qint64 received, qint64 total) {
-                    if (total <= 0 || appTarget == nullptr) return;
+                offer, kind, channel,
+                [progressRaw, progressAlive, post](qint64 received, qint64 total) {
+                    if (total <= 0) return;
                     const int pct = static_cast<int>(qBound(qint64{0}, (received * 100) / total, qint64{100}));
-                    QMetaObject::invokeMethod(
-                        appTarget,
-                        [progressRaw, progressAlive, pct] {
-                            if (progressAlive->load(std::memory_order_acquire)) {
-                                progressRaw->setValue(pct);
-                            }
-                        },
-                        Qt::QueuedConnection);
+                    post([progressRaw, progressAlive, pct] {
+                        if (progressAlive->load(std::memory_order_acquire)) progressRaw->setValue(pct);
+                    });
                 },
                 &staged, &error, isCancelled);
             QVariantMap result;
@@ -1220,7 +1203,7 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
             result.insert(QStringLiteral("kind"), static_cast<int>(staged.installKind));
             return result;
         },
-        [this, alive, progressGuard, releaseUrl](const QVariant& value) {
+        [this, alive, progressGuard, channel](const QVariant& value) {
             if (progressGuard) {
                 progressGuard->close();
                 progressGuard->deleteLater();
@@ -1245,7 +1228,17 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
                 tr("Version %1 has been downloaded and verified (SHA-256). Restart now to apply the update?")
                     .arg(staged.version),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-            if (answer == QMessageBox::Yes) {
+            if (answer == QMessageBox::Yes && alive->load()) {
+                if (currentUpdateChannel() != channel) {
+                    QMessageBox::information(this, tr("Update available"),
+                        backend::updateInstallBlockReason(backend::UpdateInstallBlock::ChannelChanged));
+                    return;
+                }
+                if (backend::detectInstallKind() != staged.installKind) {
+                    QMessageBox::information(this, tr("Update available"),
+                        tr("The installation format changed. Check for updates again before installing."));
+                    return;
+                }
                 QString launchError;
                 if (backend::launchUpdateInstaller(staged, QCoreApplication::applicationPid(), &launchError)) {
                     QApplication::quit();
@@ -1262,6 +1255,193 @@ void MainWindow::startUpdateDownload(const QString& version, const QUrl& release
             if (!alive->load()) return;
             QMessageBox::warning(this, tr("Update failed"), failure.message);
         });
+}
+
+void MainWindow::openCompanion() {
+    if (!companion_) {
+        companion_ = new CompanionSession(client_, this);
+        connect(companion_, &CompanionSession::recentTitleLoaded, search_, &SearchPage::recordRecentTitle);
+        connect(companion_, &CompanionSession::recentTitlesChanged, search_, &SearchPage::refreshSharedRecentTitles);
+        connect(companion_, &CompanionSession::watchHistoryChanged, this, [this](const QString& ref) {
+            if (title_ && (ref.isEmpty() || titleRef_ == ref)) title_->refreshSharedWatchHistory();
+        });
+        connect(companion_, &CompanionSession::favouriteTeamsChanged, this, [this] {
+            if (title_) title_->refreshSharedFavouriteTeams();
+        });
+        // The token identifies one observed native source without exposing its
+        // URL, local filename, pointer or epoch. All access is on the GUI thread.
+        struct NativeSource {
+            QPointer<mplayer::quick::PlayerController> player;
+            quint64 epoch = 0;
+            QString token;
+        };
+        const auto source = std::make_shared<NativeSource>();
+        const auto currentPlayer = [this, source]() -> mplayer::quick::PlayerController* {
+            auto* player = destroying_ ? nullptr : owningPlaybackPlayer(stack_ != nullptr ? stack_->currentWidget() : nullptr, mediaPlayer_.data());
+            const auto epoch = player && player->session() ? player->session()->sourceEpoch() : 0;
+            if (source->player != player || source->epoch != epoch) {
+                source->player = player;
+                source->epoch = epoch;
+                source->token = player ? QUuid::createUuid().toString(QUuid::WithoutBraces) : QString();
+            }
+            return player;
+        };
+        const QStringList sections{QStringLiteral("customization/general"), QStringLiteral("customization/appearance"),
+            QStringLiteral("access"), QStringLiteral("shortcuts"), QStringLiteral("processing"), QStringLiteral("upscalers"),
+            QStringLiteral("components"), QStringLiteral("benchmark")};
+        companion_->setDesktopBridge([currentPlayer, source, sections] {
+            QJsonObject result{{QStringLiteral("settingsSections"), QJsonArray::fromStringList(sections)},
+                {QStringLiteral("player"), QJsonValue(QJsonValue::Null)}};
+            if (auto* player = currentPlayer()) {
+                result.insert(QStringLiteral("player"), QJsonObject{{QStringLiteral("sourceToken"), source->token},
+                    {QStringLiteral("caption"), player->localMedia() ? QCoreApplication::translate("CompanionSession", "Local video") : player->caption().left(300)},
+                    {QStringLiteral("episode"), player->episodeLabel().left(100)}, {QStringLiteral("playing"), player->playing()},
+                    {QStringLiteral("position"), player->position()}, {QStringLiteral("duration"), player->duration()},
+                    {QStringLiteral("volume"), player->volume()}, {QStringLiteral("muted"), player->muted()},
+                    {QStringLiteral("rate"), player->rate()}, {QStringLiteral("hasVideo"), player->hasVideo()},
+                    {QStringLiteral("hasPreviousEpisode"), player->hasPreviousEpisode()},
+                    {QStringLiteral("hasNextEpisode"), player->hasNextEpisode()},
+                    {QStringLiteral("fullscreen"), player->fullscreen()}, {QStringLiteral("pip"), player->isPipActive()},
+                    {QStringLiteral("processing"), QJsonObject{{QStringLiteral("presetId"), player->animeJanaiPresetId()},
+                        {QStringLiteral("backend"), player->animeJanaiBackendName()}, {QStringLiteral("anime4kId"), player->anime4kChainId()}}}});
+            }
+            return result;
+        }, [this, currentPlayer, source, sections](const QJsonObject& request) {
+            if (destroying_) return false;
+            const auto action = request.value(QStringLiteral("action")).toString();
+            const auto keys = [&request](const QStringList& required, const QStringList& optional = {}) {
+                for (const auto& key : required) if (!request.contains(key)) return false;
+                for (auto it = request.cbegin(); it != request.cend(); ++it)
+                    if (!required.contains(it.key()) && !optional.contains(it.key())) return false;
+                return true;
+            };
+            const auto reveal = [this] {
+                if (destroying_) return;
+                if (isMinimized()) showNormal(); else show();
+                raise();
+                activateWindow();
+            };
+            if (action == QLatin1String("show") && keys({QStringLiteral("action")})) {
+                QTimer::singleShot(0, this, reveal);
+                return true;
+            }
+            if (action == QLatin1String("settings")) {
+                const auto section = request.value(QStringLiteral("section")).toString();
+                if (!keys({QStringLiteral("action"), QStringLiteral("section")}) || !sections.contains(section)) return false;
+                QTimer::singleShot(0, this, [this, reveal, section] {
+                    if (destroying_) return;
+                    reveal();
+                    openSettingsImpl(std::nullopt, {}, section == QLatin1String("components"), false, section);
+                });
+                return true;
+            }
+            if (action == QLatin1String("title")) {
+                if (!keys({QStringLiteral("action"), QStringLiteral("ref")}, {QStringLiteral("provider"), QStringLiteral("team"),
+                    QStringLiteral("episode"), QStringLiteral("timeSeconds"), QStringLiteral("releaseId")})) return false;
+                static const QRegularExpression reference(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9_~.:-]{0,127}\\z"));
+                PlaybackLink link;
+                link.ref = request.value(QStringLiteral("ref")).toString();
+                if (!reference.match(link.ref).hasMatch()) return false;
+                for (const auto* name : {"provider", "team", "episode"})
+                    if (request.contains(QString::fromLatin1(name)) && !request.value(QString::fromLatin1(name)).isString()) return false;
+                link.provider = request.value(QStringLiteral("provider")).toString();
+                link.teamSlug = request.value(QStringLiteral("team")).toString();
+                link.episode = request.value(QStringLiteral("episode")).toString();
+                if (request.contains(QStringLiteral("timeSeconds"))) {
+                    const auto seconds = request.value(QStringLiteral("timeSeconds")).toDouble(-1);
+                    if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400 || std::floor(seconds) != seconds) return false;
+                    link.timeSec = int(seconds);
+                }
+                const auto encoded = formatPlaybackLink(link);
+                if (encoded.isEmpty()) return false;
+                // Reuse the desktop deep-link validator and canonical provider.
+                auto parsed = parsePlaybackLink(encoded);
+                if (!parsed) return false;
+                if (request.contains(QStringLiteral("releaseId"))) {
+                    const auto value = request.value(QStringLiteral("releaseId"));
+                    const auto releaseId = value.toString();
+                    if (!value.isString() || releaseId.trimmed().isEmpty() || releaseId.size() > 256 ||
+                        !parsed->hasPlaybackTarget()) return false;
+                    for (const auto ch : releaseId)
+                        if (!ch.isPrint()) return false;
+                    parsed->releaseId = releaseId;
+                }
+                QTimer::singleShot(0, this, [this, reveal, link = *parsed] {
+                    if (destroying_) return;
+                    reveal();
+                    openTitle(link.ref, {}, false, link.hasPlaybackTarget() ? std::optional<PlaybackLink>(link) : std::nullopt);
+                });
+                return true;
+            }
+            if (action == QLatin1String("media")) {
+                const auto raw = request.value(QStringLiteral("url")).toString();
+                const QUrl url(raw, QUrl::StrictMode);
+                if (!keys({QStringLiteral("action"), QStringLiteral("url")}) || raw.size() > 8192 || raw.contains(QChar::Null) ||
+                    !url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() || url.hasFragment() || !backend::isSafeStreamUrl(raw)) return false;
+                QTimer::singleShot(0, this, [this, reveal, url] {
+                    if (destroying_) return;
+                    reveal();
+                    if (!openMedia(url.toString(QUrl::FullyEncoded))) return;
+                    QUrl saved = url;
+                    saved.setQuery(QString());
+                    saved.setUserInfo({});
+                    const auto value = saved.toString(QUrl::FullyEncoded);
+                    QSettings settings;
+                    auto history = settings.value(QString::fromUtf8(kMediaOpenUrlHistory)).toStringList();
+                    history.removeAll(value);
+                    history.prepend(value);
+                    while (history.size() > 20) history.removeLast();
+                    settings.setValue(QString::fromUtf8(kMediaOpenUrlHistory), history);
+                });
+                return true;
+            }
+            if (action != QLatin1String("player") ||
+                !keys({QStringLiteral("action"), QStringLiteral("sourceToken"), QStringLiteral("command")}, {QStringLiteral("value")})) return false;
+            auto* player = currentPlayer();
+            if (!player || request.value(QStringLiteral("sourceToken")).toString() != source->token) return false;
+            const auto command = request.value(QStringLiteral("command")).toString();
+            const QStringList commands{QStringLiteral("show"), QStringLiteral("play"), QStringLiteral("pause"),
+                QStringLiteral("seek"), QStringLiteral("volume"), QStringLiteral("mute"), QStringLiteral("rate"),
+                QStringLiteral("previous"), QStringLiteral("next"), QStringLiteral("fullscreen"), QStringLiteral("pip"),
+                QStringLiteral("compare"), QStringLiteral("clip"), QStringLiteral("information"), QStringLiteral("subtitles"), QStringLiteral("cast")};
+            if (!commands.contains(command)) return false;
+            const bool numeric = command == QLatin1String("seek") || command == QLatin1String("volume") || command == QLatin1String("rate");
+            const auto amount = request.value(QStringLiteral("value")).toDouble(std::numeric_limits<double>::quiet_NaN());
+            if (numeric && (!request.value(QStringLiteral("value")).isDouble() || !std::isfinite(amount))) return false;
+            if (!numeric && request.contains(QStringLiteral("value"))) return false;
+            if (command == QLatin1String("seek") && (player->duration() <= 0 || amount < 0 || amount > player->duration())) return false;
+            if (command == QLatin1String("volume") && (amount < 0 || amount > 100)) return false;
+            if (command == QLatin1String("rate") && (amount < .25 || amount > 4)) return false;
+            if (command == QLatin1String("previous") && !player->hasPreviousEpisode()) return false;
+            if (command == QLatin1String("next") && !player->hasNextEpisode()) return false;
+            if ((command == QLatin1String("compare") || command == QLatin1String("clip") || command == QLatin1String("cast")) && !player->hasVideo()) return false;
+            const auto token = source->token;
+            QTimer::singleShot(0, this, [currentPlayer, source, token, command, amount] {
+                auto* target = currentPlayer();
+                if (!target || source->token != token) return;
+                if (command == QLatin1String("show")) target->showWindow();
+                else if (command == QLatin1String("play")) { if (!target->playing()) target->togglePlayPause(); }
+                else if (command == QLatin1String("pause")) target->pauseIfPlaying();
+                else if (command == QLatin1String("seek")) target->seekTo(amount);
+                else if (command == QLatin1String("volume")) target->setVolume(amount);
+                else if (command == QLatin1String("mute")) target->toggleMute();
+                else if (command == QLatin1String("rate")) target->setRate(amount);
+                else if (command == QLatin1String("previous")) target->goToPreviousEpisode();
+                else if (command == QLatin1String("next")) target->goToNextEpisode();
+                else if (command == QLatin1String("fullscreen")) target->toggleFullscreen();
+                else if (command == QLatin1String("pip")) target->togglePip();
+                else if (command == QLatin1String("compare")) target->openCompare();
+                else if (command == QLatin1String("clip")) target->openClipWindow();
+                else if (command == QLatin1String("information")) target->openMediaInformation();
+                else if (command == QLatin1String("subtitles")) target->openSubtitleSearch();
+                else if (command == QLatin1String("cast")) target->openCastDialog();
+            });
+            return true;
+        });
+    }
+    companion_->show();
+    companion_->raise();
+    companion_->activateWindow();
 }
 
 void MainWindow::openSettings() {

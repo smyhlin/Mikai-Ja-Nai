@@ -222,6 +222,21 @@ void TitlePage::refreshEpisodeStates() {
     updateWatchPanel();
 }
 
+void TitlePage::refreshSharedWatchHistory() {
+    if (!closed_) refreshEpisodeStates();
+}
+
+void TitlePage::refreshSharedFavouriteTeams() {
+    if (closed_) return;
+    const int savedActive = activeRelease_;
+    rebuildReleaseChips();
+    if (savedActive >= 0 && savedActive < releaseChips_.size() && releaseChips_.at(savedActive) != nullptr) {
+        const QSignalBlocker blocker(releaseGroup_);
+        releaseChips_.at(savedActive)->setChecked(true);
+        activeRelease_ = savedActive;
+    }
+}
+
 void TitlePage::noteEpisodeStarted(const QString& number) {
     if (closed_ || number.isEmpty()) {
         return;
@@ -440,17 +455,34 @@ QString TitlePage::scoresText(const backend::AnimeDetail& detail) {
     return parts.join(QStringLiteral(" · "));
 }
 
+const backend::Team* TitlePage::matchingFavouriteTeam(
+    const backend::Release& release, const std::optional<FavouriteTeam>& favourite) const {
+    if (!favourite.has_value()) return nullptr;
+    const auto team = std::find_if(release.teams.cbegin(), release.teams.cend(),
+        [&favourite](const backend::Team& candidate) {
+            return candidate.slug.trimmed().compare(favourite->teamSlug, Qt::CaseInsensitive) == 0;
+        });
+    if (team == release.teams.cend()) return nullptr;
+    const auto normalize = [](const QString& provider) {
+        const QString key = labels::providerKey(provider);
+        return key == QLatin1String("moonanime") ? QStringLiteral("moon") : key;
+    };
+    const QString preferred = normalize(favourite->provider);
+    for (const auto& episode : release.episodes) {
+        for (const auto& source : episode.sources) {
+            if (!source.embed_url.trimmed().isEmpty() && normalize(labels::providerFor(source)) == preferred)
+                return &*team;
+        }
+    }
+    return nullptr;
+}
+
 QString TitlePage::releaseChipLabel(const backend::Release& release) const {
     QStringList teams;
-    bool isFavRelease = false;
-    const auto fav = favouriteTeams_.favourite(ref_);
+    const bool isFavRelease = matchingFavouriteTeam(release, favouriteTeams_.favourite(favouriteRef_)) != nullptr;
     for (const backend::Team& team : release.teams) {
         if (!team.name.isEmpty()) {
             teams << team.name;
-        }
-        if (fav.has_value() && !team.slug.trimmed().isEmpty() &&
-            team.slug.trimmed().compare(fav->teamSlug, Qt::CaseInsensitive) == 0) {
-            isFavRelease = true;
         }
     }
     QString label = teams.isEmpty() ? labels::kind(release.kind)
@@ -609,16 +641,10 @@ void TitlePage::rebuildReleaseChips() {
         row->addLayout(chips, 1);
 
         QVector<int> orderedIndices = releasesByKind.value(kind);
-        if (const auto fav = favouriteTeams_.favourite(ref_); fav.has_value()) {
+        if (const auto fav = favouriteTeams_.favourite(favouriteRef_); fav.has_value()) {
             std::stable_partition(orderedIndices.begin(), orderedIndices.end(),
-                                  [this, favSlug = fav->teamSlug](int idx) {
-                                      for (const backend::Team& t : releases_.at(idx).teams) {
-                                          if (t.slug.trimmed().compare(
-                                                  favSlug, Qt::CaseInsensitive) == 0) {
-                                              return true;
-                                          }
-                                      }
-                                      return false;
+                                  [this, &fav](int idx) {
+                                      return matchingFavouriteTeam(releases_.at(idx), fav) != nullptr;
                                   });
         }
         for (const int index : orderedIndices) {
@@ -734,6 +760,33 @@ void TitlePage::rebuildReleaseChips() {
     refreshReleaseChipSizing();
 }
 
+void TitlePage::addFavouriteTeamActions(QMenu& menu, const backend::Release& release,
+                                         const QString& provider) {
+    const auto favourite = favouriteTeams_.favourite(favouriteRef_);
+    const auto* matching = matchingFavouriteTeam(release, favourite);
+    if (matching != nullptr) {
+        auto* remove = menu.addAction(tr("Remove favourite team"));
+        connect(remove, &QAction::triggered, this, [this] {
+            favouriteTeams_.clearFavourite(favouriteRef_);
+            refreshSharedFavouriteTeams();
+        });
+    }
+    if (provider.isEmpty()) return;
+    QSet<QString> offered;
+    for (const auto& team : release.teams) {
+        const QString slug = team.slug.trimmed();
+        const QString key = slug.toCaseFolded();
+        if (slug.isEmpty() || offered.contains(key) || (&team == matching)) continue;
+        offered.insert(key);
+        auto* select = menu.addAction(release.teams.size() == 1 ? tr("Set as favourite team")
+                                                                : tr("Set %1 as favourite team").arg(teamDisplayName(team)));
+        connect(select, &QAction::triggered, this, [this, provider, slug, releaseId = release.id] {
+            favouriteTeams_.setFavourite(favouriteRef_, provider, slug, releaseId);
+            refreshSharedFavouriteTeams();
+        });
+    }
+}
+
 void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
     const int index = chip == nullptr ? -1 : releaseGroup_->id(chip);
     if (index < 0 || index >= releases_.size()) {
@@ -742,8 +795,7 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
     QMenu menu(this);
     menu.setObjectName(QStringLiteral("titleContextMenu"));
     if (!releases_.at(index).teams.isEmpty()) {
-        const QString teamSlug = releases_.at(index).teams.first().slug.trimmed();
-        const QString releaseId = releases_.at(index).id;
+        const auto& release = releases_.at(index);
         const auto providersMatch = [](const QString& a, const QString& b) {
             const QString ka = labels::providerKey(a);
             const QString kb = labels::providerKey(b);
@@ -777,30 +829,9 @@ void TitlePage::releaseContextMenu(QPushButton* chip, const QPoint& globalPos) {
                 labels::orderedProviders(releaseProviders, labels::preferredProvider());
             if (!ordered.isEmpty()) prov = ordered.first();
         }
-        if (!teamSlug.isEmpty()) {
-            const auto fav = favouriteTeams_.favourite(ref_);
-            const bool isFav =
-                fav.has_value() && fav->teamSlug.compare(teamSlug, Qt::CaseInsensitive) == 0;
-            QAction* favAction = menu.addAction(
-                isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
-            connect(favAction, &QAction::triggered, this,
-                    [this, isFav, prov, teamSlug, releaseId] {
-                        if (isFav) {
-                            favouriteTeams_.clearFavourite(ref_);
-                        } else {
-                            favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
-                        }
-                        const int savedActive = activeRelease_;
-                        rebuildReleaseChips();
-                        if (savedActive >= 0 && savedActive < releaseChips_.size() &&
-                            releaseChips_.at(savedActive) != nullptr) {
-                            const QSignalBlocker blocker(releaseGroup_);
-                            releaseChips_.at(savedActive)->setChecked(true);
-                            activeRelease_ = savedActive;
-                        }
-                    });
-            menu.addSeparator();
-        }
+        const auto actionCount = menu.actions().size();
+        addFavouriteTeamActions(menu, release, provPresent || !releaseProviders.isEmpty() ? prov : QString());
+        if (menu.actions().size() > actionCount) menu.addSeparator();
     }
     for (const backend::Team& team : releases_.at(index).teams) {
         const QString teamRef = teamReference(team);
@@ -1818,34 +1849,8 @@ void TitlePage::episodeContextMenu(EpisodeEntryPtr entry, const QPoint& globalPo
             flashStatus(tr("Failed to copy episode URL"), true);
         }
     });
-    if (activeRelease_ >= 0 && activeRelease_ < releases_.size() &&
-        !releases_.at(activeRelease_).teams.isEmpty()) {
-        const QString teamSlug = releases_.at(activeRelease_).teams.first().slug.trimmed();
-        const QString releaseId = releases_.at(activeRelease_).id;
-        if (!teamSlug.isEmpty()) {
-            const auto fav = favouriteTeams_.favourite(ref_);
-            const bool isFav =
-                fav.has_value() && fav->teamSlug.compare(teamSlug, Qt::CaseInsensitive) == 0;
-            QAction* favAction = menu.addAction(
-                isFav ? tr("Remove favourite team") : tr("Set as favourite team"));
-            connect(favAction, &QAction::triggered, this,
-                    [this, isFav, prov = entryProvider, teamSlug, releaseId] {
-                        if (isFav) {
-                            favouriteTeams_.clearFavourite(ref_);
-                        } else {
-                            favouriteTeams_.setFavourite(ref_, prov, teamSlug, releaseId);
-                        }
-                        const int savedActive = activeRelease_;
-                        rebuildReleaseChips();
-                        if (savedActive >= 0 && savedActive < releaseChips_.size() &&
-                            releaseChips_.at(savedActive) != nullptr) {
-                            const QSignalBlocker blocker(releaseGroup_);
-                            releaseChips_.at(savedActive)->setChecked(true);
-                            activeRelease_ = savedActive;
-                        }
-                    });
-        }
-    }
+    if (activeRelease_ >= 0 && activeRelease_ < releases_.size())
+        addFavouriteTeamActions(menu, releases_.at(activeRelease_), entryProvider);
     copyMenu->addSeparator();
     const bool noSource = qualityCache_.isNoSource(entry->embedUrl);
     QPointer<QAction> loading = copyMenu->addAction(noSource ? tr("No video available")

@@ -153,16 +153,15 @@ QByteArray frameDigest(const QByteArray& rgb) {
 
 /// The real hwdec method name a backend consumes, as mpv names it. These are
 /// mpv's own method names (vd_lavc.c's hwdec_autoprobe_info), not a guess about
-/// what the machine happens to have. `d3d11` is the canonical spelling; the
-/// AJE/Compare paths used to write the legacy `d3d11va` alias (T-413) - both
-/// decode through the same d3d11va methods, but one spelling everywhere keeps
-/// the write/readback comparison honest across every path that aligns a core.
+/// what the machine happens to have. `d3d11va` names the decoder method;
+/// `d3d11` names its hardware frame format and is not a decoder alias. Keep
+/// requests aligned with NativePipelineSpec and the Standard AJI player.
 QString backendHwdec(const native::Backend backend) {
     // The TensorRT family, classic and RTX alike, consumes CUDA frames; only
     // DirectML binds D3D11 textures. TensorRT-RTX never degrades to the
     // DirectML decoder.
     return native::isTensorRtFamily(backend) ? QStringLiteral("nvdec")
-                                             : QStringLiteral("d3d11");
+                                             : QStringLiteral("d3d11va");
 }
 
 /// True when the decoder the core reported actually produces frames `backend`

@@ -10,6 +10,7 @@
 #include <state/WatchHistory.hpp>
 #include <support/PlaybackLink.hpp>
 
+#include <QHash>
 #include <QMap>
 #include <QPair>
 #include <QPoint>
@@ -113,6 +114,8 @@ public:
     /// so each core dies before its controller releases it.
     bool shutdown(bool forced = false);
     void escapePage();
+    void refreshSharedWatchHistory();
+    void refreshSharedFavouriteTeams();
 
 Q_SIGNALS:
     void playbackLinkRequested(const QString& url);
@@ -235,7 +238,7 @@ private:
     /// What the page's own status line currently stands for. The line is
     /// restated from this after a language switch instead of keeping translated
     /// text that would then be stale.
-    enum class BaseStatus { Empty, Loading, Licensed, NoReleases, NoSources, Raw };
+    enum class BaseStatus { Empty, Loading, Licensed, NoReleases, NoSources, SharedReleaseUnavailable, Raw };
 
     /// What the cover is showing, so a switch can re-word the fallback without
     /// touching a pixmap that has already landed.
@@ -334,6 +337,9 @@ private:
     /// identifier that already names the episode ("OVA 2") stands as it is.
     static QString episodeCaption(const QString& number);
     QString releaseChipLabel(const backend::Release& release) const;
+    void addFavouriteTeamActions(QMenu& menu, const backend::Release& release, const QString& provider);
+    const backend::Team* matchingFavouriteTeam(const backend::Release& release,
+                                              const std::optional<FavouriteTeam>& favourite) const;
     QString releaseChipToolTip(const backend::Release& release) const;
     void rebuildReleaseChips();
     void setReleaseChipText(QPushButton* chip, const QString& text);
@@ -479,6 +485,7 @@ protected:
     backend::MikaiClient& client_;
     QualityCache& qualityCache_;
     QString ref_;
+    QString favouriteRef_;
     QString posterHint_;
     bool closed_ = false;
 
@@ -657,6 +664,7 @@ protected:
     std::vector<std::unique_ptr<PlayerSession>> sessions_;
     /// Next stable session id; never reused, so a disposed id can never name
     /// a replacement session.
+    QHash<QString, quint64> episodeProgressOwners_;
     quint64 nextSessionId_ = 1;
     QMap<QString, QVector<EpisodeEntryPtr>> fetchWaiters_;
     struct TrackWaiter {

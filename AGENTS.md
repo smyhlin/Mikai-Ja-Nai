@@ -28,7 +28,7 @@ Strict architectural layering is enforced by `TestLayering` (`tests/cpp/app/Test
 4. **`src/app/` (`mikai::app`) — Application Pages, Settings, Support & Worker Dispatch:**
    - `src/app/support/` — `CrashLog`, `I18n`, `Labels`, `WindowRaisePolicy`.
    - `src/app/pages/` — `MainWindow`, `SearchPage`, `TitlePage`, `TitlePagePlayerSession`, `EpisodeGrid`.
-   - `src/app/state/` — `AppearanceStore` (load/save, `currentAppearance()`, change notifier), `SettingsKeys.hpp` (the single registry of stored settings keys), `WatchHistory` (per-title `current`, `watched`, and `offsets`/`durations` keyed by episode; resume offsets below 30 s are not stored, 90 % of a known length marks the episode watched and drops its offset), `QualityCache`. QualityCache owns its own mutex. WatchHistory shares the parsed state for each storage key under its writer lock, coalesces progress changes, and serializes a dirty snapshot at flush.
+   - `src/app/state/` — `AppearanceStore` (load/save, `currentAppearance()`, change notifier), `SettingsKeys.hpp` (the single registry of stored settings keys), `WatchHistory` (per-title `current`, `watched`, and `offsets`/`durations` keyed by episode; resume offsets below 30 s are not stored, 90 % of a known length marks the episode watched and drops its offset), `QualityCache`. QualityCache owns its own mutex. WatchHistory shares parsed state within a process, then applies pending edits to durable history under the profile lock at flush.
    - `src/app/dialogs/` — `SettingsDialog` (`settings/` tabs: General, Presets, Processing, Components, Benchmark; `settings/SettingsUi.cpp` holds the shared page stylesheet, built from named `%{…}` markers), `AnimeJanaiManagerPanel`, `ComponentStoreTab` (`ComponentStoreTabAcquisition`), `NativeAssetsPanel` (`NativeAssetsPanelWorkflow`), `NativeRifeControls`, `CoverViewer`.
    - `src/app/workers/` — `Runner` (`src/app/workers/Runner.hpp`) manages 5 dedicated `QThreadPool` queues (`shared`, `bulk`, `stream`, `image`, `transfer`) and `Runner::GuiDispatch` (`runner.post()`).
 
@@ -98,7 +98,7 @@ All application, player, native-support, and test targets must compile cleanly o
 cmake --preset release
 cmake --build --preset app --parallel 4
 cmake --build --preset tests --parallel 4
-ctest --test-dir build/release --output-on-failure
+ctest --test-dir build/release --output-on-failure --label-exclude mikai_tests_blob
 ```
 
 The four-job examples bound peak compiler memory. Unbounded parallel test builds can exhaust compiler memory; increase the job count only when the machine has headroom.
@@ -113,7 +113,7 @@ Manifest-driven behaviour probes live in `probes/` and run through `probe_runner
 cmake --preset linux-release
 cmake --build --preset app-linux --parallel
 cmake --build --preset tests-linux --parallel
-ctest --test-dir build/linux-release --output-on-failure
+ctest --test-dir build/linux-release --output-on-failure --label-exclude mikai_tests_blob
 ```
 
 A build names itself, which is how a replaced AppImage is told from an older running process: `./build/linux-release/mikai --version` prints `mikai <version> (<short-rev>[-dirty], built <UTC stamp>)` without a display, the same line is logged at startup, and `applicationVersion` carries it. A cross build that cannot read the checkout passes `-DMIKAI_BUILD_REVISION=<short-rev>`. A MinGW cross build with GCC 13 needs `-DMIKAI_DISABLE_IPO=ON`; LTO refuses this tree's duplicated weak destructor thunks, which a non-LTO link merges, and the default stays LTO elsewhere.
@@ -122,7 +122,7 @@ A build names itself, which is how a replaced AppImage is told from an older run
 
 A Linux artifact never borrows the host's mpv. `MIKAI_LINUX_BUNDLE_MPV=ON` installs the pinned runtime and its private closure into `MIKAI_LINUX_MPV_INSTALL_SUBDIR` — `bin/mpv` by default, `lib/mikai/mpv` where `/usr/bin/mpv` is the distribution's file — and the compile-time module path is derived from that same directory, so the install rule and the lookup cannot drift.
 
-The runtime must be the TLS rebuild (`packaging/mpv/build-tls-archive.sh` → `mpv-linux-x64-2026-10-24-c493f1c-tls.tar.zst`): the published archive was configured without an FFmpeg TLS backend, so it cannot open any https URL. Configure checks `MIKAI_LINUX_MPV_TLS` from libavformat's dynamic requirements, not from the "recompile FFmpeg with openssl" text that every build contains. `libvulkan.so.1` stays in the bundle — the runtime links it, and the loader is the 1.4.363 SDK the bundle was built against.
+The runtime must be the TLS rebuild (`packaging/mpv/build-tls-archive.sh` → `mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst`): the upstream archive was configured without an FFmpeg TLS backend, so it cannot open any https URL. Configure checks `MIKAI_LINUX_MPV_TLS` from libavformat's dynamic requirements, not from the "recompile FFmpeg with openssl" text that every build contains. `libvulkan.so.1` stays in the bundle — the runtime links it, and the loader is the 1.4.363 SDK the bundle was built against. For a local rebuild, pass the digest printed by the script via `--mpv-expected-sha256` to the Arch/Debian drivers or `-DMIKAI_LINUX_MPV_EXPECTED_SHA256` to CMake directly; the default remains the published pin.
 
 `MpvHandle` names the host CA bundle as `tls-ca-file` unless the caller set one; the bundled OpenSSL was compiled against the build distribution's paths, so Arch and Fedora would fail certificate verification without it. `MIKAI_TLS_CA_FILE` overrides the search.
 
@@ -177,5 +177,5 @@ All user-facing strings use `tr()` or `QCoreApplication::translate()`. After add
 
 ```bash
 cmake --build build/release --target update_translations release_translations
-ctest --test-dir build/release --output-on-failure
+ctest --test-dir build/release --output-on-failure --label-exclude mikai_tests_blob
 ```

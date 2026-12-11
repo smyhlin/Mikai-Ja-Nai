@@ -16,12 +16,12 @@
   },
   "currentOfficialAjiRelease": {
     "sourceRecord": "sources.json#sources[id=animejanai-inference].currentOfficialRelease",
-    "tag": "v0.27.0",
-    "sourceCommit": "513febececcfce2645588d1c04cc9932661a0ee0",
+    "tag": "v0.33.0",
+    "sourceCommit": "5d2aa649052439d988306e0d94e768cfe5fbc116",
     "abi": 9,
     "platforms": ["windows-x64", "linux-x64"],
     "scope": "Official ABI-9 Standard runtime, distinct from all historical private ABI-8 Native source/build records below.",
-    "acquisition": "Explicit user action only. App-owned shims and mapping at native/components/aji/v0.27.0/<backend>; TensorRT dependencies are retained in the upstream per-user shared store. No startup acquisition or public payload inclusion.",
+    "acquisition": "Explicit user action only. App-owned shims and mapping at native/components/aji/v0.33.0/<backend>; TensorRT dependencies are retained in the upstream per-user shared store. No startup acquisition or public payload inclusion.",
     "redistribution": "blocked",
     "blockerRef": "ESC-1",
     "encoder": "The separate Linux offline encoder is not acquired or used for playback.",
@@ -53,7 +53,7 @@
       "evidenceBoundary": "Pins and declared versions are not independently measured NVIDIA product-version, inference or throughput evidence."
     },
     "runtimeManager": {
-      "version": "v0.2.1",
+      "version": "v0.3.0",
       "sourceRecord": "sources.json#sources[id=animejanai-inference].currentOfficialRelease.sharedRuntimeManager",
       "licence": "Upstream GNU GPLv3 LICENSE, preserved with the acquired helper",
       "publicPayload": false

@@ -63,6 +63,40 @@ void TestPlaybackSelection::sharedLinkOverridesFavouriteAndDefault() {
   QCOMPARE(res.startTimeSec, std::optional<int>(142));
 }
 
+void TestPlaybackSelection::sharedReleaseMustMatchExactly() {
+  SelectionInput in;
+  in.releases = {
+      makeRelease(QStringLiteral("solo"), QStringLiteral("team-a"), QStringLiteral("Team A"),
+                  QStringLiteral("ashdi"), {QStringLiteral("7"), QStringLiteral("8")}),
+      makeRelease(QStringLiteral("collaboration"), QStringLiteral("team-a"), QStringLiteral("Team A"),
+                  QStringLiteral("ashdi"), {QStringLiteral("7")}),
+  };
+  in.releases[1].teams.push_back(Team{2, QStringLiteral("team-b"), QStringLiteral("Team B")});
+  in.releases[0].episodes[0].sources.push_back(
+      Source{QStringLiteral("moon"), QStringLiteral("https://example.test/moon/7")});
+  in.sharedProvider = QStringLiteral("ashdi");
+  in.sharedTeamSlug = QStringLiteral("team-a");
+  in.sharedEpisode = QStringLiteral("7");
+  in.sharedTimeSec = 96;
+  QCOMPARE(resolve(in).releaseIndex, 0);
+
+  in.sharedReleaseId = QStringLiteral("collaboration");
+  const SelectionResult result = resolve(in);
+  QVERIFY(result.valid);
+  QCOMPARE(result.releaseIndex, 1);
+  QCOMPARE(result.episodeNumber, QStringLiteral("7"));
+  QCOMPARE(result.startTimeSec, std::optional<int>(96));
+
+  in.sharedEpisode = QStringLiteral("8");
+  QVERIFY(!resolve(in).valid);
+  in.sharedEpisode = QStringLiteral("7");
+  in.sharedProvider = QStringLiteral("moon");
+  QVERIFY(!resolve(in).valid);
+  in.sharedProvider = QStringLiteral("ashdi");
+  in.sharedReleaseId = QStringLiteral("missing");
+  QVERIFY(!resolve(in).valid);
+}
+
 void TestPlaybackSelection::favouriteTeamWinsOverDefaultProvider() {
   SelectionInput in;
   in.releases = {

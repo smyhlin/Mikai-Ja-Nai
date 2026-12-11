@@ -32,7 +32,7 @@ Item {
     /// Aggregate hold this item reports to the view glue's interaction state.
     readonly property bool interactionActive: modalVisible || remediesVisible
 
-    readonly property bool canSearch: !controller.subtitleSearchBusy
+    readonly property bool canSearch: searchVisible && !controller.subtitleSearchBusy
                                       && !controller.subtitleDownloadBusy
     readonly property bool canDownload: canSearch && resultsList.count > 0
                                          && resultsList.currentIndex >= 0
@@ -44,15 +44,7 @@ Item {
     /// Canonical provider set: the system's two-letter code first, then the
     /// fixed list, each once. Selection comes from the controller property.
     readonly property var subtitleLanguages: {
-        const system = Qt.locale().name.substring(0, 2).toLowerCase()
-        const ordered = [system, "uk", "en", "ja", "fr", "de", "es", "pt", "it", "pl", "ko", "zh", "ru"]
-        const codes = []
-        for (let i = 0; i < ordered.length; ++i) {
-            if (ordered[i].length !== 2 || codes.indexOf(ordered[i]) >= 0) continue
-            codes.push(ordered[i])
-        }
-        const current = controller.subtitleSearchLanguage
-        if (current !== "" && codes.indexOf(current) < 0) codes.push(current)
+        const codes = controller.subtitleSearchLanguages
         const out = [{ code: "", name: qsTr("All languages") }]
         for (let i = 0; i < codes.length; ++i) {
             const nativeName = Qt.locale(codes[i]).nativeLanguageName
@@ -343,6 +335,7 @@ Item {
 
                 TextField {
                     id: queryField
+                    objectName: "player.subtitles.query"
                     Layout.fillWidth: true
                     placeholderText: qsTr("Title or release name")
                     placeholderTextColor: root.mutedColor
@@ -354,7 +347,6 @@ Item {
                     topPadding: 8
                     bottomPadding: 8
                     text: root.controller.subtitleSearchQuery
-                    enabled: !root.controller.subtitleSearchBusy
                     onTextEdited: root.controller.setSubtitleSearchQuery(text)
 
                     background: Rectangle {
@@ -406,6 +398,7 @@ Item {
 
                             delegate: PlayerButton {
                                 id: languageChip
+                                objectName: "player.subtitles.language." + languageChip.modelData.code
                                 required property var modelData
                                 required property int index
                                 controller: root.controller
@@ -413,7 +406,6 @@ Item {
                                 checkable: true
                                 text: languageChip.modelData.name
                                 toolTip: qsTr("Search subtitles in %1").arg(languageChip.modelData.name)
-                                enabled: !root.controller.subtitleSearchBusy
                                 checked: root.controller.subtitleSearchLanguage === languageChip.modelData.code
                                 onClicked: {
                                     root.chooseLanguage(languageChip.modelData.code)
@@ -444,6 +436,7 @@ Item {
 
                     ListView {
                         id: resultsList
+                        objectName: "player.subtitles.results"
                         anchors.fill: parent
                         clip: true
                         spacing: 2
@@ -608,6 +601,7 @@ Item {
 
                     PlayerButton {
                         id: downloadButton
+                        objectName: "player.subtitles.download"
                         controller: root.controller
                         text: qsTr("Download and attach")
                         toolTip: qsTr("Download the selected subtitle and attach it")

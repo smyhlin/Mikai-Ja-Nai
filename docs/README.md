@@ -7,11 +7,12 @@
 | I want to… | Open |
 | --- | --- |
 | Pick a package, check its SHA-256, and run the app | [Install and update](installing.md) |
-| Search the catalogue, choose a translation team, open a shared link, or continue an episode | [Catalogue and episodes](user-guide.md) |
+| Search the catalogue, choose a translation team, open a shared link, or continue an episode | [User guide: catalogue and episodes](user-guide.md) |
 | Play a file, seek, use PiP, attach tracks, or cut an MP4 | [Player guide](player-guide.md) |
-| Compare the same frame across processing choices and save a flicker export | [Compare guide](compare-guide.md) |
+| Send video to Chromecast or Apple TV, or browse and play on an iPad, phone, or Smart TV | [Watch on another device (Cast & Mikai Web)](cast.md) |
+| Compare the same frame across processing choices and save a flicker export | [Compare two processing results](compare-guide.md) |
 | Select Anime4K, install an AnimeJaNai backend, register models, or run a benchmark | [Video processing guide](processing-guide.md) |
-| Change appearance, quotas, credentials, scaling, system integrations, and updates | [Settings and local data](settings-guide.md) |
+| Change appearance, quotas, credentials, scaling, system integrations, and updates | [Settings guide](settings-guide.md) |
 | Diagnose a launch, source, display, processing or updater problem | [Troubleshooting](troubleshooting.md) |
 
 The guides describe the source tree they accompany. Where behavior differs from the stable release, follow the version notes in [Install and update](installing.md#stable-builds-and-source-builds). Use `mikai --version` to identify the binary when matching a guide or reporting a problem.

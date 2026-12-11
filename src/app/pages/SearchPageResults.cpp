@@ -10,6 +10,7 @@ void SearchPage::fetchPage(int page) {
 }
 
 void SearchPage::runResultsRequest(int page) {
+    requestedResultsPage_ = page;
     if (teamBrowseMode_) { loadTeamAnime(page); return; }
     requestSeq_ += 1;
     const int seq = requestSeq_;
@@ -105,6 +106,7 @@ void SearchPage::saveRecentSearch(const QString& term) {
 }
 
 void SearchPage::hideSearchSuggestions() {
+    ++suggestSeq_;
     if (suggestTimer_ != nullptr) suggestTimer_->stop();
     if (suggestPopup_ != nullptr) suggestPopup_->hide();
 }
@@ -271,20 +273,27 @@ void SearchPage::onResults(const backend::SearchResult& result, int requestedPag
     if (pages_ < page_) {
         pages_ = page_;
     }
-    // A different query, or the same query under a filter, is a different result
-    // set, so its cached counts describe nothing the bar now shows.
-    if (!activeFormat_.isEmpty() || formatTotalsQuery_ != currentQuery_) {
+    backend::AnimeQuery scope = catalogueQuery_;
+    scope.search = teamBrowseMode_ ? teamSearchQuery_ : currentQuery_;
+    scope.page = 1;
+    scope.limit = 1;
+    const QString team = teamBrowseMode_ ? QString::number(activeTeam_.id) + QLatin1Char(':') + activeTeam_.slug
+                                         : QString();
+    if (scope != formatTotalsQuery_ || team != formatTotalsTeam_) {
         formatTotals_.clear();
-        formatTotalsSeq_ += 1;
-        formatTotalsQuery_ = currentQuery_;
+        allFormatsTotal_.reset();
+        formatTotalsQuery_ = scope;
+        formatTotalsTeam_ = team;
+    }
+    if (activeFormat_.isEmpty()) {
+        if (result.total) allFormatsTotal_ = result.total;
+    } else if (result.total) {
+        formatTotals_.insert(activeFormat_, *result.total);
     }
     statusLine_ = Status::Results;
     updateResultsHeading();
     renderStatus();
     rebuildFormatBar();
-    if (!teamBrowseMode_) {
-        refreshFormatTotals();
-    }
     populateRows();
     if (entries_.isEmpty()) {
         const QString heading =
@@ -342,13 +351,14 @@ void SearchPage::rebuildFormatBar() {
         formatBar_->removeTab(0);
     }
     if (present.size() >= 2 || filtering) {
-        formatBar_->addTab(tr("All (%1)").arg(total_));
+        formatBar_->addTab(allFormatsTotal_ ? tr("All (%1)").arg(*allFormatsTotal_) : tr("All"));
         formatBar_->setTabData(0, QStringLiteral("all"));
         for (const QString& format : present) {
-            // The count for a format is the result set's own once it has been
-            // asked for; until then the page's figure is the honest answer.
-            const int count = formatTotals_.value(format, counts.value(format));
-            formatBar_->addTab(QStringLiteral("%1 (%2)").arg(format.toUpper()).arg(count));
+            const auto total = formatTotals_.constFind(format);
+            const QString label = format.toUpper();
+            formatBar_->addTab(total == formatTotals_.cend()
+                ? tr("%1 (%2 on this page)").arg(label).arg(counts.value(format))
+                : QStringLiteral("%1 (%2)").arg(label).arg(total.value()));
             formatBar_->setTabData(formatBar_->count() - 1, format);
         }
         // The request that just landed may have carried the filter, so the tab
@@ -386,14 +396,6 @@ void SearchPage::applyFormatFilter() {
         activeFormat_.clear();
     }
     fetchPage(1);
-}
-
-void SearchPage::refreshFormatTotals() {
-    // Avoid N+1 per-format search() requests on every search query: each extra
-    // call drains the Mikai API rate-limit quota. Format tabs use honest
-    // page-local counts (and the exact total when a format tab is selected).
-    ++formatTotalsSeq_;
-    formatTotals_.clear();
 }
 
 void SearchPage::populateRows() {

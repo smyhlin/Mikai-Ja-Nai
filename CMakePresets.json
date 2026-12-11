@@ -13,6 +13,7 @@
     },
     {
       "name": "release",
+      "generator": "MinGW Makefiles",
       "displayName": "Release (Windows MinGW64 default)",
       "description": "Release, inspection OFF. Put the matching Qt/MinGW tools on PATH and set CMAKE_PREFIX_PATH or Qt6_DIR. If the compiler directory is not a complete MinGW runtime, pass -DMIKAI_TEST_RUNTIME_BIN_DIR=<qt>/bin so the ctest launcher stages the matching libstdc++/libgcc_s/libwinpthread trio.",
       "inherits": "base",
@@ -107,7 +108,7 @@
     { "name": "app-native", "configurePreset": "native", "targets": ["mikai"] },
     { "name": "tests-native", "configurePreset": "native", "targets": ["mikai_tests"] },
     { "name": "app-linux", "configurePreset": "linux-release", "targets": ["mikai"] },
-    { "name": "tests-linux", "configurePreset": "linux-release", "targets": ["mikai_tests"] },
+    { "name": "tests-linux", "configurePreset": "linux-release", "targets": ["mikai", "mikai_tests"] },
     { "name": "tests-linux-tsan", "configurePreset": "linux-tsan", "targets": ["mikai_tests", "mikai_launcher_child"] },
     { "name": "tests-linux-asan", "configurePreset": "linux-asan", "targets": ["mikai_tests", "mikai_launcher_child"] },
     { "name": "tests-linux-ubsan", "configurePreset": "linux-ubsan", "targets": ["mikai_tests", "mikai_launcher_child"] }

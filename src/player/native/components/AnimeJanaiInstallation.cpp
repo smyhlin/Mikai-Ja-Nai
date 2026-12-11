@@ -43,8 +43,8 @@
 namespace mplayer::native {
 
 namespace {
-constexpr auto kLinuxAjiDispatcherSha = "0b04cd0737d33c45802edbbbeee16411c700aa291b9ba2f245ae0fddba73f7ae";
-constexpr auto kLinuxAjiTrtSha = "373921ac48266e31ff766712ed3c6170d1fef3c346d44ffd70484c1b69b0638d";
+constexpr auto kLinuxAjiDispatcherSha = "809dc105507fb52c3c155640432c5c9b5856b7c99fa97f8799d0c2be28cf58fb";
+constexpr auto kLinuxAjiTrtSha = "2e311e571506f89850c839938d5c88b0f961f6006489cb6118c845db93e76c1c";
 }
 
 bool detail::matchesPinnedLinuxAjiPair(const QString& dispatcherSha256, const QString& backendSha256) {
@@ -161,30 +161,30 @@ bool detail::validateAnimeJanaiArchiveListing(const QString& listing, bool allow
 namespace {
 
 #ifdef Q_OS_WIN
-constexpr auto kAjiBytes = qint64(25594049);
-constexpr auto kAjiSha = "694257edb9b0eea9ea517fc0cbd287527540c25a403ce913362484173edb69c0";
-constexpr auto kAjiUrl = "https://github.com/the-database/animejanai-inference/releases/download/v0.32.0/aji-windows-x64.zip";
+constexpr auto kAjiBytes = qint64(33455320);
+constexpr auto kAjiSha = "535f7722e6fcfebc122de8cf98c3cf7467bcfd1e8844d997d60bb1c69c6f4cac";
+constexpr auto kAjiUrl = "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-windows-x64.zip";
 constexpr auto kAjiArchiveName = "aji-windows-x64.zip";
 #else
-constexpr auto kAjiBytes = qint64(15123821);
-constexpr auto kAjiSha = "4b42580eb9939795df3fe68298940f31db4d6675cf34fb8a4230f058c7399e87";
-constexpr auto kAjiUrl = "https://github.com/the-database/animejanai-inference/releases/download/v0.32.0/aji-linux-x64.tar.zst";
+constexpr auto kAjiBytes = qint64(24855967);
+constexpr auto kAjiSha = "4e4caf6f015929f5c5467b2b1b93e98f87aa75e9788d2a7b1bf625d5d3cc904f";
+constexpr auto kAjiUrl = "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-linux-x64.tar.zst";
 constexpr auto kAjiArchiveName = "aji-linux-x64.tar.zst";
 #endif
 constexpr qint64 kOrtBytes = 12458649;
 constexpr qint64 kDirectMlBytes = 202292617;
 constexpr auto kAjiSchema = "mikai.native.animejanai/3";
-constexpr auto kAjiVersion = "v0.32.0";
+constexpr auto kAjiVersion = "v0.33.0";
 // Acquisition identity and installation path must share the archive's version pin.
 QString ajiDispatcherLabel() {
     static const QString label = QStringLiteral("aji-") + QString::fromLatin1(kAjiVersion);
     return label;
 }
-constexpr qint64 kRtxBackendBytes = 16413679;
-constexpr auto kRtxBackendSha = "a9f176b1f17374b15d2c4c31b02edbf64921778d89292a8f8ab0ea6344771473";
-constexpr auto kRtxBackendUrl = "https://github.com/the-database/animejanai-inference/releases/download/v0.32.0/aji-trtrtx-backend-windows-x64.zip";
+constexpr qint64 kRtxBackendBytes = 24180117;
+constexpr auto kRtxBackendSha = "24e665e29efcd17aff7eb4abfb1ce473961b30ee5f43bbb589f061d5e334806e";
+constexpr auto kRtxBackendUrl = "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-trtrtx-backend-windows-x64.zip";
 constexpr auto kRtxBackendArchiveName = "aji-trtrtx-backend-windows-x64.zip";
-constexpr auto kRtxBackendLabel = "aji-trtrtx-v0.32.0";
+constexpr auto kRtxBackendLabel = "aji-trtrtx-v0.33.0";
 QMutex g_installMutex;
 bool g_installRunning = false;
 
@@ -397,19 +397,19 @@ QString pinnedOfficialAjiDigest(const QString& name) {
     if (name == QLatin1String("libaji_trt.so"))
         return QString::fromLatin1(kLinuxAjiTrtSha);
     if (name == QLatin1String("libaji_vk.so"))
-        return QStringLiteral("6d670aee18cc703d03aed1654fd53bd86897006810d8c46616b08c3490962ede");
+        return QStringLiteral("ba201f0c41bc5f2f2c0889cf8e2c9533dd0552c4b9e5e691907a41a254c9b1ee");
     if (name == QLatin1String("aji.dll"))
-        return QStringLiteral("033f4bcbd1b5c912c2dbe5b407c5df5c079e0b824a52efb456439a026e34f698");
+        return QStringLiteral("a0923b3f6f4f0ec13d1cc126188bd5ec31843d567fd8b71f592b5072b3d4d0d5");
     if (name == QLatin1String("aji_trt.dll"))
-        return QStringLiteral("cbdaafd203c3fedae03d77d8d50634da3ee4c702a2f8948e97e19b7193a33db9");
+        return QStringLiteral("b56a00c31f974377747507fb5ae5c12a84ea8b67dd4152b989914ffe7d0c795c");
     if (name == QLatin1String("aji_dml.dll"))
-        return QStringLiteral("67803bee16d018b7db336ce2fb91c61749d437eb705423eb258361a1fcace90d");
+        return QStringLiteral("367288415d221fb8d8e1546c62c761524962faf6fdcb07f4432e825a7492f94b");
     if (name == QLatin1String("aji_vk.dll"))
-        return QStringLiteral("54f9a739387e9bce8fac70f3c5ad35ec708ce461839918ca2679bb6b2435cbf3");
+        return QStringLiteral("7255b99e3ee6101eab68b879bddf67e64ea3d163b342154636fc73050d501375");
     // The RTX dispatcher has no aji_api_version export either, so these per-file
     // pins are the only identity gate for an official RTX acquisition.
     if (name == QLatin1String("aji_trtrtx.dll"))
-        return QStringLiteral("c5f73151c5b0d493e31a044a14cdea61ee033b9f68c6eee1a2c75e43426a1a14");
+        return QStringLiteral("800e7683b272153aa0a8e6825186cdb4652bf9e1d68b820c8b6e559d3371e80a");
     if (name == QLatin1String("tensorrt_rtx_1_7.dll"))
         return QStringLiteral("7b8a06d4b66dfe7da7f1ff48a994ad9dcf107cd28b4822d6f25453528c0db6dd");
     if (name == QLatin1String("tensorrt_onnxparser_rtx_1_7.dll"))
@@ -780,31 +780,30 @@ bool recordAndVerify(const QString& stage, Backend backend, const QStringList& f
         const QString officialDigest = pinnedOfficialAjiDigest(name);
         if (provenance == QLatin1String("official-download") &&
             !officialDigest.isEmpty() && digest != officialDigest) {
-            *error = translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The downloaded Aji binary does not match its pinned v0.32.0 identity: %1")).arg(name);
+            *error = translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The downloaded Aji binary does not match its pinned v0.33.0 identity: %1")).arg(name);
             return false;
         }
         QJsonObject e; e.insert(QStringLiteral("path"), name); e.insert(QStringLiteral("bytes"), bytes); e.insert(QStringLiteral("sha256"), digest); entries.append(e);
     }
-    int abi = 0; bool heavy = false;
-    // The official v0.32.0 dispatcher has no version-query export. Its pinned
-    // dispatcher/backend pair establishes ABI 9; custom dispatchers must report it.
-    // Both upstream backend model-name mappings turn code 4262 into rife_v4.26,
-    // not rife_v4.26_heavy, so the official pair cannot select the heavy graph.
+    int abi = 0;
+    // The verified v0.33.0 dispatcher/backend pair has ABI 9 and maps
+    // 4262 to the Heavy graph. Custom builds still need their capability export.
+    bool heavy = provenance == QLatin1String("official-download");
     if (requireAjiExports && provenance == QLatin1String("local")) {
         const QString dispPath = QFileInfo::exists(QDir(stage).filePath(QStringLiteral("libaji.so")))
                                      ? QDir(stage).filePath(QStringLiteral("libaji.so"))
                                      : QDir(stage).filePath(QStringLiteral("aji.dll"));
         const bool hasVersionExport = runtimeExports(dispPath, &abi, &heavy);
-        if ((hasVersionExport && abi != 9) ||
-            (!hasVersionExport && !matchesPinnedOfficialAbi(stage, backend))) {
-            *error = translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The imported AnimeJaNai dispatcher does not report ABI 9 and is not the pinned official v0.32.0 x64 backend pair."));
+        const bool pinnedPair = !hasVersionExport && matchesPinnedOfficialAbi(stage, backend);
+        if (hasVersionExport ? abi != 9 : !pinnedPair) {
+            *error = translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The imported AnimeJaNai dispatcher does not report ABI 9 and is not the pinned official v0.33.0 x64 backend pair."));
             return false;
         }
-        if (!matchesCompatibleBackend(stage, backend)) {
-            *error = translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The imported AnimeJaNai backend does not report ABI 9 and is not the pinned official v0.32.0 backend."));
+        if (!pinnedPair && !matchesCompatibleBackend(stage, backend)) {
+            *error = translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The imported AnimeJaNai backend does not report ABI 9 and is not the pinned official v0.33.0 backend."));
             return false;
         }
-        if (!hasVersionExport) heavy = false;
+        heavy = heavy || pinnedPair;
     }
     if (heavyOut) *heavyOut = heavy;
     return writeInstallRecord(stage, backend, entries, provenance, heavy, acquisitions, error);
@@ -1044,7 +1043,7 @@ AnimeJanaiInstallation describeInstallationAt(Backend backend, const QString& ro
         const QString officialDigest = pinnedOfficialAjiDigest(name);
         if (provenance == QLatin1String("official-download") &&
             !officialDigest.isEmpty() && entry.value(QStringLiteral("sha256")).toString() != officialDigest)
-            return refuse(QStringLiteral("animejanai.installation.fileInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An official Aji library does not match the pinned v0.32.0 release.")));
+            return refuse(QStringLiteral("animejanai.installation.fileInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An official Aji library does not match the pinned v0.33.0 release.")));
         if (isBinaryFileName(name) && !validBinaryImageX64(name, path)) return refuse(QStringLiteral("animejanai.installation.peInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "An AnimeJaNai runtime dependency is not a valid x64 binary image: %1")).arg(name));
 #ifndef Q_OS_WIN
         if (name == QLatin1String("trtexec") && !info.isExecutable())
@@ -1055,8 +1054,8 @@ AnimeJanaiInstallation describeInstallationAt(Backend backend, const QString& ro
     if (records.size() < required.size() || records.size() > required.size() + optional.size())
         return refuse(QStringLiteral("animejanai.installation.recordInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The AnimeJaNai installation record does not describe the exact selected backend closure.")));
     result.heavyRifeSupported = rec.value(QStringLiteral("heavyRifeSupported")).toBool();
-    if (provenance == QLatin1String("official-download") && result.heavyRifeSupported)
-        return refuse(QStringLiteral("animejanai.installation.capabilityInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "Official Aji v0.32.0 does not map the heavy RIFE model.")));
+    if (provenance == QLatin1String("official-download") && !result.heavyRifeSupported)
+        return refuse(QStringLiteral("animejanai.installation.capabilityInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The official Aji installation record is missing RIFE 4.26 Heavy support.")));
     if (strictInventory) {
         QSet<QString> expected{QStringLiteral("install.json")};
         if (shared) expected.insert(QStringLiteral("aji-runtime.json"));
@@ -1078,14 +1077,14 @@ AnimeJanaiInstallation describeInstallationAt(Backend backend, const QString& ro
                                      ? QDir(result.root).filePath(QStringLiteral("libaji.so"))
                                      : QDir(result.root).filePath(QStringLiteral("aji.dll"));
         const bool hasVersionExport = runtimeExports(dispPath, &abi, &heavy);
-        if ((hasVersionExport && abi != 9) ||
-            (!hasVersionExport && !matchesPinnedOfficialAbi(result.root, backend)))
-            return refuse(QStringLiteral("animejanai.installation.abiInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The installed AnimeJaNai dispatcher does not report ABI 9 and does not match the pinned official v0.32.0 x64 backend pair.")));
-        if (!matchesCompatibleBackend(result.root, backend))
-            return refuse(QStringLiteral("animejanai.installation.abiInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The installed AnimeJaNai backend does not report ABI 9 and does not match the pinned official v0.32.0 backend.")));
-        if (!hasVersionExport) heavy = false;
+        const bool pinnedPair = !hasVersionExport && matchesPinnedOfficialAbi(result.root, backend);
+        if (hasVersionExport ? abi != 9 : !pinnedPair)
+            return refuse(QStringLiteral("animejanai.installation.abiInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The installed AnimeJaNai dispatcher does not report ABI 9 and does not match the pinned official v0.33.0 x64 backend pair.")));
+        if (!pinnedPair && !matchesCompatibleBackend(result.root, backend))
+            return refuse(QStringLiteral("animejanai.installation.abiInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The installed AnimeJaNai backend does not report ABI 9 and does not match the pinned official v0.33.0 backend.")));
+        heavy = heavy || pinnedPair;
         if (result.heavyRifeSupported != heavy)
-            return refuse(QStringLiteral("animejanai.installation.capabilityInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The recorded AnimeJaNai capability does not match the dispatcher export.")));
+            return refuse(QStringLiteral("animejanai.installation.capabilityInvalid"), translated(QT_TRANSLATE_NOOP("AnimeJanaiInstallation", "The recorded AnimeJaNai capability does not match the verified runtime.")));
     }
     result.localFilesPresent = true;
     if (shared) {

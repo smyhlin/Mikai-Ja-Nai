@@ -70,6 +70,7 @@
 #include <QTabBar>
 #include <QToolButton>
 #include <QTimer>
+#include <QTimeZone>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -89,22 +90,51 @@ inline bool isRemoteUrl(const QString& value) {
            value.startsWith(QLatin1String("http://"));
 }
 
-/// "13.09 · 21:04", or "21:04" when only the time is wanted. Empty when the
-/// timestamp does not parse: a feed row is better short than wrong.
-inline QString formatFeedTime(const QString& timestamp, bool timeOnly = false) {
-    if (timestamp.isEmpty()) {
-        return {};
-    }
+inline QDateTime parseFeedTime(const QString& timestamp) {
     QDateTime value = QDateTime::fromString(timestamp, Qt::ISODateWithMs);
-    if (!value.isValid()) {
-        value = QDateTime::fromString(timestamp, Qt::ISODate);
+    if (!value.isValid()) value = QDateTime::fromString(timestamp, Qt::ISODate);
+    return value;
+}
+
+inline QString formatFeedTime(const QString& timestamp) {
+    return parseFeedTime(timestamp).toLocalTime().toString(QStringLiteral("dd.MM · HH:mm"));
+}
+
+struct LocalAiring {
+    backend::AiringEntry entry;
+    QDateTime time;
+};
+
+inline QList<LocalAiring> orderedSchedule(const backend::ScheduleResult& schedule,
+                                        const QTimeZone& zone, const QDate& today) {
+    QList<LocalAiring> airings;
+    // The server buckets dates in Kyiv. The desktop uses the actual instant
+    // for both the local weekday label and the order of rows.
+    for (const auto& bucket : schedule.days) {
+        for (const backend::AiringEntry& entry : bucket) {
+            if (entry.finished || entry.anime.ref.isEmpty()) continue;
+            const QDateTime timestamp = parseFeedTime(entry.airing);
+            // A timestamp without an offset does not identify an instant.
+            const QDateTime local = timestamp.timeSpec() == Qt::LocalTime
+                                        ? QDateTime() : timestamp.toTimeZone(zone);
+            airings.append({entry, local});
+        }
     }
-    if (!value.isValid()) {
-        return {};
-    }
-    const QDateTime local = value.toLocalTime();
-    return timeOnly ? local.toString(QStringLiteral("HH:mm"))
-                    : local.toString(QStringLiteral("dd.MM · HH:mm"));
+    // Start with the current local day. A Kyiv bucket can still contain an
+    // airing from a previous local day. Use dated rows before undated entries.
+    const auto rank = [&today](const QDateTime& time) {
+        if (!time.isValid()) return 2;
+        return time.date() < today ? 1 : 0;
+    };
+    std::stable_sort(airings.begin(), airings.end(),
+                     [&rank](const LocalAiring& left, const LocalAiring& right) {
+        const int leftRank = rank(left.time);
+        const int rightRank = rank(right.time);
+        if (leftRank != rightRank) return leftRank < rightRank;
+        return leftRank != 2 && left.time < right.time;
+    });
+    if (airings.size() > theme::kHomeFeedMaxRows) airings.resize(theme::kHomeFeedMaxRows);
+    return airings;
 }
 
 /// The biggest box anything on the page draws a poster into, in logical pixels:

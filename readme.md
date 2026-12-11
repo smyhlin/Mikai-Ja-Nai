@@ -26,6 +26,7 @@ Download `SHA256SUMS` from the same release as your package. Follow the [platfor
 
 - **Watch a file.** Choose **Open video → Video file…** or drop a video onto the app. Local playback works without an API key or optional AI components.
 - **Find a series.** Press **Ctrl+K**, search by title, then choose a release, provider and episode. Catalogue browsing works anonymously within the service's quota.
+- **Watch on another device.** Share the current video to Chromecast or Apple TV, or open Mikai Web on an iPad to browse the catalogue and play episodes with optional AnimeJaNai processing on the PC. See [Casting and Mikai Web](docs/cast.md).
 - **Compare a picture.** Right-click the video and select **Compare quality**. Inspect two renders at the same source position or export a Flicker comparison.
 
 ## What you can do
@@ -34,22 +35,31 @@ Download `SHA256SUMS` from the same release as your package. Follow the [platfor
 | --- | --- |
 | Search by title, filter by genre or team, share playback links, and keep episode progress on this machine. | [Catalogue and episodes](docs/user-guide.md) |
 | Use timeline previews, picture-in-picture, audio and subtitle tracks, or save a short original-media MP4. | [Player and clip export](docs/player-guide.md) |
+| Cast to Chromecast or Apple TV, or browse and watch on an iPad, phone, or Smart TV with Mikai Web. | [Casting and Mikai Web](docs/cast.md) |
 | Inspect Original, Anime4K and available AnimeJaNai or Native spatial candidates with split, flicker and difference views. | [Compare and export](docs/compare-guide.md) |
 | Apply Anime4K shaders, acquire compatible AnimeJaNai components, configure models or benchmark a processing chain. | [Processing and benchmarks](docs/processing-guide.md) |
 | Configure the English or Ukrainian interface, display scaling, tone mapping, credentials and updates. | [Settings and local data](docs/settings-guide.md) |
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/gallery-2026-11-24/player.png" alt="Mikai Ja Nai player showing a paused test video with transport and track controls"></td>
-    <td width="50%"><img src="docs/images/gallery-2026-11-24/compare.png" alt="Mikai Ja Nai Compare window showing Original and Anime4K on the same source frame"></td>
+    <td width="50%"><img src="docs/images/gallery-2026-12-11/player.png" alt="Mikai Ja Nai player showing a paused test video with transport and track controls"></td>
+    <td width="50%"><img src="docs/images/gallery-2026-12-11/compare.png" alt="Mikai Ja Nai Compare window showing Original and Anime4K on the same source frame"></td>
   </tr>
   <tr>
     <td align="center">Player</td>
     <td align="center">Original and Anime4K in Compare</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/gallery-2026-12-11/cast-dialog.png" alt="Play on another device dialog with Chromecast, Apple TV, and iPad options"></td>
+    <td width="50%"><img src="docs/images/gallery-2026-12-11/webui-player.png" alt="Mikai Web browser player streaming an episode over the local network"></td>
+  </tr>
+  <tr>
+    <td align="center">Play on another device (Cast)</td>
+    <td align="center">Mikai Web browser player</td>
+  </tr>
 </table>
 
-The images show v0.2.4.1 playing a synthetic fixture. Browse the [catalogue, player and settings gallery](docs/images/README.md) for the capture sources and scope.
+The images show `0.2.5` playing a synthetic fixture (desktop captures via `release_gallery_probe`, Mikai Web via `companion_browser_fixture`). Browse the [full screenshot gallery](docs/images/README.md) for all 28 captures, SHA-256 digests, and capture scope.
 
 ## Help and development
 

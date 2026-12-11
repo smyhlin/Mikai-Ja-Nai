@@ -17,6 +17,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QPainter>
 #include <QPlainTextEdit>
@@ -56,6 +57,7 @@
 #include "backend/MikaiClient.hpp"
 #include "dialogs/SettingsDialog.hpp"
 #include "dialogs/settings/SettingsUi.hpp"
+#include "pages/CompanionSession.hpp"
 #include "pages/MainWindow.hpp"
 #include "pages/SearchPage.hpp"
 #include "pages/TitlePage.hpp"
@@ -216,7 +218,8 @@ private:
         Playback, Pause, PlayerShot, PlayerHoverShot, PlayerSettingsMenuShot,
         PlayerProcessingMenuShot, PlayerPipShot, ClipOpen, ClipShot,
         CompareOpen, CompareReady, CompareClosed, InformationOpen, InformationRead,
-        InformationShot, SettingsOpen, SettingsShot, Close, Drain, Finished };
+        InformationShot, CastOpen, CastShot, SettingsOpen, SettingsShot, MikaiWebOpen, MikaiWebShot,
+        Close, Drain, Finished };
 
     void next(Stage stage) {
         stage_ = stage;
@@ -776,13 +779,47 @@ private:
                 state.insert(QStringLiteral("observedPlainText"), informationText_);
                 capture(information_, QStringLiteral("media-info"), state);
                 information_->close();
+                if (arguments_.fullDocsGallery) {
+                    next(Stage::CastOpen);
+                    break;
+                }
                 player_->hideWindow();
                 window_->show();
                 window_->raise();
                 window_->activateWindow();
-                next(arguments_.fullDocsGallery ? Stage::SearchGridOpen : Stage::SettingsOpen);
+                next(Stage::SettingsOpen);
             }
             break;
+        case Stage::CastOpen:
+            if (stageClock_.elapsed() >= 400) {
+                player_->openCastDialog();
+                next(Stage::CastShot);
+            }
+            break;
+        case Stage::CastShot: {
+            QDialog* cast = nullptr;
+            for (QWidget* top : QApplication::topLevelWidgets()) {
+                if (top != nullptr && top->objectName() == QLatin1String("castDialog") && top->isVisible())
+                    cast = qobject_cast<QDialog*>(top);
+            }
+            const bool ready = cast != nullptr && stageClock_.elapsed() >= 1500;
+            if (ready || stageClock_.elapsed() > 6000) {
+                if (ready) {
+                    QJsonObject state = playbackState();
+                    state.insert(QStringLiteral("surface"), QStringLiteral("Play on another device"));
+                    capture(cast, QStringLiteral("cast-dialog"), state);
+                    cast->close();
+                } else {
+                    error(QStringLiteral("The player's Play on another device action opened no dialog."));
+                }
+                player_->hideWindow();
+                window_->show();
+                window_->raise();
+                window_->activateWindow();
+                next(Stage::SearchGridOpen);
+            }
+            break;
+        }
         case Stage::SettingsOpen: {
             QAbstractButton* settingsButton = nullptr;
             for (auto* button : window_->findChildren<QAbstractButton*>()) {
@@ -925,6 +962,7 @@ private:
                         {QStringLiteral("access"), QStringLiteral("settings-general")},
                         {QStringLiteral("shortcuts"), QStringLiteral("settings-shortcuts")},
                         {QStringLiteral("processing"), QStringLiteral("settings-processing")},
+                        {QStringLiteral("upscalers"), QStringLiteral("settings-upscalers")},
                     };
                     for (const auto& [pageId, shotName] : pages) {
                         if (!settings->showPage(pageId)) continue;
@@ -935,8 +973,46 @@ private:
                             {QStringLiteral("saved"), false}});
                     }
                 }
-                next(Stage::Close);
+                next(arguments_.fullDocsGallery ? Stage::MikaiWebOpen : Stage::Close);
                 settings->reject(); // Never Save: no OS integration or production preference changes.
+            }
+            break;
+        }
+        case Stage::MikaiWebOpen: {
+            if (QApplication::activeModalWidget() != nullptr || stageClock_.elapsed() < 400) break;
+            auto* button = window_->findChild<QAbstractButton*>(QStringLiteral("mikaiWebButton"));
+            if (button == nullptr || !button->isVisible() || !button->isEnabled()) {
+                error(QStringLiteral("The catalogue Mikai Web button is unavailable."));
+                next(Stage::Close);
+                break;
+            }
+            companionStarted_ = false;
+            next(Stage::MikaiWebShot);
+            QTimer::singleShot(0, button, [button] { button->click(); });
+            break;
+        }
+        case Stage::MikaiWebShot: {
+            auto* companion = window_->findChild<mikai::app::CompanionSession*>();
+            if (companion == nullptr || !companion->isVisible()) {
+                if (stageClock_.elapsed() > 5000) {
+                    error(QStringLiteral("Mikai Web opened no dialog."));
+                    next(Stage::Close);
+                }
+                break;
+            }
+            auto* toggle = companion->findChild<QPushButton*>(QStringLiteral("companionToggle"));
+            if (!companionStarted_ && stageClock_.elapsed() >= 400) {
+                if (toggle != nullptr && toggle->isEnabled()) toggle->click();
+                companionStarted_ = true;
+                stageClock_.restart();
+            } else if (companionStarted_ && stageClock_.elapsed() >= 1800) {
+                capture(companion, QStringLiteral("mikai-web-dialog"), QJsonObject{
+                    {QStringLiteral("surface"), QStringLiteral("Mikai Web")},
+                    {QStringLiteral("sessionStoppedAfterCapture"), true}});
+                auto* link = companion->findChild<QLineEdit*>(QStringLiteral("companionLink"));
+                if (toggle != nullptr && link != nullptr && !link->text().isEmpty()) toggle->click();
+                companion->hide();
+                next(Stage::Close);
             }
             break;
         }
@@ -1024,6 +1100,7 @@ private:
     bool settingsInteractionComplete_ = false;
     QJsonObject settingsInteractionEvidence_;
     bool settingsSized_ = false;
+    bool companionStarted_ = false;
     bool drainReported_ = false;
 };
 

@@ -430,6 +430,7 @@ void VideoSession::applyAnimeJanaiPlanChange(native::Backend previousBackend,
                 setAnimeJanaiStatus(QStringLiteral(
                     "Configured; filter accepted (inference not observed)"));
                 publishPendingAnimeJanaiObservation(epoch, generation);
+                if (presenter_ != nullptr) presenter_->refreshRenderState();
                 settleAnimeJanaiReconfigurePosition([this] {
                     if (!animeJanaiEngineBuildActive_) setEngineFrameHold(false);
                 });
@@ -817,6 +818,14 @@ void VideoSession::finishAnimeJanaiEngineBuild(bool succeeded, const QString& de
     }
     emit animeJanaiEngineBuildChanged(false, succeeded, detail);
     endEnginePause(true);
+    if (succeeded && !playing_ && mpv_ != nullptr && !url_.isEmpty() &&
+        !animeJanaiReconfigurePositionValid_ && std::isfinite(position_) &&
+        position_ >= 0.0) {
+        (void)mpv_->commandAsync({"seek", mpvNumber(position_), "absolute+exact"},
+                                 [](const AsyncReply&) {});
+        emit seekRequested();
+        if (presenter_ != nullptr) presenter_->refreshRenderState();
+    }
 }
 
 // The fork reports a failed engine build as an execution-context error, which
@@ -1071,13 +1080,16 @@ void VideoSession::settleAnimeJanaiReconfigurePosition(std::function<void()> onS
                 if (settleDone) settleDone();
                 return;
             }
-            if (!landed && reply.ok() && std::isfinite(reply.number)) {
+            const bool pausedFrameRefresh = !playing_;
+            if ((!landed || pausedFrameRefresh) && reply.ok() && std::isfinite(reply.number)) {
                 // Exactly one exact seek, then the target stays owed until the
                 // core itself reports the playhead back at it: submitting the
                 // command is not settlement, and the hold is released by that
                 // confirmation. The public seekExact is deliberately not used:
                 // it carries the viewer-seek semantics that cancel this restore.
                 // Submitting directly keeps the confirming reads queued AFTER it.
+                // When paused, force an exact seek even at the same target so
+                // mpv re-decodes and pushes the current frame through the new vf.
                 (void)mpv_->commandAsync({"seek", mpvNumber(target), "absolute+exact"},
                                          [](const AsyncReply&) {});
                 emit seekRequested();
@@ -1182,6 +1194,7 @@ void VideoSession::confirmAnimeJanaiReconfigureSettled(double target, uint64_t e
                 auto settleDone = std::move(animeJanaiReconfigureSettleDone_);
                 animeJanaiReconfigureSettleDone_ = {};
                 if (settleDone) settleDone();
+                if (presenter_ != nullptr) presenter_->refreshRenderState();
                 return;
             }
             if (!reply.ok()) {
@@ -1277,13 +1290,13 @@ void VideoSession::applyAnimeJanaiFilterPlan() {
             if (animeJanaiPreviousHwdec_.isEmpty()) {
                 animeJanaiPreviousHwdec_ = QString::fromStdString(prior.text);
             }
-            // T-413: `d3d11`, the canonical mpv spelling, everywhere a core is
-            // aligned for DirectML - the probe path (backendHwdec) spells it the
-            // same way, so the write/readback comparison cannot drift on the
-            // legacy `d3d11va` alias.
+            // Request mpv's decoder method, not the D3D11 frame-format name.
+            // The pinned core matches `d3d11va` literally; `d3d11` is not a
+            // decoder alias. Keep this aligned with NativePipelineSpec and
+            // the native preparation probe.
             const QString required = native::isTensorRtFamily(animeJanaiPlan_.backend)
                                          ? QStringLiteral("nvdec")
-                                         : QStringLiteral("d3d11");
+                                         : QStringLiteral("d3d11va");
             const auto write = mpv_->commandAsync(
                 {"set", "hwdec", required.toStdString()},
                 [this, epoch, generation, required](const AsyncReply& written) {

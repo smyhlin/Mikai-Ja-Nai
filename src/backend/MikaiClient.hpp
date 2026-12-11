@@ -51,7 +51,7 @@ struct ApiKeySaveResult {
 };
 
 inline const QString kApiApplicationName = QStringLiteral("Mikai Wrapper");
-inline const QString kApiApplicationVersion = QStringLiteral("0.2.4.2");
+inline const QString kApiApplicationVersion = QStringLiteral("0.2.5");
 inline constexpr int kApiAnonymousRequestsPerMinute = 300;
 inline constexpr int kApiKeyedRequestsPerMinute = 600;
 
@@ -154,11 +154,13 @@ public:
                                        const QStringList& include = {}) const;
     QJsonObject resolveAnime(const QStringList& refs) const;
     QJsonObject getLicenses(int page = 1, int limit = 20, const QString& since = {},
-                            const QString& holder = {}, const QString& platform = {}) const;
+                            const QString& holder = {}, const QString& platform = {},
+                            const QString& type = {}, const QString& order = {}) const;
     QJsonArray getLicenseHolders() const;
     QVector<UaPoster> getAnimePosters(const QString& ref) const;
     QJsonObject getUaPosters(int page = 1, int limit = 20, const QString& author = {},
-                             std::optional<qint64> teamId = std::nullopt) const;
+                             std::optional<qint64> teamId = std::nullopt,
+                             const QString& since = {}, const QString& order = {}) const;
 
     // API v1.5 Tier 2 account (/me/*) & device-link authentication (/auth/device*).
     QJsonObject startDeviceAuth(const QString& clientName = {}) const;
@@ -188,7 +190,8 @@ public:
     QJsonObject getMyCollection(const QString& id) const;
     QJsonObject updateMyCollection(const QString& id, const QJsonObject& payload) const;
     QJsonObject deleteMyCollection(const QString& id) const;
-    QJsonObject getMyCollectionAnime(const QString& id, int page = 1, int limit = 20) const;
+    QJsonObject getMyCollectionAnime(const QString& id, int page = 1, int limit = 20,
+                                     const QString& sort = {}, const QString& order = {}) const;
     QJsonObject addAnimeToMyCollection(const QString& id, const QString& ref,
                                        const QJsonObject& payload = {}) const;
     QJsonObject removeAnimeFromMyCollection(const QString& id, const QString& ref) const;
@@ -202,14 +205,17 @@ public:
     QJsonObject getPeople(const QString& search = {}, int page = 1, int limit = 20) const;
     QJsonObject getPerson(const QString& ref) const;
     QJsonObject getPersonAnime(const QString& ref, int page = 1, int limit = 20) const;
-    QJsonObject getPersonVoices(const QString& ref, int page = 1, int limit = 20) const;
-    QJsonObject getPersonStaff(const QString& ref, int page = 1, int limit = 20) const;
+    QJsonObject getPersonVoices(const QString& ref, int page = 1, int limit = 20,
+                                const QString& language = {}, const QString& sort = {}) const;
+    QJsonObject getPersonStaff(const QString& ref, int page = 1, int limit = 20,
+                               const QString& sort = {}) const;
     QJsonObject getAnimeCharacters(const QString& ref, int page = 1, int limit = 20) const;
     QJsonObject getAnimeStaff(const QString& ref, int page = 1, int limit = 20) const;
     QJsonObject getCollections(const QString& search = {}, int page = 1, int limit = 20,
                                const QString& sort = {}, const QString& order = {}) const;
     QJsonObject getCollection(const QString& ref) const;
-    QJsonObject getCollectionAnime(const QString& ref, int page = 1, int limit = 20) const;
+    QJsonObject getCollectionAnime(const QString& ref, int page = 1, int limit = 20,
+                                   const QString& sort = {}, const QString& order = {}) const;
     QJsonObject getCollectionComments(const QString& ref, int page = 1, int limit = 20) const;
     QJsonObject getUserCollections(const QString& username, int page = 1, int limit = 20) const;
     QJsonObject getComments(const QString& targetType, const QString& targetRef,
@@ -217,10 +223,12 @@ public:
     QJsonObject getAnimeComments(const QString& ref, int page = 1, int limit = 20) const;
     QJsonObject getBlogPostComments(const QString& slug, int page = 1, int limit = 20) const;
     QJsonObject getCommentReplies(const QString& id, int page = 1, int limit = 20) const;
-    QJsonObject getBlogPosts(int page = 1, int limit = 20, const QString& tag = {}) const;
+    QJsonObject getBlogPosts(int page = 1, int limit = 20, const QString& tag = {},
+                              const QString& search = {}, const QString& sort = {}, const QString& order = {}) const;
     QJsonObject getBlogPost(const QString& slug) const;
     QJsonArray getBlogTags() const;
-    QJsonObject transliterate(const QString& text, const QString& system = {}) const;
+    QJsonObject transliterate(const QString& text, const QString& system = {},
+                              const QString& language = QStringLiteral("ja"), const QString& mode = {}) const;
     QJsonArray getTranslitSystems() const;
 
     // Artwork bypasses the API limiter, with a 20-second timeout and a 16 MiB

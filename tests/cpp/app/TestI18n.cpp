@@ -378,7 +378,7 @@ void TestI18n::appearanceRoundTripsThroughSettings() {
   wanted.radiusStep = 1;
   wanted.backgroundGradient = false;
   wanted.gradientIntensity = 75;
-  wanted.gradientHeight = 40;
+  wanted.gradientHeight = 5;
   wanted.gradientMode = mikai::app::theme::GradientMode::Custom;
   wanted.gradientColor = QStringLiteral("#abcdef");
   mikai::app::saveAppearance(wanted);
@@ -396,6 +396,15 @@ void TestI18n::appearanceRoundTripsThroughSettings() {
   QCOMPARE(reloaded.gradientHeight, wanted.gradientHeight);
   QCOMPARE(reloaded.gradientMode, wanted.gradientMode);
   QCOMPARE(mikai::app::theme::gradientColor(reloaded), QColor(wanted.gradientColor));
+
+  auto reset = wanted;
+  const mikai::app::theme::Appearance defaults;
+  reset.gradientMode = defaults.gradientMode;
+  reset.gradientColor = defaults.gradientColor;
+  mikai::app::saveAppearance(reset);
+  const auto afterReset = mikai::app::loadAppearance();
+  QCOMPARE(afterReset.gradientMode, defaults.gradientMode);
+  QCOMPARE(afterReset.gradientColor, defaults.gradientColor);
 }
 
 void TestI18n::unsetRadiusAndResetUseXsWithoutOverwritingSavedChoices() {
@@ -494,10 +503,11 @@ void TestI18n::appearanceSaveAndCancelKeepTheLatestBatchedStyle() {
   QCOMPARE(dialog.result(), 0);
   QCOMPARE(mikai::app::theme::accentColor(mikai::app::loadAppearance()), selected);
   QCOMPARE(qApp->palette().color(QPalette::Highlight), selected);
-  // Save no longer closes, so the rest of this test closes the window itself to
-  // keep the same lifecycle it was written against.
+  swatches.at(2)->click();
+  QTRY_COMPARE(qApp->palette().color(QPalette::Highlight), QColor(presets.at(2).color));
   dialog.reject();
-  QTest::qWait(50);
+  QCOMPARE(qApp->palette().color(QPalette::Highlight), selected);
+  QCOMPARE(mikai::app::theme::accentColor(mikai::app::currentAppearance()), selected);
 
   dialog.show();
   QVERIFY(dialog.showPage(QStringLiteral("customization/appearance")));
@@ -530,7 +540,7 @@ void TestI18n::unparsableAppearanceFallsBackToDefaults() {
   settings.setValue(QStringLiteral("customization/gradientColor"), QStringLiteral("#12"));
   settings.setValue(QStringLiteral("customization/radiusStep"), 99);
   settings.setValue(QStringLiteral("customization/gradientIntensity"), -20);
-  settings.setValue(QStringLiteral("customization/gradientHeight"), 3);
+  settings.setValue(QStringLiteral("customization/gradientHeight"), -3);
   settings.setValue(QStringLiteral("customization/nameLanguage"), QStringLiteral("klingon"));
   settings.sync();
 
@@ -545,7 +555,7 @@ void TestI18n::unparsableAppearanceFallsBackToDefaults() {
   // Numbers are clamped to their documented bounds instead of polluting a sheet.
   QCOMPARE(appearance.radiusStep, mikai::app::theme::radiusStepCount() - 1);
   QCOMPARE(appearance.gradientIntensity, 0);
-  QCOMPARE(appearance.gradientHeight, 10);
+  QCOMPARE(appearance.gradientHeight, 0);
 }
 
 void TestI18n::appearancePreviewCancelRollsBackAndSavePersists() {

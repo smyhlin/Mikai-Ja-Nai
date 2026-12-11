@@ -1,5 +1,7 @@
 # Troubleshooting
 
+[Documentation](README.md) · [Install and update](installing.md) · [Player guide](player-guide.md) · [Processing](processing-guide.md)
+
 Open **Open video → Video file…** and try a familiar local file in **Original**. Note the first failing step, then use the matching section below. Keeping the same file and changing one setting at a time makes it easier to isolate the fault.
 
 ## Installation and startup

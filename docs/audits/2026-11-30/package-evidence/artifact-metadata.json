@@ -1,0 +1,20 @@
+{
+  "id": 15343192450,
+  "node_id": "MDg6QXJ0aWZhY3QxNTM0MzE5MjQ1MA==",
+  "name": "mikai-linux-x86_64",
+  "size_in_bytes": 257137475,
+  "url": "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/actions/artifacts/15343192450",
+  "archive_download_url": "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/actions/artifacts/15343192450/zip",
+  "expired": false,
+  "digest": "sha256:65393baa50bc7125f569555bb38869c567d0e4ce594146d2fe02dcf5fbc9c150",
+  "created_at": "2026-11-30T02:56:24Z",
+  "updated_at": "2026-11-30T02:56:24Z",
+  "expires_at": "2026-12-14T02:56:08Z",
+  "workflow_run": {
+    "id": 46340974896,
+    "repository_id": 1439290321,
+    "head_repository_id": 1439290321,
+    "head_branch": "audit/2026-11-30-polish",
+    "head_sha": "c1a51366b0ba42d7698e261cbb4cb9783834d8ad"
+  }
+}

@@ -247,7 +247,7 @@ void ClipExport::start(const ClipExportRequest& request) {
         if (request.source.trimmed().isEmpty() || request.outputPath.trimmed().isEmpty() ||
             !std::isfinite(request.startSeconds) || !std::isfinite(request.endSeconds) ||
             request.startSeconds < 0.0 || request.endSeconds <= request.startSeconds ||
-            length > kMaximumClipDuration) {
+            request.endSeconds > request.startSeconds + kMaximumClipDuration) {
             failure = QObject::tr("The selected clip range is invalid (clips may be up to 60 seconds).");
             done();
             return;

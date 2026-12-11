@@ -1,5 +1,7 @@
 # Settings guide
 
+[Documentation](README.md) · [User guide](user-guide.md) · [Player guide](player-guide.md) · [Processing](processing-guide.md)
+
 Settings, Components and the processing/configuration pages remain in the existing Widgets application window. The player itself uses a native Qt Quick scene. Component/model ownership, backend selection and the deferred **Save** behavior described below are unchanged by the player presentation.
 
 Open **Settings** from the main window. The settings window has these pages:
@@ -23,6 +25,8 @@ Open [Playback and updates](#playback-and-updates) for update behavior. Use [Ins
 
 In **Customization → General**:
 
+![Customization General settings page](images/gallery-2026-12-11/settings-customization.png)
+
 - **Site theme** switches between dark and light.
 - **Content titles language** selects Ukrainian, English or original titles.
 - **Names language** selects **As the interface**, Ukrainian, English or original names.
@@ -38,9 +42,9 @@ In **Customization → Appearance**:
 - A profile created by an older version, which stored a gradient colour separately and had no source setting, keeps that colour as a **Custom** choice. The app cannot tell a deliberately chosen colour from the old default, so it never discards one; pick **Auto (follow accent)** once to join the accent.
 - **Reset** resets the appearance-page choices (accent, radius and background-gradient settings, including the gradient source) to the shipped values. It does not reset the separate General-page choices.
 
-![Appearance settings page](images/gallery-2026-11-24/settings.png)
+![Appearance settings page](images/gallery-2026-12-11/settings.png)
 
-*The Appearance page (`gallery-2026-11-24`, Linux x86_64, `mikai 0.2.4.1`) showing the shipped dark-theme defaults after resetting the live appearance preview; no settings were saved.*
+*The Appearance page (`gallery-2026-12-11`, Linux x86_64, `mikai 0.2.5`) showing the shipped dark-theme defaults after resetting the live appearance preview; no settings were saved.*
 
 Appearance and site/content display changes preview while Settings is open. **Save** keeps them; **Cancel**, Escape, or closing the dialog restores the appearance from when that Settings session opened.
 
@@ -60,6 +64,8 @@ Changing the accent and saving restyles everything that is already open - the se
 ## Interface language, token and feeds
 
 In **Application → Access**:
+
+![Application Access settings page](images/gallery-2026-12-11/settings-general.png)
 
 ### Interface language
 
@@ -127,6 +133,8 @@ Saved changes reach a running player on the next event pump. A paused picture re
 
 Open **Application → Keyboard shortcuts**. Focus a shortcut field and press a key or a combination using Ctrl, Alt or Shift. Use the field's clear button to remove one binding. **Clear all** clears all preset bindings in the page; the filter matches preset names and key text and does not change bindings.
 
+![Keyboard shortcuts settings page](images/gallery-2026-12-11/settings-shortcuts.png)
+
 A key combination can belong to only one preset, and built-in player shortcuts are reserved. A conflicting edit is rejected and the page explains the conflict; saving is also blocked while the preset bindings are invalid. Bindings are written on **Save**, not as soon as you type them.
 
 ## Processing runtime, components and benchmark
@@ -152,9 +160,11 @@ While an acquisition runs, the window-level bar names the bytes received (`Downl
 
 The graphs land in the app-owned custom-model directory (`…/animejanai/models/custom/`) and are then selectable as spatial **Upscale** steps executed through AnimeJaNai in the player and as spatial comparison candidates. The publisher's model card is the licence record for those bytes; this project does not redistribute them. See [Optional upscalers](processing-guide.md#optional-upscalers-downloaded-onnx-graphs).
 
-![Processing settings page](images/gallery-2026-11-24/settings-processing.png)
+![Settings Playback Upscalers page](images/gallery-2026-12-11/settings-upscalers.png)
 
-*The **Settings → Playback → Processing** page (`gallery-2026-11-24`, Linux x86_64, `mikai 0.2.4.1`) showing Standard vs Native runtime selection and backend/recipe controls; no runtime download or inference was run.*
+![Processing settings page](images/gallery-2026-12-11/settings-processing.png)
+
+*The **Settings → Playback → Processing** page (`gallery-2026-12-11`, Linux x86_64, `mikai 0.2.5`) showing Standard runtime selection and backend/profile controls; no runtime download or inference was run.*
 
 **Playback → Benchmark** is headed **Benchmark**. The bottom toolbar displays the active engine (**Engine: <backend>**, e.g. *TensorRT for RTX*), following the global choice selected in Components and settings. Choose **Video clips** and **Enhancement models**, optionally keep **Include the unfiltered baseline**, then press **Run benchmark**. Its video runs support RIFE interpolation, including RIFE configured in mixed spatial-plus-interpolation profiles; Compare is a separate still-frame workflow and does not run temporal chains. A run uses the current selection and is not a saved preference. For clip locations, reports and limitations, see the [processing guide](processing-guide.md).
 

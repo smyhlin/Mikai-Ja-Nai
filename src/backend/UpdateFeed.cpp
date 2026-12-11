@@ -68,6 +68,9 @@ QString eventKey(const AnimeUpdate& update) {
     key.insert(QStringLiteral("kind"), update.kind);
     key.insert(QStringLiteral("provider"), update.provider);
     key.insert(QStringLiteral("episode"), episodeKey(update.episode));
+    if (!update.release_id.isEmpty()) {
+        key.insert(QStringLiteral("release_id"), update.release_id);
+    }
 
     QStringList teams;
     teams.reserve(update.teams.size());

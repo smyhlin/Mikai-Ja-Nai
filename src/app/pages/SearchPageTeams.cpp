@@ -9,6 +9,7 @@ class TeamsDirectory final : public QWidget {
 public:
     using QWidget::QWidget;
     std::function<void()> retranslate;
+    std::function<void()> restoreSelection;
 
 protected:
     void changeEvent(QEvent* event) override {
@@ -53,9 +54,10 @@ void SearchPage::showTeamDirectory() {
     hideSearchSuggestions();
     closeTransientOverlays();
     if (clearResetTimer_ != nullptr) clearResetTimer_->stop();
-    ++teamRequestSeq_;
     if (teamDirectory_ != nullptr) {
-        contentStack_->setCurrentWidget(teamDirectory_);
+        auto* directory = static_cast<TeamsDirectory*>(teamDirectory_);
+        directory->restoreSelection();
+        contentStack_->setCurrentWidget(directory);
         updateHomeIndicator();
         return;
     }
@@ -199,7 +201,7 @@ void SearchPage::showTeamDirectory() {
     auto pickedTeamNames = std::make_shared<QHash<qint64, QString>>();
     for (qint64 id : catalogueQuery_.teams) pickedTeamIds->insert(id);
     const auto refreshSelectedChips = [selectedStrip, selectedFlow, pickedTeamIds, pickedTeamNames,
-                                       rows, filterTeam]() {
+                                       rows, filterTeam](const auto& rebuild) {
         while (QLayoutItem* item = selectedFlow->takeAt(0)) {
             if (QWidget* w = item->widget()) w->deleteLater();
             delete item;
@@ -215,15 +217,17 @@ void SearchPage::showTeamDirectory() {
             auto* chip = new QPushButton(lbl + QStringLiteral("  ×"), selectedStrip);
             chip->setObjectName(QStringLiteral("activeFilterChip"));
             chip->setCursor(Qt::PointingHandCursor);
-            QObject::connect(chip, &QPushButton::clicked, selectedStrip, [id, pickedTeamIds, rows]() {
+            QObject::connect(chip, &QPushButton::clicked, selectedStrip, [id, pickedTeamIds, rows, rebuild]() {
                 pickedTeamIds->remove(id);
+                const QSignalBlocker blocker(rows);
                 for (int r = 0; r < rows->count(); ++r) {
                     QListWidgetItem* it = rows->item(r);
                     if (it->data(Qt::UserRole).toMap().value(QStringLiteral("id")).toLongLong() == id) {
                         it->setCheckState(Qt::Unchecked);
-                        return;
+                        break;
                     }
                 }
+                rebuild(rebuild);
             });
             selectedFlow->addWidget(chip);
         }
@@ -350,19 +354,23 @@ void SearchPage::showTeamDirectory() {
         teamSearchTimer->stop();
         fetch(search->text().trimmed(), 1);
     });
-    connect(voiceFilter, &QPushButton::toggled, directory,
-            [fetch, search](bool) { fetch(search->text().trimmed(), 1); });
-    connect(subsFilter, &QPushButton::toggled, directory,
-            [fetch, search](bool) { fetch(search->text().trimmed(), 1); });
-    connect(teamSortBox, &QComboBox::currentIndexChanged, directory,
-            [fetch, search](int) { fetch(search->text().trimmed(), 1); });
+    const auto fetchEditedSearch = [teamSearchTimer, fetch, search] {
+        teamSearchTimer->stop();
+        fetch(search->text().trimmed(), 1);
+    };
+    connect(voiceFilter, &QPushButton::toggled, directory, fetchEditedSearch);
+    connect(subsFilter, &QPushButton::toggled, directory, fetchEditedSearch);
+    connect(teamSortBox, &QComboBox::currentIndexChanged, directory, fetchEditedSearch);
     connect(teamOrderBtn, &QPushButton::toggled, directory,
-            [fetch, search, teamOrderBtn](bool asc) {
+            [fetchEditedSearch, teamOrderBtn](bool asc) {
                 teamOrderBtn->setText(asc ? tr("↑ Asc") : tr("↓ Desc"));
-                fetch(search->text().trimmed(), 1);
+                fetchEditedSearch();
             });
     connect(emptyResetBtn, &QPushButton::clicked, directory,
-            [search, voiceFilter, subsFilter, teamSortBox, fetch] {
+            [search, voiceFilter, subsFilter, teamSortBox, teamSearchTimer, fetch] {
+                teamSearchTimer->stop();
+                const QSignalBlocker searchBlocker(search), voiceBlocker(voiceFilter),
+                    subtitlesBlocker(subsFilter), sortBlocker(teamSortBox);
                 search->clear();
                 voiceFilter->setChecked(false);
                 subsFilter->setChecked(false);
@@ -403,7 +411,7 @@ void SearchPage::showTeamDirectory() {
                 } else {
                     pickedTeamIds->remove(id);
                 }
-                refreshSelectedChips();
+                refreshSelectedChips(refreshSelectedChips);
             });
     connect(rows, &QListWidget::currentItemChanged, directory, syncSelectedFromItem);
     const auto browseItem = [this, syncSelectedFromItem, selected](QListWidgetItem* item) {
@@ -425,6 +433,17 @@ void SearchPage::showTeamDirectory() {
         directory->deleteLater();
     });
 
+    directory->restoreSelection = [this, rows, pickedTeamIds, refreshSelectedChips] {
+        pickedTeamIds->clear();
+        for (const qint64 id : catalogueQuery_.teams) pickedTeamIds->insert(id);
+        const QSignalBlocker blocker(rows);
+        for (int index = 0; index < rows->count(); ++index) {
+            auto* item = rows->item(index);
+            const auto id = item->data(Qt::UserRole).toMap().value(QStringLiteral("id")).toLongLong();
+            item->setCheckState(pickedTeamIds->contains(id) ? Qt::Checked : Qt::Unchecked);
+        }
+        refreshSelectedChips(refreshSelectedChips);
+    };
     directory->retranslate = [directory, dirTitle, dirSub, search, rows, more, browse,
                               cancelBtn, voiceFilter, subsFilter, teamSortBox, teamOrderBtn,
                               emptyTitle, emptySub, emptyResetBtn, state, paging, totalPages,
@@ -469,7 +488,7 @@ void SearchPage::showTeamDirectory() {
             auto* item = rows->item(index);
             item->setText(teamRowLabel(item->data(Qt::UserRole).toMap()));
         }
-        refreshSelectedChips();
+        refreshSelectedChips(refreshSelectedChips);
     };
     directory->retranslate();
     contentStack_->addWidget(directory);
@@ -501,6 +520,7 @@ void SearchPage::browseTeam(const QString& ref) {
 void SearchPage::browseSelectedTeam(const backend::Team& team) {
     ++requestSeq_;
     ++catalogueRequestSeq_;
+    ++teamRequestSeq_;
     const bool hasCachedProfile = activeTeamProfile_.team.id == team.id &&
                                   !activeTeamProfile_.team.name.isEmpty();
     if (!hasCachedProfile) activeTeamProfile_ = backend::TeamProfile{};
@@ -582,10 +602,7 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
         teamCombineFiltersButton_->setObjectName(QStringLiteral("teamCombineFiltersButton"));
         theme::applyActionRole(teamCombineFiltersButton_, theme::ActionRole::Secondary);
         connect(teamCombineFiltersButton_, &QPushButton::clicked, this, [this] {
-            if (activeTeam_.id > 0 && !catalogueQuery_.teams.contains(activeTeam_.id)) {
-                catalogueQuery_.teams.append(activeTeam_.id);
-            }
-            showCatalogueFilters();
+            showCatalogueFiltersForTeam(activeTeam_);
         });
         teamCopyLinkButton_ = new QPushButton(tr("Copy link"), teamHeroCard_);
         teamCopyLinkButton_->setObjectName(QStringLiteral("teamCopyLinkButton"));
@@ -610,7 +627,7 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
         actionsRow->addWidget(teamOpenWebButton_);
         teamPostersButton_ = new QPushButton(tr("UA Posters"), teamHeroCard_);
         teamPostersButton_->setObjectName(QStringLiteral("teamPostersButton"));
-        teamPostersButton_->setToolTip(tr("Browse Ukrainian localized posters created by this team"));
+        teamPostersButton_->setToolTip(tr("Find posters attributed to this team among the 50 most recent Ukrainian posters"));
         theme::applyActionRole(teamPostersButton_, theme::ActionRole::Ghost);
         connect(teamPostersButton_, &QPushButton::clicked, this, [this] {
             if (activeTeam_.id <= 0) return;
@@ -628,6 +645,10 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
             auto* closeBtn = new QPushButton(tr("Close"), &dlg);
             theme::applyActionRole(closeBtn, theme::ActionRole::Secondary);
             connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+            auto* coverage = new QLabel(tr("Results include posters attributed to this team among the 50 most recent Ukrainian posters."), &dlg);
+            coverage->setWordWrap(true);
+            coverage->setObjectName(QStringLiteral("muted"));
+            lay->addWidget(coverage);
             lay->addWidget(statusLbl);
             lay->addWidget(list, 1);
             lay->addWidget(closeBtn, 0, Qt::AlignRight);
@@ -637,9 +658,7 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
             QPointer<QLabel> statusGuard(statusLbl);
             QPointer<QListWidget> listGuard(list);
             runner_.run(
-                [client, teamId] {
-                    return QVariant::fromValue(client->getUaPosters(1, 100, {}, teamId));
-                },
+                [client] { return QVariant::fromValue(client->getUaPosters(1, 50)); },
                 [statusGuard, listGuard, teamId](const QVariant& v) {
                     if (statusGuard.isNull() || listGuard.isNull()) return;
                     const QJsonObject payload = v.toJsonObject();
@@ -654,11 +673,11 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
                             obj.contains(QStringLiteral("poster"))
                                 ? obj.value(QStringLiteral("poster")).toObject()
                                 : obj;
-                        if (teamId > 0 && posterObj.contains(QStringLiteral("team"))) {
-                            const qint64 itemTeamId =
-                                posterObj.value(QStringLiteral("team")).toObject().value(QStringLiteral("id")).toInteger();
-                            if (itemTeamId > 0 && itemTeamId != teamId) continue;
-                        }
+                        const auto team = posterObj.value(QStringLiteral("team")).toObject();
+                        const auto outerTeam = obj.value(QStringLiteral("team")).toObject();
+                        const qint64 itemTeamId = team.value(QStringLiteral("id")).toInteger(
+                            outerTeam.value(QStringLiteral("id")).toInteger());
+                        if (itemTeamId != teamId) continue;
                         const QString author = posterObj.value(QStringLiteral("author")).toString();
                         const QJsonObject animeObj = obj.value(QStringLiteral("anime")).toObject();
                         const QJsonObject titlesObj = animeObj.value(QStringLiteral("titles")).toObject();
@@ -680,7 +699,7 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
                         ++shown;
                     }
                     if (shown == 0) {
-                        statusGuard->setText(tr("This team has no localized Ukrainian posters yet."));
+                        statusGuard->setText(tr("No posters attributed to this team were found in the recent results."));
                         return;
                     }
                     statusGuard->setText(
@@ -714,10 +733,14 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
         teamFilterEdit_->setClearButtonEnabled(true);
         teamFilterEdit_->setMaximumWidth(240);
         connect(teamFilterEdit_, &QLineEdit::returnPressed, this, [this] {
-            if (teamBrowseMode_) loadTeamAnime(1);
+            if (!teamBrowseMode_) return;
+            teamSearchQuery_ = teamFilterEdit_->text().trimmed();
+            loadTeamAnime(1);
         });
-        connect(teamFilterEdit_, &QLineEdit::textChanged, this, [this](const QString& t) {
-            if (teamBrowseMode_ && t.trimmed().isEmpty()) loadTeamAnime(1);
+        connect(teamFilterEdit_, &QLineEdit::textChanged, this, [this](const QString& text) {
+            if (!teamBrowseMode_ || !text.trimmed().isEmpty() || teamSearchQuery_.isEmpty()) return;
+            teamSearchQuery_.clear();
+            loadTeamAnime(1);
         });
         actionsRow->addWidget(teamFilterEdit_);
         heroV->addLayout(actionsRow);
@@ -737,7 +760,11 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
             applyCatalogueFilters();
         });
     }
-    if (teamFilterEdit_ != nullptr) teamFilterEdit_->clear();
+    teamSearchQuery_.clear();
+    if (teamFilterEdit_ != nullptr) {
+        const QSignalBlocker blocker(teamFilterEdit_);
+        teamFilterEdit_->clear();
+    }
     if (teamMonogram_ != nullptr) {
         teamMonogram_->setText(team.name.trimmed().left(2).toUpper());
     }
@@ -752,7 +779,7 @@ void SearchPage::browseSelectedTeam(const backend::Team& team) {
         renderTeamProfile();
     } else {
         teamDetailLabel_->setText(tr("Loading team…").toHtmlEscaped());
-        const int seq = ++teamRequestSeq_;
+        const int seq = teamRequestSeq_;
         const QString ref = team.slug.isEmpty() ? QString::number(team.id) : team.slug;
         // The client travels into the worker by value; the page is reached only
         // through a guard.
@@ -833,12 +860,12 @@ QStringList SearchPage::renderTeamLinks() const {
 }
 
 void SearchPage::loadTeamAnime(int page) {
+    requestedResultsPage_ = page;
     const int seq = ++catalogueRequestSeq_;
     setSearchInFlight(true);
     const backend::Team team = activeTeam_;
     const int limit = pageSize_;
-    const QString inTeamSearch =
-        teamFilterEdit_ != nullptr ? teamFilterEdit_->text().trimmed() : QString();
+    const QString inTeamSearch = teamSearchQuery_;
     const QString fmt = activeFormat_;
     const QString sortKey = catalogueQuery_.sort;
     const QString orderKey = catalogueQuery_.order;

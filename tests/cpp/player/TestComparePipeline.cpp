@@ -2,6 +2,9 @@
 
 #include "native/components/AnimeJanaiBuildLog.hpp"
 #include "native/components/NativePipelineSpec.hpp"
+#include "player/compare/CompareCanvas.hpp"
+#include "player/compare/CompareGrid.hpp"
+#include "player/compare/ComparePane.hpp"
 #include "player/compare/PictureMetrics.hpp"
 #include "player/compare/CompareWindow.hpp"
 #include "player/quick/PlayerController.hpp"
@@ -10,10 +13,20 @@
 #include "player/shell/MediaInformationDialog.hpp"
 #include "../QuickPlayerTestSupport.hpp"
 
+#include <QAction>
 #include <QApplication>
+#include <QComboBox>
+#include <QEvent>
 #include <QFileInfo>
 #include <QImage>
+#include <QLabel>
+#include <QMenu>
+#include <QMouseEvent>
 #include <QPointer>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QToolButton>
+#include <QWheelEvent>
 
 #include <cmath>
 #include <memory>
@@ -192,8 +205,10 @@ void TestComparePipeline::pipelineSpecMatchesThePlayersDecoderAndFilter() {
 
     mplayer::native::AnimeJanaiPlan directMl = plan;
     directMl.backend = mplayer::native::Backend::DirectML;
+    // The pinned mpv/FFmpeg decoder method is d3d11va; d3d11 is a pixel
+    // format name and cannot select the DirectML hardware decoder.
     QCOMPARE(mplayer::native::nativePipelineFor(directMl, QSize(480, 360)).hwdec,
-             QStringLiteral("d3d11"));
+             QStringLiteral("d3d11va"));
 }
 
 void TestComparePipeline::pipelineSpecIsEmptyForADisabledPlan() {
@@ -214,10 +229,283 @@ void TestComparePipeline::decoderVerdictRequiresADeviceFramesDecoder() {
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("nvdec-copy"), Backend::TensorRT));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("no"), Backend::TensorRT));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("auto-safe"), Backend::TensorRT));
+    QVERIFY(decoderFeedsNativeBackend(QStringLiteral("d3d11va"), Backend::DirectML));
+    // Preserve compatibility with previously recorded frame-format statuses.
     QVERIFY(decoderFeedsNativeBackend(QStringLiteral("d3d11"), Backend::DirectML));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("d3d11va-copy"), Backend::DirectML));
+    QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("d3d11-copy"), Backend::DirectML));
     QVERIFY(!decoderFeedsNativeBackend(QStringLiteral("nvdec"), Backend::DirectML));
 }
+
+void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
+    using namespace mplayer::shell;
+    CompareWindow window(nullptr, QStringLiteral("off"));
+    auto* canvas = window.findChild<CompareCanvas*>();
+    auto* modeBox = window.findChild<QComboBox*>(QStringLiteral("compareMode"));
+    QVERIFY(canvas && modeBox);
+    const int splitMode = modeBox->findData(QString::fromLatin1(modeKey(CompareMode::SplitV)));
+    QVERIFY(splitMode >= 0);
+    modeBox->setCurrentIndex(splitMode);
+    window.show();
+    QCoreApplication::processEvents();
+
+    QImage a(200, 160, QImage::Format_RGB32);
+    QImage b(a.size(), a.format());
+    QImage originalFrame(a.size(), a.format());
+    a.fill(Qt::red);
+    b.fill(Qt::blue);
+    originalFrame.fill(Qt::green);
+    // Publish controlled pictures without a playback session. The window still
+    // receives the real key and lifecycle events.
+    canvas->setMode(CompareMode::SplitV);
+    canvas->setOriginalImage(originalFrame);
+    canvas->setSideImages(a, b, {});
+    canvas->setSplit(0.35);
+    QWidget* viewport = canvas->viewport();
+    const QPoint anchor = canvas->mapFromScene(QPointF(80, 60));
+    QWheelEvent wheel(anchor, viewport->mapToGlobal(anchor), {}, QPoint(0, 240),
+                      Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(viewport, &wheel);
+    const Camera original = canvas->camera();
+    const QTransform transform = canvas->transform();
+    QVERIFY(original.zoom > original.fitZoom);
+    QVERIFY(original.panX != 0.0 && original.panY != 0.0);
+
+    const auto pixel = [&] {
+        int x = 0;
+        int y = 0;
+        uchar blue = 0;
+        uchar green = 0;
+        uchar red = 0;
+        QRgb rgb = 0;
+        canvas->pixelAt(canvas->mapFromScene(QPointF(150, 70)), x, y, blue, green, red, &rgb);
+        return rgb;
+    };
+    const auto verifySplit = [&] {
+        QCOMPARE(pixel(), qRgb(0, 0, 255));
+        QCOMPARE(modeBox->currentIndex(), splitMode);
+        QCOMPARE(canvas->mode(), CompareMode::SplitV);
+        QCOMPARE(canvas->camera().split, original.split);
+        QCOMPARE(canvas->transform(), transform);
+    };
+
+    verifySplit();
+    QTest::keyPress(&window, Qt::Key_Space);
+    QCOMPARE(pixel(), qRgb(0, 255, 0));
+    QTest::keyRelease(&window, Qt::Key_Space);
+    verifySplit();
+
+    QTest::keyPress(&window, Qt::Key_Space);
+    QCOMPARE(pixel(), qRgb(0, 255, 0));
+    QEvent deactivate(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&window, &deactivate);
+    QWidget otherWindow;
+    QTest::keyRelease(&otherWindow, Qt::Key_Space);
+    QEvent activate(QEvent::WindowActivate);
+    QApplication::sendEvent(&window, &activate);
+    verifySplit();
+
+    QTest::keyPress(&window, Qt::Key_Space);
+    QCOMPARE(pixel(), qRgb(0, 255, 0));
+    window.hide();
+    window.show();
+    canvas->setOriginalImage(originalFrame);
+    canvas->setSideImages(a, b, {});
+    verifySplit();
+
+    const QPoint seam = canvas->mapFromScene(QPointF(70, 70));
+    const QPoint moved = canvas->mapFromScene(QPointF(125, 70));
+    QTest::mousePress(viewport, Qt::LeftButton, Qt::NoModifier, seam);
+    QMouseEvent drag(QEvent::MouseMove, moved, viewport->mapToGlobal(moved),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(viewport, &drag);
+    QTest::mouseRelease(viewport, Qt::LeftButton, Qt::NoModifier, moved);
+    QVERIFY(std::abs(canvas->camera().split - 0.625) < 0.01);
+    QCOMPARE(canvas->transform(), transform);
+
+    // Switching to Horizontal split via modeBox_ must return focus off the
+    // combobox so Space triggers Original peek instead of reopening the popup.
+    const int splitHMode = modeBox->findData(QStringLiteral("split_h"));
+    QVERIFY(splitHMode >= 0);
+    modeBox->setFocus();
+    modeBox->setCurrentIndex(splitHMode);
+    QMetaObject::invokeMethod(modeBox, "activated", Q_ARG(int, splitHMode));
+    QVERIFY(QApplication::focusWidget() != modeBox);
+    canvas->setMode(CompareMode::SplitH);
+    canvas->setOriginalImage(originalFrame);
+    canvas->setSideImages(a, b, {});
+    const auto splitHPixel = [&] {
+        int x = 0, y = 0;
+        uchar blue = 0, green = 0, red = 0;
+        QRgb rgb = 0;
+        canvas->pixelAt(canvas->mapFromScene(QPointF(80, 130)), x, y, blue, green, red, &rgb);
+        return rgb;
+    };
+    QCOMPARE(splitHPixel(), qRgb(0, 0, 255));
+    QTest::keyPress(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                    Qt::Key_Space);
+    QCOMPARE(splitHPixel(), qRgb(0, 255, 0));
+    QTest::keyRelease(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                      Qt::Key_Space);
+    QCOMPARE(splitHPixel(), qRgb(0, 0, 255));
+
+    // Side-by-side mode (CompareGrid / ComparePane) must also peek Original on Space.
+    auto* grid = window.findChild<CompareGrid*>();
+    const int sideMode = modeBox->findData(QStringLiteral("side_by_side"));
+    QVERIFY(grid != nullptr && sideMode >= 0);
+    modeBox->setFocus();
+    modeBox->setCurrentIndex(sideMode);
+    QMetaObject::invokeMethod(modeBox, "activated", Q_ARG(int, sideMode));
+    QVERIFY(QApplication::focusWidget() != modeBox);
+    grid->setOriginalImage(originalFrame);
+    grid->setItems({QStringLiteral("a"), QStringLiteral("b")}, {a, b},
+                   {QStringLiteral("A"), QStringLiteral("B")});
+    QCoreApplication::processEvents();
+    const auto panes = grid->findChildren<ComparePane*>();
+    QCOMPARE(panes.size(), 2);
+    QSignalSpy hoverA(panes[0], &ComparePane::hoverPixel);
+    QSignalSpy hoverB(panes[1], &ComparePane::hoverPixel);
+    const auto sendPaneMove = [](ComparePane* pane) {
+        const QPoint center = pane->viewport()->rect().center();
+        QMouseEvent move(QEvent::MouseMove, center, pane->viewport()->mapToGlobal(center),
+                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(pane->viewport(), &move);
+    };
+    sendPaneMove(panes[0]);
+    sendPaneMove(panes[1]);
+    QVERIFY(!hoverA.isEmpty() && !hoverB.isEmpty());
+    QCOMPARE(hoverA.last().at(3).value<QRgb>(), qRgb(255, 0, 0));
+    QCOMPARE(hoverB.last().at(3).value<QRgb>(), qRgb(0, 0, 255));
+
+    QTest::keyPress(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                    Qt::Key_Space);
+    sendPaneMove(panes[0]);
+    sendPaneMove(panes[1]);
+    QCOMPARE(hoverA.last().at(3).value<QRgb>(), qRgb(0, 255, 0));
+    QCOMPARE(hoverB.last().at(3).value<QRgb>(), qRgb(0, 255, 0));
+
+    QTest::keyRelease(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                      Qt::Key_Space);
+    sendPaneMove(panes[0]);
+    sendPaneMove(panes[1]);
+    QCOMPARE(hoverA.last().at(3).value<QRgb>(), qRgb(255, 0, 0));
+    QCOMPARE(hoverB.last().at(3).value<QRgb>(), qRgb(0, 0, 255));
+}
+
+void TestComparePipeline::recaptureRetriesSelectedRender_data() {
+    QTest::addColumn<bool>("flatFailure");
+    QTest::newRow("cancelled-build-button") << false;
+    QTest::newRow("flat-frame-key") << true;
+}
+
+void TestComparePipeline::recaptureRetriesSelectedRender() {
+    using namespace mplayer::shell;
+    QFETCH(bool, flatFailure);
+    QString error;
+    if (!mikai_test::quick::loadExplicitMpvRuntime(&error)) {
+        if (qEnvironmentVariableIsEmpty("MIKAI_MPV_MODULE")) QSKIP(qPrintable(error));
+        QFAIL(qPrintable(error));
+    }
+    const QString media = QStringLiteral(
+        MIKAI_SOURCE_DIR "/tests/fixtures/media/cut_saturated_black_320x180_24fps_8bit_hevc.mp4");
+    QVERIFY2(QFileInfo(media).isFile(), qPrintable(media));
+
+    mplayer::quick::PlayerController controller(QStringLiteral("Compare retry"), media);
+    controller.window()->resize(640, 400);
+    controller.window()->showWindowed();
+    controller.startPlayer();
+    auto* session = controller.session();
+    QVERIFY(session);
+    session->setMuted(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->hasVideo() && session->hasVisibleOutputFrame(), 5000);
+    session->setPaused(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pauseObserved() && !session->isPlaying(), 5000);
+    session->seek(0.5);
+    QTRY_VERIFY_WITH_TIMEOUT(std::abs(session->position() - 0.5) < 0.1, 5000);
+
+    const QString model = QStringLiteral("fast_a");
+    const QString original = QStringLiteral("off");
+    CompareWindow compare(session, model);
+    compare.show();
+    QCOMPARE(compare.selectedCandidateId(0), model);
+    QCOMPARE(compare.selectedCandidateId(1), original);
+    QVERIFY2(!compare.frozenFrame().isNull(), qPrintable(compare.captureError()));
+    QVERIFY2(!compare.renderedSideA().isNull(), qPrintable(compare.candidateError(model)));
+    // The clip's near-black segment still contains a moving box. Use a
+    // uniform cached frame to make the flat verdict independent of decoding.
+    if (flatFailure) {
+        const QSize size = compare.frozenFrame().size();
+        compare.isolatedOriginal_ = flatFrame(size.width(), size.height());
+        compare.renderedB_ = compare.isolatedOriginal_;
+    }
+    const QImage failedFrame = compare.frozenFrame();
+
+    // Seed what the native builder/verdict would cache, so the retry itself
+    // exercises real capture and isolated rendering without an installed AI engine.
+    const QString failure =
+        flatFailure ? CompareWindow::tr(
+                          "This frame has too little detail to compare models. Pick another frame.")
+                    : CompareWindow::tr("Comparison engine build cancelled.");
+    if (flatFailure) {
+        QCOMPARE(judgeEffect(failedFrame, failedFrame).kind, EffectVerdict::Kind::FlatFrame);
+    }
+    compare.renderErrors_.insert(model, failure);
+    compare.render();
+    QCOMPARE(compare.candidateError(model), failure);
+    QVERIFY(compare.renderedSideA().isNull());
+    QCOMPARE(compare.renderedSideB(), failedFrame);
+
+    if (flatFailure) {
+        session->seek(1.0);
+        QTRY_VERIFY_WITH_TIMEOUT(std::abs(session->position() - 1.0) < 0.1, 5000);
+        QCOMPARE(compare.candidateError(model), failure);
+        QTest::keyClick(&compare, Qt::Key_R);
+    } else {
+        auto* recapture = compare.findChild<QPushButton*>(QStringLiteral("compareRecapture"));
+        QVERIFY(recapture && recapture->isVisible());
+        QTest::mouseClick(recapture, Qt::LeftButton);
+    }
+
+    QCOMPARE(compare.selectedCandidateId(0), model);
+    QCOMPARE(compare.selectedCandidateId(1), original);
+    QVERIFY2(compare.candidateError(model).isEmpty(), qPrintable(compare.candidateError(model)));
+    QVERIFY2(!compare.renderedSideA().isNull(), qPrintable(compare.captureError()));
+    QCOMPARE(compare.renderedSideB(), compare.frozenFrame());
+    if (flatFailure) {
+        QVERIFY(compare.frozenFrame() != failedFrame);
+        QVERIFY(judgeEffect(compare.frozenFrame(), compare.frozenFrame()).kind !=
+                EffectVerdict::Kind::FlatFrame);
+    }
+}
+
+void TestComparePipeline::recapturePreservesCatalogueRefusal() {
+    using namespace mplayer::shell;
+    const QString missing = QStringLiteral("spatial:custom:compare-test-removed");
+    CompareWindow compare(nullptr, missing);
+    auto* badge = compare.findChild<QToolButton*>(QStringLiteral("compareBadgeA"));
+    auto* info = compare.findChild<QLabel*>(QStringLiteral("compareInfo"));
+    auto* recapture = compare.findChild<QPushButton*>(QStringLiteral("compareRecapture"));
+    QVERIFY(badge && badge->menu() && info && recapture);
+    const QString reason = compare.candidateError(missing);
+    QVERIFY(!reason.isEmpty());
+    const QString otherId = compare.selectedCandidateId(1);
+    compare.renderErrors_.insert(missing, QStringLiteral("Old engine error"));
+    QCOMPARE(compare.candidateError(missing), reason);
+    recapture->click();
+
+    QCOMPARE(compare.selectedCandidateId(0), missing);
+    QCOMPARE(compare.selectedCandidateId(1), otherId);
+    QVERIFY(!compare.candidateAvailable(missing));
+    QCOMPARE(compare.candidateError(missing), reason);
+    QVERIFY(info->text().contains(reason));
+    QAction* disabledChoice = nullptr;
+    for (QAction* action : badge->menu()->actions()) {
+        if (action->data().toString() == missing) disabledChoice = action;
+    }
+    QVERIFY(disabledChoice && !disabledChoice->isEnabled());
+    QCOMPARE(disabledChoice->toolTip(), reason);
+}
+
 void TestComparePipeline::controllerDestructionClosesAuxiliariesBeforeReleasingSession() {
     QString error;
     if (!mikai_test::quick::loadExplicitMpvRuntime(&error)) {

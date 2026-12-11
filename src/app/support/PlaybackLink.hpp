@@ -16,6 +16,7 @@ struct PlaybackLink {
     QString teamSlug;
     QString episode;   // String episode number ("3", "12.5", "OVA")
     std::optional<int> timeSec;
+    QString releaseId;  // Exact target supplied by the Companion desktop action.
 
     bool hasPlaybackTarget() const {
         return !provider.isEmpty() && !episode.isEmpty();

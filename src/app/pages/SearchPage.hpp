@@ -86,6 +86,8 @@ public:
 
     /// Put a title at the head of the "recently opened" carousel and persist it.
     void recordRecentTitle(const QString& ref, const QString& title, const QString& poster);
+    /// Reconcile explicit changes made by another local surface.
+    void refreshSharedRecentTitles();
 
     /// The detail already fetched for `ref`, if any. A card's detail lookup
     /// lands for every title on the page, so opening one usually has the answer
@@ -98,11 +100,13 @@ public:
     void closeTransientOverlays();
     /// Closes transient hints before returning to home discovery.
     bool escapeSearch();
+    void activateSearchSuggestion(QListWidgetItem* item);
 
 Q_SIGNALS:
     void catalogueDictionariesLoaded(bool success);
     void openRequested(const QString& ref, const QString& poster);
     void settingsRequested();
+    void companionRequested();
     void checkForUpdatesRequested();
     /// The quota chip was activated: open Settings on its Access page.
     void accessSettingsRequested();
@@ -172,7 +176,7 @@ private:
         QVBoxLayout* rows = nullptr;
         /// The line currently shown, kept as state so a language switch restates
         /// it instead of re-running the request that filled it.
-        enum class Line { Loading, Empty, Count };
+        enum class Line { Loading, Empty, Count, Stale };
         Line line = Line::Loading;
         int lineCount = 0;
         /// True while the surface owns a failure. The failure itself is the
@@ -270,6 +274,8 @@ private:
     /// The meta line of every row the block is showing, re-worded where it
     /// stands from the parts each row was built from.
     void renderFeedRows(FeedSection& section);
+    void showFeedFailure(const QString& key, FeedSection& section,
+                         const backend::Failure& failure);
     /// The status line, restated from what it currently stands for.
     void renderStatus();
     /// The notice a refused hand-off reports, in the active language.
@@ -300,6 +306,7 @@ private:
     void runResultsRequest(int page);
     void loadDictionaries();
     void showCatalogueFilters();
+    void showCatalogueFiltersForTeam(const backend::Team& additionalTeam);
     void applyCatalogueFilters();
     void resetCatalogueFilters();
     void showTeamDirectory();
@@ -334,7 +341,6 @@ private:
     /// Refresh the per-format counts from the whole result set. Each count is a
     /// one-row request, so this is only worth running for the formats the
     /// current page actually shows.
-    void refreshFormatTotals();
     void applyFormatFilter();
     void populateRows();
     void populateResultCards();
@@ -366,6 +372,7 @@ private:
     bool browseMode_ = true;
     QString currentQuery_;
     int page_ = 1;
+    int requestedResultsPage_ = 1;
     int pages_ = 1;
     int total_ = 0;
     int pageSize_ = 0;
@@ -388,6 +395,7 @@ private:
     int catalogueRequestSeq_ = 0;
     backend::UpdateFeedState updateFeedState_;
     bool teamBrowseMode_ = false;
+    QString teamSearchQuery_;
     /// The format tab the last request was made with, as the API's own value.
     /// Empty means no filtering; the server applies it, so a result set's total
     /// and page count are the filtered ones.
@@ -395,10 +403,10 @@ private:
     /// Per-format totals for the result set in hand, keyed by the API's format
     /// value. The bar labels these; a missing key means "not counted yet".
     QHash<QString, int> formatTotals_;
-    /// Guards the count requests so a tab change cannot re-label the bar with
-    /// counts from the result set it just replaced.
-    int formatTotalsSeq_ = 0;
-    QString formatTotalsQuery_;
+    /// Scope of the totals learned from regular catalogue requests.
+    backend::AnimeQuery formatTotalsQuery_;
+    QString formatTotalsTeam_;
+    std::optional<int> allFormatsTotal_;
 
     QSet<QString> thumbsInFlight_;
     QHash<QString, PendingThumb> pendingThumbs_;
@@ -464,6 +472,7 @@ private:
     QAction* openUrlAction_ = nullptr;
     QToolButton* keysButton_ = nullptr;
     QToolButton* settingsButton_ = nullptr;
+    QToolButton* companionButton_ = nullptr;
     QToolButton* updatesButton_ = nullptr;
     QPushButton* searchButton_ = nullptr;
     QLineEdit* query_ = nullptr;

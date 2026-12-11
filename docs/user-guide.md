@@ -1,5 +1,7 @@
 # User guide
 
+[Documentation](README.md) · [Player guide](player-guide.md) · [Casting & Mikai Web](cast.md) · [Settings](settings-guide.md)
+
 Mikai Ja Nai is an unofficial desktop client for the read-only Mikai Public API, with a separate local video player. You can browse the catalogue without downloading processing components, and you can play local files without catalogue access. Mikai is the service and API; **Mikai Ja Nai** is this application.
 
 The player uses a native Qt Quick scene for its video and controls. Picture-in-picture is a compact presentation of that same player session; it does not open a second decoder. Settings and catalogue browsing remain in their existing application windows.
@@ -24,15 +26,16 @@ Windows setup registers the scheme for the current user. Linux packages advertis
 | Browse recent or airing titles | **Home**, then **Currently airing**, **Latest updates**, or **Release schedule**. |
 | Explore by genre or team | A **Quick Categories** chip, **Filters**, or **Teams**. |
 | Return to a title you opened | **Home → Recently opened**. |
+| Browse and play on iPad / TV | Sidebar **Mikai Web**, then open the session link or QR code. See [Casting & Mikai Web](cast.md). |
 | Start independent playback | **Open video → Video file…** or **Video URL…**. |
 
 The four server-backed Home blocks can be disabled under **Settings → Application → Access → Home page sections**. **Recently opened** is local. In a narrow window, hover the sidebar icons to see their names. **Shortcuts** opens the catalogue keyboard guide.
 
 The catalogue works without a key, subject to the anonymous quota. The **RPM** pill reflects the latest response with quota headers. Hover it for remaining requests, reset time and queue information. Click it or the usage line on a title page to open **Access**. To use an optional key, enter it, choose **Test**, then **Save**. [Mikai Public API](https://api.mikai.me/public/docs)
 
-![Catalogue home with Mikai titles, a search field, category shortcuts and quota status](images/gallery-2026-11-24/catalogue.png)
+![Catalogue home with Mikai titles, a search field, category shortcuts and quota status](images/gallery-2026-12-11/catalogue.png)
 
-Catalogue in v0.2.4.1 on Linux. [Capture notes](images/README.md)
+*Catalogue home (`0.2.5`, `gallery-2026-12-11`, Linux x86_64). [Capture notes](images/README.md).*
 
 ## Find titles and filter the catalogue
 
@@ -41,9 +44,11 @@ Catalogue in v0.2.4.1 on Linux. [Capture notes](images/README.md)
 3. For selected genres or tags, choose **Match all** or **Match any**. Include and exclude selections let you shape a result set—for example, include a genre and exclude a tag you do not want.
 4. The **Apply** button shows a debounced live result-count preview as you edit filters. Choose **Apply** (or press **Ctrl+Enter**) to run the query, **Clear draft** to reset controls inside the dialog without closing it, **Reset** to clear and apply, or **Cancel** to discard edits.
 
-![Filtered Search Results Grid (0.2.4.1) with live Mikai Action titles, active filter chip, format pills, 360x140 TitleCards and compact RangePager](images/gallery-2026-11-24/search-results-grid.png)
+![Catalogue filters dialog showing tri-state genres, tags, years, and sort options](images/gallery-2026-12-11/filters.png)
 
-*Filtered Search Results Grid (0.2.4.1, live Action query). Active filter chips, full-width format pill tabs, Grid/List toggle, and compact RangePager.*
+![Filtered Search Results Grid (0.2.5) with live Mikai Action titles, active filter chip, format pills, TitleCards and compact RangePager](images/gallery-2026-12-11/search-results-grid.png)
+
+*Filtered Search Results Grid (`0.2.5`, live Action query, `gallery-2026-12-11`). Active filter chips, full-width format pill tabs, Grid/List toggle, and compact RangePager.*
 
 Examples: to look for recent television releases, pick a year preset pill and choose the relevant format. Use the sort controls to order by name, year, recently updated, views or MAL rating, ascending or descending; text searches use relevance ranking, so the selected sort may be retained but overridden. When results mix formats, a full-width row of format pill tabs with counts appears below the toolbar (**All (1,341)**, **TV (920)**, **MOVIE (245)**); choosing one filters the whole result set, and **All** removes that filter. Right-click a card or row for **Open**, **Copy link**, **Copy ID** and **Open in browser**.
 
@@ -57,9 +62,9 @@ Highlight a row and choose **Browse anime**, or press **Enter** on the row to op
 
 ## Choose a title, release and episode
 
-![Live Title Page (0.2.4.1) with poster, synopsis, Dubbed chips, 32px Provider tabs, clickable Teams pills and episode grid](images/gallery-2026-11-24/title-page.png)
+![Live Title Page (0.2.5) with poster, synopsis, Dubbed chips, Provider tabs, clickable Teams pills and episode grid](images/gallery-2026-12-11/title-page.png)
 
-*Title Page (0.2.4.1, live Linux x86_64 capture showing poster, synopsis, Dubbed chips, Provider tabs, clickable Teams pills, and episode list).*
+*Title Page (`0.2.5`, live Linux x86_64 capture, `gallery-2026-12-11`).*
 
 Open a catalogue result to view its title page. The header has **Back** (returns to the previous title page or the catalogue view you came from), **Home**, the inline API-usage line and the API-token gear.
 

@@ -24,6 +24,9 @@ class TestFeedRender : public QObject {
   // The feed's blocks are driven by /anime. When it answers, the page must hold
   // real cards, not a retry affordance.
   void theHomeFeedRendersItsCards();
+  void scheduleOrdersAndCapsByLocalDay();
+  void feedRefreshKeepsRowsAndReplacesOldError_data();
+  void feedRefreshKeepsRowsAndReplacesOldError();
   void benchmarkTabKeepsGroupedModelAndClipSelectionsConsistent();
   // The benchmark's model search filters by model and by group, case
   // insensitively, and clearing it restores every row and every selection.

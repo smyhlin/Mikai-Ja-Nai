@@ -1,0 +1,331 @@
+{
+  "kind": "derived configure transport archive; not the original CI or upstream/pinned runtime archive",
+  "artifact_id": 15343192450,
+  "package_sha256": "aa7ac3b2e9bc481b7844a20791b2b953d6d5f0e6baa2af856bfb956bb2fabdb9",
+  "archive": "/mnt/EVO870/Projects/Mikai-audit-scratch-20261130/package-smoke-c1a5136/configure-input/verified-package-runtime.tar",
+  "sha256": "7de816535f45dcd7a7c0a2fe2a18038926c1e07c990adba53a630adcc664bcea",
+  "bytes": 102512640,
+  "source_files": {
+    "bin/mpv/ajn-mvtools.so": {
+      "bytes": 3028625,
+      "sha256": "76e230e627e719c8abef7b3719ed119dfe4428787e7d6239914e0b963949d3a6"
+    },
+    "bin/mpv/libFLAC.so.8": {
+      "bytes": 257481,
+      "sha256": "5e8634fc115ad41c63dcb7e3aaa8198624d8e54ec3f112d2ba63886b5ba2fda2"
+    },
+    "bin/mpv/libX11-xcb.so.1": {
+      "bytes": 17185,
+      "sha256": "9f000c71a26024c22d21c39c5cccb9ba323095d978c6a40df978beba33bd3b88"
+    },
+    "bin/mpv/libX11.so.6": {
+      "bytes": 1340409,
+      "sha256": "50515040ef24caa11cee41c8a45f9cc2636050a5b971c69934dd7dd86b0a8d38"
+    },
+    "bin/mpv/libXau.so.6": {
+      "bytes": 22481,
+      "sha256": "8eb5c1ad7774b6c3a8f0d8f721dfc6937e9ae05df14fd0c8440cf5947de7c282"
+    },
+    "bin/mpv/libXdmcp.so.6": {
+      "bytes": 30617,
+      "sha256": "671b14507041a197681daf7c0207a7a2e7698c0f3c735c409319ad3e5b6bc0ca"
+    },
+    "bin/mpv/libXext.so.6": {
+      "bytes": 87057,
+      "sha256": "e1e50abcca5b1c0eb7487bda4eb521b433a580e777849d8b7e55f8af46bb278a"
+    },
+    "bin/mpv/libXfixes.so.3": {
+      "bytes": 34977,
+      "sha256": "f22299b4b284f627a128a46ce5a16979b6bb02470bfc5f795259adc61e94960e"
+    },
+    "bin/mpv/libXpresent.so.1": {
+      "bytes": 17681,
+      "sha256": "6fc356b24a4955b85af82638a9faafb3ec747bb272a110ffd7ac393d948f6f24"
+    },
+    "bin/mpv/libXrandr.so.2": {
+      "bytes": 52225,
+      "sha256": "5b9730e5765397124f36dd877b9e3f3b5648e80728d03a82a1c33336b5da596c"
+    },
+    "bin/mpv/libXrender.so.1": {
+      "bytes": 51745,
+      "sha256": "0a2b0a10351a06310b4cbd509441da526fdbd34ba606d282c5df55e913a45c12"
+    },
+    "bin/mpv/libXss.so.1": {
+      "bytes": 18481,
+      "sha256": "43600730c44c5829ba8ca20fee13ee85eca1b8565e34fca5b282622d756aeb88"
+    },
+    "bin/mpv/libXv.so.1": {
+      "bytes": 26169,
+      "sha256": "8141adbd1bfc24d90cc81b4a5d72c02cdf2593429578fa0a7110a15ee0c95e74"
+    },
+    "bin/mpv/libapparmor.so.1": {
+      "bytes": 85665,
+      "sha256": "cb6d43e9be598cd3076d926b34970eb639d1f56f7a7b9f9250f7eb1e0d683a84"
+    },
+    "bin/mpv/libasound.so.2": {
+      "bytes": 1113785,
+      "sha256": "e1c3a7636b431f5e5ed0c056cf146cf96041efb5ff4ce5c8e5e46d88e3849967"
+    },
+    "bin/mpv/libass.so.9": {
+      "bytes": 1140009,
+      "sha256": "89bf635f81cb79aef99d809b19a0a91fe099ecba3f768ec60a08fdb496fe97b8"
+    },
+    "bin/mpv/libasyncns.so.0": {
+      "bytes": 30225,
+      "sha256": "dffd10da80f405b07f9401fe215a0d29f171aada02deb6f64d4557cc8cf9e130"
+    },
+    "bin/mpv/libavcodec.so.63": {
+      "bytes": 14815457,
+      "sha256": "24f7cb78bcb8819f3722d3ea63a11851c62b21048178ca9de747ef787aeee0ab"
+    },
+    "bin/mpv/libavdevice.so.63": {
+      "bytes": 68833,
+      "sha256": "499f3933c67ef5dde17ca2db8d3a469766c32a9f627fd504b16f31e29419ac99"
+    },
+    "bin/mpv/libavfilter.so.12": {
+      "bytes": 4605345,
+      "sha256": "7f35635dd35c5b38ff021d33b0a868312db365793569b4af74f7cbfcabb6de83"
+    },
+    "bin/mpv/libavformat.so.63": {
+      "bytes": 2997729,
+      "sha256": "5942dd8eccac7479d2b862fde7e5235a6765323d32af897cd9f1e62ca4f050f2"
+    },
+    "bin/mpv/libavutil.so.61": {
+      "bytes": 1035425,
+      "sha256": "519ec9c5468edda3695638e9ca2d25cc2568307053d75d8359c7aab001db974d"
+    },
+    "bin/mpv/libbluray.so.2": {
+      "bytes": 356249,
+      "sha256": "92e6667c30034220ec02818811269c75e98e8636a931a37ee9a1c5c6fdff5208"
+    },
+    "bin/mpv/libbrotlicommon.so.1": {
+      "bytes": 140593,
+      "sha256": "2486f398b38cd4c4ec46f0ff49541a399f86bdbd77ff8f5ff29dbf2283e65080"
+    },
+    "bin/mpv/libbrotlidec.so.1": {
+      "bytes": 55377,
+      "sha256": "33e54a8ed6589df37016bc6f9fa4c6e6786406c1d58aad0e94877c490608f7bc"
+    },
+    "bin/mpv/libbsd.so.0": {
+      "bytes": 94337,
+      "sha256": "39a515f306a02796f69247f6ef47f401062bea93399625c7805309890ca28200"
+    },
+    "bin/mpv/libbz2.so.1.0": {
+      "bytes": 79569,
+      "sha256": "ffd5476666071a5adc2392215e0583dcced2c4fa20ca8d4878ef1e520b69b946"
+    },
+    "bin/mpv/libcap.so.2": {
+      "bytes": 43337,
+      "sha256": "b3c270ccabb48dea4252335ac996e23948e107eb9af5f8b26a3ad9b5800305ec"
+    },
+    "bin/mpv/libcdio.so.19": {
+      "bytes": 163897,
+      "sha256": "0d332d798a96ad0bcb14818d3ef1b7696728dc9e4486c9a56633025d2d200735"
+    },
+    "bin/mpv/libcdio_cdda.so.2": {
+      "bytes": 39073,
+      "sha256": "a92622575713ef45c605da1e688d08a2fc5731b5e995a0c3ad6180aa7a3a19c0"
+    },
+    "bin/mpv/libcdio_paranoia.so.2": {
+      "bytes": 35321,
+      "sha256": "306986369c8a86578c745a66941e116afbf20b3e64f9ad5a772d6c6d5815912a"
+    },
+    "bin/mpv/libcrypto.so.3": {
+      "bytes": 4611673,
+      "sha256": "3da04e208f5d347a585094424a2c4946629fa44b5e151bb03576b06392dd48d9"
+    },
+    "bin/mpv/libdbus-1.so.3": {
+      "bytes": 336329,
+      "sha256": "ac242aea5525c3f15132e404dedbcf3b57b345c986e3bcd77752564b44361f8a"
+    },
+    "bin/mpv/libdvdnav.so.4": {
+      "bytes": 86177,
+      "sha256": "7726be5423cf74e4d115dec968b2c8f7ac3c873a7eeb9f01de2a841cc5bab28c"
+    },
+    "bin/mpv/libdvdread.so.8": {
+      "bytes": 137761,
+      "sha256": "b8297cea28ce62fc455588e28a40ab7ef1a526df56639026943c1724e1e2c979"
+    },
+    "bin/mpv/libexpat.so.1": {
+      "bytes": 203905,
+      "sha256": "8b412d74b0150824ac00fe9c06fc01835973f0f6dbab5d59b1193e03c60abab9"
+    },
+    "bin/mpv/libfontconfig.so.1": {
+      "bytes": 307353,
+      "sha256": "691bf31ff28523a5838465996aa4e1dd5a135a16eb5b7cea1141daa5de468fc9"
+    },
+    "bin/mpv/libfreetype.so.6": {
+      "bytes": 822873,
+      "sha256": "b2ab2f9e76da3e32bbbf8602d05e54388fd5203fd478fa43f5368dbcde00ffac"
+    },
+    "bin/mpv/libfribidi.so.0": {
+      "bytes": 113025,
+      "sha256": "cce5eefa05949c135427903bceba9836db295a893dfda7be468b7f2f2a67607c"
+    },
+    "bin/mpv/libgcrypt.so.20": {
+      "bytes": 1313913,
+      "sha256": "91fb8a6d0021c7916952ca8e3cc47d67bf7ac8fb8ca7601cb71e400d3b87d756"
+    },
+    "bin/mpv/libglib-2.0.so.0": {
+      "bytes": 1335889,
+      "sha256": "ba29d8fc41af098068c72f1aeca98114a3bd0d3ad134c8a335bb8aefab3203d8"
+    },
+    "bin/mpv/libgpg-error.so.0": {
+      "bytes": 156929,
+      "sha256": "5f6355312c2fc788cb60f8e98c04739007578f3a273875a64a6de0aba51ccce6"
+    },
+    "bin/mpv/libgraphite2.so.3": {
+      "bytes": 162553,
+      "sha256": "5836e238853b7081af07f1af552d3316fc97911ccee9f922f3ef536782f00d48"
+    },
+    "bin/mpv/libharfbuzz.so.0": {
+      "bytes": 863561,
+      "sha256": "d9922bdece82194f6d8349faede764f739fe2bbf2ab909e9c7c186de0f75b5a6"
+    },
+    "bin/mpv/libicudata.so.70": {
+      "bytes": 29479649,
+      "sha256": "d64278c5f93f11c320f9b98628a32ba13f1fc3d999464370d9da45d455c6b0fc"
+    },
+    "bin/mpv/libicuuc.so.70": {
+      "bytes": 2240409,
+      "sha256": "9af752144a83c5b829a871e2fe149a93cf1fd5d1f8ee2c75df951b9c05a4ffe9"
+    },
+    "bin/mpv/libjpeg.so.8": {
+      "bytes": 528649,
+      "sha256": "cbaab064bd5460066927e01466539151cc6cfb1e206c229f2051266b48712290"
+    },
+    "bin/mpv/liblcms2.so.2": {
+      "bytes": 404681,
+      "sha256": "16728f251ee48d95bd2632975c47ea42281b36c59a0c701c0e112169b8217002"
+    },
+    "bin/mpv/libluajit-5.1.so.2": {
+      "bytes": 545433,
+      "sha256": "939d7a1787ae345c3a19b75e69ead81233397850e4b642dd7e6edd38d321b87a"
+    },
+    "bin/mpv/liblz4.so.1": {
+      "bytes": 130849,
+      "sha256": "2178e815ae326cb309943f6deddc9f3c8f6468bb466db4410217b1e508f49ef1"
+    },
+    "bin/mpv/liblzma.so.5": {
+      "bytes": 176297,
+      "sha256": "aec74313f9bce2a3f187524b78389d3d85be39d3cfc143e5207f74bf0452acbe"
+    },
+    "bin/mpv/libmd.so.0": {
+      "bytes": 51433,
+      "sha256": "1ba5df90b9ffe68f4c23c8308a62522634649c32f014abf159deaef0fcb633b0"
+    },
+    "bin/mpv/libmpv.so.2": {
+      "bytes": 3772097,
+      "sha256": "9059e12bbdcd398226d6d2689bb6c142dff2cfabe4e3323ae505d21bd1ee1693"
+    },
+    "bin/mpv/libogg.so.0": {
+      "bytes": 43569,
+      "sha256": "d595a5ce2e1a4231be9a6cc7d8e951f48775ebb41c43fedd50f2cf36fe32f380"
+    },
+    "bin/mpv/libopus.so.0": {
+      "bytes": 384257,
+      "sha256": "a031220ff696a0170d682a26a08ab8f56397c9618fdf56961ce7b2559e73daa4"
+    },
+    "bin/mpv/libpcre.so.3": {
+      "bytes": 481041,
+      "sha256": "aa2bf65c360600824a380a46f41f85db528754a10b026ec37c687a4b3d2fe7a9"
+    },
+    "bin/mpv/libplacebo.so.387": {
+      "bytes": 1491905,
+      "sha256": "685d67bc20497aec33b1cb6e4f6f7b3c9834a8e65b36b4bc1758f007abd612df"
+    },
+    "bin/mpv/libpng16.so.16": {
+      "bytes": 246585,
+      "sha256": "59f835f25e59ce9c536048f8ef361e2dad9134917a44e1dd71750eace18cfa36"
+    },
+    "bin/mpv/libpulse.so.0": {
+      "bytes": 343240,
+      "sha256": "60bca2ca8a804c89c5eb63fcb35beb336073367fa936bca5852ba95826930660"
+    },
+    "bin/mpv/libpulsecommon-15.99.so": {
+      "bytes": 570049,
+      "sha256": "1c1558167e1adac179b3db1b4a78ce548cf8dc82fddbf83912543a9d573ef36c"
+    },
+    "bin/mpv/libshaderc_shared.so.1": {
+      "bytes": 10510089,
+      "sha256": "a0d2acc33450e45d5dfda9bbe9bf9f6995624e3749923c2197d687063389e088"
+    },
+    "bin/mpv/libsndfile.so.1": {
+      "bytes": 516777,
+      "sha256": "324720b2f50860ddc208195563603658c2f10d88780305bd0965c7a47620db81"
+    },
+    "bin/mpv/libssl.so.3": {
+      "bytes": 701433,
+      "sha256": "ef0b2f833f8167279fa91f9c14034218278418be44fe012744289ebdebb705e4"
+    },
+    "bin/mpv/libswresample.so.7": {
+      "bytes": 125009,
+      "sha256": "f0af6b3d8c819e446598b357e039e07b70024259f9328bd8f6d3843f88b28ce2"
+    },
+    "bin/mpv/libswscale.so.10": {
+      "bytes": 1195497,
+      "sha256": "bb78f549d03124edcf153ea6f2d158e9ce15a0df9301e80ed98e74b76b2278b2"
+    },
+    "bin/mpv/libsystemd.so.0": {
+      "bytes": 834769,
+      "sha256": "d9abd00b384cc50691b599451b6cb0bdfcc45b1041552b1e563d6d5bc04a5c1c"
+    },
+    "bin/mpv/libuchardet.so.0": {
+      "bytes": 198313,
+      "sha256": "271dce31a1d1762cc28e030796594c71a4dde66c70dff01406890c7e566cd982"
+    },
+    "bin/mpv/libudfread.so.0": {
+      "bytes": 42425,
+      "sha256": "7e5aa4cac53a7602b02267beb1a3211d728280b847469338e5fd5b04722291db"
+    },
+    "bin/mpv/libunibreak.so.1": {
+      "bytes": 58505,
+      "sha256": "49f16f253131573162dcf3bff7ae90477b0fd222a68be7a13c23fc8872d40d75"
+    },
+    "bin/mpv/libunwind.so.8": {
+      "bytes": 68689,
+      "sha256": "89daeb1563f556f0f4c94a4e4d977e2b92b7ae9040213ac697b109f186d59f10"
+    },
+    "bin/mpv/libuuid.so.1": {
+      "bytes": 34505,
+      "sha256": "76ef42de9be5b035ce2a6e4159d64687777b33081fe3389aad2c0946c6d8427a"
+    },
+    "bin/mpv/libvorbis.so.0": {
+      "bytes": 184505,
+      "sha256": "f51ff2ed0a3842d7814d94e2868f78bfbe63fde9cdb1805c4575ab8ef1709d20"
+    },
+    "bin/mpv/libvorbisenc.so.2": {
+      "bytes": 697689,
+      "sha256": "6bd5c69cfe0728e176f9663b4767f11e043694f83c41b7cc60ba2cdcef6fb4a2"
+    },
+    "bin/mpv/libvulkan.so.1": {
+      "bytes": 755889,
+      "sha256": "60c1059985f2f2c163b3dc20565fc0584021118743763154b62ae9ec4644e9ad"
+    },
+    "bin/mpv/libxcb.so.1": {
+      "bytes": 191777,
+      "sha256": "99b3f79752ab179799a828aa07bc3d5f0d0bee0bde12ad1fe1d221d03cf602fa"
+    },
+    "bin/mpv/libxml2.so.2": {
+      "bytes": 2021385,
+      "sha256": "9b2653b54013e2729aac2b3f7ecb0da02c8e11c94947272937b3c12a83ba6ce1"
+    },
+    "bin/mpv/libz.so.1": {
+      "bytes": 113537,
+      "sha256": "afffb3b597273580bb13bd93cd4992ac447dca56ccc5a83415e26d21a56c3380"
+    },
+    "bin/mpv/libzstd.so.1": {
+      "bytes": 863129,
+      "sha256": "ae9e1895fd40e013589afcec4aad9d846aea9eae46ce1d570cb24f640ebcc44e"
+    },
+    "share/licenses/mikai/mpv/mvtools/LICENSE": {
+      "bytes": 18092,
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    },
+    "share/licenses/mikai/mpv/mvtools/UPSTREAM.md": {
+      "bytes": 2249,
+      "sha256": "2ae953104aca61f18109dd6b1c3cf078108489288558f163cefe32c6e2bfc0e2"
+    }
+  },
+  "claim": "All archived runtime and notice file bytes are unchanged from the verified current package. CMake may patch only its own extracted copies; the smoke will load original packaged files."
+}

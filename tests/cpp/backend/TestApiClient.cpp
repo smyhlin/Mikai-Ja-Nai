@@ -103,6 +103,7 @@ struct CapturedRequest {
   QString method;
   QString target;
   QMap<QString, QString> headers;
+  QByteArray body;
 };
 
 struct WireReply {
@@ -217,7 +218,6 @@ class LoopbackApi : public QObject {
     connection.buffer += socket->readAll();
     const int headerEnd = connection.buffer.indexOf("\r\n\r\n");
     if (headerEnd < 0 || connection.served) return;
-    connection.served = true;
 
     CapturedRequest request;
     const QList<QByteArray> lines = connection.buffer.left(headerEnd).split('\n');
@@ -233,6 +233,19 @@ class LoopbackApi : public QObject {
       const QString value = QString::fromLatin1(line.mid(colon + 1)).trimmed();
       if (!name.isEmpty()) request.headers.insert(name, value);
     }
+
+    // Do not acknowledge a POST before its JSON body reaches the fixture: the
+    // wire contract includes the complete payload, including split TCP writes.
+    const QString contentLength = valueOf(request, QStringLiteral("Content-Length"));
+    bool lengthValid = contentLength.isEmpty();
+    const qint64 bodyLength = contentLength.isEmpty() ? 0 : contentLength.toLongLong(&lengthValid);
+    if (!lengthValid || bodyLength < 0 || bodyLength > 1024 * 1024) {
+      socket->abort();
+      return;
+    }
+    if (connection.buffer.size() < headerEnd + 4 + bodyLength) return;
+    request.body = connection.buffer.mid(headerEnd + 4, bodyLength);
+    connection.served = true;
 
     Reply reply;
     {
@@ -1787,6 +1800,8 @@ void TestApiClient::apiV15EndpointsUseExpectedVerbsAndPaths() {
   QList<QPair<QString, QString>> observed;
   api.setRoute([&observed](const CapturedRequest& req) {
     observed.append({req.method, req.target});
+    if (req.target.endsWith(QLatin1String("/characters/ch1/voices")))
+      return WireReply{200, QByteArrayLiteral("{\"ok\":true,\"result\":[]}"), {}};
     if (req.target.endsWith(QLatin1String("/blog/tags"))) {
       return WireReply{200, QByteArrayLiteral("{\"ok\":true,\"result\":[\"news\",\"releases\"]}"), {}};
     }
@@ -1804,7 +1819,7 @@ void TestApiClient::apiV15EndpointsUseExpectedVerbsAndPaths() {
                .value(QStringLiteral("status")).toString(),
            QStringLiteral("ok"));
   QVERIFY(client.deleteMyListEntry(QStringLiteral("42")).value(QStringLiteral("ok")).toBool());
-  QCOMPARE(client.updateMyCollection(QStringLiteral("c1"), QJsonObject{{QStringLiteral("title"), QStringLiteral("Fav")}})
+  QCOMPARE(client.updateMyCollection(QStringLiteral("c1"), QJsonObject{{QStringLiteral("name"), QStringLiteral("Fav")}})
                .value(QStringLiteral("status")).toString(),
            QStringLiteral("ok"));
   QVERIFY(client.reorderMyCollection(QStringLiteral("c1"), QJsonObject{}).value(QStringLiteral("ok")).toBool());
@@ -1828,6 +1843,142 @@ void TestApiClient::apiV15EndpointsUseExpectedVerbsAndPaths() {
   QVERIFY(observed.at(10).second.startsWith(QStringLiteral("/public/v1/people/p1/staff")));
   QVERIFY(observed.at(11).second.startsWith(QStringLiteral("/public/v1/collections/col1/anime")));
   QVERIFY(observed.at(12).second.startsWith(QStringLiteral("/public/v1/comments/99/replies")));
+}
+
+void TestApiClient::documentedPayloadsAndFiltersStayCanonical() {
+  LoopbackApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  QList<CapturedRequest> observed;
+  api.setRoute([&observed](const CapturedRequest& request) {
+    observed.append(request);
+    const QString path = QUrl(request.target).path();
+    const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+    QJsonValue result = QJsonArray{};
+    if (path.endsWith(QLatin1String("/anime/batch"))) {
+      if (body.value(QStringLiteral("source")).toString() == QLatin1String("mal")) {
+        // Deliberately reordered, with a missing requested ID and an unrelated
+        // result: callers must keep identity rather than pairing by position.
+        result = QJsonArray{
+            QJsonObject{{QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"), 102}, {QStringLiteral("mal"), 2}}}},
+            QJsonObject{{QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"), 999}, {QStringLiteral("mal"), 999}}}},
+            QJsonObject{{QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"), 101}, {QStringLiteral("mal"), 1}}}}};
+      } else {
+        result = QJsonArray{QJsonObject{{QStringLiteral("ids"), QJsonObject{
+            {QStringLiteral("mikai"), 103}, {QStringLiteral("slug"), QStringLiteral("sample-show")}}}}};
+      }
+    } else if (path.endsWith(QLatin1String("/resolve"))) {
+      result = body.value(QStringLiteral("source")).toString() == QLatin1String("mal")
+          ? QJsonObject{{QStringLiteral("1"), 101}, {QStringLiteral("2"), 102}, {QStringLiteral("404"), QJsonValue::Null}}
+          : QJsonObject{{QStringLiteral("sample-show"), 103}};
+    } else if (path.endsWith(QLatin1String("/translit"))) {
+      result = QJsonObject{{QStringLiteral("text"), QStringLiteral("translated")}};
+    } else if (path.endsWith(QLatin1String("/characters/ch1/voices"))) {
+      result = QJsonArray{QJsonObject{{QStringLiteral("id"), 1}},
+                          QJsonObject{{QStringLiteral("id"), 2}},
+                          QJsonObject{{QStringLiteral("id"), 3}}};
+    } else if (path.endsWith(QLatin1String("/characters/ch1"))) {
+      result = QJsonObject{{QStringLiteral("anime"), QJsonArray{
+          QJsonObject{{QStringLiteral("anime"), QJsonObject{{QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"), 10}}}}}},
+          QJsonObject{{QStringLiteral("anime"), QJsonObject{{QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"), 20}}}}}},
+          QJsonObject{{QStringLiteral("anime"), QJsonObject{{QStringLiteral("ids"), QJsonObject{{QStringLiteral("mikai"), 30}}}}}}}}};
+    }
+    return WireReply{200, QJsonDocument(QJsonObject{{QStringLiteral("ok"), true},
+        {QStringLiteral("result"), result}, {QStringLiteral("page"), 1},
+        {QStringLiteral("pages"), 1}, {QStringLiteral("total"), 0}}).toJson(QJsonDocument::Compact), {}};
+  });
+  MikaiClient client(QString::fromLatin1(kOldKey), api.baseUrl());
+  AnimeQuery query;
+  query.licensed = false;
+  query.license_holders = {QStringLiteral("Holder One"), QStringLiteral("Holder Two")};
+  query.has_ua_manga = true;
+  query.has_ua_dub = false;
+  query.has_ua_subs = true;
+  query.licenses_match = QStringLiteral("exact");
+  client.search(query);
+  QCOMPARE(observed.size(), 1);
+  const QUrlQuery filters(QUrl(observed.last().target));
+  QCOMPARE(filters.queryItemValue(QStringLiteral("hasUaLicense")), QStringLiteral("false"));
+  QCOMPARE(filters.queryItemValue(QStringLiteral("licensedBy")), QStringLiteral("Holder One,Holder Two"));
+  QCOMPARE(filters.queryItemValue(QStringLiteral("hasUaManga")), QStringLiteral("true"));
+  QCOMPARE(filters.queryItemValue(QStringLiteral("hasUaDub")), QStringLiteral("false"));
+  QCOMPARE(filters.queryItemValue(QStringLiteral("hasUaSubs")), QStringLiteral("true"));
+  QCOMPARE(filters.queryItemValue(QStringLiteral("licensesMatch")), QStringLiteral("exact"));
+  QVERIFY(!filters.hasQueryItem(QStringLiteral("licensed")));
+  QVERIFY(!filters.hasQueryItem(QStringLiteral("licenseHolders")));
+  QVERIFY(!filters.hasQueryItem(QStringLiteral("licensePlatforms")));
+
+  const QStringList refs{QStringLiteral("mal:1"), QStringLiteral("slug:sample-show"),
+                         QStringLiteral("mal:404"), QStringLiteral("mal:2")};
+  const auto batch = client.getAnimeBatch(refs);
+  QCOMPARE(batch.size(), 3);
+  QCOMPARE(batch.at(0).ids.value(QStringLiteral("mikai")).toInt(), 101);
+  QCOMPARE(batch.at(1).ids.value(QStringLiteral("mikai")).toInt(), 103);
+  QCOMPARE(batch.at(2).ids.value(QStringLiteral("mikai")).toInt(), 102);
+  QCOMPARE(observed.size(), 3);
+  const QJsonObject malRequest{{QStringLiteral("source"), QStringLiteral("mal")},
+      {QStringLiteral("ids"), QJsonArray{QStringLiteral("1"), QStringLiteral("404"), QStringLiteral("2")}}};
+  const QJsonObject slugRequest{{QStringLiteral("source"), QStringLiteral("slug")},
+      {QStringLiteral("ids"), QJsonArray{QStringLiteral("sample-show")}}};
+  QCOMPARE(observed.at(1).method, QStringLiteral("POST"));
+  QCOMPARE(QUrl(observed.at(1).target).path(), QStringLiteral("/public/v1/anime/batch"));
+  QCOMPARE(QJsonDocument::fromJson(observed.at(1).body).object(), malRequest);
+  QCOMPARE(QJsonDocument::fromJson(observed.at(2).body).object(), slugRequest);
+
+  const auto resolved = client.resolveAnime(refs).value(QStringLiteral("result")).toObject();
+  QCOMPARE(resolved.value(QStringLiteral("mal:1")).toInt(), 101);
+  QCOMPARE(resolved.value(QStringLiteral("slug:sample-show")).toInt(), 103);
+  QCOMPARE(resolved.value(QStringLiteral("mal:2")).toInt(), 102);
+  QVERIFY(resolved.value(QStringLiteral("mal:404")).isNull());
+  QCOMPARE(observed.size(), 5);
+  QCOMPARE(observed.at(3).method, QStringLiteral("POST"));
+  QCOMPARE(QUrl(observed.at(3).target).path(), QStringLiteral("/public/v1/resolve"));
+  QCOMPARE(QJsonDocument::fromJson(observed.at(3).body).object(), malRequest);
+  QCOMPARE(QJsonDocument::fromJson(observed.at(4).body).object(), slugRequest);
+
+  QCOMPARE(client.transliterate(QStringLiteral("input"), QStringLiteral("kovalenko"))
+      .value(QStringLiteral("text")).toString(), QStringLiteral("translated"));
+  QCOMPARE(observed.size(), 6);
+  QCOMPARE(observed.last().method, QStringLiteral("POST"));
+  QCOMPARE(QUrl(observed.last().target).path(), QStringLiteral("/public/v1/translit"));
+  const QJsonObject defaultTranslit{{QStringLiteral("text"), QStringLiteral("input")},
+      {QStringLiteral("lang"), QStringLiteral("ja")}, {QStringLiteral("system"), QStringLiteral("kovalenko")}};
+  QCOMPARE(QJsonDocument::fromJson(observed.last().body).object(), defaultTranslit);
+  client.transliterate(QStringLiteral("next"), {}, QStringLiteral("ko"), QStringLiteral("text"));
+  QCOMPARE(QJsonDocument::fromJson(observed.last().body).object().value(QStringLiteral("lang")).toString(), QStringLiteral("ko"));
+  QCOMPARE(QJsonDocument::fromJson(observed.last().body).object().value(QStringLiteral("mode")).toString(), QStringLiteral("text"));
+
+  const auto voices = client.getCharacterVoices(QStringLiteral("ch1"), 2, 2);
+  QCOMPARE(voices.value(QStringLiteral("total")).toInt(), 3);
+  QCOMPARE(voices.value(QStringLiteral("pages")).toInt(), 2);
+  QCOMPARE(voices.value(QStringLiteral("page")).toInt(), 2);
+  QCOMPARE(voices.value(QStringLiteral("result")).toArray().size(), 1);
+  QCOMPARE(voices.value(QStringLiteral("result")).toArray().first().toObject().value(QStringLiteral("id")).toInt(), 3);
+  QCOMPARE(observed.last().target, QStringLiteral("/public/v1/characters/ch1/voices"));
+
+  const auto appearances = client.getCharacterAnime(QStringLiteral("ch1"), 2, 2);
+  QCOMPARE(appearances.value(QStringLiteral("total")).toInt(), 3);
+  QCOMPARE(appearances.value(QStringLiteral("pages")).toInt(), 2);
+  const auto appearanceRows = appearances.value(QStringLiteral("result")).toArray();
+  QCOMPARE(appearanceRows.size(), 1);
+  QCOMPARE(appearanceRows.first().toObject().value(QStringLiteral("anime")).toObject()
+      .value(QStringLiteral("ids")).toObject().value(QStringLiteral("mikai")).toInt(), 30);
+  QCOMPARE(observed.last().target, QStringLiteral("/public/v1/characters/ch1"));
+
+  const int acceptedRequests = api.requestCount();
+  const auto rejected = [](const std::function<void()>& call, const QString& code) {
+    try { call(); } catch (const MikaiApiError& failure) {
+      return failure.status == 422 && failure.code == code;
+    }
+    return false;
+  };
+  query.license_platforms = {QStringLiteral("Unsupported platform")};
+  QVERIFY(rejected([&] { client.search(query); }, QStringLiteral("featureUnavailable")));
+  QVERIFY(rejected([&] { client.getPeople(); }, QStringLiteral("featureUnavailable")));
+  QVERIFY(rejected([&] { client.getPersonAnime(QStringLiteral("p1")); }, QStringLiteral("featureUnavailable")));
+  QVERIFY(rejected([&] { client.getAnimeBatch({QStringLiteral("bare-slug")}); }, QStringLiteral("invalid_reference")));
+  QVERIFY(rejected([&] { client.transliterate(QStringLiteral("input"), {}, QStringLiteral("invalid")); }, QStringLiteral("invalid_parameter")));
+  QCOMPARE(api.requestCount(), acceptedRequests);
 }
 
 int runTestApiClient(int argc, char** argv) {

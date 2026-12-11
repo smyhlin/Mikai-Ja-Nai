@@ -10,20 +10,15 @@ This directory contains the provenance manifests, license notices, standalone CL
 
 The application supports two distinct neural enhancement contracts alongside the built-in **Anime4K** GLSL shaders:
 
-1. **Standard AnimeJaNai current official runtime (v0.27.0, API/ABI 9):**
+1. **Standard AnimeJaNai current official runtime (v0.33.0, API/ABI 9):**
    - Qt app manager/configuration and runtime planning: `src/app/dialogs/AnimeJanaiManagerPanel.cpp`, `src/player/native/components/AnimeJanaiConfig.{hpp,cpp}`, `AnimeJanaiRuntime.cpp`.
    - Uses `vf_animejanai` in the pinned mpv runtimes alongside CUDA 13/TensorRT 11 dependencies for the classic TensorRT backend (and DirectML on Windows); the opt-in Windows `TensorRT for RTX` backend uses NVIDIA's TRT-RTX 1.7 runtime from its own overlay instead, not a CUDA/TensorRT 11 pack.
-   - `mpv-fork` source entry still identifies ABI-8 commit `63d127174d8f` (full: `native/manifest/sources.json`, `native/manifest/components.json`), not the source identity for the current runtimes.
-   - Separate Windows DEV archive record identifies mpv commit `b4f9f5bfed18` (full: same).
-   - Linux archive pinned by `cmake/MikaiLinuxMpv.cmake` and `packaging/provenance/linux-runtime.json`; build/source correspondence not established.
-   - Updated Windows DEV archive contains ABI-9 host entrypoint name markers (`aji_ingest`, `aji_infer_seq`, `aji_temporal_radius`, `aji_temporal_reset`, `aji_rife_before_upscale`, `aji_pre_resize`, `aji_resize`, `aji_infer_rife`); marker evidence only — not proof that entrypoints are exported or callable, executed, or of hardware operation/inference.
-   - Linux runtime separately pinned; matching ABI-9 markers not recorded for its binary.
-   - Official Linux and Windows runtime archives are distinct release assets; archive identity alone does not establish source correspondence, hardware operation, or inference.
-   - The official v0.27.0 dispatcher has no version-query export. Its install record's ABI 9 is established by the pinned dispatcher/backend hashes, not by a runtime version call.
-   - A locally imported runtime is admitted only when it is the pinned official pair, or when its dispatcher reports ABI 9 through `aji_api_version` and its selected backend is either the pinned backend or also reports ABI 9. Provenance stays `local`: the import records measured digests of its own files, while only an official download is checked against the pinned v0.27.0 digests. The heavy-RIFE flag is cleared unless the dispatcher export reports it.
+   - Linux and Windows use the mpv fork at `41868e1757`. The [Linux runtime provenance](../packaging/provenance/linux-runtime.json) records the TLS-enabled FFmpeg rebuild. The [Windows runtime provenance](../packaging/provenance/windows-runtime.json) records the DEV archive used for embedded playback.
+   - Mikai binds the official v0.33.0 dispatcher/backend pair to ABI 9 and RIFE 4.26 Heavy through its measured member digests. An imported pair with those same bytes also enables Heavy. For other imports, the dispatcher must report ABI 9 and Heavy through its optional exports, and the selected backend must report ABI 9 or match the pinned backend digest.
+   - Install **AnimeJaNai environment** from Components to acquire the new versioned shims. Existing verified shared NVIDIA packs and pinned model files can be reused.
    - Historical official v0.9.0 ABI-8 pair and separately patched private MSVC AJI ABI-8 build are not substitutes for this runtime.
    - Separate Linux `aji-encode` archive (~80 MB) is an optional offline tool, not a playback dependency; not automatically downloaded/adopted; FFmpeg dependency and redistribution rights unresolved.
-   - Separate Windows TensorRT-for-RTX overlay archive (~95 MB) backs the opt-in Standard `TensorRT for RTX` backend; it is acquired only on explicit user action, is not part of the base installer or distribution, and keeps NVIDIA's proprietary runtime and notices local-only.
+   - The Windows backend-only TensorRT-for-RTX archive (24.18 MB) backs the opt-in Standard `TensorRT for RTX` backend; it is acquired only on explicit user action, is not part of the base installer or distribution, and keeps NVIDIA's proprietary runtime and notices local-only.
    - User-defined model/profile setup: [Standard AnimeJaNai Custom Models & Profiles](#2-standard-animejanai-custom-models--profiles).
 2. **Prepared Native Bundle Track (`mikai_native_support`, `NativePlaybackController`, `NativeBuilder`):**
    - Uses a versioned, manifest-verified bundle under `<nativeRoot>/runtime/<bundle-id>/` (`manifest.json` schema `mikai.native.bundle/1`) together with out-of-process preparation tools: `mikai_native_prep` builds a raw TensorRT plan, `native_inspect` inspects ONNX and can produce a CPU reference through ONNX Runtime, and `mikai_native_verify` measures the built engine's outputs against that reference. Bundle admission is a separate manifest check.
@@ -215,28 +210,16 @@ upgrade of an existing TensorRT selection:
   `TensorRT for RTX is available only on Windows.`, while runtime preparation
   reports `TensorRT for RTX is not available on this platform.`. No Linux RTX
   asset is published or offered.
-- Selecting the backend or opening Settings downloads nothing. An explicit
-  install action stages the standard Windows `aji.dll` dispatcher plus the
-  overlay's `aji_trtrtx.dll`, `tensorrt_rtx_1_7.dll`,
-  `tensorrt_onnxparser_rtx_1_7.dll`, `TensorRT-RTX-NOTICE.txt` and
-  `TensorRT-RTX-Acknowledgements.txt` — 6 flat files (~96.25 MB of archives) —
-  under `components/aji/v0.27.0/trtrtx`. No classic `aji_trt.dll`,
-  TensorRT/CUDA DLL, per-SM builder resource, `trtexec` or `cudart` is staged;
-  the released backend imports no `cudart`.
-- Components presents the RTX runtime as its own product with independent
-  installed/verified/progress state and the two archive rows (`aji-v0.27.0`,
-  `aji-trtrtx-v0.27.0`); its missing-download total covers only those two
-  archives. The classic GPU-kernel and CUDA tensor pack cards are unavailable
-  for RTX and are never queued.
-- Both NVIDIA notices are required members and remain with the local copy. The
-  overlay is not part of the base installer or any distribution, and acquiring
-  or using it locally does not clear public redistribution.
-- Provisioning stages only the six closure files, and verification and import
-  reject an RTX root containing `aji_trt.dll`, so the upstream dispatcher
-  cannot silently fall back to classic TensorRT inside it. The upstream
-  backend's own
-  `TensorRT-RTX failed ...; using TensorRT instead` line is classified as a
-  named RTX failure, not an RTX success; the pinned upstream DLL is not patched.
+- Selecting the backend or opening Settings downloads nothing. Install stages
+  the pinned `aji.dll`, backend-only `aji_trtrtx.dll`, and the verified
+  `aji-runtime.json` mapping under `components/aji/v0.33.0/trtrtx`.
+- Components shows the dispatcher and backend archive rows (`aji-v0.33.0` and
+  `aji-trtrtx-v0.33.0`) alongside missing shared-store dependencies. The
+  RTX runtime pack contains CUDA runtime, NVIDIA's two RTX libraries and their
+  notices. The RTX closure uses no classic builder-resource pack or `trtexec`.
+- Verification rejects an RTX shim directory containing `aji_trt.dll`. The
+  upstream log `TensorRT-RTX failed ...; using TensorRT instead` is classified
+  as a named RTX failure. The optional closure stays outside the base installer.
 - RTX builds the engine in-process. Plans keep the same pinned dispatcher, the
   same ONNX bytes, profiles, staged model paths and directory leases as classic
   TensorRT, leave `trtexecPath`/`trtexecLibDir` empty and omit the `trtexec`
@@ -295,7 +278,7 @@ source failure without model inference or engine compilation.
 
 ### Distinction from Prepared Native
 
-Standard AJI profiles configure the official AnimeJaNai ABI-9 filter/runtime (v0.27.0);
+Standard AJI profiles configure the official AnimeJaNai ABI-9 filter/runtime (v0.33.0);
 they are not Prepared Native recipes. The tools differ:
 
 - `native_inspect`: inspects ONNX inputs/outputs and can run CPU reference inference.
@@ -315,29 +298,25 @@ Release archives and model graphs are pinned by SHA-256 where indicated; source 
 
 | Manifest File | Schema / Purpose |
 |---|---|
-| `native/manifest/sources.json` | (`mikai.native.sources/1`) Pinned upstream identities and release asset digests, including `mpv-fork` (ABI-8 source commit `63d127174d8f`; full: this file and `native/manifest/components.json`), Windows `mpv-author-winbuild` DEV archive (`2026-10-24`; separate source commit `b4f9f5bfed18`; full: same), and `animejanai-inference` (official `v0.22.2`, historical `v0.9.0`); TensorRT SDK (`11.3.0.99` / CUDA `13.4`), ONNX Runtime DirectML (`1.24.4`), DirectML (`1.15.4`), and 5 spatial ONNX models. `rife-v4.14-assets` records the four private-helper RIFE graphs separately; the official playback RIFE graphs arrive in the `3.7.0` `rife` pack inventoried by `animejanai-release.json` and pinned by content digest in `NativeRife.cpp`. The Linux mpv archive pin is recorded in `cmake/MikaiLinuxMpv.cmake` and `packaging/provenance/linux-runtime.json`. |
-| `native/manifest/components.json` | (`mikai.native.components/1`) Per-component licensing, provenance, and redistribution status (`cleared`, `external`, or `blocked` under `ESC-1..6`). |
-| `native/manifest/animejanai-release.json` | Pinned Windows x64 (`component-trt-*.7z`, `component-rife.7z`) and Linux x64 (`component-trt-*-linux-x64.7z`, `component-rife-linux-x64.7z`) asset inventory and file mappings for [`the-database/mpv-AnimeJaNai` `3.7.0`](https://github.com/the-database/mpv-AnimeJaNai/releases/tag/3.7.0). |
+| `native/manifest/sources.json` | Current v0.33.0 source, archive and member identities. Also retains the historical inference, mpv, SDK and model records. |
+| `native/manifest/components.json` | Per-component licensing, provenance, and redistribution status (`cleared`, `external`, or `blocked` under `ESC-1..6`). |
+| `native/manifest/animejanai-release.json` | Historical 3.11.0 cohort and the SHA-256 identities of the pinned runtime-2 indexes. |
 | `native/manifest/videojanai-release.json` | Negative-control record for `VideoJaNai 2.1.0` (TensorRT `11.0.0.114` / CUDA `13.2.75`), documenting why cross-release TensorRT engines and builder resources are binary-incompatible with TensorRT `11.3.0.99`. |
 | `native/manifest/THIRD_PARTY_NOTICES.md` | Full third-party license notices and per-file attribution for `mpv`, TensorRT, CUDA, DirectML, ONNX Runtime, Anime4K, RIFE, and 7-Zip. |
 
-### Pinned `3.7.0` Component Packs (`NativeComponentCatalog.cpp`)
+### Current Standard acquisition pins
 
-Full digests: `native/manifest/animejanai-release.json` (`assetInventory` / `linuxAssetInventory`); the `aji-v0.27.0` runtime pair and the opt-in TensorRT-for-RTX overlay it can be paired with are in `native/manifest/sources.json`.
+| Asset | Windows x64 | Linux x64 |
+|---|---|---|
+| v0.33.0 dispatcher archive | `aji-windows-x64.zip` (33,455,320 B, `535f7722e6fc`) | `aji-linux-x64.tar.zst` (24,855,967 B, `4e4caf6f0159`) |
+| v0.33.0 RTX backend-only overlay | `aji-trtrtx-backend-windows-x64.zip` (24,180,117 B, `24e665e29efd`) | — |
+| 3.12.5 RIFE graph archive | `component-rife.7z` (462,444,572 B, `6605c66e2528`) | `component-rife-linux-x64.7z` (462,444,582 B, `e30f50c2671f`) |
 
-| Pack | Windows x64 asset | Size | SHA-256 | Linux x64 asset | Size | SHA-256 |
-|---|---|---|---|---|---|---|
-| `trt-runtime` | `component-trt-runtime.7z` | 186,822,775 B | `282cb9b178db` | `component-trt-runtime-linux-x64.7z` | ~251 MiB | `2d3a5a20008d` |
-| `trt-sm75` | `component-trt-sm75.7z` | 90,359,224 B | `4bc46f2fd2e9` | `component-trt-sm75-linux-x64.7z` | ~86.9 MiB | `ccaf69de0d99` |
-| `trt-sm80` | `component-trt-sm80.7z` | 160,207,044 B | `5bfe7a9288e8` | `component-trt-sm80-linux-x64.7z` | ~154 MiB | `9ecdc3ed796f` |
-| `trt-sm86` | `component-trt-sm86.7z` | 149,799,926 B | `bdbdc7b92cc3` | `component-trt-sm86-linux-x64.7z` | ~144 MiB | `a4d8b40e4974` |
-| `trt-sm89` | `component-trt-sm89.7z` | 158,554,965 B | `34bd51be1cb1` | `component-trt-sm89-linux-x64.7z` | ~152 MiB | `cd683e8afd41` |
-| `trt-sm90` | `component-trt-sm90.7z` | 420,452,077 B | `b884e983b8b0` | `component-trt-sm90-linux-x64.7z` | ~406 MiB | `3054e26228be` |
-| `trt-sm100` | `component-trt-sm100.7z` | 251,528,952 B | `98a4ab1a9061` | `component-trt-sm100-linux-x64.7z` | ~241 MiB | `71beeb07e3c1` |
-| `trt-sm120` | `component-trt-sm120.7z` | 229,417,183 B | `954821ef6582` | `component-trt-sm120-linux-x64.7z` | ~220 MiB | `f3f52f355cbe` |
-| `trt-ptx` | `component-trt-ptx.7z` | 208,391,718 B | `7bd93d7f610e` | `component-trt-ptx-linux-x64.7z` | ~199 MiB | `c1061e7b11cb` |
-| `rife-3.7.0` | `component-rife.7z` | 462,444,035 B | `d41de2b56972` | `component-rife-linux-x64.7z` | ~441 MiB | `265797d56fb1` |
-| `aji-v0.27.0` | `aji-windows-x64.zip` | 930,847 B | `8a90d23c356b` | `aji-linux-x64.tar.zst` | 435,064 B | `98baeb371278` |
+The full shim pins are in [sources.json](manifest/sources.json).
+The [component catalogue](../src/player/native/components/NativeComponentCatalog.cpp)
+pins the RIFE archives and the runtime-2 NVIDIA file inventories.
+The [runtime upgrade guide](../docs/animejanai.md#7-version-upgrade-checklist--multi-backend-store-caveats)
+describes the current installation and the upstream changes.
 
 ### Component store ownership, pack membership and cleanup
 
@@ -395,7 +374,7 @@ Starting the application prunes abandoned work in this store:
   - `ESC-3`: RIFE `v4.14` weight tensors trace byte-for-byte (128/128 FP32→FP16 tensors) to `hzwer/Practical-RIFE` (MIT), while the ONNX exporter wrapper metadata is unattributed; graphs are acquired per-machine into `<nativeRoot>/components/rife/3.7.0`.
   - `ESC-4` *(Resolved)*: DirectML (`Microsoft.AI.DirectML 1.15.4`) and ONNX Runtime DirectML (`1.24.4`) licenses are verified (`LICENSE.txt` + `LICENSE-CODE.txt`).
   - `ESC-5`: `trtexec` is an NVIDIA SDK developer tool; the Prepared Native helper (`mikai_native_prep`) uses the in-process `nvinfer1` C++ builder API without invoking `trtexec`, while the official AnimeJaNai config path extracts `trtexec` only into the user's local component store.
-  - The opt-in Windows `TensorRT for RTX` closure (`components/aji/v0.27.0/trtrtx`) is acquired locally only. Its `aji_trtrtx.dll` falls under ESC-1, and the bundled NVIDIA TensorRT for RTX runtime keeps NVIDIA's own `TensorRT-RTX-NOTICE.txt` / `TensorRT-RTX-Acknowledgements.txt`; no redistribution clearance is claimed, no Linux RTX asset exists, and the base installer/distribution excludes it.
+  - The opt-in Windows `TensorRT for RTX` closure (`components/aji/v0.33.0/trtrtx`) is acquired locally only. Its `aji_trtrtx.dll` falls under ESC-1, and the bundled NVIDIA TensorRT for RTX runtime keeps NVIDIA's own `TensorRT-RTX-NOTICE.txt` / `TensorRT-RTX-Acknowledgements.txt`; no redistribution clearance is claimed, no Linux RTX asset exists, and the base installer/distribution excludes it.
   - `ESC-6`: Tracks GPL/LGPL complete-corresponding-source obligations for the base `mpv` runtime:
     - The pinned Windows DEV and Linux bundle archives are binary releases, not corresponding source.
     - Windows run 37965200722 configure logs are retained privately and establish a GPL-enabled non-LGPL libmpv build with static GPLv3 FFmpeg.

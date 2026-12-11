@@ -25,6 +25,9 @@ public:
     explicit WatchHistory(const QString& settingsKey = {});
 
     TitleWatchProgress progress(const QString& ref) const;
+    /// Immutable shared-store snapshot for library surfaces, including old titles.
+    QMap<QString, TitleWatchProgress> entries() const;
+    void removeTitle(const QString& ref);
     QString current(const QString& ref) const;
     bool isWatched(const QString& ref, const QString& episode) const;
     void setCurrent(const QString& ref, const QString& episode);
@@ -52,7 +55,7 @@ public:
     static void flushHistoryWrites();
 
 private:
-    static bool setWatchedLocked(QMap<QString, TitleWatchProgress>& titles,
+    static void setWatchedLocked(QMap<QString, TitleWatchProgress>& titles,
                                  const QString& ref, const QString& episode, bool watched);
 
     QString key_;

@@ -111,7 +111,7 @@ machine observations are historical only, not an active path.
 
 | | |
 |---|---|
-| Current official source | <https://github.com/the-database/animejanai-inference> @ v0.27.0, commit `513febececcfce2645588d1c04cc9932661a0ee0`, API/ABI 9 |
+| Current official source | <https://github.com/the-database/animejanai-inference> @ v0.33.0, commit `5d2aa649052439d988306e0d94e768cfe5fbc116`, API/ABI 9 |
 | Historical private Native baseline | v0.9.0, commit `c7f56baf966064a7855db2f82a2f1b0d0c6cfdb3`, ABI 8, with separately recorded local modifications and build |
 | Artefacts | Windows dispatcher and backends; Linux runtime is separately released |
 | Licence | **no upstream grant located; redistribution blocked** |
@@ -171,16 +171,16 @@ artifact hashes are recorded in
 `sources.json#sources[id=animejanai-inference].localBuildObservation`; runtime
 behavior is not established.
 
-The current [v0.27.0 release](https://github.com/the-database/animejanai-inference/releases/tag/v0.27.0)
-supplies separately hashed Windows (953,548 bytes) and Linux (449,466 bytes)
+The current [v0.33.0 release](https://github.com/the-database/animejanai-inference/releases/tag/v0.33.0)
+supplies separately hashed Windows (33,455,320 bytes) and Linux (24,855,967 bytes)
 ABI-9 runtime archives. The adopted Windows RTX archive is the **backend-only**
-`aji-trtrtx-backend-windows-x64.zip` (440,346 bytes), not the full overlay.
+`aji-trtrtx-backend-windows-x64.zip` (24,180,117 bytes), not the full overlay.
 Exact archive and member identities are recorded in
 [`sources.json`](sources.json), `currentOfficialRelease`. These identities do
 not establish inference, throughput or permission to redistribute.
 
 The selected dispatcher/backend pair and `aji-runtime.json` are app-owned at
-`components/aji/v0.27.0/<backend>`. NVIDIA dependencies now come from the pinned
+`components/aji/v0.33.0/<backend>`. NVIDIA dependencies now come from the pinned
 `runtime-2` shared store: classic TensorRT declares 11.4.0.106/CUDA 13.4;
 the Windows-only RTX pack declares 1.7.1.116/CUDA 13.4. These are upstream index
 version labels, not independent binary product-version measurements.
@@ -188,7 +188,7 @@ The RTX pack includes CUDA runtime, the two NVIDIA RTX libraries and all three
 required CUDA/NVIDIA notices. No classic backend or `trtexec` is staged beside
 the RTX dispatcher, so silent fallback remains refused.
 
-The separately acquired [aji-runtime v0.2.1](https://github.com/the-database/aji-runtime/releases/tag/v0.2.1)
+The separately acquired [aji-runtime v0.3.0](https://github.com/the-database/aji-runtime/releases/tag/v0.3.0)
 ships a GNU GPLv3 `LICENSE`, retained beside its executable. It manages shared
 packs and live per-application references; it does not license the inference
 source, NVIDIA libraries or model graphs. Relocation leaves the default path
@@ -197,7 +197,7 @@ Helper, runtime and model stores remain excluded from base distributions.
 
 The optional Linux offline encoder is not acquired or used by this application.
 Historical private ABI-8 source/build observations remain separate from the
-current official ABI-9 runtime. The pinned v0.27.0 source tree contains no
+current official ABI-9 runtime. The v0.33.0 source tree contains no
 LICENSE/LICENCE/COPYING-named member; its NVIDIA vendor notice is not an
 inference-source grant. ESC-1 and the independently recorded model and
 GPL-family obligations remain open.

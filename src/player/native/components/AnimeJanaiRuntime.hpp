@@ -28,6 +28,7 @@ struct AnimeJanaiPreset {
 };
 
 QVector<AnimeJanaiPreset> animeJanaiPresets();
+QVector<AnimeJanaiPreset> animeJanaiPresets(const AnimeJanaiConfig& managerConfig);
 
 struct AnimeJanaiInstallation {
     bool installed = false;
@@ -86,6 +87,12 @@ struct AnimeJanaiSourceContext {
     int height = 0;
     double fps = 0.0;
 };
+
+// First matching native conditional chain, ordered by native chain number.
+// A source-rule match is not a runtime receipt identifying the executed model.
+std::optional<AnimeJanaiChain> matchAnimeJanaiSourceChain(
+    const AnimeJanaiSlot& profile, const AnimeJanaiSourceContext& source,
+    QString* reasonKey = nullptr, QString* reason = nullptr);
 
 using Anime4KShaderProgramResolver = std::function<QByteArray(const QString&, QString*)>;
 
@@ -150,6 +157,9 @@ struct AnimeJanaiPlan {
     QByteArray filterSpec;
     QVector<AnimeJanaiPlanStage> stages;
     int selectedChainNumber = 0;
+    // Immutable semantic plan metadata. For classic AJI this is a source-rule
+    // match only; selectedChainNumber remains reserved for the mixed planner.
+    std::optional<AnimeJanaiChain> sourceMatchedChain;
     bool needsSourceContext = false;
     bool requiresAji = false;
     QStringList cacheKeys;
@@ -173,6 +183,15 @@ void preloadAnimeJanaiBackendLibs(const QStringList& dirs);
 
 AnimeJanaiPlan prepareAnimeJanaiPlan(
     const QString& presetId, Backend backend,
+    const std::function<bool()>& cancelled = {},
+    const AnimeJanaiSourceContext& source = {},
+    const Anime4KShaderProgramResolver& shaderResolver = {});
+
+/// Same canonical planner with immutable manager settings captured by a caller.
+/// Explicit snapshots use content-addressed configuration paths so a later
+/// desktop settings edit cannot rewrite a live consumer's processing plan.
+AnimeJanaiPlan prepareAnimeJanaiPlan(
+    const AnimeJanaiConfig& managerConfig, const QString& presetId, Backend backend,
     const std::function<bool()>& cancelled = {},
     const AnimeJanaiSourceContext& source = {},
     const Anime4KShaderProgramResolver& shaderResolver = {});

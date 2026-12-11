@@ -2902,7 +2902,7 @@ int main(int argc, char** argv) {
             buildIndeterminate |= visible && preparation->property("running").toBool() &&
                                   playerController->preparationStageCount() <= 0;
             buildWindowAbovePlayer |= visible &&
-                preparation->windowFlags().testFlag(Qt::WindowStaysOnTopHint);
+                preparation->flags().testFlag(Qt::WindowStaysOnTopHint);
             if (visible && !buildScreenshot)
                 buildScreenshot = preparation->grabWindow().save(
                     QDir(actualNativeRoot).filePath(QStringLiteral("animejanai-probe-build-progress.png")));
@@ -3008,12 +3008,12 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (parser.isSet(naturalOption)) {
-        const bool startedFullscreen = playerWindow->isFullScreen();
+        const bool startedFullscreen = playerWindow->visibility() == QWindow::FullScreen;
         if (startedFullscreen) playerController->toggleFullscreen();
         const QSize narrowSize = QSize(800, 450).expandedTo(playerWindow->minimumSize());
         playerWindow->resize(narrowSize);
         const bool narrowWindowReady = waitUntil([&] {
-            return playerWindow->isVisible() && !playerWindow->isFullScreen() &&
+            return playerWindow->isVisible() && playerWindow->visibility() != QWindow::FullScreen &&
                    playerWindow->size() == narrowSize;
         }, 5000);
         const QRect actualHost(playerWindow->mapToGlobal(QPoint(0, 0)),
@@ -3021,7 +3021,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr,
                      "[AnimeJanaiProbe] narrow-window mode=%s actual-host=%dx%d "
                      "global=(%d,%d) requested=800x450 dpr=%.2f\n",
-                     playerWindow->isFullScreen() ? "fullscreen" : "windowed",
+                     (playerWindow->visibility() == QWindow::FullScreen) ? "fullscreen" : "windowed",
                      playerWindow->width(), playerWindow->height(), actualHost.x(),
                      actualHost.y(), playerWindow->devicePixelRatio());
         result(startedFullscreen && narrowWindowReady,
@@ -3047,7 +3047,7 @@ int main(int argc, char** argv) {
 
     bool seekObserved = false;
     if (parser.isSet(naturalOption)) {
-        const auto sendPlayerKey = [&](int key) -> bool {
+        const auto sendPlayerKey = [&](Qt::Key key) -> bool {
             if (playerWindow.isNull()) return false;
             playerWindow->requestActivate();
             QCoreApplication::processEvents();
@@ -3696,6 +3696,9 @@ int main(int argc, char** argv) {
                 }
 
                 bool slotSwitchTested = false;
+                // Only the shipped spatial presets share the builtins INI and
+                // can exercise the retained-filter slot change in this probe.
+                const bool builtinSpatialPlan = plan.presetId.startsWith(QLatin1String("builtin100"));
                 std::fprintf(stderr,
                              "[AnimeJanaiProbe] post-effect checkpoint before builtin slot candidates "
                              "selected=%s slot=%d require-build=%d capture-processed-raw=%d\n",
@@ -3707,9 +3710,10 @@ int main(int argc, char** argv) {
                                  "[AnimeJanaiProbe] builtin candidate id=%s slot=%d supported=%d rife=%d\n",
                                  qPrintable(candidate.id), candidate.slot,
                                  candidate.supported ? 1 : 0, candidate.rife ? 1 : 0);
-                    if (parser.isSet(requireBuildOption) ||
+                    if (!builtinSpatialPlan || parser.isSet(requireBuildOption) ||
                         parser.isSet(captureProcessedRawOption)) break;
-                    if (!candidate.supported || candidate.slot == plan.slot || candidate.rife) continue;
+                    if (!candidate.supported || candidate.slot == plan.slot ||
+                        !candidate.id.startsWith(QLatin1String("builtin100"))) continue;
                     native::AnimeJanaiPlan alternate;
                     if (parser.isSet(naturalOption)) {
                         alternate.available = candidate.supported;
@@ -3777,7 +3781,9 @@ int main(int argc, char** argv) {
                     break;
                 }
                 if (!slotSwitchTested) {
-                    std::fprintf(stderr, parser.isSet(captureProcessedRawOption)
+                    std::fprintf(stderr, !builtinSpatialPlan
+                        ? "SKIP builtin slot switch: the active plan does not use the built-in spatial configuration\n"
+                        : parser.isSet(captureProcessedRawOption)
                         ? "SKIP builtin slot switch: omitted for --capture-processed-raw so the captured filter chain, engine and decoder stay exactly as the diagnostic read them\n"
                         : parser.isSet(requireBuildOption)
                             ? "SKIP builtin slot switch: omitted from required-build proof to avoid a second expensive engine build\n"
@@ -3990,15 +3996,16 @@ int main(int argc, char** argv) {
            "a reopened Original source does not inherit the prior processing observation");
     if (surface->animeJanaiProcessingObserved()) ++failures;
     const bool acceptedClose = playerController->requestClose();
-    const bool hiddenAfterClose = !playerController->isWindowVisible();
-    const bool sourceStopped = !surface->hasVideo();
+    const bool stoppedAndHidden = acceptedClose && waitUntil([&] {
+        return !playerController->isWindowVisible() && !surface->hasVideo();
+    }, 5000);
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QCoreApplication::processEvents();
     delete playerController;
     const bool shutdownCompleted = controllerGuard.isNull() && playerWindow.isNull();
-    result(acceptedClose && hiddenAfterClose && sourceStopped && shutdownCompleted,
+    result(stoppedAndHidden && shutdownCompleted,
            "PlayerController accepted shutdown, stopped playback, and destroyed its Quick window and session");
-    if (!acceptedClose || !hiddenAfterClose || !sourceStopped || !shutdownCompleted) ++failures;
+    if (!stoppedAndHidden || !shutdownCompleted) ++failures;
     QCoreApplication::processEvents();
 
     if (parser.isSet(captureProcessedRawOption) && captureTripletFailures == 0 && !hasPreset) {

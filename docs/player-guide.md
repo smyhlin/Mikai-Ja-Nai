@@ -1,5 +1,7 @@
 # Player guide
 
+[Documentation](README.md) · [User guide](user-guide.md) · [Casting & Mikai Web](cast.md) · [Compare](compare-guide.md) · [Processing](processing-guide.md)
+
 This guide covers the player window, catalogue episodes, local videos and URLs. Catalogue playback is resolved through the selected provider; local playback is a separate file-player workflow. For processing and component setup, see the [processing guide](processing-guide.md).
 
 The player window is a native Qt Quick scene: its video, transport controls, menus, timeline previews and shortcut/resume overlays share one scene and controller. Picture-in-picture changes that same window to a compact layout; it does not create a second player or decode session. The separate Compare and Clip tools remain auxiliary windows, as do Settings and its browsing pages.
@@ -22,9 +24,9 @@ From the main window, choose **Open video → Video file…** and select a file.
 
 The player does not move or delete a local source file. Local media can have embedded audio/subtitle tracks and exact-match sidecars; unrelated files in the containing folder are not indiscriminately loaded. Use **Audio** and **Subtitles** to choose available tracks; the local subtitle menu includes **Off**. Track rows may include title, language, codec, channels and flags such as external, forced or default. A menu may report that no alternate audio or no subtitles are available when the source has no choices.
 
-![Player window with a paused local colour-pattern video, the dock, timeline and transport controls](images/gallery-2026-11-24/player.png)
+![Player window with a paused local colour-pattern video, the dock, timeline and transport controls](images/gallery-2026-12-11/player.png)
 
-*A local file paused mid-playback in the current Qt Quick/QML player (`mikai 0.2.4.1`, `gallery-2026-11-24`), original pipeline, no processing preset. The pictured clip is a synthetic project-generated 15-second 1920×1080 HEVC/AAC `testsrc2` colour-pattern fixture, not a provider stream or anime footage.*
+*A local file paused mid-playback in the current Qt Quick/QML player (`mikai 0.2.5`, `gallery-2026-12-11`), original pipeline, no processing preset. The pictured clip is a synthetic project-generated 15-second 1920×1080 H.264/AAC `testsrc2` colour-pattern fixture, not a provider stream or anime footage.*
 
 Catalogue variant selection and local track selection are different operations: a catalogue choice selects a provider variant, while a local-file choice selects a track in the active media.
 
@@ -34,7 +36,7 @@ Catalogue variant selection and local track selection are different operations: 
 - The timeline shows playback position and remaining time when duration is known. Drag/scrub it to seek; the final pointer position on left-button release selects the target, even if the last movement event was elsewhere.
 - Hover over a seekable video’s timeline to preview a frame and timestamp without moving playback. Repeated movement over the same preview position keeps the pending decode; the last decoded picture can remain visible while the next one loads. The card belongs to the bar: moving the pointer off the timeline dismisses it immediately, so it never lingers over the picture. During a drag, the card shows the time without decoding a frame. Unseekable or unavailable sources show a reason instead.
 
-![Timeline hover thumbnail preview card showing a decoded frame and timestamp](images/gallery-2026-11-24/player-hover-preview.png)
+![Timeline hover thumbnail preview card showing a decoded frame and timestamp](images/gallery-2026-12-11/player-hover-preview.png)
 
 *Hover preview uses a fast keyframe-first decode with the lowest-resolution HLS variant (`previewSourceUrl` + `hls-bitrate=min`), `start=<t>` cold open, `FastKeyframe` scrubbing with post-arrival exact refinement, `vd-lavc-skipframe=nonref`, and a 4-frame `HoverPreviewImageProvider` ring buffer with sync lookup (#43–#48).*
 - MoonAnime **Opening**, **Ending**, **Mixed opening**, **Mixed ending** and **Recap** ranges are tinted with the app accent; the hover card names each range under the pointer.
@@ -44,13 +46,13 @@ Catalogue variant selection and local track selection are different operations: 
 - **↑ / ↓** changes volume by 10 percentage points; **M** toggles mute. Scroll over the volume slider or speaker to change volume by 5 percentage points per wheel notch; this also works in PiP.
 - **T / C / Q** open Audio, Subtitles, and Quality and speed, respectively. Menus can be navigated with **↑ / ↓** (or **← / →**), confirmed with **Enter**, and closed with **Esc**.
 
-In fullscreen, the dock and its overlays hide after about 2.5 seconds without pointer movement. That idle hide is deferred while the pointer rests on the timeline, the volume control or the dock, while an overlay is open, or during a drag. The next movement brings the chrome back. In windowed mode the dock stays visible.
+In fullscreen, the dock, overlays, and mouse cursor hide after about 2.5 seconds without pointer movement. That idle hide is deferred while the pointer rests on the timeline, the volume control or the dock, while an overlay is open, or during a drag. The next movement brings the chrome and cursor back. In windowed mode the dock and cursor stay visible.
 
 The **Q** control opens the in-scene **Settings** menu. It lists the speed presets (**0.5x Slow**, **1.0x Normal**, **1.2x Slightly faster**, **1.5x Fast**, **1.7x Very fast**, **2.0x Double speed**), quick **SCALING** modes, and **Make mikai the default video player**. The speed slider spans **0.25× to 2×**. Speed and scaling choices can be adjusted without closing the menu.
 
 For temporary **2×** playback, press and hold the left mouse button over the picture in the full player. Release it to return to the previous rate. Use the speed slider for a lasting change in the current player. Default-player registration adds Mikai as a candidate and opens the platform's default-applications settings; it does not change your default automatically.
 
-![Player Settings popover menu with quality, speed, audio, subtitles and scaling controls](images/gallery-2026-11-24/player-settings-menu.png)
+![Player Settings popover menu with quality, speed, audio, subtitles and scaling controls](images/gallery-2026-12-11/player-settings-menu.png)
 
 ## Keyboard, mouse and window navigation
 
@@ -88,7 +90,7 @@ In a windowed or fullscreen frameless player the top-right corner holds **Minimi
 
 Choose the player’s **Picture in picture** control to compact the same player window and session; playback does not restart, switch surfaces or create a second decode. **Restore full player** returns to the full layout, and **Close player** closes the player. PiP keeps the timeline, position/remaining-time readout, play/pause, skip controls, volume, audio/subtitle menus and player settings menu available in its compact controls. Compare and the other picture-context actions are not shown in the compact layout.
 
-![Redesigned compact Picture-in-Picture window with minimal overlay](images/gallery-2026-11-24/player-pip.png)
+![Redesigned compact Picture-in-Picture window with minimal overlay](images/gallery-2026-12-11/player-pip.png)
 
 *Redesigned compact PiP: auto-hide on focus/mouse leave, full-surface drag, minimal overlay (480×270).*
 
@@ -111,7 +113,9 @@ Player badges such as **HDR**, **DV**, **ATMOS**, and the codec name reflect met
 
 ## Enhancement controls and preset shortcuts
 
-The spark control on the player dock (**Open enhancements**) opens the **ENHANCEMENTS** menu. Processing choices are organized by effect: **Restore** for restoration, **Upscale** for spatial enlargement, and **Interpolation** for frame-rate conversion. Anime4K presets are in **Restore**; spatial Anime4K/AnimeJaNai choices, built-in AnimeJaNai profiles and optional downloaded upscaler graphs are in **Upscale**. RIFE models belong to **Interpolation**, not to a general AnimeJaNai effect group. AJI names the execution/filter path, not an effect category: choose the effect/model separately, then choose its available execution backend. A choice applies to the running picture without a separate confirm step. The player footer reports the selected effect/model and execution details when available.
+The spark control on the player dock (**Open enhancements**) opens the **ENHANCEMENTS** menu. Processing choices are organized by effect: **Restore** for restoration, **Upscale** for spatial enlargement, and **Interpolation** for frame-rate conversion. Anime4K presets are in **Restore**; spatial Anime4K/AnimeJaNai choices, built-in AnimeJaNai profiles and optional downloaded upscaler graphs are in **Upscale**. RIFE models belong to **Interpolation**, not to a general AnimeJaNai effect group. AJI names the execution/filter path, not an effect category: choose the effect/model separately, then choose its available execution backend. A choice applies to the running picture without a separate confirm step, and refreshes the shown static frame immediately even when playback is paused so you can inspect models without unpausing. The player footer reports the selected effect/model and execution details when available.
+
+![Player Enhancements popover menu](images/gallery-2026-12-11/player-processing-menu.png)
 
 An installed optional upscaler graph applies as a spatial upscale step using its own factor (4× for the Real-ESRGAN pair, 2× for HFA2kCompact); a graph that is not installed opens **Settings → Playback → Upscalers**. AJI execution details and the selected backend are reported separately from the effect choice. Selecting a graph that needs an engine build pauses the picture while it builds.
 
@@ -145,9 +149,9 @@ The file is added to mpv and selected, so it appears in the same selectors as an
 
 For a local file, open the picture context menu and choose **Media information**. The inspector has **Overview**, **Tree**, and **Plain text** views, based on the active playback session. It reports metadata such as filename/path, container, duration, file size, bitrate, dimensions, frame rate and video codec, plus available audio/subtitle track information. Information is gathered asynchronously; unavailable fields/errors are shown rather than guessed, and the dialog is non-modal so it can stay beside the picture until you close it. This menu action is offered for local media, not as a general catalogue-stream inspector.
 
-![Media information Overview dialog showing the local fixture's path, container, duration, dimensions, frame rate and HEVC codec](images/gallery-2026-11-24/media-info.png)
+![Media information Overview dialog showing the local fixture's path, container, duration, dimensions, frame rate and H.264 codec](images/gallery-2026-12-11/media-info.png)
 
-*The **Overview** view for the same 15-second 1920×1080 HEVC/AAC synthetic fixture (`gallery-2026-11-24`, opened from the probe's isolated scratch copy). It is not a provider stream and involves no AI processing.*
+*The **Overview** view for the same 15-second 1920×1080 H.264/AAC synthetic fixture (`gallery-2026-12-11`, opened from the probe's isolated scratch copy). It is not a provider stream and involves no AI processing.*
 
 ## Compare two processing results
 
@@ -156,6 +160,8 @@ In the full player, right-click a loaded video frame and choose **Compare qualit
 ## Cut a moment
 
 Choose **Cut moment…** from the picture context menu or the player dock to save a short MP4 from an eligible seekable video with a known duration. Unknown-duration or non-seekable sources cannot provide the range timeline. This exports the original source media, not the enhanced picture shown in the player; subtitles are not burned into the clip. It does not require an external FFmpeg installation.
+
+![Cut moment window with sequential filmstrip, trim handles, and size estimate](images/gallery-2026-12-11/clip.png)
 
 1. The timeline is the **two minutes before and after** the moment you opened **Cut moment…**, not the whole episode: a long source cannot be dragged to the frame on one rail. The header names the available window, and nothing can be dragged outside it.
 2. The editor is a separate native QML window. Drag either bracket handle to trim, or drag the highlighted span to move it whole. The grip below the selection also moves the whole interval, including very short selections whose handle hit areas overlap. The timestamp buttons capture **In** and **Out** at the preview playhead; `[` and `]` do the same. Presets (`5s` … `60s`) set the length, and the counter shows the selection against the 60-second limit. The editor keeps the interval between 0.1 and 60 seconds.

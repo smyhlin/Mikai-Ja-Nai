@@ -6,18 +6,19 @@
 # distribution the package is for.
 set -euo pipefail
 usage() {
-  printf '%s\n' 'Usage: bash packaging/linux/deb-package.sh --output-dir FRESH_DIR --qt-dir QT_SDK [--work-dir DIR] [--image TAG] [--mpv-archive FILE] [--anime4k-archive FILE] [--rebuild-image]'
+  printf '%s\n' 'Usage: bash packaging/linux/deb-package.sh --output-dir FRESH_DIR --qt-dir QT_SDK [--work-dir DIR] [--image TAG] [--mpv-archive FILE] [--mpv-expected-sha256 SHA256] [--anime4k-archive FILE] [--rebuild-image]'
 }
 output_dir=''
 qt_dir=''
 work_dir=''
 mpv_archive=''
+mpv_digest=''
 anime4k_archive_arg=''
 image='mikai-deb-builder:trixie'
 rebuild=0
 while (($#)); do
   case "$1" in
-    --output-dir|--qt-dir|--work-dir|--image|--mpv-archive|--anime4k-archive)
+    --output-dir|--qt-dir|--work-dir|--image|--mpv-archive|--mpv-expected-sha256|--anime4k-archive)
       if (($# < 2)) || [[ -z "$2" ]]; then usage >&2; exit 2; fi
       case "$1" in
         --output-dir) output_dir="$2" ;;
@@ -25,6 +26,7 @@ while (($#)); do
         --work-dir) work_dir="$2" ;;
         --image) image="$2" ;;
         --mpv-archive) mpv_archive="$2" ;;
+        --mpv-expected-sha256) mpv_digest="$2" ;;
         --anime4k-archive) anime4k_archive_arg="$2" ;;
       esac
       shift 2 ;;
@@ -49,12 +51,8 @@ fi
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
 
-mpv_archive="${mpv_archive:-$repo_root/release-artifacts/mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst}"
-if [[ ! -f "$mpv_archive" ]]; then
-  printf 'The bundled runtime archive is missing: %s\n' "$mpv_archive" >&2
-  printf 'Build it with: bash packaging/mpv/build-tls-archive.sh\n' >&2
-  exit 1
-fi
+source "$script_dir/mpv-input.sh"
+resolve_mpv_input
 
 # The container has no guaranteed network path, and the Anime4K shaders are
 # staged at configure time; hand it the cached pinned tarball when one exists.
@@ -105,6 +103,7 @@ if [[ -n "$anime4k_archive" ]]; then
 fi
 docker run --rm \
   -e REVISION="$revision" \
+  -e MIKAI_LINUX_MPV_EXPECTED_SHA256="$mpv_digest" \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
   -v "$repo_root:/src:ro" \
   -v "$qt_dir:/qt:ro" \

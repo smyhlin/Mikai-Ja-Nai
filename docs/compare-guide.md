@@ -1,19 +1,21 @@
 # Compare two processing results
 
+[Documentation](README.md) · [Player guide](player-guide.md) · [Video processing](processing-guide.md)
+
 Use Compare to inspect two renders of one source frame. Start with a difference you can describe, such as ringing around an outline, texture in a flat area, or legibility of small text. For playback speed, dropped frames or RIFE, use the [processing benchmark](processing-guide.md#benchmarking).
 
 ## Capture and set up A/B
 
 1. Play a seekable source in the full player. A local file gives the most repeatable capture. Pause on the shot you want to inspect, then right-click the picture and choose **Compare quality**.
 2. In **Quality Comparison**, choose **Original** in one pane and a candidate in the other. Each pane's selector is directly below its picture. Begin in **Side-by-side**, then switch to **Split H** or **Split V** to inspect the same edge.
-3. Use the same zoom and viewing filter throughout a comparison. Try **Nearest Neighbor** when examining individual pixels and **Bilinear** when judging a scaled presentation. Hold **Space** to peek at A. Swap A and B with **S** when you want to check a difference without relying on which side you expect to look better.
+3. Use the same zoom and viewing filter throughout a comparison. Try **Nearest Neighbor** when examining individual pixels and **Bilinear** when judging a scaled presentation. Hold **Space** to peek at **Original** (works in **Split H**, **Split V**, **Side-by-side**, **Flicker**, and **Difference** modes). Swap A and B with **S** when you want to check a difference without relying on which side you expect to look better.
 4. Repeat on a second frame before drawing a conclusion. Use **R** to recapture the current player frame, or close Compare and seek to another shot. Compare holds the player paused and restores playback on close if it was originally playing and you have not requested a pause in the meantime.
 
 Available spatial candidates depend on shaders, compatible backends, and installed models. An AnimeJaNai candidate may have to build an engine for the source geometry before its pane can render. Wait for that candidate's status or select a different one. [Processing and components](processing-guide.md)
 
-![Quality Comparison showing Original and Anime4K A Fast on the same fixture frame](images/gallery-2026-11-24/compare.png)
+![Quality Comparison showing Original and Anime4K A Fast on the same fixture frame](images/gallery-2026-12-11/compare.png)
 
-Captured on v0.2.4.1 using a synthetic local HEVC fixture. A is Original and B is Anime4K A (Fast). [Capture notes](images/README.md)
+Captured on `0.2.5` using a synthetic local H.264 fixture. A is Original (`Disabled`) and B is Anime4K A (Fast). [Capture notes](images/README.md)
 
 ## Choose a view
 

@@ -262,6 +262,16 @@ SelectionResult resolve(const SelectionInput& input) {
     const QString sharedTeam = input.sharedTeamSlug.trimmed();
     const QString sharedEp = input.sharedEpisode.trimmed();
     const QString favTeam = input.favouriteTeamSlug.trimmed();
+    if (!input.sharedReleaseId.isEmpty()) {
+        if (sharedProv.isEmpty() || sharedEp.isEmpty()) return {};
+        for (int i = 0; i < input.releases.size(); ++i) {
+            if (input.releases[i].id != input.sharedReleaseId) continue;
+            return buildForReleaseProvider(input.releases, i, sharedProv, sharedTeam, sharedEp,
+                                           input.currentEpisode, input.watchedEpisodes,
+                                           input.sharedTimeSec, SelectionReason::SharedLink);
+        }
+        return {};
+    }
     if (!sharedProv.isEmpty() && !sharedEp.isEmpty()) {
         if (!sharedTeam.isEmpty()) {
             for (int i = 0; i < input.releases.size(); ++i) {

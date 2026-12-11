@@ -7,14 +7,13 @@ import gzip
 import hashlib
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import stat
 import subprocess
 import sys
 import tarfile
 
-VERSION = '0.1.0'
-ARCHIVE_NAME = f'mikai-{VERSION}-source.tar.gz'
 PROVENANCE_NAME = 'source-provenance.json'
 CHECKSUMS_NAME = 'SHA256SUMS'
 
@@ -120,15 +119,14 @@ class _HashingFile:
         return data
 
 
-def make_archive(root: Path, output: Path, entries: list[dict[str, object]]) -> None:
-    archive = output / ARCHIVE_NAME
+def make_archive(root: Path, archive: Path, archive_root: str, entries: list[dict[str, object]]) -> None:
     with archive.open('wb') as raw:
         with gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0, compresslevel=9) as compressed:
             with tarfile.open(fileobj=compressed, mode='w', format=tarfile.PAX_FORMAT) as tar:
                 for entry in entries:
                     rel = str(entry['path'])
                     path, info = checked_file(root, rel)
-                    member = tarfile.TarInfo(f'mikai-{VERSION}/{rel}')
+                    member = tarfile.TarInfo(f'{archive_root}/{rel}')
                     member.size = info.st_size
                     member.mode = 0o755 if info.st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH) else 0o644
                     member.uid = member.gid = 0
@@ -181,16 +179,24 @@ def package(source_dir: Path, output_dir: Path) -> Path:
     head = git(root, 'rev-parse', 'HEAD').decode('ascii').strip()
     dirty = bool(git(root, 'status', '--porcelain=v1', '--untracked-files=all'))
 
+    match = re.search(r'(?im)^\s*project\(\s*mikai\s+VERSION\s+(\d+(?:\.\d+){0,3})(?=\s|\))',
+                      (root / 'CMakeLists.txt').read_text(encoding='utf-8'))
+    if not match:
+        raise SourcePackageError('could not read the Mikai version from CMakeLists.txt')
+    version = match[1]
+    archive_root = f'mikai-{version}'
+    archive_name = f'{archive_root}-source.tar.gz'
+
     output.parent.mkdir(parents=True, exist_ok=True)
     output.mkdir()
-    make_archive(root, output, entries)
+    make_archive(root, output / archive_name, archive_root, entries)
     # Hashes are authoritative only after the archive stream has consumed the
     # bytes; recompute the tree digest from the verified per-file hashes.
     tree_material = json.dumps(entries, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode('ascii')
     provenance = {
         'format': 1,
-        'artifact': ARCHIVE_NAME,
-        'version': VERSION,
+        'artifact': archive_name,
+        'version': version,
         'snapshot_kind': 'local-worktree-source-snapshot',
         'head': head,
         'dirty': dirty,
@@ -201,7 +207,7 @@ def package(source_dir: Path, output_dir: Path) -> Path:
     provenance_path = output / PROVENANCE_NAME
     provenance_path.write_text(json.dumps(provenance, ensure_ascii=True, sort_keys=True, indent=2) + '\n', encoding='utf-8', newline='\n')
     sums = []
-    for name in (ARCHIVE_NAME, PROVENANCE_NAME):
+    for name in (archive_name, PROVENANCE_NAME):
         digest = hashlib.sha256((output / name).read_bytes()).hexdigest()
         sums.append(f'{digest}  {name}')
     (output / CHECKSUMS_NAME).write_text('\n'.join(sums) + '\n', encoding='ascii', newline='\n')
@@ -214,11 +220,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--output-dir', type=Path, required=True, help='fresh output directory (must not overlap source)')
     args = parser.parse_args(argv)
     try:
-        package(args.source_dir, args.output_dir)
+        output = package(args.source_dir, args.output_dir)
     except (SourcePackageError, OSError) as exc:
         print(f'source package failed: {exc}', file=sys.stderr)
         return 1
-    print(f'Created {args.output_dir / ARCHIVE_NAME}')
+    artifact = json.loads((output / PROVENANCE_NAME).read_text(encoding='utf-8'))['artifact']
+    print(f'Created {output / artifact}')
     return 0
 
 

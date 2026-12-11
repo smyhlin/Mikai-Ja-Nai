@@ -187,7 +187,7 @@ ClipController::ClipController(VideoSession* source, QString caption, QObject* p
             progress_ = 1.0;
             exportState_ = ExportState::Saved;
             setStatus(QT_TR_NOOP("Saved %1"), {QFileInfo(path).fileName()});
-        } else if (cancelled && reason.isEmpty()) {
+        } else if (cancelled) {
             exportState_ = ExportState::Editing;
             setStatus(QT_TR_NOOP("Export cancelled."));
         } else {
@@ -384,6 +384,11 @@ void ClipController::togglePlay() {
         previewOpened_ = true;
         previewLoading_ = true;
         preview_->setPaused(true);
+        if (audioTrack_.value_or(0) == 0) {
+            MediaTrackSelection selection;
+            selection.audio = 0;
+            preview_->setNextMediaTrackSelection(selection);
+        }
         if (!preview_->open(sourceUrl_)) {
             previewOpened_ = false;
             previewLoading_ = false;
@@ -444,13 +449,14 @@ void ClipController::pumpThumbnails() {
     if (activeTile_ || tileQueue_.isEmpty() || invalidated_ || stopped_) return;
     activeTile_ = ActiveTile{tileQueue_.takeFirst(), ++tileToken_};
     const int row = activeTile_->request.row;
-    const auto seekMode = (row == -1)
+    const auto seekMode = (row < 0)
         ? shell::FramePreviewService::SeekMode::Exact
         : shell::FramePreviewService::SeekMode::FastKeyframe;
     const QSize targetSize = (row >= 0) ? QSize(228, 128) : QSize();
     frames_.requestFrame(
         activeTile_->token, activeTile_->request.seconds,
-        shell::FramePreviewService::CachePolicy::Reuse,
+        row == -2 ? shell::FramePreviewService::CachePolicy::Bypass
+                  : shell::FramePreviewService::CachePolicy::Reuse,
         seekMode, /*useSettleDelay=*/false, targetSize);
 }
 void ClipController::finishThumbnail(quint64 token, double decodedSeconds, const QImage& frame, const QString& reason) {
@@ -514,7 +520,7 @@ void ClipController::syncPreviewAudio() {
         if (preview_->mediaTrackSelection().audio.value_or(0) != id)
             preview_->selectMediaTrack(MediaTrackType::Audio, id, snapshot.coreIdentity, snapshot.sourceEpoch);
     };
-    if (!audioTrack_) {
+    if (audioTrack_.value_or(0) == 0) {
         select(0);
         return;
     }
@@ -529,6 +535,7 @@ void ClipController::syncPreviewAudio() {
         }
     }
     const MediaTrack* fallback = nullptr;
+    const MediaTrack* languageMatch = nullptr;
     for (const auto& track : snapshot.tracks) {
         if (track.type != MediaTrackType::Audio) continue;
         if (track.external) {
@@ -539,13 +546,17 @@ void ClipController::syncPreviewAudio() {
             continue;
         }
         if (fallback == nullptr) fallback = &track;
-        if (externalAudio_.isEmpty() && sourceTrack != nullptr &&
-            (track.id == sourceTrack->id || (!sourceTrack->language.isEmpty() && track.language == sourceTrack->language))) {
-            fallback = &track;
-            break;
+        if (externalAudio_.isEmpty() && sourceTrack != nullptr) {
+            if (track.id == sourceTrack->id) {
+                select(track.id);
+                return;
+            }
+            if (languageMatch == nullptr && !sourceTrack->language.isEmpty() &&
+                track.language == sourceTrack->language) languageMatch = &track;
         }
     }
-    if (fallback != nullptr) select(fallback->id);
+    if (languageMatch != nullptr) select(languageMatch->id);
+    else if (fallback != nullptr) select(fallback->id);
 }
 void ClipController::requestExport() {
     if (!canExport() || !source_) return;

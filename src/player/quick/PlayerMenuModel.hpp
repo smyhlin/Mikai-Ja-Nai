@@ -53,6 +53,7 @@ public:
         OpenContainingFolder,
         OpenMediaInformation,
         OpenClipWindow,
+        OpenCastDialog,
         OpenSubtitleSearch,
         DownloadSubtitle,   ///< value: subtitle-result row index, decimal.
         OpenShortcuts,

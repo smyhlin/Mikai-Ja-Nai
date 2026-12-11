@@ -205,6 +205,13 @@ QVector<PlayerMenuModel::Row> PlayerController::capturePictureRows() const {
     clip.action = Action::OpenClipWindow;
     rows.append(clip);
 
+    Row cast;
+    cast.id = QStringLiteral("picture.cast");
+    cast.label = tr("Play on another device…");
+    cast.icon = QStringLiteral("cast");
+    cast.action = Action::OpenCastDialog;
+    rows.append(cast);
+
     Row scale;
     scale.id = QStringLiteral("picture.scale");
     scale.label = tr("Video scaling");
@@ -376,7 +383,7 @@ QString PlayerController::trackRowText(const VariantInfo& variant) {
     return variant.quality > 0 ? QStringLiteral("%1 · %2p").arg(base).arg(variant.quality) : base;
 }
 
-QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& kind) const {
+QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& kind, bool externalOnly) const {
     QVector<Row> rows;
     if (session_ == nullptr) return rows;
     const MediaTrackSnapshot& snapshot = session_->mediaTracks();
@@ -385,7 +392,7 @@ QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& ki
         kind == QLatin1String("sub") ? MediaTrackType::Subtitle : MediaTrackType::Audio;
     bool any = false;
     for (const MediaTrack& track : snapshot.tracks) {
-        if (track.type == type) {
+        if (track.type == type && (!externalOnly || track.external)) {
             any = true;
             break;
         }
@@ -399,17 +406,15 @@ QVector<PlayerMenuModel::Row> PlayerController::mediaTrackRows(const QString& ki
             .arg(static_cast<qulonglong>(snapshot.sourceEpoch));
     };
     const MediaTrackSelection selection = session_->mediaTrackSelection();
-    if (type == MediaTrackType::Subtitle) {
-        Row off;
-        off.id = QStringLiteral("track.off");
-        off.label = tr("Off");
-        off.selected = selection.subtitle == 0;
-        off.action = Action::SelectTrack;
-        off.value = token(0);
-        rows.append(off);
-    }
+    Row off;
+    off.id = QStringLiteral("track.off");
+    off.label = type == MediaTrackType::Audio ? tr("Audio Off") : tr("Off");
+    off.selected = type == MediaTrackType::Audio ? selection.audio == 0 : selection.subtitle == 0;
+    off.action = Action::SelectTrack;
+    off.value = token(0);
+    rows.append(off);
     for (const MediaTrack& track : snapshot.tracks) {
-        if (track.type != type) continue;
+        if (track.type != type || (externalOnly && !track.external)) continue;
         QStringList details;
         const QString fallback = type == MediaTrackType::Audio ? tr("Audio track %1").arg(track.id)
                                                                : tr("Subtitle track %1").arg(track.id);
@@ -460,6 +465,17 @@ QVector<PlayerMenuModel::Row> PlayerController::trackRows(const QString& kind) c
         row.action = Action::SelectTrack;
         row.value = variant.embed;
         rows.append(row);
+    }
+    if (kind == QLatin1String("sub")) {
+        const auto attached = mediaTrackRows(kind, true);
+        if (!attached.isEmpty()) {
+            Row section;
+            section.id = QStringLiteral("track.heading.external");
+            section.label = tr("External");
+            section.heading = true;
+            rows.append(section);
+            rows += attached;
+        }
     }
     return rows;
 }
@@ -1308,6 +1324,9 @@ void PlayerController::publishMenuAction(PlayerMenuModel::Action action, const Q
             return;
         case Action::OpenClipWindow:
             openClipWindow();
+            return;
+        case Action::OpenCastDialog:
+            openCastDialog();
             return;
         case Action::OpenSubtitleSearch:
             openSubtitleSearch();

@@ -45,6 +45,8 @@ public:
     int sideIndex() const { return sideIndex_; }
 
     void setContent(const QString& key, const QImage& image, const QString& name);
+    void setOriginalImage(const QImage& original);
+    void setPeekOriginal(bool peek);
     void setChoices(const QVector<ChoiceEntry>& choices, const QString& current);
 
     /// Adopt a shared view: `zoom` is a multiple of this pane's own fit and the
@@ -89,6 +91,7 @@ private:
     /// open selector menu are untouched.
     void retranslateUi();
     void refreshBadge();
+    void syncOriginalOverlay();
     void syncBadgeMenu();
     void placeSelector();
     void layoutSelectorRow();
@@ -98,6 +101,7 @@ private:
 
     QGraphicsScene* scene_ = nullptr;
     QGraphicsPixmapItem* item_ = nullptr;
+    QGraphicsPixmapItem* originalItem_ = nullptr;
     QWidget* selectorBar_ = nullptr;
     QToolButton* badge_ = nullptr;
     QMenu* menu_ = nullptr;
@@ -106,6 +110,9 @@ private:
     int sideIndex_ = 0;
     QString key_;
     QImage image_;
+    QImage originalImage_;
+    bool peekOriginal_ = false;
+    bool smoothScaling_ = true;
     QString name_;
     QVector<ChoiceEntry> choices_;
     /// What this pane's menu was built from and the actions it holds: a refill

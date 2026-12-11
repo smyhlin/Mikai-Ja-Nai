@@ -12,14 +12,14 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-LINUX_MPV_ARCHIVE_NAME = 'mpv-linux-x64-2026-11-15-41868e1-tls.tar.zst'
-LINUX_MPV_PINNED_SHA256 = 'acfed9f617df487a69d879b4439e9dd3faaf00ccefe9ef5cfc0ce5a6eed71647'
+LINUX_MPV_PINNED_SHA256, LINUX_MPV_ARCHIVE_NAME = (
+    ROOT / 'packaging/mpv/linux-runtime.sha256').read_text(encoding='ascii').split()
 
 
 def ensure_linux_runtime():
     """Return the path of the bundled Linux runtime, building it when absent.
 
-    The shipped runtime is the TLS rebuild, not the archive published upstream;
+    The shipped runtime is the TLS/streaming rebuild, not the archive published upstream;
     configure refuses to bundle anything else, so CI cannot simply download it.
     """
     archive = ROOT / 'release-artifacts' / LINUX_MPV_ARCHIVE_NAME
@@ -39,6 +39,19 @@ def ensure_linux_runtime():
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def stage_windows_renderer_runtime(compiler_bin, destination):
+    """Use the same MinGW runtime as the hermetic CTest launcher."""
+    pins = {}
+    for name in ('libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll'):
+        source = compiler_bin / name
+        if not source.is_file():
+            raise RuntimeError(f'Configured MinGW renderer runtime is missing: {source}')
+        target = destination / name
+        shutil.copy2(source, target)
+        pins[name] = {'source': str(source), 'sha256': digest(target)}
+    return pins
 
 
 def main():
@@ -144,7 +157,7 @@ def main():
                      '-DMIKAI_WITH_MODEL_INSPECTION=OFF']
         if not windows:
             runtime = ensure_linux_runtime()
-            # The TLS rebuild is not byte-reproducible, so CI accepts the archive it
+            # The TLS/streaming rebuild is not byte-reproducible, so CI accepts the archive it
             # just built and records its digest instead of pretending it is the pin.
             runtime_sha256 = digest(runtime)
             (evidence / 'linux-mpv-runtime.json').write_text(json.dumps({
@@ -214,6 +227,13 @@ def main():
         executable = smoke / ('mpv_surface_smoke' + suffix)
         shutil.copy2(build / executable.name, executable)
         shutil.copytree(build / 'shaders', smoke / 'shaders')
+        if windows:
+            # The Windows loader searches beside the executable before PATH.
+            # Match the CTest launcher and keep the Qt SDK's or runner's
+            # alternative compiler DLLs from taking precedence.
+            pins = stage_windows_renderer_runtime(Path(compiler_bin), smoke)
+            (evidence / 'windows-renderer-runtime.json').write_text(
+                json.dumps(pins, indent=2) + '\n', encoding='utf-8')
         runtime_receipt = build / 'mikai-runtime-Release.json'
         if not runtime_receipt.is_file():
             raise RuntimeError(f'CMake runtime receipt missing: {runtime_receipt}')

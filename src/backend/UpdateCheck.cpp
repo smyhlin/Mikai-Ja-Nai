@@ -1,6 +1,6 @@
-#include <QDateTime>
 #include "UpdateCheck.hpp"
 
+#include "Cancellation.hpp"
 #include "Downloads.hpp"
 #include "HttpTransport.hpp"
 #include "UpdateInstallerScripts.hpp"
@@ -23,6 +23,7 @@
 #include <QTemporaryDir>
 #include <QStandardPaths>
 #include <QUrl>
+#include <algorithm>
 #include <limits>
 
 namespace mikai::backend {
@@ -72,6 +73,33 @@ bool newer(const int (&a)[4], const int (&b)[4]) {
     return false;
 }
 
+QVector<UpdateAsset> parseReleaseAssets(const QJsonObject& release, const QString& tag) {
+    const QString downloadPrefix = QStringLiteral("/smyhlin/Mikai-Ja-Nai/releases/download/") +
+                                   tag + QLatin1Char('/');
+    QVector<UpdateAsset> assets;
+    const QJsonArray rawAssets = release.value(QStringLiteral("assets")).toArray();
+    for (const QJsonValue& item : rawAssets) {
+        const QJsonObject obj = item.toObject();
+        const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
+        const QUrl browserUrl(obj.value(QStringLiteral("browser_download_url")).toString().trimmed(),
+                             QUrl::StrictMode);
+        const qint64 id = obj.value(QStringLiteral("id")).toInteger();
+        const qint64 size = obj.value(QStringLiteral("size")).toInteger();
+        if (id <= 0 || size <= 0 || name.isEmpty() ||
+            name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\')) ||
+            name == QLatin1String(".") || name == QLatin1String("..") ||
+            !browserUrl.isValid() || browserUrl.scheme() != QLatin1String("https") ||
+            browserUrl.host() != QLatin1String("github.com") || browserUrl.port() != -1 ||
+            !browserUrl.userName().isEmpty() || !browserUrl.password().isEmpty() ||
+            browserUrl.hasQuery() || browserUrl.hasFragment() ||
+            browserUrl.path() != downloadPrefix + name) {
+            continue;
+        }
+        assets.append(UpdateAsset{name, id, size});
+    }
+    return assets;
+}
+
 }  // namespace
 
 UpdateCheckResult parseLatestReleaseResponse(const QByteArray& response, const QString& currentVersion) {
@@ -98,33 +126,13 @@ UpdateCheckResult parseLatestReleaseResponse(const QByteArray& response, const Q
         !releaseUrl.query().isEmpty() || !releaseUrl.fragment().isEmpty() ||
         releaseUrl.path() != expectedPath) return {};
 
-    QVector<UpdateAsset> assets;
-    const QJsonArray rawAssets = release.value(QStringLiteral("assets")).toArray();
-    for (const QJsonValue& item : rawAssets) {
-        const QJsonObject obj = item.toObject();
-        const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
-        const QUrl downloadUrl(
-            obj.value(QStringLiteral("browser_download_url")).toString().trimmed(),
-            QUrl::StrictMode);
-        const qint64 size = obj.value(QStringLiteral("size")).toVariant().toLongLong();
-        if (name.isEmpty() || size <= 0 || !downloadUrl.isValid() ||
-            downloadUrl.scheme() != QLatin1String("https") ||
-            downloadUrl.host() != QLatin1String("github.com") || downloadUrl.port() != -1 ||
-            !downloadUrl.userName().isEmpty() || !downloadUrl.password().isEmpty() ||
-            !downloadUrl.query().isEmpty() || !downloadUrl.fragment().isEmpty() ||
-            !downloadUrl.path().startsWith(QStringLiteral("/smyhlin/Mikai-Ja-Nai/releases/download/"))) {
-            continue;
-        }
-        assets.append(UpdateAsset{name, downloadUrl, size});
-    }
-
     UpdateCheckResult out;
     out.status = newer(latest, current) ? UpdateCheckStatus::UpdateAvailable
                                         : UpdateCheckStatus::UpToDate;
     out.version = version;
     out.releaseUrl = releaseUrl;
     out.tagName = release.value(QStringLiteral("tag_name")).toString();
-    out.assets = std::move(assets);
+    out.assets = parseReleaseAssets(release, out.tagName);
     return out;
 }
 
@@ -172,28 +180,7 @@ UpdateCheckResult parseNightlyReleaseResponse(const QByteArray& response,
         return {};
     }
 
-    QVector<UpdateAsset> assets;
-    const QJsonArray rawAssets = release.value(QStringLiteral("assets")).toArray();
-    for (const QJsonValue& item : rawAssets) {
-        const QJsonObject obj = item.toObject();
-        const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
-        const QUrl downloadUrl(
-            obj.value(QStringLiteral("browser_download_url")).toString().trimmed(),
-            QUrl::StrictMode);
-        const qint64 size = obj.value(QStringLiteral("size")).toVariant().toLongLong();
-        if (name.isEmpty() || size <= 0 || !downloadUrl.isValid() ||
-            downloadUrl.scheme() != QLatin1String("https") ||
-            downloadUrl.host() != QLatin1String("github.com") || downloadUrl.port() != -1 ||
-            !downloadUrl.userName().isEmpty() || !downloadUrl.password().isEmpty() ||
-            !downloadUrl.query().isEmpty() || !downloadUrl.fragment().isEmpty() ||
-            name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\')) ||
-            name == QLatin1String(".") || name == QLatin1String("..") ||
-            downloadUrl.path() != QStringLiteral("/smyhlin/Mikai-Ja-Nai/releases/download/") +
-                                      tag + QLatin1Char('/') + name) {
-            continue;
-        }
-        assets.append(UpdateAsset{name, downloadUrl, size});
-    }
+    QVector<UpdateAsset> assets = parseReleaseAssets(release, tag);
 
     QString commitSha = legacy ? release.value(QStringLiteral("target_commitish")).toString().trimmed()
                                : versionedMatch.captured(1);
@@ -253,7 +240,7 @@ UpdateCheckResult parseNightlyReleaseResponse(const QByteArray& response,
     out.releaseUrl = releaseUrl;
     out.tagName = tag;
     out.assets = std::move(assets);
-    out.isPrerelease = true;
+    out.channel = UpdateChannel::Nightly;
     out.commitSha = legacy ? shortRemote : commitSha;
     return out;
 }
@@ -419,34 +406,38 @@ QStringView packageSuffix(InstallKind kind) {
     return {};
 }
 
+bool isPackageCandidate(const UpdateAsset& asset, const UpdateCheckResult& release, InstallKind kind) {
+    constexpr QStringView prefix = u"mikai-";
+    const QStringView suffix = packageSuffix(kind);
+    const QStringView name(asset.name);
+    if (suffix.isEmpty() || !name.startsWith(prefix, Qt::CaseInsensitive) ||
+        !name.endsWith(suffix, Qt::CaseInsensitive) || name.size() <= prefix.size() + suffix.size()) {
+        return false;
+    }
+    const QStringView version = name.mid(prefix.size(), name.size() - prefix.size() - suffix.size());
+    if (release.channel == UpdateChannel::Stable) return version == release.version;
+    if (kind == InstallKind::LinuxAppImage && version == u"nightly") return true;
+    int parts[4]{};
+    return !version.startsWith(QLatin1Char('v')) && parseVersion(version.toString(), parts);
+}
+
+bool releaseAssetGone(int httpStatus) {
+    return httpStatus == 404 || httpStatus == 410;
+}
+
+QString releaseAssetGoneReason() {
+    return QCoreApplication::translate(
+        "UpdateCheck", "The offered release is no longer available. Check for updates again before downloading.");
+}
+
 }  // namespace
 
 std::optional<UpdateAsset> selectUpdateAsset(const UpdateCheckResult& release, InstallKind kind,
                                            const QByteArray& checksumContents) {
-    constexpr QStringView prefix = u"mikai-";
-    const QStringView suffix = packageSuffix(kind);
-    if (suffix.isEmpty()) return std::nullopt;
-
     const auto checksums = readChecksums(checksumContents);
     std::optional<UpdateAsset> selected;
     for (const UpdateAsset& asset : release.assets) {
-        const QStringView name(asset.name);
-        if (!name.startsWith(prefix, Qt::CaseInsensitive) ||
-            !name.endsWith(suffix, Qt::CaseInsensitive) ||
-            name.size() <= prefix.size() + suffix.size() ||
-            checksums.value(asset.name).isEmpty()) {
-            continue;
-        }
-        const QString version = name.mid(prefix.size(), name.size() - prefix.size() - suffix.size()).toString();
-        int parts[4]{};
-        QString canonicalVersion;
-        const bool legacyNightlyImage = release.isPrerelease && kind == InstallKind::LinuxAppImage &&
-                                        version == QLatin1String("nightly");
-        if ((!legacyNightlyImage &&
-             (!parseVersion(version, parts, &canonicalVersion) || version != canonicalVersion)) ||
-            (!release.isPrerelease && version != release.version)) {
-            continue;
-        }
+        if (!isPackageCandidate(asset, release, kind) || checksums.value(asset.name).isEmpty()) continue;
         if (selected) return std::nullopt;
         selected = asset;
     }
@@ -456,8 +447,8 @@ std::optional<UpdateAsset> selectUpdateAsset(const UpdateCheckResult& release, I
 std::optional<UpdateAsset> findChecksumsAsset(const QVector<UpdateAsset>& assets) {
     std::optional<UpdateAsset> selected;
     for (const UpdateAsset& asset : assets) {
-        const QString upper = asset.name.toUpper();
-        if (upper != QLatin1String("SHA256SUMS") && upper != QLatin1String("SHA256SUMS.TXT")) continue;
+        if (asset.name.compare(QLatin1String("SHA256SUMS"), Qt::CaseInsensitive) != 0 &&
+            asset.name.compare(QLatin1String("SHA256SUMS.TXT"), Qt::CaseInsensitive) != 0) continue;
         if (selected) return std::nullopt;
         selected = asset;
     }
@@ -468,7 +459,50 @@ QString parseSha256Sums(const QByteArray& content, const QString& assetName) {
     return readChecksums(content).value(assetName);
 }
 
-bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
+UpdateOfferDecision decideUpdateOffer(const UpdateCheckResult& release, InstallKind kind,
+                                      UpdateChannel currentChannel, bool allowAutomaticDownload) {
+    if (release.channel != currentChannel) return {UpdateInstallBlock::ChannelChanged, false};
+    if (!isSelfUpdatable(kind)) return {UpdateInstallBlock::ManagedExternally, false};
+    // A mutable legacy Nightly can retain old packages under other versions.
+    // A candidate is enough here; the pinned checksum file disambiguates it.
+    if (std::none_of(release.assets.cbegin(), release.assets.cend(), [&](const UpdateAsset& asset) {
+            return isPackageCandidate(asset, release, kind);
+        })) {
+        return {UpdateInstallBlock::MissingPackage, false};
+    }
+    if (!findChecksumsAsset(release.assets)) return {UpdateInstallBlock::MissingChecksums, false};
+    return {UpdateInstallBlock::None, allowAutomaticDownload};
+}
+
+QString updateInstallBlockReason(UpdateInstallBlock block) {
+    switch (block) {
+        case UpdateInstallBlock::ChannelChanged:
+            return QCoreApplication::translate(
+                "UpdateCheck", "The selected update channel changed. Check for updates again before downloading.");
+        case UpdateInstallBlock::ManagedExternally:
+            return QCoreApplication::translate(
+                "UpdateCheck", "This installation is managed externally and cannot self-update.");
+        case UpdateInstallBlock::MissingPackage:
+            return QCoreApplication::translate("UpdateCheck", "This release has no package for your installation format.");
+        case UpdateInstallBlock::MissingChecksums:
+            return QCoreApplication::translate(
+                "UpdateCheck", "Release checksums (SHA256SUMS) are missing; refusing unverified update.");
+        case UpdateInstallBlock::None:
+            return {};
+    }
+    return {};
+}
+
+QNetworkRequest updateAssetRequest(const UpdateAsset& asset) {
+    QNetworkRequest request(QUrl(QStringLiteral(
+        "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/assets/%1").arg(asset.id)));
+    request.setRawHeader("Accept", "application/octet-stream");
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mikai-Ja-Nai updater"));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    return request;
+}
+
+bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind, UpdateChannel currentChannel,
                              const std::function<void(qint64 received, qint64 total)>& progress,
                              StagedUpdate* out, QString* error,
                              const std::function<bool()>& cancelled) {
@@ -476,32 +510,25 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
         if (error != nullptr) *error = msg;
         return false;
     };
-    if (cancelled && cancelled()) {
+    const WorkCancellationScope cancellation(cancelled);
+    if (WorkCancellationScope::cancellationRequested()) {
         return fail(QCoreApplication::translate("UpdateCheck", "Update download was cancelled."));
     }
-    if (!isSelfUpdatable(kind)) {
-        return fail(QCoreApplication::translate(
-            "UpdateCheck", "This installation is managed externally and cannot self-update."));
+    const auto decision = decideUpdateOffer(release, kind, currentChannel);
+    if (decision.block != UpdateInstallBlock::None) {
+        return fail(updateInstallBlockReason(decision.block));
     }
     const auto checksums = findChecksumsAsset(release.assets);
-    if (!checksums) {
-        return fail(QCoreApplication::translate(
-            "UpdateCheck", "Release checksums (SHA256SUMS) are missing; refusing unverified update."));
-    }
-
-    QNetworkRequest sumRequest(checksums->downloadUrl);
-    sumRequest.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mikai-Ja-Nai updater"));
-    sumRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                            QNetworkRequest::NoLessSafeRedirectPolicy);
     HttpFetchOptions sumOptions;
     sumOptions.timeoutMs = 15000;
     sumOptions.maxResponseBytes = 256 * 1024;
     const HttpFetchResult sumFetch =
-        runBlockingFetch(transportManagerForThread(), sumRequest, sumOptions);
-    if (sumFetch.cancelled || (cancelled && cancelled())) {
+        runBlockingFetch(transportManagerForThread(), updateAssetRequest(*checksums), sumOptions);
+    if (sumFetch.cancelled) {
         return fail(QCoreApplication::translate("UpdateCheck", "Update download was cancelled."));
     }
-    if (sumFetch.timedOut || sumFetch.status < 200 || sumFetch.status >= 300) {
+    if (releaseAssetGone(sumFetch.status)) return fail(releaseAssetGoneReason());
+    if (sumFetch.timedOut || sumFetch.status != 200 || sumFetch.body.size() != checksums->size) {
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not download release SHA256SUMS."));
     }
@@ -529,10 +556,13 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
     const QString destPath = QDir(stagingDir).filePath(asset->name);
 
     QString dlReason;
-    if (!downloadToFile(asset->downloadUrl, destPath, asset->size, expectedSha, progress, cancelled, &dlReason)) {
-        if (cancelled && cancelled()) {
+    int httpStatus;
+    if (!downloadToFile(updateAssetRequest(*asset), destPath, asset->size, expectedSha,
+                        progress, {}, &dlReason, &httpStatus)) {
+        if (WorkCancellationScope::cancellationRequested()) {
             return fail(QCoreApplication::translate("UpdateCheck", "Update download was cancelled."));
         }
+        if (releaseAssetGone(httpStatus)) return fail(releaseAssetGoneReason());
         return fail(dlReason.isEmpty()
                         ? QCoreApplication::translate(
                               "UpdateCheck", "Failed to download or verify update package.")

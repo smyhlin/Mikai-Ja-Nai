@@ -17,13 +17,15 @@ Current Windows DEV input:
 
 | Field | Value |
 |---|---|
-| Release tag | `2026-10-24-b4f9f5bfed` |
-| Build run | [40115095739](https://github.com/the-database/mpv-winbuild/actions/runs/40115095739) |
-| mpv commit | `b4f9f5bfed18` (full: `packaging/provenance/windows-runtime.json`) |
-| Asset | `mpv-dev-x86_64-20261024-git-b4f9f5bfed.7z` (33.0 MB (32,965,168 B); SHA-256 `2efe77b9e302`; full: `native/manifest/components.json`, `native/manifest/sources.json`, `packaging/provenance/windows-runtime.json`, `packaging/third-party.json`, `packaging/licenses/NOTICE.txt`) |
-| Extracted DLL | `libmpv-2.dll` (122.6 MB (122,579,968 B); SHA-256 `d22a8a765abe`; full: same locations as the asset) |
-| DLL identity | `mpv v0.41.0-dev-gb4f9f5bfe` |
-| FFmpeg (runtime-reported) | `N-128018-ga881f0a9a` — not verified source provenance |
+| Release tag | `2026-11-15-41868e1757-addons-43698509897` |
+| Build run | [43698509897](https://github.com/the-database/mpv-winbuild/actions/runs/43698509897) |
+| mpv commit | `41868e1757bea768b07b0e020aa11b9654772c22` |
+| Asset | `mpv-dev-x86_64-20261115-git-41868e1757.7z` (33,296,381 bytes, SHA-256 prefix `790ec5b0371f`) |
+| Extracted DLL | `libmpv-2.dll` |
+| DLL identity | `mpv v0.42.0-dev-g41868e175` |
+| FFmpeg (runtime-reported) | `N-128820-g72f8c3376` |
+
+The full archive and DLL digests are recorded in [Windows runtime provenance](../packaging/provenance/windows-runtime.json).
 
 Caveats:
 
@@ -79,11 +81,14 @@ cmake -S . -B build/release -G "MinGW Makefiles" `
   -DCMAKE_BUILD_TYPE=Release `
   -DCMAKE_CXX_COMPILER="C:/path/to/mingw64/bin/g++.exe" `
   -DCMAKE_MAKE_PROGRAM="C:/path/to/mingw64/bin/mingw32-make.exe" `
+  -DMIKAI_DISABLE_IPO=ON `
   -DCMAKE_PREFIX_PATH="C:/path/to/Qt/6.12.x/mingw_64"
 
 powershell -NoProfile -File packaging/windows/package.ps1 `
   -BuildDir build/release -OutputDir release-artifacts
 ```
+
+Keep `-DMIKAI_DISABLE_IPO=ON` when building with Qt's MinGW GCC 13 kit. That linker can reject the weak destructor thunks produced with interprocedural optimization. For other toolchains, use the default IPO setting.
 
 If Inno Setup's `ISCC.exe` is not on `PATH`, pass its actual path with `-ISCC`. The script builds `mikai` and stages packages freshly from that build, rather than copying an existing populated `dist-mikai/`. Use a new/empty output directory; do not point it at user data or a populated release directory.
 
@@ -190,7 +195,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_COMPILER=/path/to/Qt/6.12+/gcc_64/bin/g++ \
   -DMIKAI_LINUX_BUNDLE_MPV=ON \
   -DMIKAI_LINUX_DEPLOY_QT=ON \
-  -DMIKAI_LINUX_MPV_ARCHIVE=/path/to/mpv-linux-x64-2026-10-24-c493f1c-tls.tar.zst
+  -DMIKAI_LINUX_MPV_ARCHIVE=/path/to/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst
 python -m json.tool build/mikai-runtime-Release.json
 cmake --build build --parallel 2 --target mikai
 bash packaging/linux/package.sh --build-dir build --output-dir /fresh/output --config Release
@@ -199,11 +204,12 @@ bash packaging/linux/package.sh --build-dir build --output-dir /fresh/output --c
 - The configure step writes `build/mikai-runtime-Release.json` (`mikai.runtime.bundle/1`) with the selected absolute `module`, private `dependencyRoot`, `bundled` flag and target `platform`.
 - Inspect that generated receipt before building; CI uses the same receipt to stage the configured module and its private `.so` closure for renderer smoke, and package installation deploys that selected runtime.
 - The receipt's absolute paths are build-local and are not portable between machines.
+- If you use a local archive from `bash packaging/mpv/build-tls-archive.sh`, add `-DMIKAI_LINUX_MPV_EXPECTED_SHA256=<digest printed by the rebuild>` to configure. The archive name is the same, but the rebuild is not byte-reproducible. Without that option, configure requires the published digest.
 
-The pinned Linux runtime and its TLS rebuild are described in [Building](building.md#platforms-and-prerequisites) and [Redistribution](redistribution.md#current-linux-mpv-input). The runtime archive is not corresponding source; dependency/source/license closure remains outstanding.
+The pinned Linux runtime and its TLS rebuild are described in [Building](building.md#platforms-and-prerequisites) and the [Linux runtime provenance](../packaging/provenance/linux-runtime.json). The runtime archive is not corresponding source; dependency/source/license closure remains outstanding.
 - The bundle requires `patchelf` (build-only dependency), uses extraction stamp `.mikai-linux-mpv.sha256` keyed by the archive SHA, creates an owned regular `libmpv.so.2` because symlink module paths are refused by the runtime trust policy, removes duplicate aliases, runs `patchelf --set-rpath "$ORIGIN"` on every owned `*.so*`, and installs the closure under `bin/mpv`.
-- `build/mikai-linux-release.cmake` (from `packaging/linux/release-config.cmake.in`) carries what the staging/package scripts read: `MIKAI_LINUX_MPV_BUNDLE_MODE`, `MIKAI_LINUX_MPV_BUNDLE`, `MIKAI_LINUX_MPV_TLS`, `MIKAI_LINUX_MPV_RUNTIME_IDENTITY`, `MIKAI_LINUX_MPV_MODULE_RELATIVE`, `MIKAI_LINUX_MPV_INSTALL_SUBDIR`, `MIKAI_LINUX_MPV_ARCHIVE_SHA256`, `MIKAI_LINUX_MPV_PATCHED_RUNPATH`, the build type, compiler and Qt version, and the three feature switches the package-time refusals test.
-- The runtime resolver uses the existing candidate path `<executable>/mpv`, finds `libmpv.so.2`, and does not search system directories when that hint is present.
+- `build/mikai-linux-release.cmake` (from `packaging/linux/release-config.cmake.in`) carries what the staging/package scripts read: `MIKAI_LINUX_MPV_BUNDLE_MODE`, `MIKAI_LINUX_MPV_BUNDLE`, `MIKAI_LINUX_MPV_TLS`, `MIKAI_LINUX_MPV_RUNTIME_IDENTITY`, `MIKAI_LINUX_MPV_MODULE_RELATIVE`, `MIKAI_LINUX_MPV_INSTALL_SUBDIR`, `MIKAI_LINUX_MPV_BUNDLE_ARCHIVE_SHA256`, `MIKAI_LINUX_MPV_PATCHED_RUNPATH`, the build type, compiler and Qt version, and the three feature switches the package-time refusals test.
+- The runtime resolver uses the configured module path relative to the executable and does not search system directories when the bundled module hint is present.
 - `describeStandardRuntime` refuses symlink module paths and bundle roots containing `bundle.json`; `NativePathTrust` refuses symlink/reparse module paths.
 
 The default system profile remains valid: `MIKAI_LINUX_BUNDLE_MPV=OFF` uses distribution `libmpv-dev` headers and `libmpv.so.2`. Requested bundle failures are fatal configure errors; there is no silent fallback.
@@ -229,6 +235,10 @@ cmake --build build/appimage --target appimage
 ```
 
 For a tree that is already built, `bash packaging/linux/appimage.sh --build-dir build/appimage --output-dir /fresh/output` runs the same packaging step.
+
+The AppImage stages the bundled module under the configured `MIKAI_LINUX_MPV_INSTALL_SUBDIR`; its launcher adds that same directory to the library search path.
+
+The staged executable and desktop integration assets follow the build's prefix-relative `CMAKE_INSTALL_BINDIR` and `CMAKE_INSTALL_DATADIR`. `AppRun` launches that executable, and the desktop entry, icon and AppStream metadata are copied from the staged data directory to the AppDir root.
 
 Requirements: `patchelf` and `appimagetool` on `PATH`, or `-DMIKAI_APPIMAGE_TOOL=/path/to/appimagetool`. Packaging refuses a build configured without Qt deployment, refuses a pinned mpv bundle whose FFmpeg has no TLS backend, and refuses an output directory that already exists. The artifact is `mikai-<version>-x86_64.AppImage` and, with its `SHA256SUMS`, is written under `build/appimage/_appimage/`.
 
@@ -266,7 +276,9 @@ release step rather than a developer note.
 
 Two distribution formats are produced from the same source tree. Neither is a publication approval, and neither replaces the tarball: the tarball stays the dependency-based reference layout.
 
-Published Arch and Debian package checksums are available in each release's `SHA256SUMS`; locally rebuilt packages have their own checksums. Both drivers read the runtime archive from `release-artifacts/mpv-linux-x64-2026-10-24-c493f1c-tls.tar.zst` unless `--mpv-archive` points elsewhere, and stop with the build script's name if it is missing.
+Published Arch and Debian package checksums are available in each release's `SHA256SUMS`; locally rebuilt packages have their own checksums. Both drivers look for `release-artifacts/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst` unless `--mpv-archive` points elsewhere. Changing the archive path does not change the expected digest: the published SHA-256 is still required by default.
+
+If the archive is unavailable, run `bash packaging/mpv/build-tls-archive.sh`. In the Arch or Debian command below, add `--mpv-archive /path/to/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst` and `--mpv-expected-sha256 SHA256`, replacing `SHA256` with the digest printed by the rebuild. Mismatching bytes are refused.
 
 **Arch** builds from a git-exported tarball, not from a built tree, so the package and its revision cannot drift apart.
 
@@ -317,7 +329,7 @@ python packaging/source/package.py \
   --output-dir /tmp/mikai-source-preview
 ```
 
-- The command writes `mikai-0.2.3.2-source.tar.gz`, `SHA256SUMS`, and `source-provenance.json`.
+- The command writes `mikai-<project-version>-source.tar.gz`, `SHA256SUMS`, and `source-provenance.json`.
 - It packages tracked files present in the worktree plus nonignored untracked files, so local changes and intended new assets are represented; ignored content, build/release outputs, user stores, logs, archives, and secret paths are excluded.
 - Tracked sensitive paths and symlinks fail closed.
 - The output must not exist and must not overlap the source tree.
@@ -326,7 +338,7 @@ python packaging/source/package.py \
 - This is not an atomic filesystem snapshot: a same-size edit before a member is read is represented by the newly archived content, not detected as a mutation.
 - Review provenance and archive contents before sharing.
 
-- Provenance records `format` 1, `artifact` `mikai-0.2.3.2-source.tar.gz`, `version` `0.2.3.2`, `snapshot_kind` `local-worktree-source-snapshot`, `head`, `dirty`, `commit_equivalence` `not-claimed`, `tree_sha256`, and `files[{path, sha256}]`.
+- Provenance records `format` 1, `artifact` and `version` derived from the worktree’s CMake project version, `snapshot_kind` `local-worktree-source-snapshot`, `head`, `dirty`, `commit_equivalence` `not-claimed`, `tree_sha256`, and `files[{path, sha256}]`.
 - The tree digest is computed from those archived-byte hashes after archive creation.
 - Selection is tracked files plus nonignored untracked files minus deleted files; exclusions include `.git`, `.omp`, build/release outputs, logs, caches, user stores, native runtime/model data, sensitive paths, symlinks, archives and logs.
 - Production code under `src/player/native/models` is retained.

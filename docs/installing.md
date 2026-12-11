@@ -1,5 +1,7 @@
 # Install and update Mikai Ja Nai
 
+[Documentation](README.md) · [User guide](user-guide.md) · [Release status](release-status.md) · [Troubleshooting](troubleshooting.md)
+
 Start on [Latest stable release](https://github.com/smyhlin/Mikai-Ja-Nai/releases/latest). Download the package for your platform and the `SHA256SUMS` file from that release. The examples below use [v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2). Substitute the exact filenames when following these steps for another version.
 
 ## Choose a package
@@ -70,6 +72,6 @@ Keep the package tree intact. The v0.2.4.2 tarball deploys Qt 6.12 and a private
 
 ## Stable builds and source builds
 
-Published binaries stay as they were built, even when the source tree moves ahead. The newer updater and release-preparation workflow in [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) have their own verification record. They are not changes to the packages already attached to v0.2.4.2. [Release and source status](release-status.md)
+Published binaries stay as they were built, even when the source tree moves ahead (the current verification tree is at `0.2.5`). The newer updater and release-preparation workflow in [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) have their own verification record. They are not changes to the packages already attached to v0.2.4.2. [Release and source status](release-status.md)
 
 If a new installation fails to launch, see [Troubleshooting](troubleshooting.md#installation-and-startup). To configure Qt and compile this checkout, see [Building from source](building.md).

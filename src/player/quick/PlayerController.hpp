@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -40,9 +41,12 @@
 QT_BEGIN_NAMESPACE
 class QEvent;
 class QScreen;
+class QThreadPool;
 class QTimer;
 class QWidget;
 QT_END_NAMESPACE
+
+class TestPlaybackControls;
 
 namespace mplayer {
 class VideoSession;
@@ -50,6 +54,8 @@ class VideoSession;
 namespace shell {
 class FramePreviewService;
 }
+
+namespace cast { class CastDialog; }
 
 namespace quick {
 
@@ -194,6 +200,7 @@ public:
     Q_PROPERTY(QString subtitleSearchSeed READ subtitleSearchSeed NOTIFY subtitleSearchChanged)
     Q_PROPERTY(QString subtitleSearchQuery READ subtitleSearchQuery NOTIFY subtitleSearchChanged)
     Q_PROPERTY(QString subtitleSearchLanguage READ subtitleSearchLanguage NOTIFY subtitleSearchChanged)
+    Q_PROPERTY(QStringList subtitleSearchLanguages READ subtitleSearchLanguages CONSTANT)
     Q_PROPERTY(QString subtitleSearchStatus READ subtitleSearchStatus NOTIFY subtitleSearchChanged)
     Q_PROPERTY(bool subtitleSearchBusy READ subtitleSearchBusy NOTIFY subtitleSearchChanged)
     Q_PROPERTY(bool subtitleDownloadBusy READ subtitleDownloadBusy NOTIFY subtitleSearchChanged)
@@ -363,6 +370,7 @@ public:
     Q_INVOKABLE void openContainingFolder();
     Q_INVOKABLE void openMediaInformation();
     Q_INVOKABLE void openClipWindow();
+    Q_INVOKABLE void openCastDialog();
     Q_INVOKABLE void applyAnime4KPreset(const QString& presetId);
     Q_INVOKABLE void openEnhancementSettings();
     Q_INVOKABLE void activateSkipOffer(int row);
@@ -500,6 +508,7 @@ public:
     bool subtitleSearchVisible() const { return subtitleSearchVisible_; }
     QString subtitleSearchQuery() const { return subtitleSearchQuery_; }
     QString subtitleSearchLanguage() const { return subtitleSearchLanguage_; }
+    QStringList subtitleSearchLanguages() const;
     QString subtitleSearchStatus() const { return subtitleSearchStatus_; }
     bool subtitleSearchBusy() const { return subtitleSearchBusy_; }
     bool subtitleDownloadBusy() const { return subtitleDownloadBusy_; }
@@ -617,6 +626,7 @@ private:
     void flashStatus(const QString& message, bool failure = false);
     void showErrorStatus(const QString& message);
     void ensureOpenFailureVisible();
+    void publishFinalEpisodeProgress();
     void showProcessingStatus(const QString& reason);
     void showProcessingFailure(const QString& reasonKey, const QString& reason);
     bool hasProcessingFailure() const { return processingActive_; }
@@ -652,7 +662,7 @@ private:
     void rebuildTimelineMarks();
     void publishTrackAvailability();
     void refreshTrackMenus();
-    QVector<PlayerMenuModel::Row> mediaTrackRows(const QString& kind) const;
+    QVector<PlayerMenuModel::Row> mediaTrackRows(const QString& kind, bool externalOnly = false) const;
     QVector<PlayerMenuModel::Row> trackRows(const QString& kind) const;
     void appendExternalTrackRow(QVector<PlayerMenuModel::Row>& rows, bool subtitle);
     void appendSubtitleDelayRows(QVector<PlayerMenuModel::Row>& rows);
@@ -684,6 +694,8 @@ private:
 
     void onMediaDropped(const QString& path);
     void attachPendingDroppedTracks();
+    void rememberExternalSubtitles();
+    void restoreExternalSubtitles();
     void copyStreamUrl();
     void openMediaFolder();
     void openMediaInformationWindow();
@@ -691,9 +703,13 @@ private:
     void openCompareWindow();
 
     void openSubtitlesSearchDialog();
-    void applySubtitleSearchReply(const QVariantMap& reply, const QString& apiKey);
-    void applySubtitleDownloadReply(const QByteArray& bytes, const QString& error);
+    void applySubtitleSearchReply(quint64 token, uint64_t sourceEpoch,
+                                  shell::OpenSubtitlesSearch reply);
+    void applySubtitleDownloadReply(quint64 token, uint64_t sourceEpoch,
+                                    const QByteArray& bytes, const QString& error);
+    bool isCurrentSubtitleRequest(quint64 token, uint64_t sourceEpoch) const;
     QString subtitleSearchSeed() const;
+    void resetSubtitleSearch(const QString& status = {});
     void publishSubtitleSearch();
 
     void applyHoverPreviewFrame(quint64 token, double requestedSeconds, double decodedSeconds,
@@ -712,7 +728,8 @@ private:
     bool openStream(const QString& url, int height, bool resume = true,
                     bool automaticRecovery = false);
     void seekToInternal(double seconds, bool exact);
-    void restoreResumePoint();
+    void restoreResumePoint(bool seek = true);
+    void settleCarriedResume();
     void applyPendingPause();
     void goToEpisode(int position, bool closeList = false);
     void setQualities(const QList<shell::QualityEntry>& qualities);
@@ -794,6 +811,7 @@ private:
 
     QPointer<QWidget> compareWindow_;
     QPointer<ClipWindow> clipWindow_;
+    QPointer<cast::CastDialog> castDialog_;
     QPointer<QWidget> mediaInformationWindow_;
 
     PlayerMenuModel* pictureMenu_ = nullptr;
@@ -867,6 +885,7 @@ private:
     /// Media token whose resume box was already offered; direct media is 0.
     quint64 resumeOfferedToken_ = static_cast<quint64>(-1);
     bool resumePending_ = false;
+    bool resumeFallbackScheduled_ = false;
     double resumePosition_ = 0.0;
     bool resumePaused_ = false;
     bool pauseAfterLoad_ = false;
@@ -921,6 +940,9 @@ private:
     double subtitleDelay_ = 0.0;
     std::unique_ptr<DownloadedSubtitleStore> subtitleStore_;
     QStringList pendingDroppedSubtitles_;
+    QStringList carriedExternalSubtitles_;
+    QString carriedSelectedSubtitle_;
+    bool carriedSubtitleOff_ = false;
     QStringList pendingDroppedAudio_;
     QString pendingDroppedTracksSource_;
     uint64_t pendingDroppedTracksEpoch_ = 0;
@@ -953,6 +975,7 @@ private:
 
     struct WorkerSlot {
         std::atomic<PlayerController*> controller{nullptr};
+        std::atomic<quint64> subtitleToken{0};
     };
     std::shared_ptr<WorkerSlot> workerSlot_;
 
@@ -983,6 +1006,17 @@ private:
     double hoverPreviewAppliedSeconds_ = -1.0;
     quint64 hoverPreviewPrewarmEpoch_ = 0;
 
+    // The controller owns request state; the blocking provider work runs in the pool.
+    friend class ::TestPlaybackControls;
+    struct SubtitleService {
+        QThreadPool* pool;
+        std::function<QString()> loadApiKey;
+        std::function<shell::OpenSubtitlesSearch(const QString&, const QString&, const QString&)> search;
+        std::function<QByteArray(const QString&, int, QString*)> download;
+    };
+    static SubtitleService defaultSubtitleService();
+    SubtitleService subtitleService_ = defaultSubtitleService();
+
     bool subtitleSearchVisible_ = false;
     QString subtitleSearchQuery_;
     QString subtitleSearchLanguage_;
@@ -990,7 +1024,6 @@ private:
     bool subtitleSearchBusy_ = false;
     bool subtitleDownloadBusy_ = false;
     QVector<shell::OpenSubtitlesHit> subtitleHits_;
-    quint64 subtitleSearchToken_ = 0;
 
     QColor accentColor_;
     int cornerRadius_ = 0;

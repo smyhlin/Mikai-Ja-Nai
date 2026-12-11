@@ -31,7 +31,8 @@ class SourcePackageIntegrityTests(unittest.TestCase):
         native_models = self.root / 'src' / 'player' / 'native' / 'models'
         native_models.mkdir(parents=True)
         (native_models / 'catalog.cpp').write_text('native model source\n', encoding='utf-8')
-        self.git('add', '.gitignore', 'tracked.txt', 'src', 'player')
+        (self.root / 'CMakeLists.txt').write_text('project(mikai VERSION 0.2.4.2 LANGUAGES CXX)\n', encoding='utf-8')
+        self.git('add', '.gitignore', 'tracked.txt', 'src', 'player', 'CMakeLists.txt')
         self.git('commit', '-qm', 'fixture')
 
     def tearDown(self):
@@ -45,9 +46,9 @@ class SourcePackageIntegrityTests(unittest.TestCase):
         return source_package.package(self.root, self.root.parent / name)
 
     def archive_members(self, result):
-        with tarfile.open(result / source_package.ARCHIVE_NAME, 'r:gz') as tar:
+        with tarfile.open(result / 'mikai-0.2.4.2-source.tar.gz', 'r:gz') as tar:
             return {
-                member.name[len('mikai-0.1.0/'):]: tar.extractfile(member).read()
+                member.name.removeprefix('mikai-0.2.4.2/'): tar.extractfile(member).read()
                 for member in tar.getmembers()
                 if member.isfile()
             }
@@ -55,6 +56,8 @@ class SourcePackageIntegrityTests(unittest.TestCase):
     def test_provenance_hashes_describe_archived_bytes(self):
         result = self.package()
         provenance = json.loads((result / 'source-provenance.json').read_text(encoding='utf-8'))
+        self.assertEqual(provenance['version'], '0.2.4.2')
+        self.assertEqual(provenance['artifact'], 'mikai-0.2.4.2-source.tar.gz')
         members = self.archive_members(result)
         by_path = {entry['path']: entry['sha256'] for entry in provenance['files']}
 

@@ -1,6 +1,7 @@
 #include "ComparePane.hpp"
 
 #include <QAction>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QFontMetrics>
 #include <QGraphicsPixmapItem>
@@ -62,6 +63,11 @@ ComparePane::ComparePane(QWidget* parent) : QGraphicsView(parent) {
     item_ = new QGraphicsPixmapItem();
     item_->setTransformationMode(Qt::SmoothTransformation);
     scene_->addItem(item_);
+    originalItem_ = new QGraphicsPixmapItem();
+    originalItem_->setTransformationMode(Qt::SmoothTransformation);
+    originalItem_->setZValue(1.0);
+    originalItem_->hide();
+    scene_->addItem(originalItem_);
     setScene(scene_);
     setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
     setResizeAnchor(QGraphicsView::AnchorViewCenter);
@@ -157,10 +163,42 @@ void ComparePane::setContent(const QString& key, const QImage& image, const QStr
     name_ = name;
     item_->setPixmap(QPixmap::fromImage(image));
     scene_->setSceneRect(image.isNull() ? QRectF() : QRectF(QPointF(0, 0), image.size()));
+    syncOriginalOverlay();
     refreshBadge();
     syncBadgeMenu();
     fit();
     if (viewport() != nullptr) viewport()->update();
+}
+
+void ComparePane::setOriginalImage(const QImage& original) {
+    originalImage_ = original;
+    syncOriginalOverlay();
+    if (viewport() != nullptr) viewport()->update();
+}
+
+void ComparePane::setPeekOriginal(bool peek) {
+    if (peekOriginal_ == peek) return;
+    peekOriginal_ = peek;
+    syncOriginalOverlay();
+    if (viewport() != nullptr) viewport()->update();
+}
+
+void ComparePane::syncOriginalOverlay() {
+    if (originalItem_ == nullptr || item_ == nullptr) return;
+    if (!originalImage_.isNull() && !image_.isNull()) {
+        originalItem_->setPixmap(QPixmap::fromImage(originalImage_));
+        originalItem_->setTransformationMode(smoothScaling_ ? Qt::SmoothTransformation
+                                                            : Qt::FastTransformation);
+        originalItem_->setTransform(QTransform::fromScale(
+            static_cast<double>(image_.width()) / originalImage_.width(),
+            static_cast<double>(image_.height()) / originalImage_.height()));
+    } else {
+        originalItem_->setPixmap(QPixmap());
+        originalItem_->setTransform(QTransform());
+    }
+    const bool showOriginal = peekOriginal_ && !originalImage_.isNull() && !image_.isNull();
+    item_->setVisible(!showOriginal);
+    originalItem_->setVisible(showOriginal);
 }
 
 void ComparePane::setChoices(const QVector<ChoiceEntry>& choices, const QString& current) {
@@ -197,10 +235,15 @@ void ComparePane::setLocalView(double zoom, const std::optional<QPointF>& center
 }
 
 void ComparePane::setSmoothScaling(bool smooth) {
+    smoothScaling_ = smooth;
     setRenderHint(QPainter::SmoothPixmapTransform, smooth);
     if (item_ != nullptr) {
         item_->setTransformationMode(smooth ? Qt::SmoothTransformation
                                             : Qt::FastTransformation);
+    }
+    if (originalItem_ != nullptr) {
+        originalItem_->setTransformationMode(smooth ? Qt::SmoothTransformation
+                                                    : Qt::FastTransformation);
     }
     if (viewport() != nullptr) {
         viewport()->update();
@@ -258,10 +301,18 @@ void ComparePane::mouseMoveEvent(QMouseEvent* event) {
     }
     if (!image_.isNull()) {
         const QPointF sp = mapToScene(point);
-        const int x = static_cast<int>(std::floor(sp.x()));
-        const int y = static_cast<int>(std::floor(sp.y()));
-        if (x >= 0 && y >= 0 && x < image_.width() && y < image_.height()) {
-            emit hoverPixel(x, y, true, image_.pixel(x, y));
+        const bool showOriginal = peekOriginal_ && !originalImage_.isNull();
+        const QImage& sampled = showOriginal ? originalImage_ : image_;
+        const double sx = showOriginal
+                              ? sp.x() * originalImage_.width() / image_.width()
+                              : sp.x();
+        const double sy = showOriginal
+                              ? sp.y() * originalImage_.height() / image_.height()
+                              : sp.y();
+        const int x = static_cast<int>(std::floor(sx));
+        const int y = static_cast<int>(std::floor(sy));
+        if (x >= 0 && y >= 0 && x < sampled.width() && y < sampled.height()) {
+            emit hoverPixel(x, y, true, sampled.pixel(x, y));
         } else {
             emit hoverPixel(0, 0, false, 0);
         }
@@ -440,10 +491,14 @@ void ComparePane::drawForeground(QPainter* painter, const QRectF&) {
     painter->resetTransform();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
+    const bool showOriginal = peekOriginal_ && !originalImage_.isNull();
     const QString sideTag = sideIndex_ == 0 ? QStringLiteral("A") : QStringLiteral("B");
-    const QColor accent = compareSide(sideIndex_);
-    const QString text =
-        QStringLiteral("%1 · %2×%3").arg(sideTag).arg(image_.width()).arg(image_.height());
+    const QColor accent = showOriginal ? QColor(148, 163, 184) : compareSide(sideIndex_);
+    const QString text = showOriginal
+        ? QCoreApplication::translate("mplayer::shell::CompareCanvas", "PEEK · ORIGINAL (%1×%2)")
+              .arg(originalImage_.width())
+              .arg(originalImage_.height())
+        : QStringLiteral("%1 · %2×%3").arg(sideTag).arg(image_.width()).arg(image_.height());
 
     const QFont font = uiFont(8, true);
     painter->setFont(font);

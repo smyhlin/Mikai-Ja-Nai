@@ -12,7 +12,8 @@ enum class CompareClipFormat { Mp4, AnimatedWebP };
 
 bool saveComparisonClip(const QString& path, const QImage& a, const QImage& b,
                         int frameDelayMs, CompareClipFormat format,
-                        const std::atomic_bool& cancelled, QString* error);
+                        const std::atomic_bool& cancelled, QString* error,
+                       const QString& protectedSource = {});
 
 class CompareClipExport final : public QObject {
     Q_OBJECT
@@ -21,7 +22,8 @@ public:
     explicit CompareClipExport(QObject* parent = nullptr);
     ~CompareClipExport() override;
     void start(const QString& path, const QImage& a, const QImage& b, int frameDelayMs,
-               CompareClipFormat format);
+               CompareClipFormat format,
+               const QString& protectedSource = {});
     void cancel();
 
 signals:

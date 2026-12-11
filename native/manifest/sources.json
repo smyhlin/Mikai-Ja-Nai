@@ -219,7 +219,7 @@
           }
         ]
       },
-      "currentOfficialRelease": {
+      "officialReleaseV027": {
         "tag": "v0.27.0",
         "publishedAt": "2026-11-11T04:15:07Z",
         "releaseUrl": "https://github.com/the-database/animejanai-inference/releases/tag/v0.27.0",
@@ -302,6 +302,98 @@
         "heavyRife": "RIFE code 4262 still resolves to regular rife_v4.26 and no heavy-capability export is supplied. Heavy RIFE remains explicitly unsupported.",
         "redistribution": "blocked pending an upstream inference grant; NVIDIA notices and GPL obligations remain separate",
         "cohortBoundary": "Historical v0.9.0, mutable local sources and private ABI-8 build observations below are unchanged. Older official installations remain distinct on disk and are not relabelled or pruned."
+      },
+      "currentOfficialRelease": {
+        "tag": "v0.33.0",
+        "releaseUrl": "https://github.com/the-database/animejanai-inference/releases/tag/v0.33.0",
+        "sourceCommit": "5d2aa649052439d988306e0d94e768cfe5fbc116",
+        "apiVersion": 9,
+        "assets": [
+          {
+            "name": "aji-linux-x64.tar.zst",
+            "bytes": 24855967,
+            "sha256": "4e4caf6f015929f5c5467b2b1b93e98f87aa75e9788d2a7b1bf625d5d3cc904f",
+            "members": [
+              {
+                "path": "libaji.so",
+                "bytes": 209056,
+                "sha256": "809dc105507fb52c3c155640432c5c9b5856b7c99fa97f8799d0c2be28cf58fb"
+              },
+              {
+                "path": "libaji_trt.so",
+                "bytes": 63318384,
+                "sha256": "2e311e571506f89850c839938d5c88b0f961f6006489cb6118c845db93e76c1c"
+              },
+              {
+                "path": "libaji_vk.so",
+                "bytes": 31422584,
+                "sha256": "ba201f0c41bc5f2f2c0889cf8e2c9533dd0552c4b9e5e691907a41a254c9b1ee"
+              }
+            ],
+            "url": "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-linux-x64.tar.zst",
+            "platform": "linux-x64"
+          },
+          {
+            "name": "aji-windows-x64.zip",
+            "bytes": 33455320,
+            "sha256": "535f7722e6fcfebc122de8cf98c3cf7467bcfd1e8844d997d60bb1c69c6f4cac",
+            "members": [
+              {
+                "path": "aji.dll",
+                "bytes": 169984,
+                "sha256": "a0923b3f6f4f0ec13d1cc126188bd5ec31843d567fd8b71f592b5072b3d4d0d5"
+              },
+              {
+                "path": "aji_trt.dll",
+                "bytes": 61670912,
+                "sha256": "b56a00c31f974377747507fb5ae5c12a84ea8b67dd4152b989914ffe7d0c795c"
+              },
+              {
+                "path": "aji_dml.dll",
+                "bytes": 318976,
+                "sha256": "367288415d221fb8d8e1546c62c761524962faf6fdcb07f4432e825a7492f94b"
+              },
+              {
+                "path": "aji_vk.dll",
+                "bytes": 30926336,
+                "sha256": "7255b99e3ee6101eab68b879bddf67e64ea3d163b342154636fc73050d501375"
+              }
+            ],
+            "url": "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-windows-x64.zip",
+            "platform": "windows-x64"
+          },
+          {
+            "name": "aji-trtrtx-backend-windows-x64.zip",
+            "bytes": 24180117,
+            "sha256": "24e665e29efcd17aff7eb4abfb1ce473961b30ee5f43bbb589f061d5e334806e",
+            "members": [
+              {
+                "path": "aji_trtrtx.dll",
+                "bytes": 61666816,
+                "sha256": "800e7683b272153aa0a8e6825186cdb4652bf9e1d68b820c8b6e559d3371e80a"
+              }
+            ],
+            "url": "https://github.com/the-database/animejanai-inference/releases/download/v0.33.0/aji-trtrtx-backend-windows-x64.zip",
+            "platform": "windows-x64"
+          }
+        ],
+        "heavyRife": "Code 4262 resolves to rife_v4.26_heavy with ensemble disabled. The official capability is bound to the archive and library identities.",
+        "scope": "Archive sizes and SHA-256 values measured after download. ABI checked against the source header. ELF/PE libraries inspected. The runtime-2 shared dependency pins and optional acquisition terms are unchanged.",
+        "publishedAt": "2026-11-27T07:04:07Z",
+        "sharedRuntimeManager": {
+          "tag": "v0.3.0",
+          "releaseUrl": "https://github.com/the-database/aji-runtime/releases/tag/v0.3.0",
+          "windowsArchive": {
+            "bytes": 1315578,
+            "sha256": "f25b32c9f02e8227a7c33b63e55c88d43de7ec8d1b876f9199169050f17b85b4"
+          },
+          "linuxArchive": {
+            "bytes": 1505981,
+            "sha256": "9de51f674534a6b38b8317852b066048aaf4be47e001646fa92197e93a38cc2a"
+          },
+          "pinSource": "src/player/native/components/AnimeJanaiRuntimeStore.cpp"
+        },
+        "redistribution": "Unchanged. The inference binaries are acquired on explicit user action and excluded from the base distribution."
       },
       "windowsBuildRecord": {
         "file": "docs/BUILD-WINDOWS.md",
