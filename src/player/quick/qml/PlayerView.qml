@@ -174,6 +174,7 @@ Item {
         z: 1
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
+        cursorShape: root.controller.autoHidden ? Qt.BlankCursor : Qt.ArrowCursor
 
         function clearHoldSpeed() {
             holdSpeedTimer.stop()

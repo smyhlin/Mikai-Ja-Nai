@@ -21,6 +21,7 @@
 #include <QAccessible>
 #include <QAccessibleEvent>
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QDir>
@@ -906,6 +907,13 @@ void PlayerController::setChromeState(ChromeState state) {
         return;
     }
     chromeState_ = state;
+    if (window_ != nullptr) {
+        if (chromeState_ == ChromeState::FullscreenAutoHidden) {
+            window_->setCursor(Qt::BlankCursor);
+        } else {
+            window_->unsetCursor();
+        }
+    }
     publishChromeState();
     armIdleTimer();
 }
