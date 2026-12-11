@@ -19,6 +19,8 @@
 #include <memory>
 #include <optional>
 
+class TestNativeComponents;
+class TestPublicApiUi;
 class QComboBox;
 class QEvent;
 class QLabel;
@@ -140,6 +142,8 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    friend class ::TestNativeComponents;
+    friend class ::TestPublicApiUi;
     bool storageBusy() const;
     void buildUi();
     void retranslateUi();
@@ -283,6 +287,9 @@ private:
     /// proved by digest, out of the pinned catalogue.
     int modelInstalledCount() const;
     int modelVerifiedCount() const;
+    int verifiedUpscalerCount() const;
+    QStringList upscalerFailures(bool requireAll) const;
+    QString upscalerRecoveryText() const;
     /// Spatial transfer items that reached a terminal Installed state in this
     /// session. Used for the "Downloaded: n/5" line until a fresh inventory
     /// proves the files on disk.
@@ -445,6 +452,7 @@ private:
     QString rifeFailure_;
     QString modelFailure_;
     QVector<mplayer::native::StoredSpatialAsset> storedSpatial_;
+    QMap<QString, mplayer::native::UpscalerInstallation> storedUpscalers_;
     bool rifeInstalled_ = false;
     bool rifeVerified_ = false;
     bool animeJanaiTensorRtInstalled_ = false;

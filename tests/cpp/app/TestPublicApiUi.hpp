@@ -44,6 +44,8 @@ class TestPublicApiUi : public QObject {
   void actionRowsShareOneControlHeightAndEqualWidths();
   void wrappedScoreLinesFillTheirTextColumn();
   void componentCardsKeepASingleLineBadgeAndASeparateCountLine();
+  void componentUpscalerProgressKeepsPrecisionVariantNames();
+  void componentsVerifyOptionalUpscalersBeforeAndAfterJoinedAcquisition();
   void theUpscalersPageListsEveryPinnedModel();
   void settingsPagesFitTheDialogMinimum();
   // P0-03: the OpenSubtitles key lives in the credential store, never in

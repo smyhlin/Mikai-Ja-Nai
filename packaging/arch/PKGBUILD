@@ -1,6 +1,6 @@
 # Maintainer: Mikai local QA build <noreply@localhost>
 # Built from an exported source tarball by packaging/linux/arch-package.sh, which
-# substitutes pkgver, _revision and sha256sums. A manual `makepkg` needs them replaced.
+# substitutes the version, revision, runtime archive name and checksums before building.
 pkgname=mikai
 pkgver=@VERSION@
 pkgrel=1
@@ -15,8 +15,8 @@ optdepends=('nvidia-utils: NVML GPU probe for optional AnimeJaNai components')
 options=('strip' '!debug')
 # The bundled runtime is our TLS-enabled libmpv, not the distribution's: the
 # player is built against that fork, and a system libmpv cannot provide it.
-_mpvver='2026-11-15-41868e1-tls-streaming'
-source=("mikai-$pkgver.tar.gz" "mpv-linux-x64-$_mpvver.tar.zst")
+_mpv_archive='@MPV_ARCHIVE_NAME@'
+source=("mikai-$pkgver.tar.gz" "$_mpv_archive")
 sha256sums=('@SHA256@' '@MPV_SHA256@')
 _revision='@REVISION@'
 
@@ -33,7 +33,8 @@ build() {
     -DMIKAI_BUILD_REVISION="$_revision" \
     -DMIKAI_LINUX_BUNDLE_MPV=ON \
     -DMIKAI_LINUX_DEPLOY_QT=OFF \
-    -DMIKAI_LINUX_MPV_ARCHIVE="$srcdir/mpv-linux-x64-$_mpvver.tar.zst" \
+    -DMIKAI_LINUX_MPV_ARCHIVE="$srcdir/$_mpv_archive" \
+    -DMIKAI_LINUX_MPV_EXPECTED_SHA256="${sha256sums[1]}" \
     -DMIKAI_LINUX_MPV_INSTALL_SUBDIR=lib/mikai/mpv \
     "${anime4k_args[@]}"
   cmake --build build

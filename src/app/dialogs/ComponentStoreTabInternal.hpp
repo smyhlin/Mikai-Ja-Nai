@@ -28,7 +28,8 @@ const mplayer::native::StoredSpatialAsset* spatialInventoryRow(
 
 QVariantMap inventorySnapshot(const mplayer::native::GpuComputeCapability& gpu,
                               bool verifyRife, bool rehashBackend,
-                              const std::atomic<bool>* cancelled);
+                              const std::atomic<bool>* cancelled,
+                              bool scanUpscalers = true);
 
 /// The named failure lines a selected TensorRT closure owes the user: the
 /// missing store pack is reported by name, and a present-but-unusable closure

@@ -22,6 +22,7 @@ class QStackedWidget;
 
 namespace mikai::backend {
 class MikaiClient;
+struct UpdateCheckResult;
 }
 
 namespace mplayer::quick {
@@ -105,11 +106,9 @@ private:
     void restateEnginePreparation();
 
     void checkForUpdates(bool manual, bool forceChannelSwitch = false);
-    void showUpdateResult(const QString& status, const QString& version,
-                          const QUrl& releaseUrl, bool manual,
-                          const QString& detail = {});
-    void startUpdateDownload(const QString& version, const QUrl& releaseUrl,
-                             bool forceChannelSwitch = false);
+    void showUpdateResult(const backend::UpdateCheckResult& result,
+                          const QString& detail = {}, bool canInstall = false);
+    void startUpdateDownload(const backend::UpdateCheckResult& offer);
     void openSettings();
     void openCompanion();
     /// Opens Settings on the Components tab, landing on the element the startup

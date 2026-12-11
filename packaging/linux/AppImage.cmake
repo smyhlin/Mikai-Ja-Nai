@@ -47,11 +47,9 @@ if(NOT MIKAI_LINUX_DEPLOY_QT)
     "Configure the build with -DMIKAI_LINUX_DEPLOY_QT=ON so the image carries Qt "
     "instead of requiring the host's Qt 6.12.")
 endif()
-# libmpv may come from the host instead. The pinned Linux archive is built
-# without an FFmpeg TLS backend, so a bundled image cannot open any https
-# stream - which is every provider stream - and carrying it would ship a player
-# that fails on real catalogue playback. A host libmpv is then a dependency of
-# the image rather than a bundled copy, and that is stated instead of hidden.
+# The upstream archive lacks an FFmpeg TLS backend, so only a TLS-enabled
+# rebuild can be bundled. An image without a bundle needs a host libmpv
+# that can open HTTPS streams.
 if(MIKAI_LINUX_MPV_BUNDLE)
   if(DEFINED MIKAI_LINUX_MPV_TLS AND NOT MIKAI_LINUX_MPV_TLS)
     message(FATAL_ERROR
@@ -100,26 +98,35 @@ if(NOT install_result EQUAL 0)
   message(FATAL_ERROR "Install into ${appdir} failed (${install_result}):\n${install_error}")
 endif()
 
-set(required_paths
-    "${appdir}/usr/bin/mikai"
-    "${appdir}/usr/share/applications/mikai.desktop"
-    "${appdir}/usr/share/icons/hicolor/512x512/apps/mikai.png"
-    "${appdir}/usr/share/metainfo/mikai.metainfo.xml")
-# The image runs from usr/bin inside the AppDir, so the benchmark catalogue needs
-# the clips under usr/share/mikai/benchmarks in the same image.
+set(_appimage_root "${appdir}/usr")
+cmake_path(NORMAL_PATH _appimage_root)
+set(_executable_relative "${MIKAI_LINUX_BINDIR}/mikai")
+# AppRun substitutes this as a single-quoted shell literal.
+string(REPLACE "'" "'\"'\"'" _executable_shell "${_executable_relative}")
+set(_data_root "${_appimage_root}/${MIKAI_LINUX_DATADIR}")
+set(_integration_files
+    "${_data_root}/applications/mikai.desktop"
+    "${_data_root}/icons/hicolor/512x512/apps/mikai.png"
+    "${_data_root}/metainfo/mikai.metainfo.xml")
+set(required_paths "${_appimage_root}/${_executable_relative}" ${_integration_files})
+# The benchmark catalogue needs its clips in the same image.
 include("${MIKAI_LINUX_SOURCE_DIR}/cmake/MikaiBenchmarks.cmake")
 mikai_benchmark_clips("${MIKAI_LINUX_SOURCE_DIR}/${MIKAI_BENCHMARK_SOURCE_SUBDIR}"
   appimage_benchmark_clips)
 foreach(clip IN LISTS appimage_benchmark_clips)
   get_filename_component(clip_name "${clip}" NAME)
   list(APPEND required_paths
-    "${appdir}/usr/${MIKAI_LINUX_DATADIR}/mikai/benchmarks/${clip_name}")
+    "${_data_root}/mikai/benchmarks/${clip_name}")
 endforeach()
+set(_mpv_dir_shell "")
 if(MIKAI_LINUX_MPV_BUNDLE)
-  list(APPEND required_paths "${appdir}/usr/bin/mpv/libmpv.so.2")
+  list(APPEND required_paths "${_appimage_root}/${MIKAI_LINUX_MPV_MODULE_RELATIVE}")
+  get_filename_component(_mpv_dir "${MIKAI_LINUX_MPV_MODULE_RELATIVE}" DIRECTORY)
+  # AppRun substitutes this as a single-quoted shell literal.
+  string(REPLACE "'" "'\"'\"'" _mpv_dir_shell "${_mpv_dir}")
 endif()
 foreach(required_path IN LISTS required_paths)
-  if(NOT EXISTS "${required_path}")
+  if(NOT EXISTS "${required_path}" OR IS_DIRECTORY "${required_path}")
     message(FATAL_ERROR "The install tree is incomplete, missing ${required_path}")
   endif()
 endforeach()
@@ -128,7 +135,7 @@ endforeach()
 # deployed Qt library set. Resolve all Qt paths from qt.conf; distribution Qt
 # and the official SDK use different prefix-relative layouts. The import
 # directory therefore works with lib/qt6/qml as well as qml.
-set(_qt_conf "${appdir}/usr/${MIKAI_LINUX_BINDIR}/qt.conf")
+set(_qt_conf "${_appimage_root}/${MIKAI_LINUX_BINDIR}/qt.conf")
 if(NOT EXISTS "${_qt_conf}" OR IS_DIRECTORY "${_qt_conf}")
   message(FATAL_ERROR "Qt deployment did not write a relocatable qt.conf: ${_qt_conf}")
 endif()
@@ -164,15 +171,13 @@ if(IS_ABSOLUTE "${_qt_prefix}"
   message(FATAL_ERROR
     "qt.conf must define prefix-relative Prefix, Libraries, Plugins and QmlImports paths; the AppImage relocates.")
 endif()
-set(_qt_prefix_dir "${appdir}/usr/${MIKAI_LINUX_BINDIR}/${_qt_prefix}")
+set(_qt_prefix_dir "${_appimage_root}/${MIKAI_LINUX_BINDIR}/${_qt_prefix}")
 cmake_path(NORMAL_PATH _qt_prefix_dir)
 set(_qt_qml_dir "${_qt_prefix_dir}/${_qt_qml_imports}")
 set(_qt_plugins_dir "${_qt_prefix_dir}/${_qt_plugins}")
 cmake_path(NORMAL_PATH _qt_qml_dir)
 cmake_path(NORMAL_PATH _qt_plugins_dir)
 set(_qt_platform_dir "${_qt_plugins_dir}/platforms")
-set(_appimage_root "${appdir}/usr")
-cmake_path(NORMAL_PATH _appimage_root)
 file(RELATIVE_PATH _qt_plugins_relative "${_appimage_root}" "${_qt_plugins_dir}")
 if(IS_ABSOLUTE "${_qt_plugins_relative}" OR _qt_plugins_relative MATCHES "^\\.\\.")
   message(FATAL_ERROR "qt.conf plugin path escapes the AppImage: ${_qt_plugins_dir}")
@@ -228,20 +233,19 @@ message(STATUS "Qt QML import tree present: ${_qt_qml_dir}")
 
 # AppImage's own layout: AppRun, the desktop entry, the icon and the AppStream
 # file at the AppDir root.
-file(COPY_FILE "${CMAKE_CURRENT_LIST_DIR}/AppRun" "${appdir}/AppRun")
+configure_file("${CMAKE_CURRENT_LIST_DIR}/AppRun" "${appdir}/AppRun" @ONLY)
 execute_process(COMMAND chmod 0755 "${appdir}/AppRun" RESULT_VARIABLE chmod_result)
 if(NOT chmod_result EQUAL 0)
   message(FATAL_ERROR "Could not make AppRun executable (${chmod_result})")
 endif()
-file(COPY_FILE "${appdir}/usr/share/applications/mikai.desktop" "${appdir}/mikai.desktop")
-file(COPY_FILE "${appdir}/usr/share/icons/hicolor/512x512/apps/mikai.png"
-  "${appdir}/mikai.png")
+foreach(integration_file IN LISTS _integration_files)
+  get_filename_component(integration_name "${integration_file}" NAME)
+  file(COPY_FILE "${integration_file}" "${appdir}/${integration_name}")
+endforeach()
 file(CREATE_LINK "mikai.png" "${appdir}/.DirIcon" SYMBOLIC RESULT diricon_result)
 if(NOT diricon_result STREQUAL "0")
   message(FATAL_ERROR "Could not create .DirIcon (${diricon_result})")
 endif()
-file(COPY_FILE "${appdir}/usr/share/metainfo/mikai.metainfo.xml"
-  "${appdir}/mikai.metainfo.xml")
 file(COPY_FILE "${CMAKE_CURRENT_LIST_DIR}/../../LICENSE" "${appdir}/LICENSE")
 
 execute_process(

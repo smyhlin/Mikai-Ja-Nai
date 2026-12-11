@@ -3,6 +3,7 @@
 #include "state/WatchHistory.hpp"
 #include "state/FavouriteTeams.hpp"
 #include "state/SettingsKeys.hpp"
+#include "support/PlaybackSelection.hpp"
 #include "workers/Runner.hpp"
 #include <QSettings>
 
@@ -87,6 +88,7 @@ private slots:
     void directSharingAndWebRetireIndependently();
     void activePlaybackRecoveryIsExplicitAndGenerationSafe();
     void cataloguePlaybackAndRevocation();
+    void unknownDurationCompletionRequiresFinalEndpoint();
 };
 
 void TestCompanion::processingSelectionsRetainNativeIdentity() {
@@ -1205,6 +1207,38 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
         if (makeClip.exitCode() == 0 && video.open(QIODevice::ReadOnly)) clip = video.readAll();
     }
 
+    const auto mediaUrl = base + QStringLiteral("/fixture.mp4");
+    const auto catalogue = QByteArray(R"({"ok":true,"result":{"licensed":false,"releases":[
+        {"id":"release-1","isCollab":false,"teams":[{"name":"Fixture dub"}],"episodes":[
+            {"number":1,"sources":[{"embedUrl":")") + mediaUrl.toUtf8() +
+        R"("}]},{"number":2,"sources":[{"provider":"moon","embedUrl":")" + mediaUrl.toUtf8() +
+        R"("}]}]},{"id":"other-dub","isCollab":false,"teams":[{"name":"Other dub"}],"episodes":[
+            {"number":1,"sources":[{"provider":"direct","embedUrl":")" + mediaUrl.toUtf8() + R"("}]}]}]}})";
+    const auto releases = mikai::backend::parsePlayer(QJsonDocument::fromJson(catalogue).object()
+        .value(QStringLiteral("result")).toObject()).releases;
+    QCOMPARE(releases.size(), 2);
+    const auto checkHandoff = [&](const QJsonObject& state, const QString& episode) {
+        using namespace mikai::app::selection;
+        SelectionInput input;
+        input.releases = releases;
+        input.sharedReleaseId = QStringLiteral("release-1");
+        input.sharedProvider = state.value(QStringLiteral("sourceProvider")).toString();
+        input.sharedEpisode = episode;
+        input.sharedTimeSec = 4;
+        QCOMPARE(input.sharedProvider, QStringLiteral("direct"));
+        const auto handoff = resolve(input);
+        QVERIFY(handoff.valid);
+        QCOMPARE(handoff.releaseIndex, 0);
+        QCOMPARE(handoff.episodeNumber, episode);
+        QCOMPARE(handoff.startTimeSec.value_or(-1), 4);
+        QCOMPARE(input.releases[handoff.releaseIndex].episodes[handoff.episodeIndex]
+            .sources[handoff.sourceIndex].embed_url, mediaUrl);
+
+        // The other dub can still play episode 1 on this provider, but must
+        // not be chosen for an exact-release handoff after that source vanishes.
+        input.releases[handoff.releaseIndex].episodes[handoff.episodeIndex].sources.clear();
+        QVERIFY(!resolve(input).valid);
+    };
     QString receivedQuery;
     connect(&upstream, &QTcpServer::newConnection, this, [&] {
         while (upstream.hasPendingConnections()) {
@@ -1224,8 +1258,7 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
                 } else if (path == QLatin1String("/anime/sample")) {
                     body = R"({"ok":true,"result":{"ids":{"mikai":"sample"},"titles":{"ua":"Випробування"},"description":"Sample synopsis","licensed":false}})";
                 } else if (path == QLatin1String("/anime/sample/player")) {
-                    body = R"({"ok":true,"result":{"licensed":false,"releases":[{"id":"release-1","isCollab":false,"teams":[{"name":"Fixture dub"}],"episodes":[{"number":1,"sources":[{"provider":"direct","embedUrl":")"
-                        + base.toUtf8() + R"(/fixture.mp4"}]}]}]}})";
+                    body = catalogue;
                 } else if (path == QLatin1String("/fixture.mp4")) {
                     type = "video/mp4";
                     body = clip;
@@ -1436,6 +1469,7 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
              !progress.value(QStringLiteral("error")).toString().isEmpty()), 14000);
         QVERIFY2(progress.value(QStringLiteral("ready")).toBool(),
                  qPrintable(progress.value(QStringLiteral("error")).toString()));
+        checkHandoff(progress, QStringLiteral("1"));
         const QUrl playlist(progress.value(QStringLiteral("url")).toString());
         QVERIFY(get(browser, playlist, false).body.startsWith("#EXTM3U"));
         QVERIFY(progress.contains(QStringLiteral("progress")));
@@ -1449,10 +1483,36 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
         QCOMPARE(get(browser, contenderStop, true, true).status, 200);
         QCOMPARE(get(browser, contender, true, true).status, 410);
         QCOMPARE(get(browser, state).object().value(QStringLiteral("url")).toString(), playlist.toString());
+        QTRY_VERIFY_WITH_TIMEOUT((progress = get(browser, state).object()).value(QStringLiteral("finished")).toBool(), 5000);
+        const auto sourceDuration = progress.value(QStringLiteral("producer")).toObject()
+            .value(QStringLiteral("sourceDurationSeconds")).toDouble();
+        QVERIFY(sourceDuration > 0);
+        const auto ref = QStringLiteral("sample");
+        mikai::app::WatchHistory history;
+        const auto cleanHistory = qScopeGuard([&] { history.removeTitle(ref); });
+        history.setOffset(ref, QStringLiteral("1"), 40, 120);
+        QSignalSpy historyChanges(&sharing, &mikai::app::CompanionSession::watchHistoryChanged);
+        const auto completion = first.resolved(QUrl(QStringLiteral("api/progress?id=") + id +
+            QStringLiteral("&finished=1&position=") + QString::number(sourceDuration)));
+        const auto written = get(browser, completion, true, true);
+        QCOMPARE(written.status, 200);
+        QCOMPARE(written.object().value(QStringLiteral("episode")).toString(), QStringLiteral("1"));
+        QVERIFY(history.isWatched(ref, QStringLiteral("1")));
+        QCOMPARE(history.offset(ref, QStringLiteral("1")), 0.0);
+        // Replaying an accepted completion after a response was lost must not
+        // override a newer desktop choice, even before the Web receipt stops.
+        history.setCurrent(ref, QStringLiteral("2"));
+        const auto retry = get(browser, completion, true, true);
+        QCOMPARE(retry.status, 200);
+        const auto retriedHistory = retry.object().value(QStringLiteral("history")).toObject();
+        QVERIFY(retriedHistory.value(QStringLiteral("watched")).toArray().contains(QJsonValue(QStringLiteral("1"))));
+        QCOMPARE(retriedHistory.value(QStringLiteral("current")).toString(), QStringLiteral("2"));
+        QCOMPARE(historyChanges.size(), 1);
         QCOMPARE(get(browser, play, true, true).status, 409);
         QCOMPARE(get(browser, first.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true).status, 200);
         QCOMPARE(get(browser, state).status, 404);
         QVERIFY(get(browser, playlist, false).status != 200);
+        QCOMPARE(get(browser, completion, true, true).status, 404);
 
         // Encoding completion does not relinquish a browser's playing session.
         // Another browser must not replace it after the file finishes growing.
@@ -1476,12 +1536,17 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
                  qPrintable(progress.value(QStringLiteral("error")).toString()));
         QCOMPARE(progress.value(QStringLiteral("progress")).toInt(), 100);
         QCOMPARE(get(browser, play, true, true).status, 409);
-        auto replacement = play;
-        auto replacementQuery = QUrlQuery(replacement);
-        replacementQuery.addQueryItem(QStringLiteral("previous"), secondId);
-        replacement.setQuery(replacementQuery);
-        QCOMPARE(get(browser, replacement, true, true).status, 202);
+        const auto replacement = first.resolved(QUrl(QStringLiteral(
+            "api/play?ref=sample&release=release-1&episode=2&height=1080&previous=") + secondId));
+        const auto replaced = get(browser, replacement, true, true);
+        QCOMPARE(replaced.status, 202);
         QCOMPARE(get(browser, secondState).status, 404);
+        const auto replacementState = first.resolved(QUrl(QStringLiteral("api/state?id=") +
+            replaced.object().value(QStringLiteral("id")).toString()));
+        QTRY_VERIFY_WITH_TIMEOUT(!(progress = get(browser, replacementState).object())
+            .value(QStringLiteral("sourceProvider")).toString().isEmpty(), 5000);
+        checkHandoff(progress, QStringLiteral("2"));
+        QCOMPARE(get(browser, completion, true, true).status, 404);
         // Leave replacement work active so Stop/restart and the drain guard
         // exercise cancellation before the first playable segment is published.
     } else {
@@ -1500,6 +1565,150 @@ void TestCompanion::cataloguePlaybackAndRevocation() {
     QUrl stale(link->text());
     stale.setPath(first.path());
     QCOMPARE(get(browser, stale, false).status, 404);
+}
+
+void TestCompanion::unknownDurationCompletionRequiresFinalEndpoint() {
+    const auto ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg is unavailable.");
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    QFile input(files.filePath(QStringLiteral("unknown.mkv")));
+    // Live Matroska writes no Segment Duration, but still supplies frame timestamps
+    // and a clean EOF. Use the real encoder and the production HLS manifest.
+    QProcess generate;
+    generate.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-f"),
+        QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("testsrc2=size=160x96:rate=24"),
+        QStringLiteral("-t"), QStringLiteral("9"), QStringLiteral("-c:v"), QStringLiteral("libx264"),
+        QStringLiteral("-g"), QStringLiteral("48"), QStringLiteral("-live"), QStringLiteral("1"), input.fileName()});
+    QVERIFY(generate.waitForFinished(10000));
+    QCOMPARE(generate.exitCode(), 0);
+    QVERIFY(input.open(QIODevice::ReadOnly));
+    const auto clip = input.readAll();
+    QVERIFY(clip.size() > 1);
+
+    QTcpServer upstream;
+    QVERIFY(upstream.listen(QHostAddress::LocalHost));
+    const auto base = QStringLiteral("http://127.0.0.1:%1").arg(upstream.serverPort());
+    const auto catalogue = QStringLiteral(R"({"ok":true,"result":{"licensed":false,"releases":[
+        {"id":"release-1","isCollab":false,"episodes":[{"number":1,"sources":[{"embedUrl":"%1/unknown.mkv"}]},
+        {"number":2,"sources":[{"embedUrl":"%1/broken.mkv"}]}]}]}})").arg(base).toUtf8();
+    int sourceRequests = 0;
+    QPointer<QTcpSocket> heldInput;
+    connect(&upstream, &QTcpServer::newConnection, this, [&] {
+        while (upstream.hasPendingConnections()) {
+            auto* socket = upstream.nextPendingConnection();
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+                if (!socket->peek(8192).contains("\r\n\r\n")) return;
+                const auto target = QUrl::fromEncoded(socket->readAll().split('\n').first().split(' ').value(1));
+                const bool playable = target.path() == QLatin1String("/unknown.mkv");
+                const bool broken = target.path() == QLatin1String("/broken.mkv");
+                const auto body = playable ? clip : broken ? QByteArray("Not a Matroska file") : catalogue;
+                const auto type = playable || broken ? "video/x-matroska" : "application/json";
+                socket->write(QByteArray("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: ") + type +
+                    "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n");
+                // Let ffprobe see a complete input. Hold EOF during encoding so
+                // the growing playlist can be tested without a timing race.
+                if (playable && ++sourceRequests > 1) {
+                    socket->write(body.constData(), body.size() - 1);
+                    heldInput = socket;
+                    return;
+                }
+                socket->write(body);
+                socket->disconnectFromHost();
+            });
+        }
+    });
+    mikai::backend::MikaiClient client(QStringLiteral("fixture-private-key"), base);
+    const auto drain = qScopeGuard([] {
+        const auto done = std::make_shared<bool>(false);
+        mikai::app::Runner::shutdownAll([done] { *done = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(*done, 7000);
+    });
+    mikai::app::CompanionSession sharing(client, nullptr);
+    auto* toggle = sharing.findChild<QPushButton*>(QStringLiteral("companionToggle"));
+    auto* link = sharing.findChild<QLineEdit*>(QStringLiteral("companionLink"));
+    QVERIFY(toggle && link);
+    if (!toggle->isEnabled()) QSKIP("No private IPv4 interface for the hosted companion fixture.");
+    toggle->click();
+    const QUrl origin(link->text());
+    QVERIFY(origin.isValid() && !origin.isEmpty());
+    QNetworkAccessManager browser;
+    browser.setProxy(QNetworkProxy::NoProxy);
+
+    const auto ref = QStringLiteral("unknown-endpoint");
+    const auto firstEpisode = QStringLiteral("1");
+    mikai::app::WatchHistory history;
+    const auto cleanHistory = qScopeGuard([&] { history.removeTitle(ref); });
+    history.setOffset(ref, firstEpisode, 40, 120);
+    QSignalSpy changes(&sharing, &mikai::app::CompanionSession::watchHistoryChanged);
+    const auto play = [&](const QString& episode) {
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/play?ref=") + ref +
+            QStringLiteral("&release=release-1&height=1080&episode=") + episode)), true, true);
+    };
+    const auto state = [&](const QString& id) {
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/state?id=") + id))).object();
+    };
+    const auto complete = [&](const QString& id, double position) {
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/progress?finished=1&id=") + id +
+            QStringLiteral("&position=") + QString::number(position))), true, true);
+    };
+    const auto stop = [&](const QString& id) {
+        return get(browser, origin.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true);
+    };
+
+    const auto started = play(firstEpisode);
+    QCOMPARE(started.status, 202);
+    const auto id = started.object().value(QStringLiteral("id")).toString();
+    QJsonObject status;
+    QTRY_VERIFY_WITH_TIMEOUT((status = state(id)).value(QStringLiteral("ready")).toBool() ||
+        status.value(QStringLiteral("finished")).toBool(), 10000);
+    QVERIFY2(status.value(QStringLiteral("ready")).toBool(), qPrintable(status.value(QStringLiteral("error")).toString()));
+    QVERIFY(!status.value(QStringLiteral("finished")).toBool());
+    QVERIFY(heldInput);
+    const QUrl manifest(status.value(QStringLiteral("url")).toString());
+    const auto growing = get(browser, manifest, false);
+    QCOMPARE(growing.status, 200);
+    QVERIFY(!growing.body.contains("#EXT-X-ENDLIST"));
+    auto producer = status.value(QStringLiteral("producer")).toObject();
+    QVERIFY(producer.value(QStringLiteral("sourceDurationSeconds")).isNull());
+    const auto growingEnd = producer.value(QStringLiteral("producedUntilSeconds")).toDouble();
+    QVERIFY(growingEnd > 0);
+    QCOMPARE(complete(id, growingEnd).status, 400);
+    QVERIFY(!history.isWatched(ref, firstEpisode));
+    QCOMPARE(history.offset(ref, firstEpisode), 40.0);
+
+    heldInput->write(clip.constData() + clip.size() - 1, 1);
+    heldInput->disconnectFromHost();
+    QTRY_VERIFY_WITH_TIMEOUT((status = state(id)).value(QStringLiteral("finished")).toBool(), 8000);
+    QVERIFY2(status.value(QStringLiteral("ready")).toBool(), qPrintable(status.value(QStringLiteral("error")).toString()));
+    producer = status.value(QStringLiteral("producer")).toObject();
+    QVERIFY(producer.value(QStringLiteral("sourceDurationSeconds")).isNull());
+    QVERIFY(producer.value(QStringLiteral("processingComplete")).toBool());
+    QVERIFY(get(browser, manifest, false).body.contains("#EXT-X-ENDLIST"));
+    const auto end = producer.value(QStringLiteral("producedUntilSeconds")).toDouble();
+    QVERIFY(end > 4);
+    QCOMPARE(complete(id, end - 4).status, 400);
+    QCOMPARE(changes.size(), 0);
+    const auto accepted = complete(id, end);
+    QCOMPARE(accepted.status, 200);
+    QCOMPARE(accepted.object().value(QStringLiteral("episode")).toString(), firstEpisode);
+    QVERIFY(history.isWatched(ref, firstEpisode));
+    QCOMPARE(history.offset(ref, firstEpisode), 0.0);
+    QCOMPARE(complete(id, end).status, 200);
+    QCOMPARE(changes.size(), 1);
+    QCOMPARE(stop(id).status, 200);
+    QCOMPARE(complete(id, end).status, 404);
+
+    const auto secondEpisode = QStringLiteral("2");
+    const auto failed = play(secondEpisode);
+    QCOMPARE(failed.status, 202);
+    const auto failedId = failed.object().value(QStringLiteral("id")).toString();
+    QTRY_VERIFY_WITH_TIMEOUT((status = state(failedId)).value(QStringLiteral("finished")).toBool(), 8000);
+    QVERIFY(!status.value(QStringLiteral("error")).toString().isEmpty());
+    QCOMPARE(complete(failedId, end).status, 400);
+    QVERIFY(!history.isWatched(ref, secondEpisode));
+    QCOMPARE(changes.size(), 1);
 }
 
 int main(int argc, char* argv[]) {

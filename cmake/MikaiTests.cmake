@@ -122,6 +122,13 @@ endif()
 # wiring exists or is needed.
 find_program(MIKAI_PYTHON3_EXECUTABLE NAMES python3 python)
 if(MIKAI_PYTHON3_EXECUTABLE)
+  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME LinuxPackagingDriverContracts
+      COMMAND "${CMAKE_COMMAND}" -E env "CMAKE=${CMAKE_COMMAND}"
+        "${MIKAI_PYTHON3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/packaging/ci/test_linux_packaging.py"
+    )
+    set_tests_properties(LinuxPackagingDriverContracts PROPERTIES TIMEOUT 120)
+  endif()
   add_custom_target(check_translations
     COMMAND "${MIKAI_PYTHON3_EXECUTABLE}"
       "${CMAKE_SOURCE_DIR}/packaging/ci/check_translations.py"

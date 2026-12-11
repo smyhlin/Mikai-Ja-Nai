@@ -195,7 +195,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_COMPILER=/path/to/Qt/6.12+/gcc_64/bin/g++ \
   -DMIKAI_LINUX_BUNDLE_MPV=ON \
   -DMIKAI_LINUX_DEPLOY_QT=ON \
-  -DMIKAI_LINUX_MPV_ARCHIVE=/path/to/mpv-linux-x64-2026-10-24-c493f1c-tls.tar.zst
+  -DMIKAI_LINUX_MPV_ARCHIVE=/path/to/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst
 python -m json.tool build/mikai-runtime-Release.json
 cmake --build build --parallel 2 --target mikai
 bash packaging/linux/package.sh --build-dir build --output-dir /fresh/output --config Release
@@ -204,11 +204,12 @@ bash packaging/linux/package.sh --build-dir build --output-dir /fresh/output --c
 - The configure step writes `build/mikai-runtime-Release.json` (`mikai.runtime.bundle/1`) with the selected absolute `module`, private `dependencyRoot`, `bundled` flag and target `platform`.
 - Inspect that generated receipt before building; CI uses the same receipt to stage the configured module and its private `.so` closure for renderer smoke, and package installation deploys that selected runtime.
 - The receipt's absolute paths are build-local and are not portable between machines.
+- If you use a local archive from `bash packaging/mpv/build-tls-archive.sh`, add `-DMIKAI_LINUX_MPV_EXPECTED_SHA256=<digest printed by the rebuild>` to configure. The archive name is the same, but the rebuild is not byte-reproducible. Without that option, configure requires the published digest.
 
-The pinned Linux runtime and its TLS rebuild are described in [Building](building.md#platforms-and-prerequisites) and [Redistribution](redistribution.md#current-linux-mpv-input). The runtime archive is not corresponding source; dependency/source/license closure remains outstanding.
+The pinned Linux runtime and its TLS rebuild are described in [Building](building.md#platforms-and-prerequisites) and the [Linux runtime provenance](../packaging/provenance/linux-runtime.json). The runtime archive is not corresponding source; dependency/source/license closure remains outstanding.
 - The bundle requires `patchelf` (build-only dependency), uses extraction stamp `.mikai-linux-mpv.sha256` keyed by the archive SHA, creates an owned regular `libmpv.so.2` because symlink module paths are refused by the runtime trust policy, removes duplicate aliases, runs `patchelf --set-rpath "$ORIGIN"` on every owned `*.so*`, and installs the closure under `bin/mpv`.
-- `build/mikai-linux-release.cmake` (from `packaging/linux/release-config.cmake.in`) carries what the staging/package scripts read: `MIKAI_LINUX_MPV_BUNDLE_MODE`, `MIKAI_LINUX_MPV_BUNDLE`, `MIKAI_LINUX_MPV_TLS`, `MIKAI_LINUX_MPV_RUNTIME_IDENTITY`, `MIKAI_LINUX_MPV_MODULE_RELATIVE`, `MIKAI_LINUX_MPV_INSTALL_SUBDIR`, `MIKAI_LINUX_MPV_ARCHIVE_SHA256`, `MIKAI_LINUX_MPV_PATCHED_RUNPATH`, the build type, compiler and Qt version, and the three feature switches the package-time refusals test.
-- The runtime resolver uses the existing candidate path `<executable>/mpv`, finds `libmpv.so.2`, and does not search system directories when that hint is present.
+- `build/mikai-linux-release.cmake` (from `packaging/linux/release-config.cmake.in`) carries what the staging/package scripts read: `MIKAI_LINUX_MPV_BUNDLE_MODE`, `MIKAI_LINUX_MPV_BUNDLE`, `MIKAI_LINUX_MPV_TLS`, `MIKAI_LINUX_MPV_RUNTIME_IDENTITY`, `MIKAI_LINUX_MPV_MODULE_RELATIVE`, `MIKAI_LINUX_MPV_INSTALL_SUBDIR`, `MIKAI_LINUX_MPV_BUNDLE_ARCHIVE_SHA256`, `MIKAI_LINUX_MPV_PATCHED_RUNPATH`, the build type, compiler and Qt version, and the three feature switches the package-time refusals test.
+- The runtime resolver uses the configured module path relative to the executable and does not search system directories when the bundled module hint is present.
 - `describeStandardRuntime` refuses symlink module paths and bundle roots containing `bundle.json`; `NativePathTrust` refuses symlink/reparse module paths.
 
 The default system profile remains valid: `MIKAI_LINUX_BUNDLE_MPV=OFF` uses distribution `libmpv-dev` headers and `libmpv.so.2`. Requested bundle failures are fatal configure errors; there is no silent fallback.
@@ -234,6 +235,10 @@ cmake --build build/appimage --target appimage
 ```
 
 For a tree that is already built, `bash packaging/linux/appimage.sh --build-dir build/appimage --output-dir /fresh/output` runs the same packaging step.
+
+The AppImage stages the bundled module under the configured `MIKAI_LINUX_MPV_INSTALL_SUBDIR`; its launcher adds that same directory to the library search path.
+
+The staged executable and desktop integration assets follow the build's prefix-relative `CMAKE_INSTALL_BINDIR` and `CMAKE_INSTALL_DATADIR`. `AppRun` launches that executable, and the desktop entry, icon and AppStream metadata are copied from the staged data directory to the AppDir root.
 
 Requirements: `patchelf` and `appimagetool` on `PATH`, or `-DMIKAI_APPIMAGE_TOOL=/path/to/appimagetool`. Packaging refuses a build configured without Qt deployment, refuses a pinned mpv bundle whose FFmpeg has no TLS backend, and refuses an output directory that already exists. The artifact is `mikai-<version>-x86_64.AppImage` and, with its `SHA256SUMS`, is written under `build/appimage/_appimage/`.
 
@@ -271,7 +276,9 @@ release step rather than a developer note.
 
 Two distribution formats are produced from the same source tree. Neither is a publication approval, and neither replaces the tarball: the tarball stays the dependency-based reference layout.
 
-Published Arch and Debian package checksums are available in each release's `SHA256SUMS`; locally rebuilt packages have their own checksums. Both drivers read the runtime archive from `release-artifacts/mpv-linux-x64-2026-10-24-c493f1c-tls.tar.zst` unless `--mpv-archive` points elsewhere, and stop with the build script's name if it is missing.
+Published Arch and Debian package checksums are available in each release's `SHA256SUMS`; locally rebuilt packages have their own checksums. Both drivers look for `release-artifacts/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst` unless `--mpv-archive` points elsewhere. Changing the archive path does not change the expected digest: the published SHA-256 is still required by default.
+
+If the archive is unavailable, run `bash packaging/mpv/build-tls-archive.sh`. In the Arch or Debian command below, add `--mpv-archive /path/to/mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst` and `--mpv-expected-sha256 SHA256`, replacing `SHA256` with the digest printed by the rebuild. Mismatching bytes are refused.
 
 **Arch** builds from a git-exported tarball, not from a built tree, so the package and its revision cannot drift apart.
 

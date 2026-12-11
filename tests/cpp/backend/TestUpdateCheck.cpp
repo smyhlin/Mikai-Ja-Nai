@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLockFile>
+#include <QNetworkRequest>
 #include <QDeadlineTimer>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -233,7 +234,57 @@ QByteArray payload(const QByteArray& tag, const QByteArray& url = {},
            "\",\"draft\":" + (draft ? "true" : "false") +
            ",\"prerelease\":" + (prerelease ? "true" : "false") + "}";
 }
+
+QJsonObject releaseAsset(const QString& tag, const char* name, qint64 id) {
+    const QString fileName = QString::fromLatin1(name);
+    return QJsonObject{
+        {QStringLiteral("name"), fileName},
+        {QStringLiteral("id"), id},
+        {QStringLiteral("size"), 4096},
+        {QStringLiteral("browser_download_url"),
+         QStringLiteral("https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/") +
+             tag + QLatin1Char('/') + fileName}};
 }
+
+QJsonObject releaseWithAssets(const QString& tag, QJsonArray assets, bool nightly = false) {
+    auto release = QJsonDocument::fromJson(payload(tag.toLatin1(), {}, false, nightly)).object();
+    release.insert(QStringLiteral("assets"), assets);
+    return release;
+}
+
+QJsonObject versionedNightlyFixture(const QString& commit, const QString& published, bool draft = false) {
+    const QString tag = QStringLiteral("nightly-%1-9742-2").arg(commit);
+    QJsonArray assets;
+    qint64 id = 100;
+    for (const char* name : {"mikai-0.2.4.2-windows-x64-portable.zip",
+                            "mikai-0.2.4.2-windows-x64-setup.exe",
+                            "mikai-0.2.4.2-linux-x86_64.tar.gz",
+                            "mikai-0.2.4.2-windows-x64-verification.zip",
+                            "mikai-0.2.4.2-linux-x86_64-verification.zip",
+                            "mikai-0.2.4.2-source.tar.gz", "SHA256SUMS",
+                            "third-party.json", "provenance.json", "RELEASE-NOTES.txt"}) {
+        assets.append(releaseAsset(tag, name, ++id));
+    }
+    auto release = releaseWithAssets(tag, assets, true);
+    release.insert(QStringLiteral("published_at"), published);
+    release.insert(QStringLiteral("name"), QStringLiteral("Nightly fixture"));
+    release.insert(QStringLiteral("draft"), draft);
+    return release;
+}
+
+constexpr auto kStableImage = "mikai-0.2.4.2-x86_64.AppImage";
+constexpr auto kNightlyTarball = "mikai-0.2.4.1-linux-x86_64.tar.gz";
+
+QByteArray stableAppImageFixture(const QString& tag, const char* imageName, qint64 firstId) {
+    return QJsonDocument(releaseWithAssets(tag, {releaseAsset(tag, imageName, firstId),
+                                                releaseAsset(tag, "SHA256SUMS", firstId + 1)})).toJson();
+}
+
+QByteArray checksummedName(const char* name) {
+    return QByteArray(64, '0') + "  " + name + '\n';
+}
+
+}  // namespace
 
 void TestUpdateCheck::comparesNumericVersionComponents() {
     auto result = parseLatestReleaseResponse(payload("v1.10.0"), QStringLiteral("1.9.9"));
@@ -277,9 +328,11 @@ void TestUpdateCheck::ignoresPrereleaseAndDrafts() {
 void TestUpdateCheck::parsesReleaseAssetsAndSha256Sums() {
     const QByteArray json =
         R"({"tag_name":"v1.5.0","html_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v1.5.0","draft":false,"prerelease":false,"assets":[)"
-        R"({"name":"Mikai-1.5.0-x86_64.AppImage","size":1048576,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v1.5.0/Mikai-1.5.0-x86_64.AppImage"},)"
-        R"({"name":"SHA256SUMS","size":128,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v1.5.0/SHA256SUMS"},)"
-        R"({"name":"evil.AppImage","size":10,"browser_download_url":"https://evil.example/evil.AppImage"}]})";
+        R"({"name":"Mikai-1.5.0-x86_64.AppImage","id":100,"size":1048576,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v1.5.0/Mikai-1.5.0-x86_64.AppImage"},)"
+        R"({"name":"SHA256SUMS","id":101,"size":128,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v1.5.0/SHA256SUMS"},)"
+        R"({"name":"evil.AppImage","id":102,"size":10,"browser_download_url":"https://evil.example/evil.AppImage"},)"
+        R"({"name":"wrong-tag.AppImage","id":103,"size":10,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v1.5.1/wrong-tag.AppImage"},)"
+        R"({"name":"no-id.AppImage","size":10,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v1.5.0/no-id.AppImage"}]})";
     const auto parsed = parseLatestReleaseResponse(json, QStringLiteral("1.4.0"));
     QCOMPARE(parsed.status, UpdateCheckStatus::UpdateAvailable);
     QCOMPARE(parsed.assets.size(), 2);
@@ -291,8 +344,8 @@ void TestUpdateCheck::parsesReleaseAssetsAndSha256Sums() {
     QCOMPARE(appImg->name, QStringLiteral("Mikai-1.5.0-x86_64.AppImage"));
     auto unsafe = parsed;
     unsafe.assets = {
-        {QStringLiteral("../../payload.AppImage"), QUrl(QStringLiteral("https://github.com/x")), 10},
-        {QStringLiteral("..\\payload.AppImage"), QUrl(QStringLiteral("https://github.com/x")), 10},
+        {QStringLiteral("../../payload.AppImage"), 100, 10},
+        {QStringLiteral("..\\payload.AppImage"), 101, 10},
     };
     QVERIFY(!mikai::backend::selectUpdateAsset(
                  unsafe, mikai::backend::InstallKind::LinuxAppImage, sumText));
@@ -310,21 +363,17 @@ void TestUpdateCheck::selectsExactlyOneChecksummedPlatformPackage() {
     constexpr auto setup = "mikai-0.2.4.1-windows-x64-setup.exe";
     constexpr auto tarball = "mikai-0.2.4.1-linux-x86_64.tar.gz";
     constexpr auto oldPortable = "mikai-0.2.3.2-windows-x64-portable.zip";
-    const auto checksum = [](const char* name) {
-        return QByteArray(64, '0') + "  " + name + '\n';
-    };
-
     UpdateCheckResult release;
-    release.isPrerelease = true;
+    release.channel = UpdateChannel::Nightly;
     QByteArray sums;
     for (const char* name : {portable, setup, tarball, "mikai-0.2.4.1-windows-x64-verification.zip",
                              "mikai-0.2.4.1-source.tar.gz", "VulkanRT-X64-1.4.363.0-Installer.exe"}) {
-        sums += checksum(name);
-        release.assets.append(UpdateAsset{QString::fromLatin1(name), {}, 100});
+        sums += checksummedName(name);
+        release.assets.append(UpdateAsset{QString::fromLatin1(name), 1, 100});
     }
     for (const char* name : {oldPortable, "mikai-0.2.3.2-windows-x64-setup.exe",
                              "mikai-0.2.3.2-linux-x86_64.tar.gz"}) {
-        release.assets.prepend(UpdateAsset{QString::fromLatin1(name), {}, 100});
+        release.assets.prepend(UpdateAsset{QString::fromLatin1(name), 2, 100});
     }
     const auto expect = [&](InstallKind kind, const char* expected) {
         const auto asset = selectUpdateAsset(release, kind, sums);
@@ -339,28 +388,28 @@ void TestUpdateCheck::selectsExactlyOneChecksummedPlatformPackage() {
         std::reverse(release.assets.begin(), release.assets.end());
     }
 
-    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums + checksum(oldPortable)));
-    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums + checksum(portable)));
-    release.assets.append(UpdateAsset{QString::fromLatin1(portable), {}, 100});
+    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums + checksummedName(oldPortable)));
+    QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums + checksummedName(portable)));
+    release.assets.append(UpdateAsset{QString::fromLatin1(portable), 3, 100});
     QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums));
     release.assets.removeLast();
 
-    release.isPrerelease = false;
+    release.channel = UpdateChannel::Stable;
     release.version = QStringLiteral("0.2.3.2");
     QVERIFY(!selectUpdateAsset(release, InstallKind::WindowsPortable, sums));
-    sums += checksum(oldPortable);
+    sums += checksummedName(oldPortable);
     expect(InstallKind::WindowsPortable, oldPortable);
 }
 
 void TestUpdateCheck::parsesNightlyPrereleaseAndChannelSwitch() {
     const QByteArray json =
         R"({"tag_name":"nightly","name":"Nightly 20261120-abcdef1","target_commitish":"abcdef1234567890","html_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/nightly","draft":false,"prerelease":true,"assets":[)"
-        R"({"name":"Mikai-nightly-x86_64.AppImage","size":2048,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/nightly/Mikai-nightly-x86_64.AppImage"},)"
-        R"({"name":"SHA256SUMS","size":128,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/nightly/SHA256SUMS"}]})";
+        R"({"name":"Mikai-nightly-x86_64.AppImage","id":100,"size":2048,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/nightly/Mikai-nightly-x86_64.AppImage"},)"
+        R"({"name":"SHA256SUMS","id":101,"size":128,"browser_download_url":"https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/nightly/SHA256SUMS"}]})";
     const auto newerNightly =
         mikai::backend::parseNightlyReleaseResponse(json, QStringLiteral("1111111"), false);
     QCOMPARE(newerNightly.status, UpdateCheckStatus::UpdateAvailable);
-    QVERIFY(newerNightly.isPrerelease);
+    QCOMPARE(newerNightly.channel, mikai::backend::UpdateChannel::Nightly);
     QCOMPARE(newerNightly.commitSha, QStringLiteral("abcdef1"));
     QCOMPARE(newerNightly.assets.size(), 2);
 
@@ -374,36 +423,11 @@ void TestUpdateCheck::parsesNightlyPrereleaseAndChannelSwitch() {
 }
 
 void TestUpdateCheck::selectsNewestCompleteVersionedNightly() {
-    const auto release = [](const QString& commit, const QString& published, bool draft) {
-        const QString base = QStringLiteral("https://github.com/smyhlin/Mikai-Ja-Nai/releases/");
-        const QString tag = QStringLiteral("nightly-%1-9742-2").arg(commit);
-        QJsonArray assets;
-        for (const char* name : {"mikai-0.2.4.2-windows-x64-portable.zip",
-                                "mikai-0.2.4.2-windows-x64-setup.exe",
-                                "mikai-0.2.4.2-linux-x86_64.tar.gz",
-                                "mikai-0.2.4.2-windows-x64-verification.zip",
-                                "mikai-0.2.4.2-linux-x86_64-verification.zip",
-                                "mikai-0.2.4.2-source.tar.gz", "SHA256SUMS",
-                                "third-party.json", "provenance.json", "RELEASE-NOTES.txt"}) {
-            assets.append(QJsonObject{{QStringLiteral("name"), QString::fromLatin1(name)},
-                                      {QStringLiteral("size"), 4096},
-                                      {QStringLiteral("browser_download_url"),
-                                       base + QStringLiteral("download/") + tag +
-                                           QLatin1Char('/') + QString::fromLatin1(name)}});
-        }
-        return QJsonObject{{QStringLiteral("tag_name"), tag},
-                           {QStringLiteral("html_url"), base + QStringLiteral("tag/") + tag},
-                           {QStringLiteral("published_at"), published},
-                           {QStringLiteral("name"), QStringLiteral("Nightly fixture")},
-                           {QStringLiteral("draft"), draft},
-                           {QStringLiteral("prerelease"), true},
-                           {QStringLiteral("assets"), assets}};
-    };
     const QString expected(40, QLatin1Char('b'));
-    auto earlier = release(QString(40, QLatin1Char('a')), QStringLiteral("2026-11-25T00:00:00Z"), false);
-    auto latest = release(expected, QStringLiteral("2026-11-26T00:00:00Z"), false);
-    auto draft = release(QString(40, QLatin1Char('c')), QStringLiteral("2026-11-27T00:00:00Z"), true);
-    auto incomplete = release(QString(40, QLatin1Char('d')), QStringLiteral("2026-11-28T00:00:00Z"), false);
+    auto earlier = versionedNightlyFixture(QString(40, QLatin1Char('a')), QStringLiteral("2026-11-25T00:00:00Z"));
+    auto latest = versionedNightlyFixture(expected, QStringLiteral("2026-11-26T00:00:00Z"));
+    auto draft = versionedNightlyFixture(QString(40, QLatin1Char('c')), QStringLiteral("2026-11-27T00:00:00Z"), true);
+    auto incomplete = versionedNightlyFixture(QString(40, QLatin1Char('d')), QStringLiteral("2026-11-28T00:00:00Z"));
     auto incompleteAssets = incomplete.value(QStringLiteral("assets")).toArray();
     incompleteAssets.removeLast();
     incomplete.insert(QStringLiteral("assets"), incompleteAssets);
@@ -417,6 +441,109 @@ void TestUpdateCheck::selectsNewestCompleteVersionedNightly() {
     const QString samePrefix = expected.left(7) + QString(33, QLatin1Char('f'));
     QCOMPARE(parseNightlyReleaseListResponse(json, samePrefix).status, UpdateCheckStatus::UpdateAvailable);
     QCOMPARE(parseNightlyReleaseListResponse("[{}]").status, UpdateCheckStatus::Failed);
+}
+
+void TestUpdateCheck::gatesManualAndAutomaticOffersByInstallFormat() {
+    using namespace mikai::backend;
+    const QString legacyTag = QStringLiteral("nightly");
+    const auto legacy = parseNightlyReleaseResponse(QJsonDocument(releaseWithAssets(legacyTag,
+        {releaseAsset(legacyTag, "mikai-0.2.3.2-linux-x86_64.tar.gz", 100),
+         releaseAsset(legacyTag, kNightlyTarball, 101),
+         releaseAsset(legacyTag, "SHA256SUMS", 102)}, true)).toJson(), QStringLiteral("1111111"));
+    const auto versioned = parseNightlyReleaseListResponse(QJsonDocument(QJsonArray{
+        versionedNightlyFixture(QString(40, QLatin1Char('c')), QStringLiteral("2026-11-26T00:00:00Z"))
+    }).toJson(), QStringLiteral("1111111"));
+    const auto stable = parseLatestReleaseResponse(
+        stableAppImageFixture(QStringLiteral("v0.2.4.2"), kStableImage, 200), QStringLiteral("0.2.4.1"));
+    QCOMPARE(legacy.status, UpdateCheckStatus::UpdateAvailable);
+    QCOMPARE(versioned.status, UpdateCheckStatus::UpdateAvailable);
+    QCOMPARE(stable.status, UpdateCheckStatus::UpdateAvailable);
+    for (bool automatic : {false, true}) {
+        for (const auto* nightly : {&legacy, &versioned}) {
+            const auto appImage = decideUpdateOffer(*nightly, InstallKind::LinuxAppImage, UpdateChannel::Nightly, automatic);
+            QCOMPARE(appImage.block, UpdateInstallBlock::MissingPackage);
+            QVERIFY(!appImage.automaticallyDownload);
+            const auto tarball = decideUpdateOffer(*nightly, InstallKind::LinuxTarball, UpdateChannel::Nightly, automatic);
+            QCOMPARE(tarball.block, UpdateInstallBlock::None);
+            QCOMPARE(tarball.automaticallyDownload, automatic);
+        }
+        const auto appImage = decideUpdateOffer(stable, InstallKind::LinuxAppImage, UpdateChannel::Stable, automatic);
+        QCOMPARE(appImage.block, UpdateInstallBlock::None);
+        QCOMPARE(appImage.automaticallyDownload, automatic);
+        const auto systemPackage = decideUpdateOffer(stable, InstallKind::SystemPackage, UpdateChannel::Stable, automatic);
+        QCOMPARE(systemPackage.block, UpdateInstallBlock::ManagedExternally);
+        QVERIFY(!systemPackage.automaticallyDownload);
+    }
+
+    const QString stableTag = QStringLiteral("v0.2.4.2");
+    const auto wrongVersion = parseLatestReleaseResponse(
+        stableAppImageFixture(stableTag, "mikai-0.2.4.1-x86_64.AppImage", 400), QStringLiteral("0.2.4.1"));
+    QCOMPARE(decideUpdateOffer(wrongVersion, InstallKind::LinuxAppImage, UpdateChannel::Stable, true).block,
+             UpdateInstallBlock::MissingPackage);
+    const auto unsignedRelease = parseLatestReleaseResponse(
+        QJsonDocument(releaseWithAssets(stableTag, {releaseAsset(stableTag, kStableImage, 500)})).toJson(),
+        QStringLiteral("0.2.4.1"));
+    QCOMPARE(decideUpdateOffer(unsignedRelease, InstallKind::LinuxAppImage, UpdateChannel::Stable, true).block,
+             UpdateInstallBlock::MissingChecksums);
+}
+
+void TestUpdateCheck::refusesAnOpenOfferAfterChannelChange() {
+    using namespace mikai::backend;
+    const auto offer = parseLatestReleaseResponse(
+        stableAppImageFixture(QStringLiteral("v0.2.4.2"), kStableImage, 200), QStringLiteral("0.2.4.1"));
+    QCOMPARE(decideUpdateOffer(offer, InstallKind::LinuxAppImage, UpdateChannel::Stable).block,
+             UpdateInstallBlock::None);
+    for (bool automatic : {false, true}) {
+        const auto changed = decideUpdateOffer(offer, InstallKind::LinuxAppImage, UpdateChannel::Nightly, automatic);
+        QCOMPARE(changed.block, UpdateInstallBlock::ChannelChanged);
+        QVERIFY(!changed.automaticallyDownload);
+    }
+}
+
+void TestUpdateCheck::keepsTheOfferedAssetsAfterPublication() {
+    using namespace mikai::backend;
+    const auto expectRequests = [](const UpdateCheckResult& offer, InstallKind kind,
+                                   const char* package, qint64 packageId, qint64 checksumsId) {
+        const auto asset = selectUpdateAsset(offer, kind, checksummedName(package));
+        const auto sums = findChecksumsAsset(offer.assets);
+        QVERIFY(asset);
+        QVERIFY(sums);
+        const auto expectRequest = [](const QNetworkRequest& request, qint64 id) {
+            QCOMPARE(request.url(), QUrl(QStringLiteral(
+                "https://api.github.com/repos/smyhlin/Mikai-Ja-Nai/releases/assets/%1").arg(id)));
+            QCOMPARE(request.rawHeader("Accept"), QByteArrayLiteral("application/octet-stream"));
+            QVERIFY(!request.hasRawHeader("Authorization"));
+        };
+        expectRequest(updateAssetRequest(*sums), checksumsId);
+        expectRequest(updateAssetRequest(*asset), packageId);
+    };
+
+    const QString localVersion = QStringLiteral("0.2.4.1");
+    constexpr qint64 kImageId = 4'000'000'200;
+    const auto stableOffer = parseLatestReleaseResponse(
+        stableAppImageFixture(QStringLiteral("v0.2.4.2"), kStableImage, kImageId), localVersion);
+    const auto stablePublication = parseLatestReleaseResponse(
+        stableAppImageFixture(QStringLiteral("v0.2.4.3"), "mikai-0.2.4.3-x86_64.AppImage", 300), localVersion);
+    QCOMPARE(stablePublication.status, UpdateCheckStatus::UpdateAvailable);
+    QVERIFY(!selectUpdateAsset(stableOffer, InstallKind::LinuxAppImage,
+                               checksummedName("mikai-0.2.4.3-x86_64.AppImage")));
+    expectRequests(stablePublication, InstallKind::LinuxAppImage, "mikai-0.2.4.3-x86_64.AppImage", 300, 301);
+    expectRequests(stableOffer, InstallKind::LinuxAppImage, kStableImage, kImageId, kImageId + 1);
+
+    const auto legacyNightly = [](const QString& commit, qint64 firstId) {
+        const QString tag = QStringLiteral("nightly");
+        auto release = releaseWithAssets(tag, {releaseAsset(tag, kNightlyTarball, firstId),
+                                               releaseAsset(tag, "SHA256SUMS", firstId + 1)}, true);
+        release.insert(QStringLiteral("target_commitish"), commit);
+        return parseNightlyReleaseResponse(QJsonDocument(release).toJson(), QStringLiteral("1111111"));
+    };
+    // Legacy uploads can reuse the public tag, filenames and sizes. Only the
+    // immutable IDs keep the offered checksum and package on the old build.
+    const auto nightlyOffer = legacyNightly(QString(40, QLatin1Char('a')), 100);
+    const auto nightlyPublication = legacyNightly(QString(40, QLatin1Char('b')), 110);
+    QCOMPARE(nightlyPublication.status, UpdateCheckStatus::UpdateAvailable);
+    expectRequests(nightlyPublication, InstallKind::LinuxTarball, kNightlyTarball, 110, 111);
+    expectRequests(nightlyOffer, InstallKind::LinuxTarball, kNightlyTarball, 100, 101);
 }
 
 void TestUpdateCheck::portablePackageRootRequiresSafePackageLayout() {

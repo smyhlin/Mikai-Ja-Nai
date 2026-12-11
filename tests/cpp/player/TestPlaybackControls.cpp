@@ -1,6 +1,9 @@
 #include "TestPlaybackControls.hpp"
 
 #include <QHostAddress>
+#include <QApplication>
+#include <QEvent>
+#include <QFileDialog>
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -15,6 +18,7 @@
 #include <QRunnable>
 #include <QSemaphore>
 #include <QThreadPool>
+#include <QTimer>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QThread>
@@ -1410,6 +1414,207 @@ void TestPlaybackControls::queuedDroppedTracksAreRetiredBeforeDeferredReplacemen
     QVERIFY(settleUntil(hasRetiredAudio, 10000));
     QCOMPARE(session->sourceUrl(), expectedSource);
     QCOMPARE(loads.count(), 1);
+}
+
+void TestPlaybackControls::sidecarPickersExposeDropFormats_data() {
+    QTest::addColumn<bool>("subtitle");
+    QTest::addColumn<QString>("name");
+    QTest::newRow("pgs-subtitle") << true << QStringLiteral("sidecar.sup");
+    QTest::newRow("m4a-audio") << false << QStringLiteral("sidecar.m4a");
+}
+
+void TestPlaybackControls::sidecarPickersExposeDropFormats() {
+    QFETCH(bool, subtitle);
+    QFETCH(QString, name);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    for (const QString& leaf : {name, QStringLiteral("unlisted.txt")}) {
+        QFile file(files.filePath(leaf));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+
+    const bool nativeDisabled = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+    const auto restore = qScopeGuard([=] {
+        QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, nativeDisabled);
+    });
+
+    QString defaultFilter;
+    QString allFilesFilter;
+    QTimer dismiss;
+    dismiss.setInterval(5);
+    connect(&dismiss, &QTimer::timeout, this, [&] {
+        auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        dialog->setDirectory(files.path());
+        defaultFilter = dialog->selectedNameFilter();
+        allFilesFilter = dialog->nameFilters().value(1);
+        dialog->reject();
+    });
+    PlayerController player(QStringLiteral("Local video"), fixtureClip());
+    dismiss.start();
+    player.requestExternalTrack(subtitle);
+    dismiss.stop();
+
+    QVERIFY(!defaultFilter.isEmpty());
+    const auto patterns = [](const QString& filter) {
+        return filter.section(u'(', -1).section(u')', 0, 0).split(u' ', Qt::SkipEmptyParts);
+    };
+    QCOMPARE(QDir(files.path()).entryList(patterns(defaultFilter), QDir::Files), QStringList{name});
+    QCOMPARE(patterns(allFilesFilter), QStringList{QStringLiteral("*")});
+    QCOMPARE(QDir(files.path()).entryList(patterns(allFilesFilter), QDir::Files),
+             (QStringList{name, QStringLiteral("unlisted.txt")}));
+
+    if (!subtitle) {
+        PlayerController remote(QStringLiteral("Remote video"), QStringLiteral("https://example.invalid/video"));
+        defaultFilter.clear();
+        dismiss.start();
+        remote.requestExternalTrack(false);
+        dismiss.stop();
+        QVERIFY(defaultFilter.isEmpty());
+        QCOMPARE(remote.statusText(), PlayerController::tr("External audio needs a local video"));
+    }
+}
+
+void TestPlaybackControls::subtitleCriteriaEditsRetireResultsAndQueuedReplies_data() {
+    QTest::addColumn<bool>("editTitle");
+    QTest::newRow("title-edit-download-button") << true;
+    QTest::newRow("language-edit-result-keyboard") << false;
+}
+
+void TestPlaybackControls::subtitleCriteriaEditsRetireResultsAndQueuedReplies() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick scene needs a native window");
+    QFETCH(bool, editTitle);
+    QList<QPair<QString, QString>> searches;
+    QList<int> downloads;
+    QSemaphore staleWorkerStarted;
+    QSemaphore releaseStaleWorker;
+    const auto holdReply = [&] {
+        staleWorkerStarted.release();
+        releaseStaleWorker.acquire();
+    };
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    const auto releaseOnFailure = qScopeGuard([&] { releaseStaleWorker.release(2); });
+    PlayerController controller(QStringLiteral("Original title"), fixtureClip());
+    controller.subtitleService_ = {
+        &pool,
+        [] { return QStringLiteral("fixture-key"); },
+        [&](const QString&, const QString& query, const QString& language) {
+            searches.append({query, language});
+            if (searches.size() == 3) holdReply();
+            mplayer::shell::OpenSubtitlesHit hit;
+            hit.fileId = 100 + int(searches.size());
+            hit.language = language;
+            hit.releaseName = query;
+            return mplayer::shell::OpenSubtitlesSearch{{hit}, {}};
+        },
+        [&](const QString&, int id, QString* error) {
+            downloads.append(id);
+            if (id == 102) {
+                holdReply();
+                return QByteArray("1\n00:00:00,000 --> 00:00:02,000\nStale\n");
+            }
+            *error = QStringLiteral("Fixture download finished");
+            return QByteArray();
+        },
+    };
+
+    controller.showWindow();
+    auto* window = controller.window();
+    QVERIFY(QTest::qWaitForWindowExposed(window, 5000));
+    controller.openSubtitleSearch();
+    controller.setSubtitleSearchLanguage(QStringLiteral("en"));
+    auto* query = namedItem(window->contentItem(), QStringLiteral("player.subtitles.query"));
+    auto* download = namedItem(window->contentItem(), QStringLiteral("player.subtitles.download"));
+    auto* results = namedItem(window->contentItem(), QStringLiteral("player.subtitles.results"));
+    auto* ukrainian = namedItem(window->contentItem(), QStringLiteral("player.subtitles.language.uk"));
+    auto* japanese = namedItem(window->contentItem(), QStringLiteral("player.subtitles.language.ja"));
+    auto* french = namedItem(window->contentItem(), QStringLiteral("player.subtitles.language.fr"));
+    QVERIFY(query && download && results && ukrainian && japanese && french);
+    QTRY_VERIFY(query->hasActiveFocus());
+    const auto sourceEpoch = controller.session()->sourceEpoch();
+
+    const auto click = [&](QQuickItem* item) {
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, windowPoint(item, 0.5));
+    };
+    const auto activate = [&] {
+        if (editTitle) {
+            click(download);
+        } else {
+            results->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_Return);
+        }
+    };
+    const auto edit = [&](Qt::Key key, QQuickItem* language) {
+        if (editTitle) {
+            query->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+            QTest::keyClick(window, key);
+        } else {
+            click(language);
+        }
+    };
+    const auto deliverWorkerReplies = [&] {
+        if (!pool.waitForDone(2000)) return false;
+        QCoreApplication::sendPostedEvents(qApp, QEvent::MetaCall);
+        return true;
+    };
+
+    controller.searchSubtitles();
+    QVERIFY(deliverWorkerReplies());
+    QTRY_VERIFY(download->isEnabled());
+
+    // A completed result must stop being actionable immediately after an edit.
+    edit(Qt::Key_X, ukrainian);
+    const QString needsSearch = PlayerController::tr("Search again with the new title or language.");
+    QCOMPARE(controller.subtitleSearchStatus(), needsSearch);
+    QCOMPARE(controller.subtitleResults()->rowCount(), 0);
+    QTRY_VERIFY(!download->isEnabled());
+    activate();
+    controller.downloadSubtitle(0);
+    QVERIFY(deliverWorkerReplies());
+    QVERIFY(downloads.isEmpty());
+
+    // Hold a successful download until a criteria edit makes it obsolete.
+    controller.searchSubtitles();
+    QVERIFY(deliverWorkerReplies());
+    QTRY_VERIFY(download->isEnabled());
+    activate();
+    QVERIFY(controller.subtitleDownloadBusy());
+    QVERIFY(staleWorkerStarted.tryAcquire(1, 2000));
+    edit(Qt::Key_Y, japanese);
+    QVERIFY(!controller.subtitleDownloadBusy());
+    releaseStaleWorker.release();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(downloads, QList<int>{102});
+    QCOMPARE(controller.subtitleSearchStatus(), needsSearch);
+
+    // A late search reply must not repopulate the list or restore its selection.
+    controller.searchSubtitles();
+    QVERIFY(controller.subtitleSearchBusy());
+    QVERIFY(staleWorkerStarted.tryAcquire(1, 2000));
+    edit(Qt::Key_Z, french);
+    QVERIFY(!controller.subtitleSearchBusy());
+    releaseStaleWorker.release();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(controller.subtitleSearchStatus(), needsSearch);
+    QCOMPARE(controller.subtitleResults()->rowCount(), 0);
+    QTRY_COMPARE(results->property("currentIndex").toInt(), -1);
+    QVERIFY(!download->isEnabled());
+
+    controller.searchSubtitles();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(searches.size(), 4);
+    QCOMPARE(searches.back().first, editTitle ? QStringLiteral("z") : QStringLiteral("Original title"));
+    QCOMPARE(searches.back().second, editTitle ? QStringLiteral("en") : QStringLiteral("fr"));
+    QTRY_VERIFY(download->isEnabled());
+    activate();
+    QVERIFY(deliverWorkerReplies());
+    QCOMPARE(downloads, (QList<int>{102, 104}));
+    QCOMPARE(controller.subtitleSearchStatus(), QStringLiteral("Fixture download finished"));
+    QCOMPARE(controller.session()->sourceEpoch(), sourceEpoch);
+    QCOMPARE(controller.mediaPath(), fixtureClip());
 }
 
 void TestPlaybackControls::downloadedSubtitlesRemainAvailableUntilStoreDestruction() {

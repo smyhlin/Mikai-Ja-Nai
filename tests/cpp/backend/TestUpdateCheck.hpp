@@ -8,10 +8,13 @@ private slots:
     void comparesNumericVersionComponents();
     void rejectsMalformedAndUnsafeResponses();
     void ignoresPrereleaseAndDrafts();
-  void parsesReleaseAssetsAndSha256Sums();
+    void parsesReleaseAssetsAndSha256Sums();
     void selectsExactlyOneChecksummedPlatformPackage();
     void parsesNightlyPrereleaseAndChannelSwitch();
     void selectsNewestCompleteVersionedNightly();
+    void gatesManualAndAutomaticOffersByInstallFormat();
+    void refusesAnOpenOfferAfterChannelChange();
+    void keepsTheOfferedAssetsAfterPublication();
     void portablePackageRootRequiresSafePackageLayout();
     void portableUpdaterPublishesVersionedPackageAndPreservesUserFiles();
     void portableUpdaterResolvesVersionedLauncher();

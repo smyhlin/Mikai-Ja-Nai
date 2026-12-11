@@ -59,13 +59,14 @@ private:
         QProgressBar* progress = nullptr;
         QPushButton* action = nullptr;
         std::shared_ptr<std::atomic_bool> cancelFlag;
-        bool displayedInstalled = false;
+        std::optional<mplayer::native::UpscalerInstallation> installation;
         bool running = false;
         bool removing = false;
     };
 
     void buildUi();
     void retranslateUi();
+    void renderRows();
     void renderRow(Row& row);
     void startDownload(Row& row);
     void startRemoval(Row& row);
@@ -76,6 +77,7 @@ private:
     backend::MikaiClient* client_ = nullptr;
     std::shared_ptr<std::atomic_bool> alive_ = std::make_shared<std::atomic_bool>(true);
     QVector<Row> rows_;
+    quint64 inventoryGeneration_ = 0;
     QLabel* titleLabel_ = nullptr;
     QLabel* descriptionLabel_ = nullptr;
     QLabel* countLabel_ = nullptr;

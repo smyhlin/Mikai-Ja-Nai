@@ -32,7 +32,7 @@ Item {
     /// Aggregate hold this item reports to the view glue's interaction state.
     readonly property bool interactionActive: modalVisible || remediesVisible
 
-    readonly property bool canSearch: !controller.subtitleSearchBusy
+    readonly property bool canSearch: searchVisible && !controller.subtitleSearchBusy
                                       && !controller.subtitleDownloadBusy
     readonly property bool canDownload: canSearch && resultsList.count > 0
                                          && resultsList.currentIndex >= 0
@@ -335,6 +335,7 @@ Item {
 
                 TextField {
                     id: queryField
+                    objectName: "player.subtitles.query"
                     Layout.fillWidth: true
                     placeholderText: qsTr("Title or release name")
                     placeholderTextColor: root.mutedColor
@@ -346,7 +347,6 @@ Item {
                     topPadding: 8
                     bottomPadding: 8
                     text: root.controller.subtitleSearchQuery
-                    enabled: !root.controller.subtitleSearchBusy
                     onTextEdited: root.controller.setSubtitleSearchQuery(text)
 
                     background: Rectangle {
@@ -398,6 +398,7 @@ Item {
 
                             delegate: PlayerButton {
                                 id: languageChip
+                                objectName: "player.subtitles.language." + languageChip.modelData.code
                                 required property var modelData
                                 required property int index
                                 controller: root.controller
@@ -405,7 +406,6 @@ Item {
                                 checkable: true
                                 text: languageChip.modelData.name
                                 toolTip: qsTr("Search subtitles in %1").arg(languageChip.modelData.name)
-                                enabled: !root.controller.subtitleSearchBusy
                                 checked: root.controller.subtitleSearchLanguage === languageChip.modelData.code
                                 onClicked: {
                                     root.chooseLanguage(languageChip.modelData.code)
@@ -436,6 +436,7 @@ Item {
 
                     ListView {
                         id: resultsList
+                        objectName: "player.subtitles.results"
                         anchors.fill: parent
                         clip: true
                         spacing: 2
@@ -600,6 +601,7 @@ Item {
 
                     PlayerButton {
                         id: downloadButton
+                        objectName: "player.subtitles.download"
                         controller: root.controller
                         text: qsTr("Download and attach")
                         toolTip: qsTr("Download the selected subtitle and attach it")

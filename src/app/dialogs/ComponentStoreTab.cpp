@@ -61,6 +61,7 @@
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
 #include <stdexcept>
 #include <optional>
 
@@ -122,8 +123,20 @@ const native::StoredSpatialAsset* spatialInventoryRow(const QVector<native::Stor
     return nullptr;
 }
 
+using UpscalerInventory = QMap<QString, native::UpscalerInstallation>;
+
+static UpscalerInventory verifyUpscalerInventory(const auto& cancelled) {
+    UpscalerInventory inventory;
+    for (const native::UpscalerModel& model : native::upscalerCatalog()) {
+        if (cancelled()) break;
+        inventory.insert(model.sha256, native::verifyInstalledUpscaler(model));
+    }
+    return inventory;
+}
+
 QVariantMap inventorySnapshot(const native::GpuComputeCapability& gpu, bool verifyRife,
-                              bool rehashBackend, const std::atomic<bool>* cancelled) {
+                              bool rehashBackend, const std::atomic<bool>* cancelled,
+                              bool scanUpscalers) {
     const auto isCancelled = [cancelled] {
         return (cancelled != nullptr && cancelled->load()) ||
                backend::WorkCancellationScope::cancellationRequested();
@@ -246,7 +259,11 @@ QVariantMap inventorySnapshot(const native::GpuComputeCapability& gpu, bool veri
                                        {QStringLiteral("reason"), row.reason}});
     }
     result.insert(QStringLiteral("spatial"), spatialRows);
-    result.insert(QStringLiteral("cancelled"), false);
+    if (scanUpscalers) {
+        const backend::WorkCancellationScope scope(cancelled);
+        result.insert(QStringLiteral("upscalers"), QVariant::fromValue(verifyUpscalerInventory(isCancelled)));
+    }
+    result.insert(QStringLiteral("cancelled"), isCancelled());
     return result;
 }
 
@@ -407,7 +424,9 @@ void ComponentStoreTab::schedulePresenceRefresh() {
     const std::shared_ptr<std::atomic<bool>> live = alive_;
     runner_->runTransfer(
         [gpu, cancelled] {
-            return component_store_detail::inventorySnapshot(gpu, false, false, cancelled.get());
+            // The upscaler unit proves each of its own results. Don't let a
+            // snapshot from an unrelated unit replace those newer proofs.
+            return component_store_detail::inventorySnapshot(gpu, false, false, cancelled.get(), false);
         },
         [this, live, generation, cancelled](const QVariant& value) {
             if (!live->load() || generation != presenceGeneration_) return;
@@ -1272,6 +1291,8 @@ void ComponentStoreTab::applyInventorySnapshot(const QVariant& value) {
         if (const native::SpatialAsset* asset = native::findSpatialAsset(stored.asset.id)) stored.asset = *asset;
         storedSpatial_.append(std::move(stored));
     }
+    if (const auto upscalers = result.constFind(QStringLiteral("upscalers")); upscalers != result.cend())
+        storedUpscalers_ = upscalers->value<component_store_detail::UpscalerInventory>();
     animeJanaiTensorRtInstalled_ = result.value(QStringLiteral("trtInstalled")).toBool();
     animeJanaiDirectMlInstalled_ = result.value(QStringLiteral("directMlInstalled")).toBool();
     animeJanaiTensorRtRtxInstalled_ = result.value(QStringLiteral("rtxInstalled")).toBool();
@@ -1323,6 +1344,32 @@ int ComponentStoreTab::modelInstalledCount() const { return installedSpatialCoun
 
 int ComponentStoreTab::modelVerifiedCount() const { return verifiedSpatialCount_; }
 
+int ComponentStoreTab::verifiedUpscalerCount() const {
+    return static_cast<int>(std::count_if(storedUpscalers_.cbegin(), storedUpscalers_.cend(),
+        [](const native::UpscalerInstallation& entry) {
+            return entry.state == native::UpscalerState::Verified;
+        }));
+}
+
+QStringList ComponentStoreTab::upscalerFailures(bool requireAll) const {
+    QStringList failures;
+    for (const native::UpscalerModel& model : native::upscalerCatalog()) {
+        const auto stored = storedUpscalers_.constFind(model.sha256);
+        const native::UpscalerState state = stored == storedUpscalers_.cend()
+                                               ? native::UpscalerState::Absent : stored->state;
+        if (state == native::UpscalerState::Invalid) {
+            failures.append(QStringLiteral("%1: %2").arg(model.displayName, stored->reason));
+        } else if (requireAll && state == native::UpscalerState::Absent) {
+            failures.append(tr("The requested upscaling model is not installed: %1").arg(model.displayName));
+        }
+    }
+    return failures;
+}
+
+QString ComponentStoreTab::upscalerRecoveryText() const {
+    return tr("Remove the invalid models in Settings → Playback → Upscalers, then download them again.");
+}
+
 int ComponentStoreTab::downloadedModelItemCount() const {
     int downloaded = 0;
     for (auto item = progressItems_.cbegin(); item != progressItems_.cend(); ++item) {
@@ -1368,6 +1415,11 @@ void ComponentStoreTab::reconcileProgressWithInventory() {
     eraseInstalledWhere(QStringLiteral("animeJanaiModelsCard"), [this](const QString& id) {
         const native::StoredSpatialAsset* row = component_store_detail::spatialInventoryRow(storedSpatial_, id);
         return row == nullptr || !QFileInfo(row->graphPath).isFile();
+    });
+
+    eraseInstalledWhere(QStringLiteral("upscalerModelsCard"), [this](const QString& digest) {
+        const auto stored = storedUpscalers_.constFind(digest);
+        return stored == storedUpscalers_.cend() || stored->state != native::UpscalerState::Verified;
     });
 
     // Every closure row - the classic runtime pack, the dispatcher archive and
@@ -1684,24 +1736,22 @@ void ComponentStoreTab::updateCardStates() {
     }
     anime4kCheck_->setAccessibleName(tr("Anime4K shaders"));
 
-    // The upscaler inventory: how many of the pinned optional graphs are in the
-    // store. An empty list of them is a state, not a failure to download.
-    int upscalerInstalled = 0;
-    const QVector<mplayer::native::UpscalerModel> upscalers =
-        mplayer::native::upscalerCatalog();
-    for (const mplayer::native::UpscalerModel& model : upscalers) {
-        if (!mplayer::native::installedUpscalerPath(model).isEmpty()) ++upscalerInstalled;
-    }
-    const bool allUpscalers = !upscalers.isEmpty() && upscalerInstalled == upscalers.size();
-    setState(upscalerState_, allUpscalers ? tr("installed")
-                                          : (upscalerInstalled > 0 ? tr("partial")
-                                                                   : tr("optional")));
+    const int upscalerVerified = verifiedUpscalerCount();
+    const qsizetype upscalerTotal = native::upscalerCatalog().size();
+    const QStringList invalidUpscalers = upscalerFailures(false);
+    const bool allUpscalers = upscalerVerified == upscalerTotal;
+    setState(upscalerState_, !invalidUpscalers.isEmpty() ? tr("invalid")
+                              : allUpscalers ? tr("installed")
+                              : upscalerVerified > 0 ? tr("partial") : tr("optional"));
     setBadgeRole(upscalerState_, false, allUpscalers);
     upscalerCheck_->setAccessibleName(tr("Upscale models"));
     if (auto* counts = findChild<QLabel*>(QStringLiteral("upscalerModelsCardCount"))) {
-        counts->setText(tr("%1 of %2 upscale models installed")
-                            .arg(upscalerInstalled)
-                            .arg(upscalers.size()));
+        QString summary = tr("%1 of %2 upscale models verified").arg(upscalerVerified).arg(upscalerTotal);
+        if (!invalidUpscalers.isEmpty()) {
+            summary += QLatin1Char('\n') + invalidUpscalers.join(QLatin1Char('\n')) +
+                       QLatin1Char('\n') + upscalerRecoveryText();
+        }
+        counts->setText(summary);
         counts->setVisible(true);
     }
     if (auto* size = findChild<QLabel*>(QStringLiteral("upscalerModelsCardSize"))) {
@@ -1816,10 +1866,7 @@ void ComponentStoreTab::applyProvisionProgress(
 
 QString ComponentStoreTab::progressCardForPack(const QString& pack) const {
     if (native::findSpatialAsset(pack) != nullptr) return QStringLiteral("animeJanaiModelsCard");
-    // Upscaler rows are keyed by their digest, which no other pack uses.
-    for (const mplayer::native::UpscalerModel& model : mplayer::native::upscalerCatalog()) {
-        if (pack == model.sha256) return QStringLiteral("upscalerModelsCard");
-    }
+    if (native::upscalerForDigest(pack)) return QStringLiteral("upscalerModelsCard");
 
     for (const native::ComponentPack& component : native::tensorRtComponentCatalog()) {
         if (pack == component.name || pack == component.asset ||
@@ -1847,6 +1894,7 @@ QString ComponentStoreTab::progressCardForPack(const QString& pack) const {
 
 QString ComponentStoreTab::progressDisplayName(const QString& pack) const {
     if (const native::SpatialAsset* asset = native::findSpatialAsset(pack)) return asset->name;
+    if (const auto model = native::upscalerForDigest(pack)) return model->displayName;
 
     for (const native::ComponentPack& component : native::tensorRtComponentCatalog()) {
         if (pack == component.name)
@@ -1887,8 +1935,12 @@ QString ComponentStoreTab::progressDisplayName(const QString& pack) const {
 }
 
 void ComponentStoreTab::applyProgressEvent(const native::ComponentProvisionProgress& progress) {
-    const QString cardId = progressCardForPack(progress.pack);
+    const auto existing = progressItems_.constFind(progress.pack);
+    const bool isUpscalerItem = existing != progressItems_.cend() &&
+        existing->cardId == QLatin1String("upscalerModelsCard");
+    const QString cardId = isUpscalerItem ? existing->cardId : progressCardForPack(progress.pack);
     if (cardId.isEmpty()) return;
+    const QString displayName = isUpscalerItem ? existing->displayName : progressDisplayName(progress.pack);
 
     for (const QString& pendingIdentity :
          {QStringLiteral("pending:") + cardId,
@@ -1896,8 +1948,8 @@ void ComponentStoreTab::applyProgressEvent(const native::ComponentProvisionProgr
         progressItems_.remove(pendingIdentity);
         currentProgressItems_.remove(pendingIdentity);
     }
-    setProgressItem(progress.pack, cardId, progressDisplayName(progress.pack), progress.stage,
-                    progress.received, progress.total);
+    setProgressItem(progress.pack, cardId, displayName, progress.stage, progress.received,
+                    progress.total);
     publishAcquisition();
 }
 
@@ -2095,6 +2147,10 @@ components::CardState ComponentStoreTab::cardStateFor(const QString& cardId) con
         state.inventory.total = native::rifeModelPins().isEmpty() ? 0 : 1;
         state.inventory.installed = rifeInstalled_ ? 1 : 0;
         state.inventory.verified = rifeVerified_ ? 1 : 0;
+    } else if (cardId == QLatin1String("upscalerModelsCard")) {
+        state.inventory.total = native::upscalerCatalog().size();
+        state.inventory.verified = verifiedUpscalerCount();
+        state.inventory.installed = state.inventory.verified;
     }
 
     // A live proof renders indeterminate, never through the transfer path.
@@ -2296,9 +2352,7 @@ void ComponentStoreTab::applyVerifyResult(int verified, int failed, int failedRi
     verifiedRifeGraphs_ = provedRifeGraphs;
     verifiedAnimeJanaiBackends_.clear();
     if (provedBackend.has_value()) verifiedAnimeJanaiBackends_.insert(*provedBackend);
-    // The cards are re-read on the GUI thread rather than trusting the worker's
-    // copy: a verification that ran while a pack was still arriving must not
-    // render a state that is already gone.
+    reconcileProgressWithInventory();
     renderCards();
     renderAllCardProgress();
     if (failed == 0) {
@@ -2408,11 +2462,14 @@ void ComponentStoreTab::startVerify(const VerifyRequest& request) {
                         model == nullptr ? QStringLiteral("not installed") : model->reason));
                 }
             }
+            const auto upscalers = component_store_detail::verifyUpscalerInventory(stop);
+            if (stop()) return QVariant{};
             return QVariantMap{{QStringLiteral("verified"), verified},
                                {QStringLiteral("failed"), failed},
                                {QStringLiteral("rife"), failedRifeGraphs},
                                {QStringLiteral("spatial"), failedSpatialModels},
                                {QStringLiteral("failures"), failures},
+                               {QStringLiteral("upscalers"), QVariant::fromValue(upscalers)},
                                {QStringLiteral("packs"), QStringList(provedPacks.cbegin(),
                                                                     provedPacks.cend())},
                                {QStringLiteral("rifeGraphs"),
@@ -2432,11 +2489,16 @@ void ComponentStoreTab::startVerify(const VerifyRequest& request) {
             const QStringList packs = map.value(QStringLiteral("packs")).toStringList();
             const QStringList rifeGraphs =
                 map.value(QStringLiteral("rifeGraphs")).toStringList();
-            applyVerifyResult(map.value(QStringLiteral("verified")).toInt(),
-                              map.value(QStringLiteral("failed")).toInt(),
+            storedUpscalers_ = map.value(QStringLiteral("upscalers"))
+                                  .value<component_store_detail::UpscalerInventory>();
+            const QStringList invalidUpscalers = upscalerFailures(false);
+            QStringList failures = map.value(QStringLiteral("failures")).toStringList();
+            failures.append(invalidUpscalers);
+            applyVerifyResult(map.value(QStringLiteral("verified")).toInt() + verifiedUpscalerCount(),
+                              map.value(QStringLiteral("failed")).toInt() + invalidUpscalers.size(),
                               map.value(QStringLiteral("rife")).toInt(),
                               map.value(QStringLiteral("spatial")).toInt(),
-                              map.value(QStringLiteral("failures")).toStringList(),
+                              failures,
                               QSet<QString>(packs.cbegin(), packs.cend()),
                               QSet<QString>(rifeGraphs.cbegin(), rifeGraphs.cend()),
                               provedBackend);

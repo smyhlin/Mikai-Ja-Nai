@@ -17,5 +17,9 @@ private slots:
     void pipelineSpecMatchesThePlayersDecoderAndFilter();
     void pipelineSpecIsEmptyForADisabledPlan();
     void decoderVerdictRequiresADeviceFramesDecoder();
+    void spacePeekEndsOnReleaseDeactivateAndHide();
+    void recaptureRetriesSelectedRender_data();
+    void recaptureRetriesSelectedRender();
+    void recapturePreservesCatalogueRefusal();
     void controllerDestructionClosesAuxiliariesBeforeReleasingSession();
 };

@@ -6,18 +6,11 @@
 #include "workers/Runner.hpp"
 
 #include <backend/Cancellation.hpp>
-#include <backend/MikaiClient.hpp>
-#include <backend/Downloads.hpp>
-#include <native/models/NativeModelFiles.hpp>
-
-#include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
-#include <QtCore/QFileInfo>
-#include <QtCore/QTemporaryDir>
 
 #include <stdexcept>
 #include <QtCore/QLocale>
-#include <QtCore/QPointer>
+#include <QtCore/QVariant>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
@@ -28,16 +21,12 @@
 
 namespace mikai::app {
 
-namespace {
-/// Five minutes: these graphs are a few megabytes, and a stall that long is a
-/// failure worth naming rather than an indefinite wait.
-constexpr int kDownloadTimeoutMs = 5 * 60 * 1000;
-}
+namespace native = mplayer::native;
 
 UpscalersPanel::UpscalersPanel(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("upscalersPanel"));
     buildUi();
-    refresh();
+    renderRows();
 }
 
 UpscalersPanel::~UpscalersPanel() {
@@ -50,6 +39,7 @@ UpscalersPanel::~UpscalersPanel() {
 }
 
 void UpscalersPanel::setRunner(Runner* runner) {
+    ++inventoryGeneration_;
     runner_ = runner;
 }
 
@@ -178,14 +168,11 @@ void UpscalersPanel::buildUi() {
                     }
                     return;
                 }
-                const bool installed =
-                    !mplayer::native::installedUpscalerPath(candidate.model).isEmpty();
-                if (candidate.displayedInstalled != installed) {
-                    refresh();
-                    return;
-                }
-                if (installed) startRemoval(candidate);
-                else startDownload(candidate);
+                if (!candidate.installation) return;
+                if (candidate.installation->state == native::UpscalerState::Absent)
+                    startDownload(candidate);
+                else
+                    startRemoval(candidate);
                 return;
             }
         });
@@ -240,18 +227,46 @@ void UpscalersPanel::retranslateUi() {
                     .arg(row.model.precision.toHtmlEscaped(), publisherLink));
         }
     }
-    refresh();
+    renderRows();
 }
 
 void UpscalersPanel::refresh() {
-    for (Row& row : rows_) renderRow(row);
-    int installed = 0;
-    for (const Row& row : rows_) {
-        if (!mplayer::native::installedUpscalerPath(row.model).isEmpty()) ++installed;
+    if (!runner_) return;
+    const quint64 generation = ++inventoryGeneration_;
+    runner_->runTransfer(
+        [] {
+            QVariantMap result;
+            for (const auto& model : native::upscalerCatalog()) {
+                if (backend::WorkCancellationScope::cancellationRequested()) break;
+                result.insert(model.fileName, QVariant::fromValue(native::verifyInstalledUpscaler(model)));
+            }
+            return result;
+        },
+        [this, alive = alive_, generation](const QVariant& value) {
+            if (!alive->load() || inventoryGeneration_ != generation) return;
+            const QVariantMap inventory = value.toMap();
+            for (Row& row : rows_) {
+                if (!row.running)
+                    row.installation = inventory.value(row.model.fileName).value<native::UpscalerInstallation>();
+            }
+            renderRows();
+        },
+        [this, alive = alive_, generation](const backend::Failure& failure) {
+            if (!alive->load() || inventoryGeneration_ != generation) return;
+            for (Row& row : rows_) {
+                if (!row.running) setRowStatus(row, failure.message, true);
+            }
+        });
+}
+
+void UpscalersPanel::renderRows() {
+    int verified = 0;
+    for (Row& row : rows_) {
+        renderRow(row);
+        if (row.installation && row.installation->state == native::UpscalerState::Verified)
+            ++verified;
     }
-    if (countLabel_ != nullptr) {
-        countLabel_->setText(tr("%1 of %2 models installed").arg(installed).arg(rows_.size()));
-    }
+    countLabel_->setText(tr("%1 of %2 models verified").arg(verified).arg(rows_.size()));
 }
 
 bool UpscalersPanel::busy() const {
@@ -268,21 +283,26 @@ QStringList UpscalersPanel::rowIds() const {
 }
 
 void UpscalersPanel::renderRow(Row& row) {
-    const bool installed = !mplayer::native::installedUpscalerPath(row.model).isEmpty();
-    if (row.state != nullptr) {
-        row.state->setText(installed ? tr("installed") : tr("not installed"));
-        row.state->setProperty("textRole",
-                               installed ? QString() : QStringLiteral("muted"));
-        row.state->style()->unpolish(row.state);
-        row.state->style()->polish(row.state);
-    }
-    if (row.action != nullptr && !row.running) {
-        row.displayedInstalled = installed;
-        row.action->setText(installed ? tr("Remove") : tr("Download"));
-        row.action->setEnabled(true);
-        theme::applyActionRole(row.action, installed ? theme::ActionRole::Secondary
-                                                     : theme::ActionRole::Primary);
-    }
+    const bool verified = row.installation && row.installation->state == native::UpscalerState::Verified;
+    const bool invalid = row.installation && row.installation->state == native::UpscalerState::Invalid;
+    row.state->setText(!row.installation ? tr("Checking…")
+                      : verified ? tr("verified") : invalid ? tr("invalid") : tr("not installed"));
+    row.state->setProperty("textRole", invalid ? QStringLiteral("danger")
+                                               : verified ? QString() : QStringLiteral("muted"));
+    row.state->style()->unpolish(row.state);
+    row.state->style()->polish(row.state);
+    if (row.running) return;
+
+    row.action->setText(invalid ? tr("Remove invalid files")
+                               : verified ? tr("Remove") : tr("Download"));
+    row.action->setEnabled(row.installation.has_value());
+    theme::applyActionRole(row.action, (verified || invalid) ? theme::ActionRole::Secondary
+                                                            : theme::ActionRole::Primary);
+    const QString detail = invalid
+        ? tr("%1 Remove the invalid files, then download the model again.").arg(row.installation->reason)
+        : QString();
+    row.state->setToolTip(detail);
+    row.action->setToolTip(detail);
 }
 
 void UpscalersPanel::setRowStatus(Row& row, const QString& text, bool failure) {
@@ -311,51 +331,35 @@ void UpscalersPanel::startDownload(Row& row) {
 
     const mplayer::native::UpscalerModel model = row.model;
     const auto cancelFlag = row.cancelFlag;
+    const auto post = runner_->post();
     runner_->runTransfer(
-        [model, cancelFlag]() -> QVariant {
+        [model, cancelFlag, post, this, alive = alive_]() -> QVariant {
             backend::WorkCancellationScope scope(cancelFlag.get());
-            // The bar is indeterminate for the transfer and turns into the
-            // verified result: a few megabytes over a network that may not
-            // report its total would otherwise sit at a stalled percentage.
-            QTemporaryDir scratch;
-            if (!scratch.isValid()) {
-                throw std::runtime_error(QCoreApplication::translate(
-                    "UpscalersPanel", "Cannot create temporary model storage.").toStdString());
-            }
-            const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
-            const QUrl source(model.url);
-            QString downloadReason;
-            if (!backend::downloadToFile(source, downloaded, model.bytes, model.sha256,
-                    {}, {}, &downloadReason,
-                    [source](const QUrl& target) {
-                        return mplayer::native::modelDownloadUrlAllowed(source, target);
-                    }, kDownloadTimeoutMs)) {
-                throw std::runtime_error(downloadReason.toStdString());
-            }
-            if (cancelFlag && cancelFlag->load(std::memory_order_acquire)) {
-                throw std::runtime_error(
-                    QCoreApplication::translate("UpscalersPanel", "Download cancelled.").toStdString());
-            }
             QString reason;
-            const QString registered =
-                mplayer::native::installUpscalerFile(model, downloaded, &reason);
-            if (registered.isEmpty()) {
-                throw std::runtime_error(reason.isEmpty()
-                                             ? QStringLiteral("the graph was not installed")
-                                                   .toStdString()
-                                             : reason.toStdString());
-            }
-            return QVariant(registered);
+            const QString registered = native::acquireUpscaler(
+                model, [post, this, alive, cancelFlag, fileName = model.fileName]
+                    (native::UpscalerTransferStage stage, qint64, qint64) {
+                    if (stage != native::UpscalerTransferStage::Joining) return;
+                    post([this, alive, cancelFlag, fileName] {
+                        if (!alive->load() || cancelFlag->load()) return;
+                        if (Row* target = rowByFileName(fileName); target && target->cancelFlag == cancelFlag)
+                            setRowStatus(*target, tr("Waiting for the shared download…"), false);
+                    });
+                }, &reason);
+            if (registered.isEmpty()) throw std::runtime_error(reason.toStdString());
+            return registered;
         },
-        [this, alive = alive_, fileName = row.model.fileName](const QVariant&) {
+        [this, alive = alive_, fileName = row.model.fileName](const QVariant& result) {
             if (!alive->load(std::memory_order_acquire)) return;
             if (Row* target = rowByFileName(fileName)) {
                 target->running = false;
                 target->cancelFlag.reset();
                 target->progress->hide();
+                target->installation = native::UpscalerInstallation{
+                    native::UpscalerState::Verified, {}, result.toString()};
                 setRowStatus(*target, tr("Installed."), false);
-                renderRow(*target);
             }
+            renderRows();
             refresh();
             emit modelsChanged();
         },
@@ -368,6 +372,7 @@ void UpscalersPanel::startDownload(Row& row) {
                 setRowStatus(*target, failure.message, true);
                 renderRow(*target);
             }
+            refresh();
         });
 }
 
@@ -382,10 +387,13 @@ void UpscalersPanel::startRemoval(Row& row) {
     row.action->setText(tr("Removing…"));
     setRowStatus(row, tr("Removing the stored graph…"), false);
     const mplayer::native::UpscalerModel model = row.model;
+    const bool invalid = row.installation->state == native::UpscalerState::Invalid;
     runner_->runTransfer(
-        [model]() -> QVariant {
+        [model, invalid]() -> QVariant {
             QString reason;
-            if (!mplayer::native::removeInstalledUpscaler(model, &reason)) {
+            const bool removed = invalid ? native::discardInvalidUpscaler(model, &reason)
+                                         : native::removeInstalledUpscaler(model, &reason);
+            if (!removed) {
                 throw std::runtime_error(reason.isEmpty() ? "not installed" : reason.toStdString());
             }
             return QVariant();
@@ -395,9 +403,10 @@ void UpscalersPanel::startRemoval(Row& row) {
             if (Row* target = rowByFileName(fileName)) {
                 target->running = false;
                 target->removing = false;
+                target->installation = native::UpscalerInstallation{};
                 setRowStatus(*target, QString(), false);
-                renderRow(*target);
             }
+            renderRows();
             refresh();
             emit modelsChanged();
         },
@@ -409,6 +418,7 @@ void UpscalersPanel::startRemoval(Row& row) {
                 setRowStatus(*target, failure.message, true);
                 renderRow(*target);
             }
+            refresh();
         });
 }
 

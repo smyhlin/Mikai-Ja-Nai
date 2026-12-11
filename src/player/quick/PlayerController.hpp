@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -40,9 +41,12 @@
 QT_BEGIN_NAMESPACE
 class QEvent;
 class QScreen;
+class QThreadPool;
 class QTimer;
 class QWidget;
 QT_END_NAMESPACE
+
+class TestPlaybackControls;
 
 namespace mplayer {
 class VideoSession;
@@ -699,9 +703,13 @@ private:
     void openCompareWindow();
 
     void openSubtitlesSearchDialog();
-    void applySubtitleSearchReply(const QVariantMap& reply, const QString& apiKey);
-    void applySubtitleDownloadReply(const QByteArray& bytes, const QString& error);
+    void applySubtitleSearchReply(quint64 token, uint64_t sourceEpoch,
+                                  shell::OpenSubtitlesSearch reply);
+    void applySubtitleDownloadReply(quint64 token, uint64_t sourceEpoch,
+                                    const QByteArray& bytes, const QString& error);
+    bool isCurrentSubtitleRequest(quint64 token, uint64_t sourceEpoch) const;
     QString subtitleSearchSeed() const;
+    void resetSubtitleSearch(const QString& status = {});
     void publishSubtitleSearch();
 
     void applyHoverPreviewFrame(quint64 token, double requestedSeconds, double decodedSeconds,
@@ -967,6 +975,7 @@ private:
 
     struct WorkerSlot {
         std::atomic<PlayerController*> controller{nullptr};
+        std::atomic<quint64> subtitleToken{0};
     };
     std::shared_ptr<WorkerSlot> workerSlot_;
 
@@ -997,6 +1006,17 @@ private:
     double hoverPreviewAppliedSeconds_ = -1.0;
     quint64 hoverPreviewPrewarmEpoch_ = 0;
 
+    // The controller owns request state; the blocking provider work runs in the pool.
+    friend class ::TestPlaybackControls;
+    struct SubtitleService {
+        QThreadPool* pool;
+        std::function<QString()> loadApiKey;
+        std::function<shell::OpenSubtitlesSearch(const QString&, const QString&, const QString&)> search;
+        std::function<QByteArray(const QString&, int, QString*)> download;
+    };
+    static SubtitleService defaultSubtitleService();
+    SubtitleService subtitleService_ = defaultSubtitleService();
+
     bool subtitleSearchVisible_ = false;
     QString subtitleSearchQuery_;
     QString subtitleSearchLanguage_;
@@ -1004,7 +1024,6 @@ private:
     bool subtitleSearchBusy_ = false;
     bool subtitleDownloadBusy_ = false;
     QVector<shell::OpenSubtitlesHit> subtitleHits_;
-    quint64 subtitleSearchToken_ = 0;
 
     QColor accentColor_;
     int cornerRadius_ = 0;

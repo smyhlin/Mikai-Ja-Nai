@@ -231,6 +231,213 @@ const server=http.createServer(async(req,res)=>{
   }catch(error){errors.push('server: '+error.message);res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'invalidRequest'}));}
 });
 function record(name,data={}){results.push({name,pass:true,...data});console.log('PASS '+name);}
+async function delayedBrowseFilterContracts(browser) {
+  const bookmarked = {formats:'TV', statuses:'airing', seasons:'spring'};
+  const searches = response => new URL(response.url()).pathname === base + 'api/search';
+  const expectedChips = ['Format: TV ×', 'Season: spring ×', 'Status: airing ×'];
+  for (const scenario of ['cold', 'closed draft', 'open draft']) {
+    const page = await browser.newPage({locale:'en-GB'});
+    page.on('pageerror', error => errors.push(error.message));
+    let releaseMetadata;
+    const metadataGate = new Promise(resolve => { releaseMetadata = resolve; });
+    try {
+      await page.route(/\/api\/metadata(?:\?|$)/, async route => {
+        await metadataGate;
+        await route.fulfill({json:wrapped(metadata)});
+      });
+      const url = origin + base + '#browse?page=1&' + new URLSearchParams(bookmarked);
+      const [initial] = await Promise.all([page.waitForResponse(searches), page.goto(url)]);
+      assert.deepEqual(Object.fromEntries(new URL(initial.url()).searchParams),
+        {q:'', page:'1', sort:'name', ...bookmarked});
+
+      const filters = page.locator('#catalogue-filters');
+      const disclosure = filters.locator(':scope > summary');
+      const advanced = filters.locator('#catalogue-filters-advanced');
+      const from = filters.locator('input[name="year_from"]');
+      const teams = advanced.locator('input[name="teams"]');
+      const select = name => filters.locator(`select[name="${name}"]`);
+      const chips = page.locator('#catalogue-tools .active-filters button');
+      await filters.getByText('Loading filter choices…', {exact:true}).waitFor({state:'attached'});
+      assert.equal(await filters.getAttribute('open'), null);
+      assert.deepEqual((await chips.allTextContents()).sort(), expectedChips);
+
+      if (scenario !== 'cold') {
+        await disclosure.click();
+        await from.fill('2020');
+        await advanced.locator('summary').click();
+        await teams.fill('42');
+        assert.equal(await select('statuses').inputValue(), 'airing');
+        await select('statuses').selectOption('');
+        if (scenario === 'closed draft') await disclosure.click();
+      }
+      releaseMetadata();
+
+      if (scenario === 'open draft') await filters.getByRole('button', {name:'Sync now', exact:true}).click();
+      await select('formats').locator('option[value="OVA"]').waitFor({state:'attached'});
+      if (scenario !== 'open draft') {
+        assert.equal(await filters.getAttribute('open'), null);
+        await disclosure.click();
+      }
+      assert.deepEqual((await chips.allTextContents()).sort(), expectedChips);
+      assert.equal(page.url(), url);
+      assert.equal(await select('formats').inputValue(), 'TV');
+      assert.equal(await select('seasons').inputValue(), 'spring');
+      assert.equal(await select('statuses').inputValue(), scenario === 'cold' ? 'airing' : '');
+
+      const edited = {...bookmarked};
+      if (scenario === 'cold') {
+        await from.fill('2020');
+      } else {
+        assert.equal(await from.inputValue(), '2020');
+        assert.equal(await teams.isVisible(), true);
+        assert.equal(await teams.inputValue(), '42');
+        delete edited.statuses;
+        edited.teams = '42';
+      }
+      const [applied] = await Promise.all([
+        page.waitForResponse(searches), filters.locator('button[type="submit"]').click()
+      ]);
+      assert.deepEqual(Object.fromEntries(new URL(applied.url()).searchParams),
+        {q:'', page:'1', sort:'name', yearFrom:'2020', ...edited});
+      const hashParams = new URLSearchParams(new URL(page.url()).hash.slice('#browse?'.length));
+      assert.deepEqual(Object.fromEntries(hashParams), {page:'1', year_from:'2020', ...edited});
+      record(scenario === 'cold'
+        ? 'Browse loads bookmarked choices to match the chips and retains them on year submit'
+        : `Browse preserves edits and an explicit clear through delayed metadata with a ${scenario}`);
+    } finally {
+      releaseMetadata();
+      await page.unrouteAll({behavior:'wait'});
+      await page.close();
+    }
+  }
+}
+async function browseFilterContracts(page) {
+  await page.locator('#nav-browse').click();
+  await page.waitForURL(url => url.hash === '#browse?');
+  const cards = page.locator('body[data-view="browse"] #results[aria-busy="false"] a.card');
+  await cards.first().waitFor();
+
+  const filters = page.locator('#catalogue-filters');
+  const summary = filters.locator(':scope > summary');
+  const advanced = filters.locator('#catalogue-filters-advanced');
+  const from = filters.locator('input[name="year_from"]');
+  const to = filters.locator('input[name="year_to"]');
+  const licensed = filters.locator('select[name="licensed"]');
+  const teams = advanced.locator('input[name="teams"]');
+  const submit = filters.locator('button[type="submit"]');
+  const rangeError = filters.locator('#catalogue-year-range-error');
+  const cardLinks = () => cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+  const isSearch = url => new URL(url).pathname === base + 'api/search';
+  let searchCount = 0;
+  const trackSearch = request => { if (isSearch(request.url())) ++searchCount; };
+  const apply = async expected => {
+    const [response] = await Promise.all([
+      page.waitForResponse(response => isSearch(response.url())), submit.click()
+    ]);
+    assert.deepEqual(Object.fromEntries(new URL(response.url()).searchParams), {
+      q: '', page: '1', sort: 'name', ...expected
+    });
+    assert.equal(response.ok(), true);
+    await cards.first().waitFor();
+  };
+
+  page.on('request', trackSearch);
+  try {
+    await summary.click();
+    await from.fill('1990');
+    await to.fill('2025');
+    await apply({yearFrom:'1990', yearTo:'2025'});
+    const appliedUrl = page.url();
+    const appliedCards = await cardLinks();
+    const appliedSearchCount = searchCount;
+
+    await summary.click();
+    const checkRejectedRange = async () => {
+      assert.equal(await rangeError.isVisible(), true);
+      assert.equal(await rangeError.textContent(), 'From year must be earlier than or equal to To year.');
+      for (const year of [from, to]) {
+        assert.equal(await year.getAttribute('aria-invalid'), 'true');
+        assert.equal(await year.getAttribute('aria-describedby'), await rangeError.getAttribute('id'));
+      }
+      assert.equal(await from.inputValue(), '2025');
+      assert.equal(await to.inputValue(), '2020');
+      assert.equal(page.url(), appliedUrl);
+      assert.deepEqual(await cardLinks(), appliedCards);
+      assert.equal(await page.locator('#retry-catalogue').isVisible(), false);
+      assert.equal(searchCount, appliedSearchCount);
+    };
+    await from.fill('2025');
+    await to.fill('2020');
+    await submit.click();
+    await checkRejectedRange();
+
+    await to.fill('2025');
+    assert.equal(await rangeError.textContent(), '');
+    assert.equal(await to.getAttribute('aria-invalid'), null);
+    await to.fill('2020');
+    await from.press('Enter');
+    await checkRejectedRange();
+    record('Browse rejects reversed years inline by mouse and keyboard without changing results or searching');
+
+    await to.fill('2025');
+    await apply({yearFrom:'2025', yearTo:'2025'});
+    await summary.click();
+    await to.fill('');
+    await apply({yearFrom:'2025'});
+    await summary.click();
+    await from.fill('');
+    await to.fill('2025');
+    await apply({yearTo:'2025'});
+    assert.equal(searchCount, appliedSearchCount + 3);
+    record('Browse accepts equal years and either single year bound');
+
+    const beforeLocale = page.url();
+    const beforeLocaleSearches = searchCount;
+    await summary.click();
+    await from.fill('2020');
+    await licensed.selectOption('true');
+    await advanced.locator('summary').click();
+    await teams.fill('42');
+    await page.locator('#language').click();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'uk');
+    assert.equal(await filters.getByLabel('Від року', {exact:true}).inputValue(), '2020');
+    assert.equal(await to.inputValue(), '2025');
+    assert.equal(await licensed.inputValue(), 'true');
+    assert.equal(await licensed.locator('option:checked').textContent(), 'Так');
+    assert.equal(await teams.isVisible(), true);
+    assert.equal(await teams.inputValue(), '42');
+    assert.equal(await submit.textContent(), 'Застосувати');
+    assert.equal(page.url(), beforeLocale);
+    assert.equal(searchCount, beforeLocaleSearches);
+
+    await summary.click();
+    await page.locator('#language').click();
+    assert.equal(await from.isVisible(), false);
+    assert.equal(page.url(), beforeLocale);
+    assert.equal(searchCount, beforeLocaleSearches);
+    await summary.click();
+    assert.equal(await teams.isVisible(), true);
+    assert.equal(await from.inputValue(), '2020');
+    assert.equal(await licensed.inputValue(), 'true');
+    assert.equal(await teams.inputValue(), '42');
+    await apply({yearFrom:'2020', yearTo:'2025', licensed:'true', teams:'42'});
+    assert.equal(searchCount, beforeLocaleSearches + 1);
+    const appliedFilters = new URLSearchParams(new URL(page.url()).hash.slice('#browse?'.length));
+    assert.equal(appliedFilters.get('year_from'), '2020');
+    assert.equal(appliedFilters.get('licensed'), 'true');
+    assert.equal(appliedFilters.get('teams'), '42');
+    record('Browse translates filters in place across locale changes and submits the retained draft');
+
+    await summary.click();
+    await filters.locator('details.filter-section').filter({has:page.locator('input[name="genres"]')}).locator('summary').click();
+    await filters.locator('input[name="genres"][value="fantasy"]').check();
+    await apply({genres:'fantasy', yearFrom:'2020', yearTo:'2025', licensed:'true', teams:'42'});
+    assert.equal(await cards.count(), 3);
+    record('filter UI passes canonical genre and URL state');
+  } finally {
+    page.off('request', trackSearch);
+  }
+}
 async function capabilityRaceContracts(browser) {
   const page = await browser.newPage();
   const routePattern = /\/api\/capabilities(?:\?|$)/;
@@ -803,6 +1010,13 @@ async function run(){
       assert.deepEqual(errors, []);
       return;
     }
+    if (process.argv.includes('--browse-only')) {
+      await navigate('#');
+      await browseFilterContracts(page);
+      await delayedBrowseFilterContracts(browser);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await navigate('#');await page.locator('#results .card').first().waitFor();await assertVisible('#recent');assert.equal(await page.locator('#nav-home').getAttribute('aria-current'),'page');record('home and real asset initialization');
     await page.waitForFunction(()=>capabilities&&!capabilitiesLoading);
     assert.deepEqual(await page.evaluate(()=>processingSnapshot()),balancedDefault);
@@ -811,11 +1025,8 @@ async function run(){
     record('fresh Web defaults to spatial Balanced without inheriting desktop RIFE or Anime4K');
     await page.locator('#recent-items a').first().focus();const focusedHref=await page.locator('#recent-items a').first().getAttribute('href');
     await page.evaluate(()=>refreshHistory());assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),focusedHref);record('background history refresh retains Home keyboard focus');
-    await page.locator('#nav-browse').click();await page.waitForURL('**/#browse?');await page.locator('#catalogue-filters > summary').click();
-    await page.locator('details.filter-section').filter({has:page.locator('input[name="genres"]')}).locator('summary').click();
-    await page.locator('input[name="genres"][value="fantasy"]').check();await page.locator('.filter-form button[type="submit"]').click();
-    await page.waitForFunction(()=>document.querySelector('#results .card') && location.hash.includes('genres=fantasy'));
-    await page.waitForTimeout(120);assert(requests.some(r=>r.route==='search'&&r.query.genres==='fantasy'));assert.equal(await page.locator('#results .card').count(),3);record('filter UI passes canonical genre and URL state');
+    await browseFilterContracts(page);
+    await delayedBrowseFilterContracts(browser);
     await page.locator('#results .card').first().click();await page.locator('#title-content:not([hidden])').waitFor();await assertVisible('#title-extras');
     assert.equal(await page.locator('#picture-settings').getAttribute('open'),null);await page.locator('#picture-settings > summary').click();await assertVisible('#processing-family');
     await page.locator('#processing-family').selectOption('standard');assert.equal(await page.locator('#model').inputValue(),'builtin1002');record('switching to AnimeJaNai selects Balanced in the processing disclosure');

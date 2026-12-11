@@ -12,8 +12,8 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-LINUX_MPV_ARCHIVE_NAME = 'mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst'
-LINUX_MPV_PINNED_SHA256 = 'ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92'
+LINUX_MPV_PINNED_SHA256, LINUX_MPV_ARCHIVE_NAME = (
+    ROOT / 'packaging/mpv/linux-runtime.sha256').read_text(encoding='ascii').split()
 
 
 def ensure_linux_runtime():

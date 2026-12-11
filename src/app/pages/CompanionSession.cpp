@@ -378,7 +378,7 @@ QString streamFor(const backend::Release& release, const QString& number, int qu
                 if (it != options.cbegin()) --it;
                 const QUrl url(it.value());
                 if (backend::isSafeStreamUrl(it.value()) && url.userInfo().isEmpty()) {
-                    resolvedProvider = labels::providerKey(source.provider);
+                    resolvedProvider = labels::providerKey(labels::providerFor(source));
                     return it.value();
                 }
             } catch (const backend::StreamError&) {
@@ -430,6 +430,7 @@ struct CompanionSession::Playback {
     QString error;
     QString errorKey;
     bool finished = false;
+    bool completionRecorded = false;
 };
 
 CompanionSession::CompanionSession(backend::MikaiClient& client, QWidget* parent)
@@ -892,21 +893,31 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         }
         const auto duration = detail.sourceDurationSeconds > 0 ? detail.sourceDurationSeconds + playback_->startSeconds : 0;
         const auto produced = detail.producedUntilSeconds >= 0 ? detail.producedUntilSeconds + playback_->startSeconds : playback_->startSeconds;
+        // A growing prefix does not prove the episode's length. Only a
+        // successful ENDLIST can turn its produced endpoint into a duration.
+        const auto completionEnd = duration > 0 ? duration : (detail.producedUntilSeconds > 0 ? produced : 0);
         if (!ok || !std::isfinite(position) || position < 0 || position > 86400 ||
             media_.mediaUrl().isEmpty() || (!reset && (position < playback_->startSeconds - .5 || position > produced + 3)) ||
-            (duration > 0 && position > duration + 3) || (reset && position != 0) ||
-            (finished && (!playback_->finished || duration <= 0 || position < duration - 3))) {
+            (duration > 0 && position > duration + 3) || (reset && (position != 0 || finished)) ||
+            (finished && (!playback_->finished || !playback_->error.isEmpty() || !detail.endListCommitted ||
+                          completionEnd <= 0 || position < completionEnd - 3))) {
             failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request");
             return;
         }
-        WatchHistory history;
-        history.setCurrent(playback_->ref, playback_->episode);
-        if (reset) history.clearOffset(playback_->ref, playback_->episode);
-        else if (finished) history.setWatched(playback_->ref, playback_->episode, true);
-        else if (position >= 30) history.setOffset(playback_->ref, playback_->episode, position, duration);
         const auto ref = playback_->ref;
         const auto episode = playback_->episode;
-        Q_EMIT watchHistoryChanged(ref);
+        // A retry after a lost reply acknowledges the same completion. It
+        // must not move the desktop's current episode or replay the mutation.
+        if (!finished || !playback_->completionRecorded) {
+            WatchHistory history;
+            history.setCurrent(ref, episode);
+            if (reset) history.clearOffset(ref, episode);
+            else if (finished) {
+                history.setWatched(ref, episode, true);
+                playback_->completionRecorded = true;
+            } else if (position >= 30) history.setOffset(ref, episode, position, duration);
+            Q_EMIT watchHistoryChanged(ref);
+        }
         json(socket, {{QStringLiteral("history"), historyFor(ref)}, {QStringLiteral("episode"), episode}});
         return;
     } else if (name == "api/play") {

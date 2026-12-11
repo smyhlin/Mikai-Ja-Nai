@@ -37,6 +37,9 @@ function(mikai_linux_deploy_mpv_build_tree target comment)
       COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${_library}" "$<TARGET_FILE_DIR:${target}>/${mikai_linux_mpv_from_bin}/${_library_name}")
   endforeach()
+  # A new archive can keep the same module path and library names. Run the
+  # post-build deployment again even when the executable's sources are unchanged.
+  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${MIKAI_LINUX_MPV_STAMP}")
   add_custom_command(TARGET ${target} POST_BUILD
     ${_mikai_linux_mpv_copy_commands}
     COMMENT "${comment}"
@@ -48,21 +51,27 @@ endfunction()
 # same-tag FFmpeg rebuilt with TLS, libplacebo filters and software H.264;
 # packaging/mpv/build-tls-archive.sh
 # produces it and release-artifacts/ carries the result.
-set(MIKAI_LINUX_MPV_ARCHIVE_NAME "mpv-linux-x64-2026-11-15-41868e1-tls-streaming.tar.zst")
-set(MIKAI_LINUX_MPV_ARCHIVE_SHA256
-  "ffd16f82b8464a30dca08a66423d9929cdf8f666d78ac867cbf9379a5b1dbb92")
-set(MIKAI_LINUX_MPV_ARCHIVE_SIZE "43506313")
+set(_mikai_linux_mpv_pin_file "${CMAKE_CURRENT_LIST_DIR}/../packaging/mpv/linux-runtime.sha256")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_mikai_linux_mpv_pin_file}")
+file(STRINGS "${_mikai_linux_mpv_pin_file}" _mikai_linux_mpv_pin)
+separate_arguments(_mikai_linux_mpv_pin UNIX_COMMAND "${_mikai_linux_mpv_pin}")
+list(GET _mikai_linux_mpv_pin 0 MIKAI_LINUX_MPV_ARCHIVE_SHA256)
+list(GET _mikai_linux_mpv_pin 1 MIKAI_LINUX_MPV_ARCHIVE_NAME)
 
 set(MIKAI_LINUX_MPV_ARCHIVE "" CACHE FILEPATH
-  "Optional local copy of the pinned Linux mpv archive (its published SHA-256 is always checked)")
+  "Local Linux mpv archive (checked against MIKAI_LINUX_MPV_EXPECTED_SHA256)")
 # The pinned digest identifies the archive this project ships. Rebuilding that
 # archive is not byte-reproducible - packaging/mpv/build-tls-archive.sh compiles
 # FFmpeg inside a distribution image whose package set drifts - so CI builds its
 # own and passes *that* digest here, and records it in its evidence. The default
-# is the shipped pin, so an unqualified configure still refuses every other
-# archive.
-set(MIKAI_LINUX_MPV_EXPECTED_SHA256 "${MIKAI_LINUX_MPV_ARCHIVE_SHA256}" CACHE STRING
-  "SHA-256 the archive at MIKAI_LINUX_MPV_ARCHIVE must have (CI passes its own rebuild)")
+# is the shipped pin. Cache only the override, not the resolved digest, so an
+# existing build with no override follows pin changes.
+set(MIKAI_LINUX_MPV_EXPECTED_SHA256 "" CACHE STRING
+  "Expected SHA-256 of the Linux mpv archive (empty uses the release pin)")
+set(_mikai_linux_mpv_expected_sha256 "${MIKAI_LINUX_MPV_EXPECTED_SHA256}")
+if(_mikai_linux_mpv_expected_sha256 STREQUAL "")
+  set(_mikai_linux_mpv_expected_sha256 "${MIKAI_LINUX_MPV_ARCHIVE_SHA256}")
+endif()
 set(MIKAI_LINUX_MPV_CACHE_DIR "${CMAKE_BINARY_DIR}/_dist-cache/mpv-linux")
 
 set(MIKAI_LINUX_MPV_BUNDLE OFF)
@@ -106,16 +115,17 @@ else()
       "The TLS-enabled Linux mpv runtime is not available: ${MIKAI_LINUX_MPV_ARCHIVE_NAME} "
       "was not found in release-artifacts/ or the build cache. Build it with "
       "'bash packaging/mpv/build-tls-archive.sh' or pass -DMIKAI_LINUX_MPV_ARCHIVE=<path>. "
+      "For a local rebuild pass -DMIKAI_LINUX_MPV_EXPECTED_SHA256=<digest printed by the rebuild>. "
       "The archive published at the pinned commit has no FFmpeg TLS backend, so "
       "bundling it would ship a player that cannot open https streams.")
   endif()
 endif()
 
 file(SHA256 "${MIKAI_PINNED_LINUX_MPV_ARCHIVE}" actual_linux_mpv_archive_sha256)
-if(NOT actual_linux_mpv_archive_sha256 STREQUAL MIKAI_LINUX_MPV_EXPECTED_SHA256)
+if(NOT actual_linux_mpv_archive_sha256 STREQUAL _mikai_linux_mpv_expected_sha256)
   message(FATAL_ERROR
     "The Linux mpv archive SHA-256 does not match the configured expectation: "
-    "expected ${MIKAI_LINUX_MPV_EXPECTED_SHA256}, got ${actual_linux_mpv_archive_sha256}")
+    "expected ${_mikai_linux_mpv_expected_sha256}, got ${actual_linux_mpv_archive_sha256}")
 endif()
 if(NOT actual_linux_mpv_archive_sha256 STREQUAL MIKAI_LINUX_MPV_ARCHIVE_SHA256)
   message(WARNING
