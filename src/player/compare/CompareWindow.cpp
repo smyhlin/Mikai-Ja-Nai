@@ -1172,10 +1172,8 @@ void CompareWindow::buildUi() {
         if (mode_ == CompareMode::Difference) updateCanvasImages();
     });
     const auto returnFocusToSurface = [this](int) {
-        QWidget* target = mode_ == CompareMode::SideBySide
-                              ? static_cast<QWidget*>(grid_)
-                              : static_cast<QWidget*>(canvas_);
-        if (target != nullptr) {
+        QWidget* target = stack_ != nullptr ? stack_->currentWidget() : nullptr;
+        if (target != nullptr && target->isVisible()) {
             target->setFocus();
         } else {
             setFocus();
