@@ -14,6 +14,7 @@ CompareGrid::CompareGrid(QWidget* parent) : QWidget(parent) {
     grid_ = new QGridLayout(this);
     grid_->setContentsMargins(0, 0, 0, 0);
     grid_->setSpacing(2);
+    setFocusPolicy(Qt::StrongFocus);
     setAutoFillBackground(true);
     QPalette surface = palette();
     surface.setColor(QPalette::Window, QColor(40, 44, 52));
