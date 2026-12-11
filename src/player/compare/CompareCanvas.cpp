@@ -135,15 +135,19 @@ CompareCanvas::CompareCanvas(QWidget* parent) : QGraphicsView(parent) {
     itemA_ = new CompareImageItem;
     itemB_ = new CompareImageItem;
     itemDifference_ = new CompareImageItem;
+    itemOriginal_ = new CompareImageItem;
     scene()->addItem(itemA_);
     scene()->addItem(itemB_);
     scene()->addItem(itemDifference_);
+    scene()->addItem(itemOriginal_);
     QPen dividerPen(QColor(255, 255, 255, 220), 2.0);
     dividerPen.setCosmetic(true);
     divider_ = scene()->addLine(QLineF(), dividerPen);
     message_ = scene()->addSimpleText(QString());
     message_->hide();
     itemDifference_->setZValue(2);
+    itemOriginal_->setZValue(3);
+    itemOriginal_->hide();
     divider_->setZValue(10);
 
     selectorRow_ = new QWidget(this);
@@ -231,8 +235,22 @@ void CompareCanvas::setSideImages(const QImage& a, const QImage& b, const QImage
     itemA_->setImage(a, imageSize_);
     itemB_->setImage(b, imageSize_);
     itemDifference_->setImage(difference, imageSize_);
+    if (itemOriginal_ != nullptr) {
+        itemOriginal_->setImage(imageOriginal_, imageSize_);
+    }
     applyLayout();
     if (viewport() != nullptr) viewport()->update();
+}
+
+void CompareCanvas::setOriginalImage(const QImage& original) {
+    imageOriginal_ = original;
+    if (itemOriginal_ != nullptr) {
+        itemOriginal_->setImage(original, imageSize_);
+    }
+    if (heldSide_ == kHeldOriginal) {
+        applyLayout();
+        if (viewport() != nullptr) viewport()->update();
+    }
 }
 
 void CompareCanvas::setSideNames(const QString& a, const QString& b) {
@@ -293,32 +311,51 @@ void CompareCanvas::applyLayout() {
     if (status_ != nullptr) {
         status_->hide();
     }
+    const bool peekOriginal = (heldSide_ == kHeldOriginal && !imageOriginal_.isNull());
+    const int effectiveHeldSide = (heldSide_ == kHeldOriginal && !peekOriginal) ? 0 : heldSide_;
     const CompareLayout layout =
-        buildLayout(mode_, imageSize_, camera_.clampedSplit(), flickerShowA_, heldSide_);
+        buildLayout(mode_, imageSize_, camera_.clampedSplit(), flickerShowA_,
+                    peekOriginal ? 0 : effectiveHeldSide);
 
-    const auto apply = [this](CompareImageItem* item, const ItemState& state) {
-        if (!state.visible) {
-            item->hide();
-            return;
-        }
-        item->show();
-        item->setPos(state.x, state.y);
-        if (state.hasClip) {
-            item->setClipRect(QRectF(state.clipX, state.clipY, state.clipW, state.clipH));
-        } else {
-            item->setClipRect(QRectF(QPointF(0, 0), imageSize_));
-        }
-    };
-    apply(itemA_, layout.a);
-    apply(itemB_, layout.b);
-    apply(itemDifference_, layout.difference);
-
-    if (layout.divider.visible) {
-        divider_->setLine(QLineF(layout.divider.x0, layout.divider.y0, layout.divider.x1,
-                                  layout.divider.y1));
-        divider_->show();
-    } else {
+    if (peekOriginal) {
+        itemA_->hide();
+        itemB_->hide();
+        itemDifference_->hide();
         divider_->hide();
+        if (itemOriginal_ != nullptr) {
+            itemOriginal_->setImage(imageOriginal_, imageSize_);
+            itemOriginal_->setPos(0.0, 0.0);
+            itemOriginal_->setClipRect(QRectF(QPointF(0, 0), imageSize_));
+            itemOriginal_->show();
+        }
+    } else {
+        if (itemOriginal_ != nullptr) {
+            itemOriginal_->hide();
+        }
+        const auto apply = [this](CompareImageItem* item, const ItemState& state) {
+            if (!state.visible) {
+                item->hide();
+                return;
+            }
+            item->show();
+            item->setPos(state.x, state.y);
+            if (state.hasClip) {
+                item->setClipRect(QRectF(state.clipX, state.clipY, state.clipW, state.clipH));
+            } else {
+                item->setClipRect(QRectF(QPointF(0, 0), imageSize_));
+            }
+        };
+        apply(itemA_, layout.a);
+        apply(itemB_, layout.b);
+        apply(itemDifference_, layout.difference);
+
+        if (layout.divider.visible) {
+            divider_->setLine(QLineF(layout.divider.x0, layout.divider.y0, layout.divider.x1,
+                                      layout.divider.y1));
+            divider_->show();
+        } else {
+            divider_->hide();
+        }
     }
     scene()->setSceneRect(QRectF(QPointF(0, 0), layout.scene));
     placeBadges();
@@ -484,6 +521,10 @@ void CompareCanvas::clear(const QString& message) {
     itemA_->hide();
     itemB_->hide();
     itemDifference_->hide();
+    if (itemOriginal_ != nullptr) {
+        itemOriginal_->hide();
+    }
+    imageOriginal_ = QImage();
     divider_->hide();
     badgeA_->hide();
     badgeB_->hide();
@@ -506,7 +547,7 @@ void CompareCanvas::applyView() {
 
 void CompareCanvas::setSmoothScaling(bool smooth) {
     setRenderHint(QPainter::SmoothPixmapTransform, smooth);
-    for (CompareImageItem* item : {itemA_, itemB_, itemDifference_}) {
+    for (CompareImageItem* item : {itemA_, itemB_, itemDifference_, itemOriginal_}) {
         if (item != nullptr) item->setSmoothScaling(smooth);
     }
     if (viewport() != nullptr) {
@@ -531,8 +572,11 @@ bool CompareCanvas::pixelAt(const QPoint& widgetPoint, int& x, int& y, uchar& b,
     // The readout must sample what is actually shown: Difference shows the
     // difference map, Flicker alternates, and the split modes clip each half.
     const QImage* img = nullptr;
-    if (itemDifference_ != nullptr && itemDifference_->isVisible() &&
-        !imageDifference_.isNull() && itemDifference_->boundingRect().contains(sp)) {
+    if (itemOriginal_ != nullptr && itemOriginal_->isVisible() &&
+        !imageOriginal_.isNull() && itemOriginal_->boundingRect().contains(sp)) {
+        img = &imageOriginal_;
+    } else if (itemDifference_ != nullptr && itemDifference_->isVisible() &&
+               !imageDifference_.isNull() && itemDifference_->boundingRect().contains(sp)) {
         img = &imageDifference_;
     } else if (!imageA_.isNull() && itemA_ != nullptr && itemA_->isVisible() &&
                itemA_->boundingRect().contains(sp)) {
@@ -710,7 +754,10 @@ void CompareCanvas::drawForeground(QPainter* painter, const QRectF&) {
     // Top-left status pill
     QString pillText;
     QColor pillAccent = compareSide(0);
-    if (heldSide_ == 0) {
+    if (heldSide_ == kHeldOriginal && !imageOriginal_.isNull()) {
+        pillText = tr("PEEK · ORIGINAL (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
+        pillAccent = QColor(148, 163, 184);
+    } else if (heldSide_ == 0 || heldSide_ == kHeldOriginal) {
         pillText = tr("PEEK · SIDE A (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
         pillAccent = compareSide(0);
     } else if (heldSide_ == 1) {

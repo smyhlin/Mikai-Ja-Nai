@@ -613,7 +613,7 @@ void CompareWindow::keyPressEvent(QKeyEvent* event) {
                 return;
             case Qt::Key_Space:
                 if (!event->isAutoRepeat() && canvas_ != nullptr) {
-                    canvas_->setHeldSide(0);
+                    canvas_->setHeldSide(CompareCanvas::kHeldOriginal);
                 }
                 event->accept();
                 return;
@@ -2352,6 +2352,7 @@ void CompareWindow::renderOnce() {
         captureError_ = session_ == nullptr ? tr("The playback surface was destroyed")
                                             : tr("The source changed during comparison rendering");
         canvas_->clear(captureError_);
+        canvas_->setOriginalImage(QImage());
         canvas_->setSideImages(QImage(), QImage(), QImage());
         clearGridPanes();
         updateInfo();
@@ -2372,6 +2373,7 @@ void CompareWindow::renderOnce() {
         canvas_->clear(captureError_.isEmpty()
                            ? tr("Playback changed during comparison.")
                            : captureError_);
+        canvas_->setOriginalImage(QImage());
         canvas_->setSideImages(QImage(), QImage(), QImage());
         updateInfo();
         return;
@@ -2420,6 +2422,7 @@ void CompareWindow::updateCanvasImages() {
         difference = gain_->value() > 1 ? differenceGrayscale(diffA, diffB, gain_->value())
                                         : differenceJet(diffA, diffB);
     }
+    canvas_->setOriginalImage(frame_);
     canvas_->setSideImages(a, b, difference);
 }
 

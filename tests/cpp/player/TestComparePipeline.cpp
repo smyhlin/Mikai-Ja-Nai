@@ -248,11 +248,14 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
 
     QImage a(200, 160, QImage::Format_RGB32);
     QImage b(a.size(), a.format());
+    QImage originalFrame(a.size(), a.format());
     a.fill(Qt::red);
     b.fill(Qt::blue);
+    originalFrame.fill(Qt::green);
     // Publish controlled pictures without a playback session. The window still
     // receives the real key and lifecycle events.
     canvas->setMode(CompareMode::SplitV);
+    canvas->setOriginalImage(originalFrame);
     canvas->setSideImages(a, b, {});
     canvas->setSplit(0.35);
     QWidget* viewport = canvas->viewport();
@@ -285,12 +288,12 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
 
     verifySplit();
     QTest::keyPress(&window, Qt::Key_Space);
-    QCOMPARE(pixel(), qRgb(255, 0, 0));
+    QCOMPARE(pixel(), qRgb(0, 255, 0));
     QTest::keyRelease(&window, Qt::Key_Space);
     verifySplit();
 
     QTest::keyPress(&window, Qt::Key_Space);
-    QCOMPARE(pixel(), qRgb(255, 0, 0));
+    QCOMPARE(pixel(), qRgb(0, 255, 0));
     QEvent deactivate(QEvent::WindowDeactivate);
     QApplication::sendEvent(&window, &deactivate);
     QWidget otherWindow;
@@ -300,9 +303,10 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
     verifySplit();
 
     QTest::keyPress(&window, Qt::Key_Space);
-    QCOMPARE(pixel(), qRgb(255, 0, 0));
+    QCOMPARE(pixel(), qRgb(0, 255, 0));
     window.hide();
     window.show();
+    canvas->setOriginalImage(originalFrame);
     canvas->setSideImages(a, b, {});
     verifySplit();
 

@@ -14444,6 +14444,11 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
     </message>
     <message>
         <location filename="../src/player/compare/CompareCanvas.cpp" line="714"/>
+        <source>PEEK · ORIGINAL (%1×%2)</source>
+        <translation>ПЕРЕГЛЯД · ОРИГІНАЛ (%1×%2)</translation>
+    </message>
+    <message>
+        <location filename="../src/player/compare/CompareCanvas.cpp" line="717"/>
         <source>PEEK · SIDE A (%1×%2)</source>
         <translation>ПЕРЕГЛЯД · СТОРОНА A (%1×%2)</translation>
     </message>

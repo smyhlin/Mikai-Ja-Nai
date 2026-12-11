@@ -43,13 +43,15 @@ public:
     CompareMode mode() const { return mode_; }
 
     void setSideImages(const QImage& a, const QImage& b, const QImage& difference);
+    void setOriginalImage(const QImage& original);
     void setSideNames(const QString& a, const QString& b);
     /// What the two selectors offer; each opens its own menu, grouped by the
     /// entry's own menu path.
     void setChoices(const QVector<ChoiceEntry>& choices, const QString& selectedA,
                     const QString& selectedB);
     void setFlickerShowA(bool showA);
-    /// -1 for neither, 0 for A, 1 for B: the hold-to-peek override.
+    static constexpr int kHeldOriginal = 2;
+    /// -1 for neither, 0 for A, 1 for B, 2 (kHeldOriginal) for Original: the hold-to-peek override.
     void setHeldSide(int side);
 
     Camera& camera() { return camera_; }
@@ -109,6 +111,7 @@ private:
     CompareImageItem* itemA_ = nullptr;
     CompareImageItem* itemB_ = nullptr;
     CompareImageItem* itemDifference_ = nullptr;
+    CompareImageItem* itemOriginal_ = nullptr;
     QGraphicsLineItem* divider_ = nullptr;
     QGraphicsSimpleTextItem* message_ = nullptr;
     QLabel* status_ = nullptr;
@@ -123,6 +126,7 @@ private:
     QImage imageA_;
     QImage imageB_;
     QImage imageDifference_;
+    QImage imageOriginal_;
     QString nameA_;
     QString nameB_;
     QVector<ChoiceEntry> choices_;
