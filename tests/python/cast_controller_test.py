@@ -72,7 +72,7 @@ class CastBrowser:
 
 class Player:
     def __init__(self):
-        self.status = SimpleNamespace(content_id=None, player_state='IDLE',
+        self.status = SimpleNamespace(content_id=None, player_state='IDLE', idle_reason=None,
                                       adjusted_current_time=0, duration=120)
 
     def play_media(self, url, content_type, *, title, current_time, stream_type):
@@ -80,6 +80,11 @@ class Player:
         assert title == 'Fixture'
         self.status.content_id = url
         self.status.adjusted_current_time = current_time
+        self.status.idle_reason = None
+        if current_time == 16:
+            self.status.player_state = 'IDLE'
+            self.status.idle_reason = 'ERROR'
+            return
         self.status.player_state = 'BUFFERING' if current_time in (14, 15) else 'PLAYING'
         if current_time == 14:
             frame = Timer(.35, self.play)
@@ -146,7 +151,7 @@ def main(helper):
         third_party_uuid = uuid[:-1] + "3"
         command_line = [sys.executable, "-u", helper, "127.0.0.1"]
         with subprocess.Popen(command_line, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              env={**os.environ, "PYTHONPATH": scratch}, text=True) as process:
+                              env={**os.environ, "PYTHONPATH": scratch, "MIKAI_CAST_LOAD_TIMEOUT": "2"}, text=True) as process:
             events = Queue()
 
             def read_events():
@@ -230,7 +235,9 @@ def main(helper):
                 check("loaded", active=True, state="PLAYING", position=14, duration=120)
                 load(position=15)
                 check("buffering")
-                check("error", timeout=12, code="mediaRejected")
+                check("error", timeout=5, code="mediaRejected")
+                load(position=16)
+                check("error", timeout=1, code="mediaRejected")
                 send("quit")
                 assert process.wait(timeout=3) == 0
                 reader.join(timeout=1)

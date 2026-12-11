@@ -3,6 +3,7 @@
 import json
 import logging
 import math
+import os
 import sys
 from threading import Event, Lock, Thread
 from time import monotonic
@@ -23,6 +24,15 @@ def send(event, **payload):
 def seconds(value):
     value = float(value)
     return max(0.0, value) if math.isfinite(value) else 0.0
+
+
+def load_timeout():
+    raw = os.environ.get("MIKAI_CAST_LOAD_TIMEOUT", "30")
+    try:
+        value = float(raw)
+    except ValueError:
+        return 30.0
+    return max(1.0, value) if math.isfinite(value) else 30.0
 
 
 def run():
@@ -71,7 +81,8 @@ def run():
             return {"active": False}
         state = selected.media_controller.status
         return {"active": state.player_state in {"PLAYING", "PAUSED", "BUFFERING"},
-                "state": state.player_state, "position": seconds(state.adjusted_current_time or 0),
+                "state": state.player_state, "idle_reason": state.idle_reason,
+                "position": seconds(state.adjusted_current_time or 0),
                 "duration": seconds(state.duration or 0)}
 
     def load(info, command, cancelled):
@@ -94,7 +105,7 @@ def run():
                     media_url, "application/vnd.apple.mpegurl" if streaming else "video/mp4",
                     title=command["title"], current_time=seconds(command["position"]),
                     stream_type="LIVE" if streaming else "BUFFERED")
-            deadline = monotonic() + 10
+            deadline = monotonic() + load_timeout()
             buffering_announced = False
             while not cancelled.is_set():
                 with lock:
@@ -103,7 +114,12 @@ def run():
                     state = status()
                     if state.get("state") == "PLAYING":
                         pending = None
-                        send("loaded", **state)
+                        send("loaded", **{k: v for k, v in state.items() if k != "idle_reason"})
+                        return
+                    if (state.get("state") == "IDLE"
+                            and state.get("idle_reason") in {"ERROR", "CANCELLED", "INTERRUPTED"}):
+                        stop()
+                        send("error", code="mediaRejected")
                         return
                     if state.get("state") == "BUFFERING" and not buffering_announced:
                         send("buffering")
@@ -152,7 +168,9 @@ def run():
                             pending = Event()
                             Thread(target=load, args=(device, command, pending), daemon=True).start()
                         elif action == "status":
-                            send("status", **status())
+                            s = status()
+                            s.pop("idle_reason", None)
+                            send("status", **s)
                         elif action == "stop":
                             stop()
                             send("status", active=False)
