@@ -166,7 +166,10 @@ Options baseOptions(const QString& input) {
     Options options{
         {"config", "no"}, {"load-scripts", "no"}, {"load-auto-profiles", "no"},
         {"ytdl", "no"}, {"osc", "no"}, {"input-terminal", "no"},
-        {"input-default-bindings", "no"}, {"terminal", "no"}, {"idle", "yes"},
+        {"input-default-bindings", "no"}, {"terminal", "no"},
+        // Helper handles load a single source; idle=once avoids mpv_terminate_destroy()
+        // deadlocking against idle_loop() when a load or encoder attempt fails early.
+        {"idle", "once"},
         {"audio-display", "no"}, {"autoload-files", "no"}, {"sub", "no"},
         {"demuxer-max-bytes", "33554432"}, {"demuxer-max-back-bytes", "0"},
         {"demuxer-readahead-secs", "15"}, {"network-timeout", "15"},
@@ -1310,7 +1313,11 @@ int runProgressiveEncoderHelper() {
         native::preloadAnimeJanaiBackendLibs(backendDirectories);
         QString failure;
         QStringList encoders;
-        if (plan.videoEncoder != VideoEncoder::Cpu && encoderAvailable(QStringLiteral("h264_nvenc")))
+        const QSize deliverySize = streamDeliverySize(plan.encoding, plan.size);
+        const bool withinNvencH264Limit = deliverySize.width() <= 4096 && deliverySize.height() <= 4096;
+        if (plan.videoEncoder != VideoEncoder::Cpu &&
+            (plan.videoEncoder == VideoEncoder::Nvenc || withinNvencH264Limit) &&
+            encoderAvailable(QStringLiteral("h264_nvenc")))
             encoders.append(QStringLiteral("h264_nvenc"));
         if (plan.videoEncoder != VideoEncoder::Nvenc && encoderAvailable(QStringLiteral("libx264")))
             encoders.append(QStringLiteral("libx264"));
