@@ -35,7 +35,9 @@ def run():
 
     def discovered(uuid, _service):
         info = browser.devices.get(uuid)
-        if info is None or info.cast_type != CAST_TYPE_CHROMECAST:
+        # Third-party Chromecast Built-in TVs (e.g. LG webOS) leave cast_type
+        # as None because pychromecast only maps Google-branded model names.
+        if info is None or info.cast_type not in (CAST_TYPE_CHROMECAST, None):
             return
         with lock:
             devices[str(uuid)] = info

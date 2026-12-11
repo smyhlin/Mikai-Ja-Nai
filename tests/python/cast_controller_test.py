@@ -33,7 +33,19 @@ class CastBrowser:
         self.slow = Device()
         self.slow.uuid = UUID('00000000-0000-4000-8000-000000000002')
         self.slow.friendly_name = 'Slow TV'
-        for device in (Device(), self.slow):
+        third_party = Device()
+        third_party.uuid = UUID('00000000-0000-4000-8000-000000000003')
+        third_party.cast_type = None
+        third_party.friendly_name = 'Third-party TV'
+        audio = Device()
+        audio.uuid = UUID('00000000-0000-4000-8000-000000000004')
+        audio.cast_type = 'audio'
+        audio.friendly_name = 'Kitchen Speaker'
+        group = Device()
+        group.uuid = UUID('00000000-0000-4000-8000-000000000005')
+        group.cast_type = 'group'
+        group.friendly_name = 'Home Group'
+        for device in (Device(), self.slow, third_party, audio, group):
             self.devices[device.uuid] = device
             self.listener.add(device.uuid, 'fake')
         self.thread = Thread(target=self.monitor, daemon=True)
@@ -131,6 +143,7 @@ def main(helper):
         (root / "zeroconf.py").write_text(FAKE_ZEROCONF, encoding="utf-8")
         uuid = "00000000-0000-4000-8000-000000000001"
         slow_uuid = uuid[:-1] + "2"
+        third_party_uuid = uuid[:-1] + "3"
         command_line = [sys.executable, "-u", helper, "127.0.0.1"]
         with subprocess.Popen(command_line, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               env={**os.environ, "PYTHONPATH": scratch}, text=True) as process:
@@ -170,16 +183,19 @@ def main(helper):
                 check("ready")
                 send("devices")
                 check("devices", devices=[{"id": uuid, "name": "Fixture TV"},
-                                          {"id": slow_uuid, "name": "Slow TV"}])
+                                          {"id": slow_uuid, "name": "Slow TV"},
+                                          {"id": third_party_uuid, "name": "Third-party TV"}])
                 discovery("remove")
                 send("devices")
-                check("devices", devices=[{"id": uuid, "name": "Fixture TV"}])
+                check("devices", devices=[{"id": uuid, "name": "Fixture TV"},
+                                          {"id": third_party_uuid, "name": "Third-party TV"}])
                 load(slow_uuid)
                 check("error", code="deviceMissing")
                 discovery("return")
                 send("devices")
                 check("devices", devices=[{"id": uuid, "name": "Fixture TV"},
-                                          {"id": slow_uuid, "name": "Slow TV"}])
+                                          {"id": slow_uuid, "name": "Slow TV"},
+                                          {"id": third_party_uuid, "name": "Third-party TV"}])
                 send("load", device="missing")
                 check("error", code="deviceMissing")
                 load()
