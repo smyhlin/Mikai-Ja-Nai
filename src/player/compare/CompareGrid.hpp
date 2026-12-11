@@ -35,6 +35,8 @@ public:
     /// and its menu offers the candidates from the last setChoices call.
     void setItems(const QStringList& ids, const std::vector<QImage>& images,
                   const QStringList& names);
+    void setOriginalImage(const QImage& original);
+    void setPeekOriginal(bool peek);
     /// What every badge's menu offers, ahead of (or refreshed between)
     /// setItems calls.
     void setChoices(const QVector<ChoiceEntry>& choices,
@@ -62,6 +64,8 @@ private:
     std::optional<QPointF> center_;
     double zoom_ = 1.0;
     bool smoothScaling_ = true;
+    QImage originalImage_;
+    bool peekOriginal_ = false;
 };
 
 }  // namespace mplayer::shell

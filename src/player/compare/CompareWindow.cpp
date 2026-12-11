@@ -612,8 +612,9 @@ void CompareWindow::keyPressEvent(QKeyEvent* event) {
                 event->accept();
                 return;
             case Qt::Key_Space:
-                if (!event->isAutoRepeat() && canvas_ != nullptr) {
-                    canvas_->setHeldSide(CompareCanvas::kHeldOriginal);
+                if (!event->isAutoRepeat()) {
+                    if (canvas_ != nullptr) canvas_->setHeldSide(CompareCanvas::kHeldOriginal);
+                    if (grid_ != nullptr) grid_->setPeekOriginal(true);
                 }
                 event->accept();
                 return;
@@ -625,8 +626,9 @@ void CompareWindow::keyPressEvent(QKeyEvent* event) {
 }
 
 void CompareWindow::keyReleaseEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Space && !event->isAutoRepeat() && canvas_ != nullptr) {
-        canvas_->setHeldSide(-1);
+    if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
+        if (canvas_ != nullptr) canvas_->setHeldSide(-1);
+        if (grid_ != nullptr) grid_->setPeekOriginal(false);
         event->accept();
         return;
     }
@@ -642,6 +644,7 @@ void CompareWindow::closeEvent(QCloseEvent* event) {
 
 void CompareWindow::hideEvent(QHideEvent* event) {
     if (canvas_ != nullptr) canvas_->setHeldSide(-1);
+    if (grid_ != nullptr) grid_->setPeekOriginal(false);
     if (togglingPin_ || presentationTransition_) {
         QDialog::hideEvent(event);
         return;
@@ -659,8 +662,9 @@ void CompareWindow::hideEvent(QHideEvent* event) {
 
 bool CompareWindow::event(QEvent* event) {
     // The key release can go to another window after activation changes.
-    if (event->type() == QEvent::WindowDeactivate && canvas_ != nullptr) {
-        canvas_->setHeldSide(-1);
+    if (event->type() == QEvent::WindowDeactivate) {
+        if (canvas_ != nullptr) canvas_->setHeldSide(-1);
+        if (grid_ != nullptr) grid_->setPeekOriginal(false);
     }
     // DevicePixelRatioChange and ScreenChangeInternal are consumed by
     // QWidget::event and never forwarded to changeEvent, so the ratio a window
@@ -1167,6 +1171,18 @@ void CompareWindow::buildUi() {
         grid_->setSmoothScaling(smooth);
         if (mode_ == CompareMode::Difference) updateCanvasImages();
     });
+    const auto returnFocusToSurface = [this](int) {
+        QWidget* target = mode_ == CompareMode::SideBySide
+                              ? static_cast<QWidget*>(grid_)
+                              : static_cast<QWidget*>(canvas_);
+        if (target != nullptr) {
+            target->setFocus();
+        } else {
+            setFocus();
+        }
+    };
+    connect(modeBox_, qOverload<int>(&QComboBox::activated), this, returnFocusToSurface);
+    connect(filterBox_, qOverload<int>(&QComboBox::activated), this, returnFocusToSurface);
     right->addWidget(stack_, 1);
 
     info_ = new QLabel(this);
@@ -2394,6 +2410,7 @@ void CompareWindow::renderOnce() {
         // delete are still alive, so republishing them cancels the deletion.
         gridTeardownDeferred_ = false;
         grid_->setChoices(choices_, {sideA(), sideB()});
+        grid_->setOriginalImage(frame_);
         grid_->setItems({sideA(), sideB()}, {a, b},
                         {labelFor(sideA()), labelFor(sideB())});
     }
@@ -2642,6 +2659,8 @@ void CompareWindow::clearGridPanes() {
         QTimer::singleShot(0, this, [this] { flushDeferredGridClear(); });
         return;
     }
+    grid_->setOriginalImage(QImage());
+    grid_->setPeekOriginal(false);
     grid_->setItems({}, {}, {});
 }
 
@@ -2654,6 +2673,8 @@ void CompareWindow::flushDeferredGridClear() {
         return;
     }
     gridTeardownDeferred_ = false;
+    grid_->setOriginalImage(QImage());
+    grid_->setPeekOriginal(false);
     grid_->setItems({}, {}, {});
 }
 

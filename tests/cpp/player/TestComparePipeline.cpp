@@ -3,6 +3,8 @@
 #include "native/components/AnimeJanaiBuildLog.hpp"
 #include "native/components/NativePipelineSpec.hpp"
 #include "player/compare/CompareCanvas.hpp"
+#include "player/compare/CompareGrid.hpp"
+#include "player/compare/ComparePane.hpp"
 #include "player/compare/PictureMetrics.hpp"
 #include "player/compare/CompareWindow.hpp"
 #include "player/quick/PlayerController.hpp"
@@ -22,6 +24,7 @@
 #include <QMouseEvent>
 #include <QPointer>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QToolButton>
 #include <QWheelEvent>
 
@@ -319,6 +322,74 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
     QTest::mouseRelease(viewport, Qt::LeftButton, Qt::NoModifier, moved);
     QVERIFY(std::abs(canvas->camera().split - 0.625) < 0.01);
     QCOMPARE(canvas->transform(), transform);
+
+    // Switching to Horizontal split via modeBox_ must return focus off the
+    // combobox so Space triggers Original peek instead of reopening the popup.
+    const int splitHMode = modeBox->findData(QStringLiteral("split_h"));
+    QVERIFY(splitHMode >= 0);
+    modeBox->setFocus();
+    modeBox->setCurrentIndex(splitHMode);
+    QMetaObject::invokeMethod(modeBox, "activated", Q_ARG(int, splitHMode));
+    QVERIFY(QApplication::focusWidget() != modeBox);
+    canvas->setMode(CompareMode::SplitH);
+    canvas->setOriginalImage(originalFrame);
+    canvas->setSideImages(a, b, {});
+    const auto splitHPixel = [&] {
+        int x = 0, y = 0;
+        uchar blue = 0, green = 0, red = 0;
+        QRgb rgb = 0;
+        canvas->pixelAt(canvas->mapFromScene(QPointF(80, 130)), x, y, blue, green, red, &rgb);
+        return rgb;
+    };
+    QCOMPARE(splitHPixel(), qRgb(0, 0, 255));
+    QTest::keyPress(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                    Qt::Key_Space);
+    QCOMPARE(splitHPixel(), qRgb(0, 255, 0));
+    QTest::keyRelease(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                      Qt::Key_Space);
+    QCOMPARE(splitHPixel(), qRgb(0, 0, 255));
+
+    // Side-by-side mode (CompareGrid / ComparePane) must also peek Original on Space.
+    auto* grid = window.findChild<CompareGrid*>();
+    const int sideMode = modeBox->findData(QStringLiteral("side_by_side"));
+    QVERIFY(grid != nullptr && sideMode >= 0);
+    modeBox->setFocus();
+    modeBox->setCurrentIndex(sideMode);
+    QMetaObject::invokeMethod(modeBox, "activated", Q_ARG(int, sideMode));
+    QVERIFY(QApplication::focusWidget() != modeBox);
+    grid->setOriginalImage(originalFrame);
+    grid->setItems({QStringLiteral("a"), QStringLiteral("b")}, {a, b},
+                   {QStringLiteral("A"), QStringLiteral("B")});
+    QCoreApplication::processEvents();
+    const auto panes = grid->findChildren<ComparePane*>();
+    QCOMPARE(panes.size(), 2);
+    QSignalSpy hoverA(panes[0], &ComparePane::hoverPixel);
+    QSignalSpy hoverB(panes[1], &ComparePane::hoverPixel);
+    const auto sendPaneMove = [](ComparePane* pane) {
+        const QPoint center = pane->viewport()->rect().center();
+        QMouseEvent move(QEvent::MouseMove, center, pane->viewport()->mapToGlobal(center),
+                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(pane->viewport(), &move);
+    };
+    sendPaneMove(panes[0]);
+    sendPaneMove(panes[1]);
+    QVERIFY(!hoverA.isEmpty() && !hoverB.isEmpty());
+    QCOMPARE(hoverA.last().at(3).value<QRgb>(), qRgb(255, 0, 0));
+    QCOMPARE(hoverB.last().at(3).value<QRgb>(), qRgb(0, 0, 255));
+
+    QTest::keyPress(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                    Qt::Key_Space);
+    sendPaneMove(panes[0]);
+    sendPaneMove(panes[1]);
+    QCOMPARE(hoverA.last().at(3).value<QRgb>(), qRgb(0, 255, 0));
+    QCOMPARE(hoverB.last().at(3).value<QRgb>(), qRgb(0, 255, 0));
+
+    QTest::keyRelease(QApplication::focusWidget() ? QApplication::focusWidget() : &window,
+                      Qt::Key_Space);
+    sendPaneMove(panes[0]);
+    sendPaneMove(panes[1]);
+    QCOMPARE(hoverA.last().at(3).value<QRgb>(), qRgb(255, 0, 0));
+    QCOMPARE(hoverB.last().at(3).value<QRgb>(), qRgb(0, 0, 255));
 }
 
 void TestComparePipeline::recaptureRetriesSelectedRender_data() {
