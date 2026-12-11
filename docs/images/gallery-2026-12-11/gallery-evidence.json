@@ -1,0 +1,874 @@
+{
+    "applicationCloseAccepted": true,
+    "applicationVersion": "0.2.5",
+    "catalogue": {
+        "authentication": "anonymous; environment key cleared and .env lookup redirected",
+        "content": "live service metadata and artwork; no fixtures or fabricated entries",
+        "source": "https://api.mikai.me/public/v1"
+    },
+    "compareCloseReleasedHold": true,
+    "elapsedMs": 36914,
+    "errors": [
+    ],
+    "finishedUtc": "2026-12-11T07:17:00Z",
+    "interfaceLanguage": "en",
+    "isolation": "verified executable copy; fresh INI settings, home, cache, working directory and native store",
+    "logicalSize": [
+        1280,
+        800
+    ],
+    "platform": "xcb",
+    "playbackSmoke": {
+        "clockAdvanced": true,
+        "fromSeconds": 1.0416666666666665,
+        "pictureLitFraction": 1,
+        "toSeconds": 1.5
+    },
+    "processing": "Original playback; compare may use bundled Anime4K shaders only. No model/engine acquisition or AI inference requested.",
+    "qtVersion": "6.12.0",
+    "schema": 1,
+    "screenshots": [
+        {
+            "capturedUtc": "2026-12-11T07:16:29Z",
+            "cards": [
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-ab38-7b77-b7d2-b0f84ed12e3b.webp",
+                    "ref": "7412",
+                    "title": "The Exiled Heavy Knight Knows How to Game the System"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-097e-7b18-b319-507f13c289fb.webp",
+                    "ref": "7595",
+                    "title": "Reincarnated as a Sword Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-1085-7386-9004-da52d1c33b5f.webp",
+                    "ref": "7625",
+                    "title": "Magical Explorer"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-a37d-791b-ae44-bc125d94f9ce.webp",
+                    "ref": "7600",
+                    "title": "With Vengeance, Sincerely, Your Broken Saintess Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-ba2b-7e41-a73f-60f5f78d087f.webp",
+                    "ref": "7639",
+                    "title": "The Laid-Off Cheat-Granting Mage Enjoys a Second Lease on Life"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-fab0-7770-9033-2695507c6a93.webp",
+                    "ref": "7636",
+                    "title": "MAGICAL GIRL RAISING PROJECT restart"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-20f5-7968-a989-33521c5b2dc7.webp",
+                    "ref": "7657",
+                    "title": "The Iceblade Sorcerer Shall Rule the World II"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-e5f2-7f8b-be9e-9e18cf8cd050.webp",
+                    "ref": "7599",
+                    "title": "The Ramparts of Ice Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-1d01-738e-a049-cb0922bb7da1.webp",
+                    "ref": "7644",
+                    "title": "The Detective Is Already Dead Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-8009-7599-bc2c-5c63c0595911.webp",
+                    "ref": "7638",
+                    "title": "Super Psychic Policeman Chojo"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-7c65-7cb1-a1e5-f80051f7fc94.webp",
+                    "ref": "7707",
+                    "title": "DARK MACHINE THE ANIMATION"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-8721-740b-9f9a-3d2600301304.webp",
+                    "ref": "7598",
+                    "title": "FX Fighter Kurumi-chan"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-553e-7eaa-a1b2-f853849ada2d.webp",
+                    "ref": "7452",
+                    "title": "Red River"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-9fde-703d-ba38-00fa77e75582.webp",
+                    "ref": "7608",
+                    "title": "Nia Liston: The Merciless Maiden"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-c7c2-76c9-872e-53f0cb70b249.webp",
+                    "ref": "7605",
+                    "title": "Firefly Wedding"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-255a-7cff-9488-a92f15550366.webp",
+                    "ref": "7630",
+                    "title": "Hello, I am a Witch and my Crush Wants me to Make a Love Potion!"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-b34d-72b9-8d06-77631807f08a.webp",
+                    "ref": "7589",
+                    "title": "As a Reincarnated Aristocrat, I'll Use My Appraisal Skill to Rise in the World Season 3"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a905-0cc4-7695-b81a-f232418c3b14.webp",
+                    "ref": "7645",
+                    "title": "Magic Knight Rayearth (2026)"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-af6d-72ad-8cf8-a840ff249ee4.webp",
+                    "ref": "2662",
+                    "title": "ONE PIECE"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/93b5ad89-ecd8-11f0-b32d-46e833ca3405.webp",
+                    "ref": "7071",
+                    "title": "JUJUTSU KAISEN Season 3: The Culling Game Part 1"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/4f00e03c-77c3-11f1-9870-3a3323a6877a.webp",
+                    "ref": "7423",
+                    "title": "Mushoku Tensei: Jobless Reincarnation Season 3"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/d13d036f-3be5-11f1-86f8-961cccca53e7.webp",
+                    "ref": "6985",
+                    "title": "Коли я переродився слизом Cезон 4"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-ab38-7b77-b7d2-b0f84ed12e3b.webp",
+                    "ref": "7412",
+                    "title": "The Exiled Heavy Knight Knows How to Game the System"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/dd59672b-3352-11f1-a11a-d67a57654ee4.webp",
+                    "ref": "7283",
+                    "title": "Re:ZERO -Starting Life in Another World- Season 4"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/77d45a77-2097-11f0-b8b6-0242ac120005.webp",
+                    "ref": "82",
+                    "title": "JUJUTSU KAISEN"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/a0a3ce65-5a8e-11f0-baf9-e627ce426d82.webp",
+                    "ref": "3055",
+                    "title": "Gachiakuta"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/31f3c7a7-20a3-11f0-a350-0242ac120005.webp",
+                    "ref": "603",
+                    "title": "Bleach"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/f8c5de06-31d6-11f1-bbfe-12c3fcebece1.webp",
+                    "ref": "7272",
+                    "title": "Witch Hat Atelier"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/8f7ae762-61a5-11f1-b920-b607335cc112.webp",
+                    "ref": "7385",
+                    "title": "Кішка-куряга"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-e203-7732-9aec-4bc41c96f254.webp",
+                    "ref": "7601",
+                    "title": "The Apothecary Diaries Season 3"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/01a1a904-cf11-7d74-9fc4-b69743fc5041.webp",
+                    "ref": "7616",
+                    "title": "Black Clover Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/ddf9059a-2096-11f0-b8b6-0242ac120005.webp",
+                    "ref": "38",
+                    "title": "Naruto: Shippuden"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/6d897bf3-584c-11f0-bbc3-5e855efb9d4d.webp",
+                    "ref": "3028",
+                    "title": "DAN DA DAN Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/dbed0f87-f2fd-11f0-85a2-ee729032c03a.webp",
+                    "ref": "7110",
+                    "title": "Frieren: Beyond Journey’s End Season 2"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/593bfcc2-5f7c-11f1-b920-b607335cc112.webp",
+                    "ref": "7382",
+                    "title": "Smoking Behind the Supermarket with You"
+                },
+                {
+                    "posterLoaded": true,
+                    "posterSource": "https://images.mikai.me/poster/big/584e58a7-2098-11f0-b8b6-0242ac120005.webp",
+                    "ref": "146",
+                    "title": "Naruto"
+                }
+            ],
+            "devicePixelRatio": 1,
+            "file": "catalogue.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "sha256": "54b5efd36f2580574665112d0e162eac35356f6f3661e9ec7133a36ecf8b19ee",
+            "surface": "live anonymous home catalogue",
+            "widgetClass": "mikai::app::MainWindow",
+            "widgetObjectName": "mainWindow",
+            "windowTitle": "Mikai Ja Nai"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:30Z",
+            "devicePixelRatio": 1,
+            "file": "filters.png",
+            "logicalSize": [
+                760,
+                780
+            ],
+            "pixelSize": [
+                760,
+                780
+            ],
+            "sha256": "6aad3c00814bdbcfe35130b206215d3990601b2e6bdd5a4f4af58239976f71b6",
+            "surface": "catalogue filters dialog",
+            "widgetClass": "QDialog",
+            "widgetObjectName": "catalogueFiltersDialog",
+            "windowTitle": "Catalogue filters"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:33Z",
+            "devicePixelRatio": 1,
+            "file": "title-page.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "sha256": "027b60498600ce475675d6319fd49bd034fff5b4aed3e3254d488e8c1129948b",
+            "surface": "live title page",
+            "widgetClass": "mikai::app::MainWindow",
+            "widgetObjectName": "mainWindow",
+            "windowTitle": "Mikai Ja Nai"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:36Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "player.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "9c6e2e36469534d8f33e7401d97abb29b205a6a6de418d9e953c3eb1602c9b14",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "windowClass": "mplayer::quick::PlayerWindow",
+            "windowTitle": "Player — Mikai original demo.mp4"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:37Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "player-hover-preview.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "d58336c40b5e0bcf76d6cdc5e36514a9bf896038b8ff78f6bafe0ea713757626",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "windowClass": "mplayer::quick::PlayerWindow",
+            "windowTitle": "Player — Mikai original demo.mp4"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:37Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "player-settings-menu.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "b16848d6490a905dcb67af082a3b35275c102fcabce18486865a2379b72f2794",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "windowClass": "mplayer::quick::PlayerWindow",
+            "windowTitle": "Player — Mikai original demo.mp4"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:38Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "player-processing-menu.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "14d427c113f11d3ec06467912658ae83140c49fac56b694a15493e24f4ff08d5",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "windowClass": "mplayer::quick::PlayerWindow",
+            "windowTitle": "Player — Mikai original demo.mp4"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:39Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "player-pip.png",
+            "logicalSize": [
+                480,
+                270
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                480,
+                270
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "3f689f31160d3871a49b9bc2d4b5483b7d4abd7b799b3988fdc6a5cecf54ced2",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "windowClass": "mplayer::quick::PlayerWindow",
+            "windowTitle": "Player — Mikai original demo.mp4"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:42Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "clip.png",
+            "logicalSize": [
+                1060,
+                820
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                1060,
+                820
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "3a49cf653637064af6ca0c75bfd779c0900e9421e26d25086e0b9ac302b94cb4",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "windowClass": "mplayer::quick::ClipWindow",
+            "windowTitle": "Cut moment — Mikai original demo.mp4"
+        },
+        {
+            "candidateA": "off",
+            "candidateB": "fast_a",
+            "capturedUtc": "2026-12-11T07:16:47Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "compare.png",
+            "frozenSize": [
+                1920,
+                1080
+            ],
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "playbackHeld": true,
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "e91cb95ed5cd361bae890ecd0a3a19eadd03fd5a4703133390f62b271316c6ba",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "widgetClass": "mplayer::shell::CompareWindow",
+            "widgetObjectName": "",
+            "windowTitle": "Quality Comparison"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:49Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "media-info.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "mediaTracksReady": true,
+            "observedPlainText": "File\n  Filename: Mikai original demo.mp4\n  Path: <owned scratch>/Mikai original demo.mp4\n  Container: mov,mp4,m4a,3gp,3g2,mj2\n  Duration: 00:00:15\n  Size: 10.27 MiB (10,763,945 bytes)\n\nVideo\n  Codec: H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10\n  Dimensions: 1,920 × 1,080\n  Frame rate: 24.000 fps\n  Video bitrate: Unavailable\n  Audio bitrate: 127.70 kbit/s (127,696 bit/s)\n\nAudio tracks: Tracks: 1\n  Track 1: aac · Selected: Yes\n    ID: 1\n    Title: Unavailable\n    Language: Unavailable\n    Codec: aac\n    Channels: 1\n    Default: Yes\n    Forced: No\n    External: No\n    External file: Unavailable\n    Selected: Yes\n\nSubtitle tracks: None\n\nUnavailable properties\n  Unavailable properties: video-bitrate: property unavailable\n",
+            "pauseObserved": true,
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "b124112b49b59c401f52552be113438d2c8028fe1dc02702adb0d63ac1e54706",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "view": "Overview",
+            "visibleOutputFrame": true,
+            "widgetClass": "mplayer::shell::MediaInformationDialog",
+            "widgetObjectName": "playerMediaInformation",
+            "windowTitle": "Media information"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:51Z",
+            "contextReady": true,
+            "devicePixelRatio": 1,
+            "durationSeconds": 15,
+            "file": "cast-dialog.png",
+            "logicalSize": [
+                525,
+                340
+            ],
+            "mediaTracksReady": true,
+            "pauseObserved": true,
+            "pixelSize": [
+                525,
+                340
+            ],
+            "playing": false,
+            "positionSeconds": 1.5,
+            "runtimeDescriptor": "e44411df7e236bc48c0c3e3a3191cfb0a950db5d7cf52f4ad024ff115e31e829",
+            "runtimeKind": "standard",
+            "runtimeLoaded": true,
+            "runtimeModule": "libmpv.so.2",
+            "runtimeVersion": "stock-e44411df7e23",
+            "sha256": "c4a957bf535a102ee3213d09dea7e177749c78aeedec66a7d18be8b9f172ef3b",
+            "shaderChain": "off",
+            "source": "Mikai original demo.mp4",
+            "sourceEpoch": 3,
+            "surface": "Play on another device",
+            "videoSize": [
+                1920,
+                1080
+            ],
+            "visibleOutputFrame": true,
+            "widgetClass": "mplayer::cast::CastDialog",
+            "widgetObjectName": "castDialog",
+            "windowTitle": "Play on another device"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:54Z",
+            "devicePixelRatio": 1,
+            "file": "search-results-grid.png",
+            "loadedCards": 50,
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "sha256": "f6e43e1d76ba5bb9edf361b28aeac0cd5bda725df85d63b4e7b3a6e055a26d54",
+            "surface": "live filtered search results grid",
+            "widgetClass": "mikai::app::MainWindow",
+            "widgetObjectName": "mainWindow",
+            "windowTitle": "Mikai Ja Nai"
+        },
+        {
+            "appearancePreview": "before control changes",
+            "capturedUtc": "2026-12-11T07:16:55Z",
+            "devicePixelRatio": 1,
+            "file": "appearance-before.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "2c14677f81d11d37652d1a4af31b81946e8d1062f5846a23fa9b2488ac506147",
+            "widgetClass": "mikai::app::MainWindow",
+            "widgetObjectName": "mainWindow",
+            "windowTitle": "Mikai Ja Nai"
+        },
+        {
+            "appearancePreview": "after control changes",
+            "capturedUtc": "2026-12-11T07:16:55Z",
+            "devicePixelRatio": 1,
+            "file": "appearance-preview.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "5e8ee9f0e902d208853cfe9d18e4bb1275e24e404e4e1089083182ee0ac842ac",
+            "widgetClass": "mikai::app::MainWindow",
+            "widgetObjectName": "mainWindow",
+            "windowTitle": "Mikai Ja Nai"
+        },
+        {
+            "appearancePreview": "after Reset and repaint",
+            "capturedUtc": "2026-12-11T07:16:56Z",
+            "devicePixelRatio": 1,
+            "file": "appearance-reset.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "2c14677f81d11d37652d1a4af31b81946e8d1062f5846a23fa9b2488ac506147",
+            "widgetClass": "mikai::app::MainWindow",
+            "widgetObjectName": "mainWindow",
+            "windowTitle": "Mikai Ja Nai"
+        },
+        {
+            "appearanceInteractions": {
+                "accentLabelUpdated": true,
+                "backgroundGradientToggled": true,
+                "cataloguePreviewCaptured": true,
+                "changedSliderValues": 6,
+                "gradientLabelUpdated": true,
+                "interactionRounds": 3,
+                "maximumControlDispatchAndEventsMs": 4,
+                "resetToDefaults": true,
+                "sliderLabelUpdated": true
+            },
+            "availablePages": [
+                "customization/general",
+                "customization/appearance",
+                "access",
+                "shortcuts",
+                "processing",
+                "components",
+                "upscalers",
+                "benchmark"
+            ],
+            "capturedUtc": "2026-12-11T07:16:56Z",
+            "devicePixelRatio": 1,
+            "file": "settings.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "page": "customization/appearance",
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "7f8abb686699b229bdafd6b707261c626fd20bb2970d8404efbbb38f7a49802e",
+            "widgetClass": "mikai::app::SettingsDialog",
+            "widgetObjectName": "",
+            "windowTitle": "Settings"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:56Z",
+            "devicePixelRatio": 1,
+            "file": "settings-customization.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "page": "customization/general",
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "42373d47604b59b3bf57850fe6e789af841c669eb040294673bd82849b1bb08d",
+            "widgetClass": "mikai::app::SettingsDialog",
+            "widgetObjectName": "",
+            "windowTitle": "Settings"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:56Z",
+            "devicePixelRatio": 1,
+            "file": "settings-general.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "page": "access",
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "f9734bb662500e9ce4c725803b91fefa382b50f75d0eae57e1250e0d8d0fc039",
+            "widgetClass": "mikai::app::SettingsDialog",
+            "widgetObjectName": "",
+            "windowTitle": "Settings"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:57Z",
+            "devicePixelRatio": 1,
+            "file": "settings-shortcuts.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "page": "shortcuts",
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "5564a9cdd706392b58ab2688da61649ccaaf4ebc4d7091cca3797572d7c39b76",
+            "widgetClass": "mikai::app::SettingsDialog",
+            "widgetObjectName": "",
+            "windowTitle": "Settings"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:57Z",
+            "devicePixelRatio": 1,
+            "file": "settings-processing.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "page": "processing",
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "a88edb0f28bbbc32d8e234bd4e7a7175589f096734c70d183ae514961f288015",
+            "widgetClass": "mikai::app::SettingsDialog",
+            "widgetObjectName": "",
+            "windowTitle": "Settings"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:16:57Z",
+            "devicePixelRatio": 1,
+            "file": "settings-upscalers.png",
+            "logicalSize": [
+                1280,
+                800
+            ],
+            "page": "upscalers",
+            "pixelSize": [
+                1280,
+                800
+            ],
+            "saved": false,
+            "sha256": "0563474f395fb6af35bbf6632f974b6b0c936b1ef99b288f6d027532d5170cd8",
+            "widgetClass": "mikai::app::SettingsDialog",
+            "widgetObjectName": "",
+            "windowTitle": "Settings"
+        },
+        {
+            "capturedUtc": "2026-12-11T07:17:00Z",
+            "devicePixelRatio": 1,
+            "file": "mikai-web-dialog.png",
+            "logicalSize": [
+                460,
+                474
+            ],
+            "pixelSize": [
+                460,
+                474
+            ],
+            "sessionStoppedAfterCapture": true,
+            "sha256": "1d038420e3d7d2c1c5b2fa050c72189d58be5baa4f0154aea061f4ceac2c2149",
+            "surface": "Mikai Web",
+            "widgetClass": "mikai::app::CompanionSession",
+            "widgetObjectName": "",
+            "windowTitle": "Mikai Web"
+        }
+    ],
+    "startedUtc": "2026-12-11T07:16:23Z",
+    "success": true,
+    "video": {
+        "bytes": 10763945,
+        "creditDeclaration": "FFmpeg testsrc2 synthetic fixture; Unlicense",
+        "declarationVerified": false,
+        "filename": "Mikai original demo.mp4",
+        "note": "Original/demo authorship is the operator's declaration, not inferred from the file. The input was copied read-only into owned scratch before playback.",
+        "sha256": "92d5de7cc5c40ce8edb02126db9b84d8cad0752cf2453b335f0948e6b562e826",
+        "sourceDeclaration": "Generated 15s 1920x1080 24fps H.264/AAC testsrc2 fixture"
+    },
+    "workersDrained": true
+}

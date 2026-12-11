@@ -1,5 +1,7 @@
 # Watch on another device
 
+[Documentation](README.md) · [Player guide](player-guide.md) · [Video processing](processing-guide.md)
+
 Mikai offers three ways to watch away from the PC. Use the player’s picture menu to share the current video, or open **Mikai Web** on the desktop sidebar to browse and choose episodes from another device.
 
 | Where you want to watch | What to open |
@@ -15,9 +17,13 @@ Keep the devices on a network that lets them reach one another. Under **Sharing 
 ## Chromecast
 
 1. Select **Set up Chromecast** the first time. On the PC, this requires Python 3.11 or newer with pip. Mikai installs its pinned PyChromecast release in a private environment.
-2. Choose the receiver. Select **Find devices** to refresh discovery.
-3. Select **Play on TV**. Compatible video begins once the opening segments are ready and the TV accepts the stream. Mikai pauses local playback after confirmation.
+2. Choose the receiver. Select **Find devices** to refresh discovery (covers Google Cast speakers/displays as well as third-party Cast TVs such as LG webOS TVs that report an unknown `cast_type`).
+3. Select **Play on TV**. Compatible video begins once the opening segments are ready and the TV accepts the stream (allowing cold receivers up to 30 seconds to launch and buffer the default media app while failing fast on receiver errors). Mikai pauses local playback after confirmation.
 4. Use the sharing dialog for pause, resume and seek. With compatible video, the seek bar tracks the shared stream and can seek through what the PC has produced. Use **Stop sharing** to revoke the link.
+
+![Play on another device dialog showing Chromecast, Apple TV, and iPad tabs](images/gallery-2026-12-11/cast-dialog.png)
+
+*The **Play on another device** dialog (`gallery-2026-12-11`, `0.2.5`). Capture notes: [images/README.md](images/README.md).*
 
 Setup requires prebuilt Python wheels for every dependency and fails if matching wheels are unavailable for the installed Python version and platform. It does not compile packages. Closing the dialog cancels setup and removes the incomplete private environment.
 
@@ -46,9 +52,31 @@ AnimeJaNai/RIFE sharing uses the selected bundled native runtime and its install
 
 1. In the desktop app’s sidebar, open **Mikai Web**, choose your network, and select **Start Mikai Web**.
 2. Open the generated link on the iPad or another browser on your local network. If the PC has `qrencode` on PATH, scan the QR code. **Copy link** works without it.
+
+![Mikai Web desktop dialog with LAN interface, sharing link, QR code, and Stop control](images/gallery-2026-12-11/mikai-web-dialog.png)
+
+*Desktop **Mikai Web** session dialog (`gallery-2026-12-11`, `0.2.5`) showing the chosen LAN address, unguessable link, and generated QR code.*
+
 3. Use **Home**, **Browse** and **Library** to discover titles, filter the catalogue, and return to saved progress. You can search by title or paste a Mikai title link. Results have pagination; browser Back/Forward preserves the route and filters while you inspect a title’s synopsis, credits and releases.
+
+<table>
+  <tr>
+    <td width="50%"><img src="images/gallery-2026-12-11/webui-home.png" alt="Mikai Web Home page"></td>
+    <td width="50%"><img src="images/gallery-2026-12-11/webui-browse.png" alt="Mikai Web Browse page with format filter and results grid"></td>
+  </tr>
+  <tr>
+    <td align="center">Home view</td>
+    <td align="center">Browse &amp; catalogue filters</td>
+  </tr>
+</table>
+
 4. Choose a release, episode and source quality, then select **Play episode**. The **All episodes** grid is useful for long releases. The requested source quality is used when available; a release with fewer source options can use another available height.
 5. Watch in the page’s player. Use the episode timeline, **Previous episode**, **Next episode**, playback speed, fullscreen, and picture in picture where the browser supports it. **Play next episode automatically** is optional and initially off. **Minimize player** keeps the same video playing in a compact dock while you browse; expanding it does not start another PC job.
+
+![Mikai Web Title and Player view playing a progressive HLS stream](images/gallery-2026-12-11/webui-player.png)
+
+*Mikai Web **Title & Player** (`gallery-2026-12-11`, `0.2.5`): live progressive HLS playback with produced-prefix indicator, timeline, release/episode selectors, and episode grid.*
+
 6. Use **Stop** or **Cancel** in the browser to end that playback. Select **Stop Mikai Web** on the PC to revoke the entire session. Closing the small desktop control window leaves Mikai Web running; quitting Mikai cancels preparation and closes its links.
 
 The layout adapts to phones, tablets and desktop browsers, with English and Ukrainian controls. Safari uses its native HLS player and can require a tap to begin playback. Its AirPlay button sends the video to Apple TV. Chrome and Firefox use the bundled `hls.js` player when Media Source Extensions are available, even if the browser advertises partial native HLS support. Native-only browsers use their own HLS player. H.264/AAC decoding must be available in the browser. No player script is loaded from a third-party CDN. Picture in picture and AirPlay controls appear according to browser capabilities. Fullscreen expands the complete player, including its controls and menus. If element fullscreen is unavailable or denied, a viewport-sized player keeps these controls available rather than entering a video-only system player. On a keyboard, **Space** or **K** toggles playback and **← / →** seeks ten seconds using the timeline behavior below, unless a form control or link has focus.
@@ -57,6 +85,10 @@ The layout adapts to phones, tablets and desktop browsers, with English and Ukra
 
 1. Start **Mikai Web** on the PC. Open the generated sharing link in the TV's browser on the same network.
 2. Detected TV browsers start in TV mode and focus **Open video link**. If detection misses your TV, add `?tv=1` at the end of the sharing link. Use `?tv=0` to return to the ordinary layout.
+
+![Mikai Web Smart TV mode layout with large remote focus indicator](images/gallery-2026-12-11/webui-tv.png)
+
+*Mikai Web Smart TV layout (`?tv=1`, 1280×720, `gallery-2026-12-11`).*
 3. Open a title or enter an MP4/HLS URL in **Open video link**. With an LG Magic Remote, point and click or use the arrow keys and **OK**. The wheel scrolls. In a selector or on the timeline, press **OK** to adjust, use the arrows, then press **OK** to apply or **Back** to cancel.
 4. Use the on-screen controls for play/pause, seek, episodes, fullscreen and stop. The player also handles media keys when the TV browser forwards them. **Back** dismisses the current editor, drawer, fullscreen player or link panel before returning to a previous page.
 
@@ -80,6 +112,10 @@ The title, playback transport, previous/next episode, Stop/Cancel, resume prompt
 | **Info** | Actual output and encoder, detailed producer progress, configured stages, timeline legend and keyboard shortcuts. |
 | **PC** | Source-token-bound desktop playback controls, continue-on-PC handoff and native settings/model/component tools. PC actions are labelled separately from browser playback. |
 
+![Mikai Web in-player Picture & stream drawer](images/gallery-2026-12-11/webui-processing.png)
+
+*In-player **Picture & stream** drawer (`gallery-2026-12-11`): Source, Picture, Audio, Info, and PC tabs with **Apply from this position**.*
+
 Volume and speed use the same controls in the bottom transport on wide players and in Audio on narrow players. Phone and split-view drawers scroll within the player; tablet and desktop drawers sit beside the picture. Controls fade while video is playing and return on pointer movement, touch or keyboard focus. Touching the picture reveals the controls without unexpectedly pausing. Escape closes the drawer and restores focus to its opener; closing a drawer or changing fullscreen does not start a new media job. Picture settings scroll above a separate Apply footer, so the pending-state explanation and action remain visible without covering the last advanced control. Long model and backend choices use the drawer width; the Source panel keeps the active title visible while another title is browsed.
 
 Editing picture or encoding controls does not mutate an accepted stream. **Apply from this position** submits a new owned request, retires the previous producer and preserves the absolute source position and playing/paused intent. The same media element stays in place. Applying source resolution preserves the position; another release keeps the matching episode position when that episode exists, otherwise it starts the first available episode. Choosing an episode explicitly starts that episode from the beginning with the active stream's processing selection. These operations retain normal processing admission and segment-publication checks.
@@ -89,6 +125,8 @@ Editing picture or encoding controls does not mutate an accepted stream. **Apply
 **Browse** exposes the service’s supported genre/tag inclusion and exclusion, year, season, format, status, studio, team and Ukrainian licence filters. Discovery sections include ongoing titles, recent episode updates, the schedule, teams, public collections, character search, person lookup, journal posts, licences and Ukrainian posters. Person lookup accepts an identifier; the service does not provide a people search catalogue. Title and entity pages link related/similar anime, staff and voice roles, artwork, public discussions and replies. Discussions are readable here; the web interface does not offer unsupported comment-posting actions.
 
 **Library** reads the desktop app’s shared recent-title and watch-history stores, including progress older than the recent-title window. Mark an episode watched or unwatched, reset its saved position, or remove a title’s history without starting playback. A preferred release team is shared with the desktop title page. The video-link history uses the desktop store too; HTTP links in that history omit credentials, query strings and fragments. A signed link may need to be pasted again to play it. Local filesystem paths are not published as browser links.
+
+![Mikai Web Library page showing shared watch history and recent entries](images/gallery-2026-12-11/webui-library.png)
 
 Account sections use the API key already configured on the PC and the permissions that the service grants it. They offer list entries, viewing history, subscriptions, notifications, owned collections and saved public collections. Explicit editor actions can update status, episode count, score, notes, dates and rewatches; choose subscription formats/teams; mark notifications read; and create, edit, delete, populate or reorder an owned collection. Reordering loads the complete collection and is bounded to 500 titles in this web interface. An inaccessible saved collection remains visible as unavailable. Missing account access is reported rather than treated as an empty editable account. The browser does not receive the API key or provide an account-key editor.
 
@@ -127,7 +165,7 @@ The compact processing status beside the title opens **Info** while production c
 
 ### Stream encoding
 
-**Stream encoding** is separate from the selected neural backend. **Auto** may copy already compatible video; for processed streams it uses NVENC when available and otherwise x264. Explicit **CPU · H.264 (x264)** and **NVIDIA GPU · H.264 (NVENC)** choices request that encoder and report failure if it cannot run. Choosing CPU encoding does not disable or replace the AI model. The running status distinguishes the requested encoder from the one actually reported by the producer.
+**Stream encoding** is separate from the selected neural backend. **Auto** may copy already compatible video; for processed streams it uses NVENC when the delivery dimensions fit within NVENC H.264's `4096×4096` limit and falls back cleanly to `libx264` above `4096×4096` (such as 4× native upscaling of 1080p to 8K `7680×4320`). Explicit **CPU · H.264 (x264)** and **NVIDIA GPU · H.264 (NVENC)** choices request that encoder and report failure if it cannot run. Choosing CPU encoding does not disable or replace the AI model. The running status distinguishes the requested encoder from the one actually reported by the producer.
 
 The delivery budget can retain native processed dimensions/cadence or explicitly cap delivery at 720p/30, 1080p/30, 1080p/60 or 4K/60. These limits apply after picture processing and do not rewrite the selected neural graph. The plain compatibility path retains its 1080p/30 default when no explicit budget is selected. Speed, Balanced and Quality presets, CRF/CQ, maximum video bitrate, segment duration and CPU encoder threads are available under the encoding controls. They are encoding requests, not a promise that a particular PC, network or receiver can sustain playback.
 

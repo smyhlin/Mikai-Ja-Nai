@@ -1,5 +1,7 @@
 # Video processing guide
 
+[Documentation](README.md) · [Player guide](player-guide.md) · [Compare](compare-guide.md) · [Settings](settings-guide.md)
+
 Mikai Ja Nai offers three different ways to process video: Anime4K shaders, Standard AnimeJaNai, and the separate Prepared Native workflow. Ordinary playback does not require any of them. Choose based on your platform, available components, and whether you want a shader preset, a Standard AnimeJaNai profile/model, or a prepared Native bundle.
 
 For the comparison workstation and its controls, see [Compare and GIF export](player-guide.md#compare-two-processing-results). This guide covers processing setup and playback selection, not Compare usage.
@@ -38,15 +40,15 @@ The recommended setup omits optional RIFE interpolation models by default. Selec
 4. Click **Verify** to re-check installed components and model files against their recorded digests. Treat a missing or failed verification result as unavailable until repaired; “installed” and “verified” are distinct states.
 5. Changing the backend dropdown persists the choice globally to `player/animejanai/backend` immediately, re-checks the store, and updates the inventory. Use **Cancel** in the action bar to cancel an active acquisition or verification; it is visible only while a run is in progress. Closing Settings does not cancel an active acquisition.
 
-![Processing settings page](images/gallery-2026-11-24/settings-processing.png)
+![Processing settings page](images/gallery-2026-12-11/settings-processing.png)
 
-*Processing settings and player processing menu captures from the 2026-11-24 gallery.*
+*Processing settings, player enhancements menu, and side-by-side Compare captures from `gallery-2026-12-11` (`0.2.5`).*
 
-![Player processing menu](images/gallery-2026-11-24/player-processing-menu.png)
+![Player processing menu](images/gallery-2026-12-11/player-processing-menu.png)
 
-![Compare window](images/gallery-2026-11-24/compare.png)
+![Compare window](images/gallery-2026-12-11/compare.png)
 
-*Side-by-side Compare window (`gallery-2026-11-24`): Original (`off`) on the left and **Anime4K A (Fast)** on the right, captured on the 15-second 1080p synthetic fixture without AI model downloads or inference.*
+*Side-by-side Compare window (`gallery-2026-12-11`): Original (`Disabled`) on the left and **Anime4K A (Fast)** on the right, captured on the 15-second 1080p synthetic fixture without AI model downloads or inference.*
 
 Runtime and model availability are platform- and GPU-dependent. Linux Standard AnimeJaNai uses TensorRT and requires its compatible runtime closure; there is no Linux TensorRT for RTX runtime. On Windows, TensorRT for RTX is opt-in: selecting it downloads nothing, and its runtime is installed only when you acquire it in Components. RTX builds its plan in-process with NVIDIA's TensorRT-RTX 1.7 runtime instead of the classic CUDA/TensorRT pack and `trtexec`. Read [AnimeJaNai on Linux](animejanai.md) before diagnosing a Linux inference-context or engine-build failure. Do not substitute an unrelated system mpv: the app uses its pinned runtime.
 
@@ -62,6 +64,8 @@ Four upscaler graphs are offered beside Anime4K and the AnimeJaNai profiles. The
 | HFA2kCompact multijpg | 2× | fp32 | 2,412,381 B |
 
 Download them on **Settings → Playback → Upscalers**, or select **Upscale models** on the Components page and use **Install selected**. Each download is proved against the catalogue's length and SHA-256 before it is stored, and the file lands in the app-owned custom-model directory, where it is registered like an imported graph.
+
+![Settings Upscalers page listing downloadable ONNX graphs](images/gallery-2026-12-11/settings-upscalers.png)
 
 Using one:
 
@@ -126,7 +130,7 @@ The Native helper tools have separate roles: `native_inspect` can inspect ONNX a
 
 Start with a short repeatable section in **Original**. For shader-only processing, choose an Anime4K preset. For an AnimeJaNai profile, choose its effect and an installed, verified execution backend. An ONNX graph listed as installed can still need an engine build at the source's resolution.
 
-Processing is optional; playback starts with the **Original** pipeline unless a processing choice is explicitly selected. In the player, open the processing controls and choose an available **Restore**, **Upscale** or **Interpolation** effect/model. Anime4K and Standard AnimeJaNai spatial choices provide restoration/upscaling options; RIFE models are interpolation choices. For Standard, built-in profiles and registered spatial models are distinct choices; a profile can choose chains according to source resolution/FPS. AJI identifies the execution path; choose the available backend separately. For Native, the selected runtime, backend and recipe must be available for the running app; changing runtime may require restarting the app as indicated by Settings.
+Processing is optional; playback starts with the **Original** pipeline unless a processing choice is explicitly selected. In the player, open the processing controls and choose an available **Restore**, **Upscale** or **Interpolation** effect/model; switching AnimeJaNai presets, slots, or filters redraws a paused frame immediately once active so visual changes can be inspected without unpausing. Anime4K and Standard AnimeJaNai spatial choices provide restoration/upscaling options; RIFE models are interpolation choices. For Standard, built-in profiles and registered spatial models are distinct choices; a profile can choose chains according to source resolution/FPS. AJI identifies the execution path; choose the available backend separately. For Native, the selected runtime, backend and recipe must be available for the running app; changing runtime may require restarting the app as indicated by Settings.
 
 The backend is chosen separately from the effect/model. In the player's execution/backend controls, choose TensorRT, TensorRT for RTX or DirectML; the same saved choice is applied by the next processing request. All three rows are listed on both platforms, but only Windows provisions the latter two: RTX builds engines in-process and needs its own installed runtime, while a Linux DirectML request fails with “DirectML is only available on Windows; select TensorRT on Linux.” Linux RTX is shown as unavailable by name because no Linux runtime is published. Neither request is silently substituted with another backend. Changing the backend dropdown in **Settings → Components** immediately stores the selection as the global backend (`player/animejanai/backend`), which the player and the Benchmark tab directly follow.
 

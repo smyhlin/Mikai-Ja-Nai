@@ -2,6 +2,18 @@
 
 Published changes are recorded with their downloads on the [GitHub releases page](https://github.com/smyhlin/Mikai-Ja-Nai/releases). Artifact checksums live with each release, not in the documentation.
 
+## Unreleased (0.2.5)
+
+- **PR #505 backlog & follow-up fixes:** Resolved 22 tracked dev issues covering unknown-duration HLS completion gating, shared upscaler download cancellation, Browse filter retention, custom install prefix layout, stale history-page races, and build-time pinned runtime hashes.
+- **Casting & Mikai Web:**
+  - Discover third-party Google Cast receivers (such as LG webOS TVs) whose mDNS TXT records report an unknown `cast_type`, and wait up to 30 seconds for cold receivers to launch and buffer while failing fast on receiver `ERROR`/`IDLE`.
+  - Fixed a progressive HLS helper `MpvHandle` teardown deadlock (`idle=once`) when an encoder attempt fails early, and skip `h264_nvenc` in `Auto` mode when target delivery dimensions exceed `4096×4096` so `libx264` runs directly without reopening streams.
+- **Player & Compare:**
+  - Hide the mouse cursor alongside fullscreen chrome auto-hide.
+  - Refresh the paused static frame immediately after changing AnimeJaNai models, profiles, or slots.
+  - Changed **Space** peek in Compare to show **Original** (rather than Side A) consistently across **Split H**, **Split V**, **Side-by-side**, **Flicker**, and **Difference** views, including after mode switches.
+- **Documentation & screenshots (`gallery-2026-12-11`):** Unified navigation headers across all user-facing guides and refreshed the 28-image desktop + Mikai Web browser screenshot gallery under [`docs/images/gallery-2026-12-11/`](docs/images/README.md).
+
 ## 0.2.4.2 — 2026-11-25
 
 - Fixed Windows startup by packaging the matching MinGW runtime. The previous package could fail with `pthread_cond_timedwait64` missing from `libwinpthread-1.dll`.

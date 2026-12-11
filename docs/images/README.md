@@ -1,13 +1,63 @@
 # Screenshot provenance
 
-**Current gallery:**
-- `gallery-2026-11-24/` holds nineteen non-duplicate PNGs plus `gallery-evidence.json` captured by `release_gallery_probe --full-docs-gallery` on 2026-11-24 from the running Linux x86_64 application (`mikai 0.2.4.1`, Qt 6.12.0, xcb/Xvfb) against the live anonymous Mikai public API (`https://api.mikai.me/public/v1`). Both `catalogue.png` (36/36 loaded live posters) and `search-results-grid.png` (50 loaded live Action posters) show actual fetched titles rather than loading placeholders. The omitted `appearance-reset.png` matches `appearance-before.png` bit-for-bit (`72d70d8f6a5c...`).
+[Documentation](../README.md) · [Project overview](../../readme.md) · [Release status](../release-status.md)
 
-**Historical records:** `gallery-2026-11-22/` (offscreen 0.2.4 widget renders), `gallery-2026-11-21/` (0.2.3.2 probe run), `gallery-2026-11-05/` (manual Windows captures, 2026-11-05), `gallery-2026-11-01/`, `screenshots/` (2026-10-30) and `gallery-release-0.1.0/` (2026-10-24) are retained as run evidence, not as pictures of the current interface; their player, Compare and media-information images must not be read as a description of what the application does today.
+**Current gallery (`gallery-2026-12-11/`):**
+- **Desktop application (22 non-duplicate PNGs + `gallery-evidence.json`):** Captured on 2026-12-11 by `release_gallery_probe --full-docs-gallery` from the running Linux x86_64 application (`mikai 0.2.5`, Qt 6.12.0, xcb/Xvfb + Openbox, bundled private `libmpv`) against the live anonymous Mikai public API (`https://api.mikai.me/public/v1`) and a 15-second 1080p24 H.264/AAC `testsrc2` synthetic fixture. Includes the new **Play on another device** (`cast-dialog.png`), **Mikai Web** (`mikai-web-dialog.png`), and **Settings → Playback → Upscalers** (`settings-upscalers.png`) surfaces alongside refreshed captures of the catalogue, search, filters, title page, player, PiP, clip editor, Compare, media info, and settings. The omitted `appearance-reset.png` matches `appearance-before.png` bit-for-bit (`2c14677f81d1...`).
+- **Mikai Web browser UI (6 PNGs):** Captured on 2026-12-11 against the running `companion_browser_fixture` (`mikai 0.2.5`) in headless Google Chrome via Playwright (`1280×800` for desktop/tablet views and `1280×720` for Smart TV mode `?tv=1`) using the offline synthetic catalogue and a 20-second 720p24 `testsrc2` fixture.
 
-Neither the current gallery nor the historical records are release QA, rights clearance or approval for further distribution; see [release status](../release-status.md).
+**Historical records:** `gallery-2026-11-24/` (`0.2.4.1` probe run), `gallery-2026-11-22/` (offscreen `0.2.4` widget renders), `gallery-2026-11-21/` (`0.2.3.2` probe run), `gallery-2026-11-05/` (manual Windows captures), `gallery-2026-11-01/`, `screenshots/` (2026-10-30), and `gallery-release-0.1.0/` (2026-10-24) are retained untouched as historical run evidence, not as pictures of the current interface.
 
-## Current gallery (2026-11-24, live probe)
+Neither the current gallery nor the historical records are release QA, rights clearance, or approval for further distribution; see [release status](../release-status.md).
+
+## Current gallery (2026-12-11, `0.2.5`)
+
+### Desktop application (`release_gallery_probe --full-docs-gallery`)
+
+| File | Size | SHA-256 | Shows |
+|---|---|---|---|
+| `catalogue.png` | 1280×800 | `54b5efd36f2580574665112d0e162eac35356f6f3661e9ec7133a36ecf8b19ee` | Catalogue home (`0.2.5`): sidebar with **Mikai Web**, `Ctrl+K` search toolbar, Quick Categories chips, request-quota badge, live Mikai feeds & posters |
+| `search-results-grid.png` | 1280×800 | `f6e43e1d76ba5bb9edf361b28aeac0cd5bda725df85d63b4e7b3a6e055a26d54` | Filtered Search Results Grid (`0.2.5`): live `Action` genre query with active filter chip, format pills, loaded `TitleCard` posters, `RangePager` |
+| `filters.png` | 760×780 | `6aad3c00814bdbcfe35130b206215d3990601b2e6bdd5a4f4af58239976f71b6` | Catalogue filters dialog (tri-state genres/tags, years, format, status, season, studio, sort) |
+| `title-page.png` | 1280×800 | `027b60498600ce475675d6319fd49bd034fff5b4aed3e3254d488e8c1129948b` | Live Title Page with poster, synopsis, metadata, provider tabs, clickable team pills, and episode list |
+| `player.png` | 1280×800 | `9c6e2e36469534d8f33e7401d97abb29b205a6a6de418d9e953c3eb1602c9b14` | Qt Quick/QML player paused on 1080p fixture with timeline, transport controls, and codec badges |
+| `player-hover-preview.png` | 1280×800 | `d58336c40b5e0bcf76d6cdc5e36514a9bf896038b8ff78f6bafe0ea713757626` | Timeline hover thumbnail preview card with decoded frame |
+| `player-settings-menu.png` | 1280×800 | `b16848d6490a905dcb67af082a3b35275c102fcabce18486865a2379b72f2794` | Player Settings popover menu (quality, speed, audio, subtitles, scaling) |
+| `player-processing-menu.png` | 1280×800 | `14d427c113f11d3ec06467912658ae83140c49fac56b694a15493e24f4ff08d5` | Player Enhancements popover menu (Original, Anime4K presets, AnimeJaNai, Interpolation, Backend) |
+| `player-pip.png` | 480×270 | `3f689f31160d3871a49b9bc2d4b5483b7d4abd7b799b3988fdc6a5cecf54ced2` | Compact Picture-in-Picture window with minimal overlay |
+| `clip.png` | 1060×820 | `3a49cf653637064af6ca0c75bfd779c0900e9421e26d25086e0b9ac302b94cb4` | Cut Moment / Clip editor window with sequential filmstrip, trim handles, quality selector, and size estimate |
+| `compare.png` | 1280×800 | `e91cb95ed5cd361bae890ecd0a3a19eadd03fd5a4703133390f62b271316c6ba` | Side-by-side Compare window (Original vs Anime4K A Fast) |
+| `media-info.png` | 1280×800 | `b124112b49b59c401f52552be113438d2c8028fe1dc02702adb0d63ac1e54706` | Media Information overview dialog |
+| `cast-dialog.png` | 525×340 | `c4a957bf535a102ee3213d09dea7e177749c78aeedec66a7d18be8b9f172ef3b` | **Play on another device** dialog (Chromecast, Apple TV, and iPad tabs, sharing settings, receiver actions) |
+| `mikai-web-dialog.png` | 460×474 | `1d038420e3d7d2c1c5b2fa050c72189d58be5baa4f0154aea061f4ceac2c2149` | **Mikai Web** desktop control dialog with LAN interface selector, session link, QR code, and Stop control |
+| `settings.png` | 1280×800 | `7f8abb686699b229bdafd6b707261c626fd20bb2970d8404efbbb38f7a49802e` | Settings → Customization → Appearance (accent, corner radius, background gradient) |
+| `settings-customization.png` | 1280×800 | `42373d47604b59b3bf57850fe6e789af841c669eb040294673bd82849b1bb08d` | Settings → Customization → General (Dark/Light theme, title & name language) |
+| `settings-general.png` | 1280×800 | `f9734bb662500e9ce4c725803b91fefa382b50f75d0eae57e1250e0d8d0fc039` | Settings → Application → Access (interface language, HDR policy, update channel, scaling, API key) |
+| `settings-shortcuts.png` | 1280×800 | `5564a9cdd706392b58ab2688da61649ccaaf4ebc4d7091cca3797572d7c39b76` | Settings → Application → Keyboard shortcuts (Anime4K preset hotkeys) |
+| `settings-processing.png` | 1280×800 | `a88edb0f28bbbc32d8e234bd4e7a7175589f096734c70d183ae514961f288015` | Settings → Playback → Processing (Standard vs Native runtime, backend, profiles/recipes) |
+| `settings-upscalers.png` | 1280×800 | `0563474f395fb6af35bbf6632f974b6b0c936b1ef99b288f6d027532d5170cd8` | Settings → Playback → Upscalers (optional downloadable ONNX spatial upscaler graphs) |
+| `appearance-before.png` | 1280×800 | `2c14677f81d11d37652d1a4af31b81946e8d1062f5846a23fa9b2488ac506147` | Catalogue baseline before live appearance preview |
+| `appearance-preview.png` | 1280×800 | `5e8ee9f0e902d208853cfe9d18e4bb1275e24e404e4e1089083182ee0ac842ac` | Catalogue live preview after accent/gradient/radius changes |
+
+### Mikai Web browser UI (`companion_browser_fixture` + Chromium)
+
+| File | Size | SHA-256 | Shows |
+|---|---|---|---|
+| `webui-home.png` | 1280×800 | `495c01efdaaf2567a6f2edb217267ea5f733d6133ebc0a97a1f5d4f0289b89fb` | Mikai Web Home view with search bar, discovery sections, and PC connection status |
+| `webui-browse.png` | 1280×800 | `3ee6f9ac3c9667998b3e6ae2fa41bf6950ba81605bb2e216ec8dd767df15367f` | Mikai Web Browse view with active format filter and catalogue grid |
+| `webui-player.png` | 1280×800 | `fb68605e231b561d375cf0b315c0c795e2a0029e40169e0f69112d157a07faac` | Mikai Web Title & Player playing a live progressive HLS stream with timeline, transport controls, and episode grid |
+| `webui-processing.png` | 1280×800 | `99fdde8a678d8ef89b32c98c55a501a39cd1b7169a8e0f9a090cd2eff34eef2d` | Mikai Web in-player **Picture & stream** drawer (Source, Picture, Audio, Info, and PC tabs with **Apply from this position**) |
+| `webui-library.png` | 1280×800 | `9afd1febf0c5baaea40fddf43e782fd2d7d8c689029ea4667b81f1331946ed5a` | Mikai Web Library view with shared watch history, recent titles, and video links |
+| `webui-tv.png` | 1280×720 | `4b40e16916fae25fa8f62b2211d8020c82de8e83f9ec5a9a638ca267b28d7e22` | Mikai Web Smart TV mode (`?tv=1`) with remote-navigation guide and large focus indicators |
+
+Capture conditions:
+
+- Platform: Linux x86_64, Qt 6.12.0, xcb/Xvfb + Openbox (`mikai 0.2.5`, `QT_ENABLE_HIGHDPI_SCALING=0`), bundled private `libmpv`, Google Chrome + Playwright for `webui-*.png`.
+- Desktop method: `release_gallery_probe --full-docs-gallery` captured real widgets and wrote `gallery-evidence.json` (`success: true`, `errors: []`, `workersDrained: true`).
+- Mikai Web method: `companion_browser_fixture` served the real embedded Mikai Web frontend over local IPv4 against a synthetic offline catalogue and 20s 720p24 H.264/AAC `testsrc2` stream.
+- Privacy: no API key, user account credentials, or personal watch history were used or exposed.
+
+## Historical gallery (`gallery-2026-11-24/`, `0.2.4.1`)
 
 | File | Size | SHA-256 | Shows |
 |---|---|---|---|
