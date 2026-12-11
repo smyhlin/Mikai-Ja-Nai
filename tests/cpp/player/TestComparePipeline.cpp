@@ -353,6 +353,7 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
     auto* grid = window.findChild<CompareGrid*>();
     const int sideMode = modeBox->findData(QStringLiteral("side_by_side"));
     QVERIFY(grid != nullptr && sideMode >= 0);
+    QVERIFY(grid->focusPolicy() != Qt::NoFocus);
     modeBox->setFocus();
     modeBox->setCurrentIndex(sideMode);
     QMetaObject::invokeMethod(modeBox, "activated", Q_ARG(int, sideMode));
