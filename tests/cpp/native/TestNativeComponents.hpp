@@ -55,6 +55,7 @@ class TestNativeComponents : public QObject {
   void upscalingPackReviewsAndQueuesMissingGraphs_data();
   void upscalingPackReviewsAndQueuesMissingGraphs();
   void upscalingSelectionSurvivesRefreshAndMissingGraphsFailVerification();
+  void upscalerQueueContinuesAfterIndividualCancellation();
   void concurrentUnitsSettleOnceEachAndCancelArmsEveryUnit();
   void componentProgressSeparatesCardsAndAggregatesSpatialGraphs();
   void runtimeCardNeverClaimsAnInstallItsInventoryDoesNotConfirm();

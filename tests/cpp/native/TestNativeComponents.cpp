@@ -1,4 +1,8 @@
 #include "TestNativeComponents.hpp"
+#include "../../fixtures/IdentityOnnxFixture.hpp"
+
+#include <backend/Cancellation.hpp>
+#include <backend/MikaiClient.hpp>
 
 #include "dialogs/ComponentStoreTab.hpp"
 #include "dialogs/ComponentStoreTabInternal.hpp"
@@ -6,6 +10,7 @@
 #include "workers/Runner.hpp"
 
 #include "native/components/NativeComponentCatalog.hpp"
+#include "native/components/AnimeJanaiConfig.hpp"
 #include "native/components/AnimeJanaiRuntimeStore.hpp"
 #include "native/components/NativeComponentStore.hpp"
 #include "native/components/NativeInstallRecovery.hpp"
@@ -15,7 +20,12 @@
 
 #include "native/bundle/NativePaths.hpp"
 
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <future>
 #include <iterator>
+#include <semaphore>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -853,6 +863,121 @@ void TestNativeComponents::upscalingSelectionSurvivesRefreshAndMissingGraphsFail
     QVERIFY(pack->isChecked());
     QCOMPARE(status->accessibleDescription(), QStringLiteral("busy"));
     QVERIFY(status->text().contains(QStringLiteral("Checking selected components")));
+}
+
+void TestNativeComponents::upscalerQueueContinuesAfterIndividualCancellation() {
+    using namespace std::chrono_literals;
+    struct Publisher {
+        UpscalerModel model;
+        QByteArray graph;
+        std::binary_semaphore entered{0};
+        std::binary_semaphore release{0};
+        std::future<QString> subscriber;
+        std::atomic_int requests{0};
+        bool released = false;
+    };
+    std::array<Publisher, 3> publishers;
+    const QDir store(customAnimeJanaiModelsDir());
+    for (qsizetype i = 0; i < qsizetype(publishers.size()); ++i) {
+        auto& publisher = publishers[i];
+        publisher.graph = mikai::tests::fixtures::makeTestIdentityOnnxGraph();
+        mikai::tests::fixtures::detail::appendBytes(publisher.graph, 3, QByteArray::number(i));
+        auto& model = publisher.model;
+        model.displayName = QStringLiteral("Components fixture graph %1").arg(i);
+        model.fileName = QStringLiteral("components-upscaler-fixture-%1.onnx").arg(i);
+        model.sha256 = sha256Of(publisher.graph);
+        model.id = QStringLiteral("sha256:") + model.sha256;
+        model.bytes = publisher.graph.size();
+        QCOMPARE(verifyInstalledUpscaler(model).state, UpscalerState::Absent);
+    }
+    const auto cleanup = qScopeGuard([&] {
+        for (const auto& publisher : publishers) {
+            const QString target = store.filePath(publisher.model.fileName);
+            QFile::remove(target + QStringLiteral(".source.json"));
+            QFile::remove(target);
+        }
+    });
+
+    mikai::backend::MikaiClient client({}, QStringLiteral("http://127.0.0.1:1"));
+    mikai::app::Runner runner;
+    mikai::app::ComponentStoreTab tab;
+    tab.setClient(&client);
+    tab.setRunner(&runner);
+    QTRY_VERIFY_WITH_TIMEOUT(tab.inventoryReady(), 5000);
+
+    std::atomic_bool individualCancelled{false};
+    const auto release = [](Publisher& publisher) {
+        if (!publisher.released) {
+            publisher.released = true;
+            publisher.release.release();
+        }
+    };
+    const auto releaseFixtures = qScopeGuard([&] {
+        if (tab.downloadActive()) tab.cancelAcquisition();
+        for (auto& publisher : publishers) release(publisher);
+        for (auto& publisher : publishers) {
+            if (publisher.subscriber.valid()) publisher.subscriber.wait();
+        }
+        runner.waitForDone(5000);
+    });
+    for (auto& publisher : publishers) {
+        auto* fixture = &publisher;
+        publisher.subscriber = std::async(std::launch::async, [fixture, &publishers, &individualCancelled] {
+            const mikai::backend::WorkCancellationScope scope(
+                fixture == &publishers.front() ? &individualCancelled : nullptr);
+            const detail::UpscalerFetch fetch = [fixture](const QString& path, const auto&, QString* reason) {
+                if (fixture->requests.fetch_add(1) != 0) {
+                    *reason = QStringLiteral("duplicate fixture publisher request");
+                    return false;
+                }
+                fixture->entered.release();
+                const auto deadline = std::chrono::steady_clock::now() + 8s;
+                while (!fixture->release.try_acquire_for(10ms)) {
+                    if (mikai::backend::WorkCancellationScope::cancellationRequested() ||
+                        std::chrono::steady_clock::now() >= deadline) {
+                        *reason = QStringLiteral("fixture publisher stopped");
+                        return false;
+                    }
+                }
+                return writeBytes(path, fixture->graph);
+            };
+            return detail::acquireUpscaler(fixture->model, {}, nullptr, fetch);
+        });
+        QVERIFY(publisher.entered.try_acquire_for(3s));
+    }
+
+    // Substitute small pinned graphs at the entry to the actual Components
+    // queue. Each controlled publisher stays blocked until Components asks for
+    // that graph; an independent fixture cannot make an unvisited item pass.
+    tab.selectedPacks_.clear();
+    tab.acquisitionSequenceActive_ = true;
+    for (const auto& publisher : publishers) tab.pendingUpscalers_.append(publisher.model);
+    tab.downloadRemainingComponents();
+    const auto isDownloading = [&](const UpscalerModel& model) {
+        const auto progress = tab.progressItems_.constFind(model.sha256);
+        return progress != tab.progressItems_.cend() && !progress->queued &&
+               progress->outcome == mikai::app::ComponentStoreTab::ProgressItem::Outcome::Active;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(isDownloading(publishers.front().model), 3000);
+    individualCancelled.store(true);
+    QTRY_VERIFY_WITH_TIMEOUT(publishers.front().subscriber.wait_for(0s) == std::future_status::ready,
+                             3000);
+    QVERIFY(publishers.front().subscriber.get().isEmpty());
+    QCOMPARE(verifyInstalledUpscaler(publishers.front().model).state, UpscalerState::Absent);
+    release(publishers.front());
+
+    for (auto& publisher : publishers) {
+        if (&publisher == &publishers.front()) continue;
+        QTRY_VERIFY_WITH_TIMEOUT(isDownloading(publisher.model), 3000);
+        release(publisher);
+        QVERIFY(!publisher.subscriber.get().isEmpty());
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!tab.acquisitionRunning(), 5000);
+    QCOMPARE(tab.statusReason(), QStringLiteral("Every selected pack is installed and verified."));
+    for (const auto& publisher : publishers) {
+        QCOMPARE(publisher.requests.load(), 1);
+        QCOMPARE(verifyInstalledUpscaler(publisher.model).state, UpscalerState::Verified);
+    }
 }
 
 void TestNativeComponents::cancelledTensorRtProvisioningDoesNotTouchItsFixtures() {

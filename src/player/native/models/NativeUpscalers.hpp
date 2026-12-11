@@ -90,10 +90,14 @@ using UpscalerProgress = std::function<void(UpscalerTransferStage, qint64, qint6
 
 /// Reuses a verified installation, or joins the current transfer for the same
 /// digest in this store. An invalid installation is never silently overwritten.
+/// Call off the GUI thread. The calling scope cancels only this request; the
+/// transfer stops when no subscriber remains. Progress runs on the caller's thread.
 QString acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
                        QString* reasonOut);
 
 namespace detail {
+// The publisher callback is copied into the shared worker and must own any
+// state that needs to outlive the first subscriber.
 using UpscalerFetch = std::function<bool(const QString& destination,
                                          const std::function<void(qint64, qint64)>& progress,
                                          QString* reason)>;

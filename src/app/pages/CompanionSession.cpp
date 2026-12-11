@@ -893,10 +893,14 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         }
         const auto duration = detail.sourceDurationSeconds > 0 ? detail.sourceDurationSeconds + playback_->startSeconds : 0;
         const auto produced = detail.producedUntilSeconds >= 0 ? detail.producedUntilSeconds + playback_->startSeconds : playback_->startSeconds;
+        // A growing prefix does not prove the episode's length. Only a
+        // successful ENDLIST can turn its produced endpoint into a duration.
+        const auto completionEnd = duration > 0 ? duration : (detail.producedUntilSeconds > 0 ? produced : 0);
         if (!ok || !std::isfinite(position) || position < 0 || position > 86400 ||
             media_.mediaUrl().isEmpty() || (!reset && (position < playback_->startSeconds - .5 || position > produced + 3)) ||
             (duration > 0 && position > duration + 3) || (reset && (position != 0 || finished)) ||
-            (finished && (!playback_->finished || duration <= 0 || position < duration - 3))) {
+            (finished && (!playback_->finished || !playback_->error.isEmpty() || !detail.endListCommitted ||
+                          completionEnd <= 0 || position < completionEnd - 3))) {
             failure(socket, QStringLiteral("invalidRequest"), "400 Bad Request");
             return;
         }

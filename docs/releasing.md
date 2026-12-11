@@ -238,6 +238,8 @@ For a tree that is already built, `bash packaging/linux/appimage.sh --build-dir 
 
 The AppImage stages the bundled module under the configured `MIKAI_LINUX_MPV_INSTALL_SUBDIR`; its launcher adds that same directory to the library search path.
 
+The staged executable and desktop integration assets follow the build's prefix-relative `CMAKE_INSTALL_BINDIR` and `CMAKE_INSTALL_DATADIR`. `AppRun` launches that executable, and the desktop entry, icon and AppStream metadata are copied from the staged data directory to the AppDir root.
+
 Requirements: `patchelf` and `appimagetool` on `PATH`, or `-DMIKAI_APPIMAGE_TOOL=/path/to/appimagetool`. Packaging refuses a build configured without Qt deployment, refuses a pinned mpv bundle whose FFmpeg has no TLS backend, and refuses an output directory that already exists. The artifact is `mikai-<version>-x86_64.AppImage` and, with its `SHA256SUMS`, is written under `build/appimage/_appimage/`.
 
 Qt's deployment omits the QPA platform plugins when the distribution Qt carries no qpa description (as on Arch), so the packaging copies the Qt plugin tree and gives every plugin an `$ORIGIN`-relative RUNPATH. The image deliberately excludes the C library, the loader and the GL/EGL driver libraries: a private libc beside the host loader is not portable, and GL dispatch belongs to the installed driver.

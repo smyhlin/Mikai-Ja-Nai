@@ -366,6 +366,7 @@ let mediaAttachment = 0;
 let tvNativeHls = false;
 let mediaFinished = false;
 let completionHandled = false;
+let completionAdvancePending = false;
 let preparing = false;
 let phase = "resolving";
 let preparationStarted = 0;
@@ -395,7 +396,7 @@ let rememberedDuration = 0;
 let sharedRecent = [];
 let sharedHistoryReady = false;
 const histories = new Map();
-let historyVersion = 0;
+let historyRefresh = null;
 let lastProgressReport = "";
 let progressPending = false;
 Object.assign(en, {homeTitle:"Watch something great.", homeSubtitle:"Pick up where you left off on your PC.",
@@ -1551,7 +1552,7 @@ function detachVideo() {
   mediaUrl = "";
   ++mediaAttachment;
   tvNativeHls = false;
-  completionHandled = false;
+  completionHandled = completionAdvancePending = false;
   pendingResume = 0;
   resumeOffered = false;
   if (hls) { hls.destroy(); hls = null; }
@@ -1960,6 +1961,7 @@ function currentMedia() {
 }
 
 function tryPlay() {
+  completionAdvancePending = false;
   const version = playbackVersion, attachment = mediaAttachment;
   video.play().catch(error => {
     if (version !== playbackVersion || attachment !== mediaAttachment || !mediaUrl || error.name === "AbortError") return;
@@ -1970,17 +1972,35 @@ function tryPlay() {
   });
 }
 
+function setPlaybackIntent(play) {
+  desiredPlaying = play;
+  if (!mediaUrl) {
+    if (queuedSeek !== null) queuedSeekPlayIntent = play;
+    if (ownedReceipt && ownedReceipt.paused !== !play) {
+      ownedReceipt.paused = !play;
+      rememberReceipt(ownedReceipt);
+    }
+    updatePlayerChrome();
+  } else if (play && (video.paused || video.ended)) tryPlay();
+  else if (!play && !video.paused) video.pause();
+}
+
 async function finishEpisode() {
   if (!currentMedia() || !video.ended || !mediaFinished || completionHandled) return;
   completionHandled = true;
   if (playing?.ref) {
+    // Replay can cancel advance without cancelling the accepted history update.
+    completionAdvancePending = true;
     const version = playbackVersion, attachment = mediaAttachment;
     const synced = await reportProgress(absolutePosition(), {finished:true});
     if (version !== playbackVersion || attachment !== mediaAttachment) return;
+    const stayedAtEnd = completionAdvancePending && video.ended && !video.seeking;
+    completionAdvancePending = false;
     if (!synced) {
       status("player-status", "completionSyncFailed", {error:true});
       return;
     }
+    if (!stayedAtEnd) return;
   }
   if (el("autoplay-next").checked && !el("next-episode").hidden) adjacentEpisode(1);
   else status("player-status", "finished");
@@ -2027,7 +2047,7 @@ function requestedHistoryPage() {
     : 1;
 }
 
-function applyHistorySnapshot(data, ref, requestedPage) {
+function applyHistorySnapshot(data, ref, requestedPage, updated = null) {
   if (!Array.isArray(data.recent) || !Array.isArray(data.entries)) return false;
   const page = Number(data.page) || requestedPage;
   const pages = Math.max(1, Number(data.pages) || 1);
@@ -2038,20 +2058,23 @@ function applyHistorySnapshot(data, ref, requestedPage) {
   if (historyPages.size > 8) historyPages.delete(historyPages.keys().next().value);
   lastHistoryPage = page;
   if (page === 1) sharedEntries = entries;
-  for (const row of [...entries,...sharedRecent]) if (row.history) histories.set(row.ref, row.history);
-  if (ref && data.history) histories.set(ref, data.history);
+  for (const rows of [entries, sharedRecent])
+    for (const row of rows)
+      if (row.history && !updated?.has(row.ref)) histories.set(row.ref, row.history);
+  if (ref && data.history && !updated?.has(ref)) histories.set(ref, data.history);
   sharedHistoryReady = true;
   return true;
 }
 
 async function refreshHistory() {
-  const version = ++historyVersion;
+  const refresh = historyRefresh = {updated:null};
   const ref = details?.ref || "";
   const requested = requestedHistoryPage();
   const route = routeVersion;
   try {
     const data = await request("history", {...(ref ? {ref} : {}), page:requested, limit:100});
-    if (version !== historyVersion || route !== routeVersion || !applyHistorySnapshot(data, ref, requested)) return false;
+    if (refresh !== historyRefresh || route !== routeVersion ||
+        !applyHistorySnapshot(data, ref, requested, refresh.updated)) return false;
     if (currentView === "library" && ["continue","history","recent"].includes(libraryTab)) {
       const section = el("library-section");
       if (section && (libraryTab !== "history" || lastHistoryPage === requested) &&
@@ -2063,6 +2086,7 @@ async function refreshHistory() {
     refreshFavourite();
     return true;
   } catch { return false; }
+  finally { if (historyRefresh === refresh) historyRefresh = null; }
 }
 
 function reportProgress(position, {finished=false, reset=false} = {}) {
@@ -2106,7 +2130,8 @@ function reportProgress(position, {finished=false, reset=false} = {}) {
     }
     if (finished) {
       if (!current() || response.episode !== target.episode || !response.history) return false;
-      ++historyVersion; // An earlier history poll must not overwrite this acknowledgement.
+      // A snapshot already in flight can still supply other titles on its page.
+      if (historyRefresh) (historyRefresh.updated ??= new Set()).add(ref);
       storage.write(progressKey(target), 0);
       remember(0);
     } else progressPending = false;
@@ -2349,6 +2374,7 @@ function seekTo(offset, playIntent = null) {
         directRetrySeek = null;
         pendingHistoryRewind = ownedReceipt && marksHistoryRewind(origin + target, playIntent)
           ? {id:ownedReceipt.id, attachment:mediaAttachment, position:origin + target} : null;
+        completionAdvancePending = false;
         video.currentTime = target;
         if (!video.seeking) settleHistoryRewind();
         pendingResume = 0;
@@ -2950,13 +2976,22 @@ function renderCatalogueTools({draft = browseFilters, open = false, advancedOpen
   const summary = make("summary", t("filters") + (count ? " · " + count : ""), "filter-chip");
   const form = make("form", "", "filter-form");
   const grid = make("div", "", "filter-grid");
-  for (const [name, label, options] of [
-    ["sort", "sort", metadataOptions("animeSortFields", metadataOptions("anime_sort_fields", ["name", "year", "views", "score"]))],
+  for (const [name, label, options, fromMetadata] of [
+    ["sort", "sort", metadataOptions("animeSortFields", metadataOptions("anime_sort_fields", ["name", "year", "views", "score"])), true],
     ["order", "sortOrder", [{value: "desc", label: t("descending")}, {value: "asc", label: t("ascending")}]],
-    ["formats", "format", metadataOptions("formats")], ["statuses", "titleStatus", metadataOptions("statuses")],
-    ["seasons", "season", metadataOptions("seasons")],
+    ["formats", "format", metadataOptions("formats"), true], ["statuses", "titleStatus", metadataOptions("statuses"), true],
+    ["seasons", "season", metadataOptions("seasons"), true],
     ["licensed", "licensedFilter", [{value: "true", label: t("yes")}, {value: "false", label: t("no")}]]
-  ]) grid.append(field(t(label), selectControl(name, options, draft[name] || "", true)));
+  ]) {
+    const value = draft[name] || "";
+    const control = selectControl(name, options, value, true);
+    // Keep missing choices in the form so serializing a draft distinguishes them from a clear.
+    if (fromMetadata && value && !control.value) {
+      control.append(processingOption(value, enumLabel(name, value)));
+      control.value = value;
+    }
+    grid.append(field(t(label), control));
+  }
   const yearFrom = textInput("year_from", draft.year_from || "", "number");
   const yearTo = textInput("year_to", draft.year_to || "", "number");
   const yearInputs = [yearFrom, yearTo];
@@ -3060,7 +3095,7 @@ async function desktopAction(action, values = {}) {
 }
 async function historyAction(action, values = {}) {
   const result = await request("history-action", {action, ...values}, "POST");
-  ++historyVersion;
+  historyRefresh = null;
   if (action === "remove-title") {
     histories.delete(values.ref);
     sharedEntries = sharedEntries.filter(row => row.ref !== values.ref);
@@ -4886,18 +4921,6 @@ el("reset-encoding").addEventListener("click", () => {
   }
   renderEncoderNote();
 });
-function setPlaybackIntent(play) {
-  desiredPlaying = play;
-  if (!mediaUrl) {
-    if (queuedSeek !== null) queuedSeekPlayIntent = play;
-    if (ownedReceipt && ownedReceipt.paused !== !play) {
-      ownedReceipt.paused = !play;
-      rememberReceipt(ownedReceipt);
-    }
-    updatePlayerChrome();
-  } else if (play && (video.paused || video.ended)) tryPlay();
-  else if (!play && !video.paused) video.pause();
-}
 el("toggle-play").addEventListener("click", () =>
   setPlaybackIntent(mediaUrl ? video.paused || video.ended : !desiredPlaying));
 video.addEventListener("click", () => {
@@ -4940,6 +4963,10 @@ video.addEventListener("timeupdate", () => {
 });
 video.addEventListener("pause", saveProgress);
 video.addEventListener("ended", finishEpisode);
+for (const event of ["seeking", "play"])
+  video.addEventListener(event, () => {
+    if (completionAdvancePending && currentMedia()) completionAdvancePending = false;
+  });
 video.addEventListener("loadeddata", () => {
   if (!currentMedia()) return;
   tvNativeHls = false;

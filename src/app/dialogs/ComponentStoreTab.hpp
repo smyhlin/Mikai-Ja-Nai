@@ -19,6 +19,7 @@
 #include <memory>
 #include <optional>
 
+class TestNativeComponents;
 class TestPublicApiUi;
 class QComboBox;
 class QEvent;
@@ -141,6 +142,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    friend class ::TestNativeComponents;
     friend class ::TestPublicApiUi;
     bool storageBusy() const;
     void buildUi();

@@ -20,10 +20,13 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryFile>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <exception>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <utility>
 
 namespace mplayer {
@@ -304,105 +307,186 @@ QString installUpscalerFile(const UpscalerModel& model, const QString& sourcePat
     return installUpscalerInput(model, input, reasonOut);
 }
 
+namespace {
+
+struct UpscalerTransfer {
+    struct Progress {
+        UpscalerTransferStage stage = UpscalerTransferStage::Downloading;
+        qint64 received = 0;
+        qint64 total = 0;
+        quint64 revision = 0;
+    };
+
+    std::thread worker;
+    std::condition_variable changed;
+    std::atomic_bool stop{false};
+    Progress progress;
+    QString id;
+    QString reason;
+    std::exception_ptr failure;
+    int subscribers = 1;
+    bool done = false;
+};
+
+QString runUpscalerTransfer(const UpscalerModel& model, const UpscalerProgress& progress,
+                            QString& reason, const detail::UpscalerFetch& fetch) {
+    using mikai::backend::WorkCancellationScope;
+    // The row may have been queued while the other page installed this graph.
+    // Only this full proof can skip the publisher request.
+    const UpscalerInstallation stored = verifyInstalledUpscaler(model);
+    if (stored.state == UpscalerState::Verified) return stored.registeredId;
+    if (stored.state == UpscalerState::Invalid) {
+        reason = stored.reason;
+        return {};
+    }
+    if (!ownedStore(customAnimeJanaiModelsDir())) {
+        reason = QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected.");
+        return {};
+    }
+
+    QTemporaryDir scratch;
+    if (!scratch.isValid()) {
+        reason = QCoreApplication::translate("NativeUpscalers", "Cannot create temporary model storage.");
+        return {};
+    }
+    const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
+    const auto cancelled = [&reason] {
+        reason = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
+        return QString();
+    };
+    if (WorkCancellationScope::cancellationRequested()) return cancelled();
+    progress(UpscalerTransferStage::Downloading, 0, model.bytes);
+    if (!fetch(downloaded, [&progress](qint64 received, qint64 total) {
+            progress(UpscalerTransferStage::Downloading, received, total);
+        }, &reason)) {
+        return {};
+    }
+    if (WorkCancellationScope::cancellationRequested()) return cancelled();
+    progress(UpscalerTransferStage::Installing, model.bytes, model.bytes);
+    return installUpscalerFile(model, downloaded, &reason);
+}
+
+}  // namespace
+
 QString detail::acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
                                 QString* reasonOut, const UpscalerFetch& fetch) {
     using mikai::backend::WorkCancellationScope;
+    using namespace std::chrono_literals;
+    constexpr auto subscriberPollInterval = 100ms;
     const auto cancelled = [&]() -> QString {
         if (reasonOut) {
             *reasonOut = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
         }
         return {};
     };
-    if (WorkCancellationScope::cancellationRequested()) return cancelled();
 
-    struct Transfer {
-        std::condition_variable changed;
-        QString id;
-        QString reason;
-        bool done = false;
-    };
     static std::mutex mutex;
-    static QMap<std::pair<QString, QString>, std::shared_ptr<Transfer>> inFlight;
+    static QMap<std::pair<QString, QString>, std::shared_ptr<UpscalerTransfer>> inFlight;
     QString store = QDir::cleanPath(customAnimeJanaiModelsDir());
     if (pathCaseSensitivity() == Qt::CaseInsensitive) store = store.toCaseFolded();
     const auto key = std::pair{store, model.sha256.toLower()};
-    std::unique_lock lock(mutex);
-    if (const auto existing = inFlight.constFind(key); existing != inFlight.cend()) {
-        const auto transfer = existing.value();
-        lock.unlock();
-        if (progress) progress(UpscalerTransferStage::Joining, 0, model.bytes);
-        lock.lock();
-        while (!transfer->done && !WorkCancellationScope::cancellationRequested())
-            transfer->changed.wait_for(lock, std::chrono::milliseconds(100));
+
+    std::shared_ptr<UpscalerTransfer> transfer;
+    bool joined = false;
+    for (;;) {
         if (WorkCancellationScope::cancellationRequested()) return cancelled();
-        if (reasonOut) *reasonOut = transfer->reason;
-        return transfer->id;
+        std::unique_lock lock(mutex);
+        const auto existing = inFlight.constFind(key);
+        if (existing != inFlight.cend()) {
+            const auto current = existing.value();
+            if (current->subscribers == 0) {
+                // All requests withdrew. Keep this key reserved until the
+                // cancelled transfer and its scratch files have been retired.
+                current->changed.wait_for(lock, subscriberPollInterval);
+                continue;
+            }
+            transfer = current;
+            ++transfer->subscribers;
+            joined = true;
+            break;
+        }
+
+        transfer = std::make_shared<UpscalerTransfer>();
+        inFlight.insert(key, transfer);
+        try {
+            // Run under the transfer's own cancellation scope, not whichever
+            // Runner and panel happened to arrive first. Progress is relayed
+            // on each subscriber's thread; the worker borrows no caller state.
+            transfer->worker = std::thread([state = transfer.get(), key, model, fetch] {
+                const WorkCancellationScope scope(&state->stop);
+                try {
+                    state->id = runUpscalerTransfer(model, [state](UpscalerTransferStage stage,
+                                                                  qint64 received, qint64 total) {
+                        {
+                            const std::lock_guard lock(mutex);
+                            auto& update = state->progress;
+                            update = {stage, received, total, update.revision + 1};
+                        }
+                        state->changed.notify_all();
+                    }, state->reason, fetch);
+                    if (state->id.isEmpty() && state->reason.isEmpty()) {
+                        state->reason = QCoreApplication::translate(
+                            "NativeUpscalers", "The model could not be installed.");
+                    }
+                } catch (...) {
+                    state->failure = std::current_exception();
+                }
+                {
+                    const std::lock_guard lock(mutex);
+                    state->done = true;
+                    inFlight.remove(key);
+                }
+                state->changed.notify_all();
+            });
+        } catch (...) {
+            inFlight.remove(key);
+            throw;
+        }
+        break;
     }
 
-    const auto transfer = std::make_shared<Transfer>();
-    inFlight.insert(key, transfer);
-    lock.unlock();
-    // Joiners only read the outcome after observing done with the mutex held.
-    QString& id = transfer->id;
-    QString& reason = transfer->reason;
-    const auto publishResult = qScopeGuard([&] {
-        if (id.isEmpty() && reason.isEmpty()) {
-            reason = QCoreApplication::translate("NativeUpscalers", "The model could not be installed.");
-        }
-        if (reasonOut) *reasonOut = reason;
+    const auto unsubscribe = qScopeGuard([&] {
         {
-            const std::lock_guard doneLock(mutex);
-            transfer->done = true;
-            inFlight.remove(key);
+            const std::lock_guard lock(mutex);
+            if (--transfer->subscribers != 0) return;
+            transfer->stop.store(true, std::memory_order_relaxed);
         }
-        transfer->changed.notify_all();
+        // The last subscriber owns the drain, on its Runner worker. Earlier
+        // subscribers leave immediately; shutdown cannot outlive transfer cleanup.
+        transfer->worker.join();
     });
 
-    // The row may have been queued while the other page installed this graph.
-    // Only this full proof can skip the publisher request.
-    const UpscalerInstallation stored = verifyInstalledUpscaler(model);
-    if (stored.state == UpscalerState::Verified) {
-        id = stored.registeredId;
-    } else if (stored.state == UpscalerState::Invalid) {
-        reason = stored.reason;
-    } else if (!ownedStore(customAnimeJanaiModelsDir())) {
-        reason = QCoreApplication::translate("NativeUpscalers", "The app-owned model store is unavailable or redirected.");
-    } else {
-        QTemporaryDir scratch;
-        if (!scratch.isValid()) {
-            reason = QCoreApplication::translate("NativeUpscalers", "Cannot create temporary model storage.");
-            return {};
+    if (joined && progress) progress(UpscalerTransferStage::Joining, 0, model.bytes);
+    quint64 lastRevision = 0;
+    for (;;) {
+        if (WorkCancellationScope::cancellationRequested()) return cancelled();
+        std::unique_lock lock(mutex);
+        if (progress && transfer->progress.revision != lastRevision) {
+            const auto update = transfer->progress;
+            lastRevision = update.revision;
+            lock.unlock();
+            progress(update.stage, update.received, update.total);
+        } else if (transfer->done) {
+            lock.unlock();
+            if (WorkCancellationScope::cancellationRequested()) return cancelled();
+            if (transfer->failure) std::rethrow_exception(transfer->failure);
+            if (reasonOut) *reasonOut = transfer->reason;
+            return transfer->id;
+        } else {
+            transfer->changed.wait_for(lock, subscriberPollInterval);
         }
-        const QString downloaded = scratch.filePath(QStringLiteral("graph.onnx"));
-        if (WorkCancellationScope::cancellationRequested()) {
-            reason = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
-            return {};
-        }
-        if (progress) progress(UpscalerTransferStage::Downloading, 0, model.bytes);
-        if (!fetch(downloaded, [&progress](qint64 received, qint64 total) {
-                if (progress) progress(UpscalerTransferStage::Downloading, received, total);
-            }, &reason)) {
-            return {};
-        }
-        if (WorkCancellationScope::cancellationRequested()) {
-            reason = QCoreApplication::translate("NativeUpscalers", "Model publication was cancelled.");
-            return {};
-        }
-        if (progress) progress(UpscalerTransferStage::Installing, model.bytes, model.bytes);
-        id = installUpscalerFile(model, downloaded, &reason);
     }
-    return id;
 }
 
 QString acquireUpscaler(const UpscalerModel& model, const UpscalerProgress& progress,
                        QString* reasonOut) {
-    const QUrl source(model.url);
     return detail::acquireUpscaler(model, progress, reasonOut,
-        [&](const QString& destination,
-            const std::function<void(qint64, qint64)>& bytes, QString* reason) {
+        [source = QUrl(model.url), size = model.bytes, digest = model.sha256](
+            const QString& destination, const std::function<void(qint64, qint64)>& bytes,
+            QString* reason) {
             constexpr int kModelDownloadTimeoutMs = 120000;
             return mikai::backend::downloadToFile(
-                source, destination, model.bytes, model.sha256, bytes, {}, reason,
+                source, destination, size, digest, bytes, {}, reason,
                 [&source](const QUrl& target) { return modelDownloadUrlAllowed(source, target); },
                 kModelDownloadTimeoutMs);
         });

@@ -231,6 +231,86 @@ const server=http.createServer(async(req,res)=>{
   }catch(error){errors.push('server: '+error.message);res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'invalidRequest'}));}
 });
 function record(name,data={}){results.push({name,pass:true,...data});console.log('PASS '+name);}
+async function delayedBrowseFilterContracts(browser) {
+  const bookmarked = {formats:'TV', statuses:'airing', seasons:'spring'};
+  const searches = response => new URL(response.url()).pathname === base + 'api/search';
+  const expectedChips = ['Format: TV ×', 'Season: spring ×', 'Status: airing ×'];
+  for (const scenario of ['cold', 'closed draft', 'open draft']) {
+    const page = await browser.newPage({locale:'en-GB'});
+    page.on('pageerror', error => errors.push(error.message));
+    let releaseMetadata;
+    const metadataGate = new Promise(resolve => { releaseMetadata = resolve; });
+    try {
+      await page.route(/\/api\/metadata(?:\?|$)/, async route => {
+        await metadataGate;
+        await route.fulfill({json:wrapped(metadata)});
+      });
+      const url = origin + base + '#browse?page=1&' + new URLSearchParams(bookmarked);
+      const [initial] = await Promise.all([page.waitForResponse(searches), page.goto(url)]);
+      assert.deepEqual(Object.fromEntries(new URL(initial.url()).searchParams),
+        {q:'', page:'1', sort:'name', ...bookmarked});
+
+      const filters = page.locator('#catalogue-filters');
+      const disclosure = filters.locator(':scope > summary');
+      const advanced = filters.locator('#catalogue-filters-advanced');
+      const from = filters.locator('input[name="year_from"]');
+      const teams = advanced.locator('input[name="teams"]');
+      const select = name => filters.locator(`select[name="${name}"]`);
+      const chips = page.locator('#catalogue-tools .active-filters button');
+      await filters.getByText('Loading filter choices…', {exact:true}).waitFor({state:'attached'});
+      assert.equal(await filters.getAttribute('open'), null);
+      assert.deepEqual((await chips.allTextContents()).sort(), expectedChips);
+
+      if (scenario !== 'cold') {
+        await disclosure.click();
+        await from.fill('2020');
+        await advanced.locator('summary').click();
+        await teams.fill('42');
+        assert.equal(await select('statuses').inputValue(), 'airing');
+        await select('statuses').selectOption('');
+        if (scenario === 'closed draft') await disclosure.click();
+      }
+      releaseMetadata();
+
+      if (scenario === 'open draft') await filters.getByRole('button', {name:'Sync now', exact:true}).click();
+      await select('formats').locator('option[value="OVA"]').waitFor({state:'attached'});
+      if (scenario !== 'open draft') {
+        assert.equal(await filters.getAttribute('open'), null);
+        await disclosure.click();
+      }
+      assert.deepEqual((await chips.allTextContents()).sort(), expectedChips);
+      assert.equal(page.url(), url);
+      assert.equal(await select('formats').inputValue(), 'TV');
+      assert.equal(await select('seasons').inputValue(), 'spring');
+      assert.equal(await select('statuses').inputValue(), scenario === 'cold' ? 'airing' : '');
+
+      const edited = {...bookmarked};
+      if (scenario === 'cold') {
+        await from.fill('2020');
+      } else {
+        assert.equal(await from.inputValue(), '2020');
+        assert.equal(await teams.isVisible(), true);
+        assert.equal(await teams.inputValue(), '42');
+        delete edited.statuses;
+        edited.teams = '42';
+      }
+      const [applied] = await Promise.all([
+        page.waitForResponse(searches), filters.locator('button[type="submit"]').click()
+      ]);
+      assert.deepEqual(Object.fromEntries(new URL(applied.url()).searchParams),
+        {q:'', page:'1', sort:'name', yearFrom:'2020', ...edited});
+      const hashParams = new URLSearchParams(new URL(page.url()).hash.slice('#browse?'.length));
+      assert.deepEqual(Object.fromEntries(hashParams), {page:'1', year_from:'2020', ...edited});
+      record(scenario === 'cold'
+        ? 'Browse loads bookmarked choices to match the chips and retains them on year submit'
+        : `Browse preserves edits and an explicit clear through delayed metadata with a ${scenario}`);
+    } finally {
+      releaseMetadata();
+      await page.unrouteAll({behavior:'wait'});
+      await page.close();
+    }
+  }
+}
 async function browseFilterContracts(page) {
   await page.locator('#nav-browse').click();
   await page.waitForURL(url => url.hash === '#browse?');
@@ -933,6 +1013,7 @@ async function run(){
     if (process.argv.includes('--browse-only')) {
       await navigate('#');
       await browseFilterContracts(page);
+      await delayedBrowseFilterContracts(browser);
       assert.deepEqual(errors, []);
       return;
     }
@@ -945,6 +1026,7 @@ async function run(){
     await page.locator('#recent-items a').first().focus();const focusedHref=await page.locator('#recent-items a').first().getAttribute('href');
     await page.evaluate(()=>refreshHistory());assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('href')),focusedHref);record('background history refresh retains Home keyboard focus');
     await browseFilterContracts(page);
+    await delayedBrowseFilterContracts(browser);
     await page.locator('#results .card').first().click();await page.locator('#title-content:not([hidden])').waitFor();await assertVisible('#title-extras');
     assert.equal(await page.locator('#picture-settings').getAttribute('open'),null);await page.locator('#picture-settings > summary').click();await assertVisible('#processing-family');
     await page.locator('#processing-family').selectOption('standard');assert.equal(await page.locator('#model').inputValue(),'builtin1002');record('switching to AnimeJaNai selects Balanced in the processing disclosure');

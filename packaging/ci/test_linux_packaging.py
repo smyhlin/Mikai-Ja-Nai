@@ -1,5 +1,6 @@
-"""Exercise AppImage staging and distro digest gates without a full release build."""
+"""Exercise Linux runtime pinning and packaging without a full release build."""
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -38,17 +39,106 @@ class Fixture(unittest.TestCase):
         return result
 
 
+@unittest.skipUnless(platform.system() == 'Linux' and shutil.which('ninja'), 'requires Linux and Ninja')
+class CMakeMpvPinContracts(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.project = self.write('project/CMakeLists.txt', '''cmake_minimum_required(VERSION 3.25)
+project(mpv-pin LANGUAGES C)
+set(CMAKE_INSTALL_BINDIR bin)
+# The fixture libraries have ELF magic but no real dynamic sections.
+set(CMAKE_READELF "")
+include(cmake/MikaiLinuxMpv.cmake)
+add_executable(player main.c)
+set(MIKAI_LINUX_MPV_BUILD_LIBRARIES "${MIKAI_LINUX_MPV_INSTALL_LIBRARIES}")
+mikai_linux_deploy_mpv_build_tree(player "Deploying fixture mpv")
+''').parent
+        self.write('project/main.c', 'int main(void) { return 0; }\n')
+        for path in ('cmake/MikaiLinuxMpv.cmake', 'cmake/MikaiPatchelf.cmake'):
+            target = self.project / path
+            target.parent.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / path, target)
+        self.patchelf = self.write('patchelf', '#!/bin/sh\nexit 0\n', executable=True)
+        self.build_dir = self.root / 'build'
+
+    def make_archive(self, name):
+        archive = self.project / 'release-artifacts' / name
+        archive.parent.mkdir(exist_ok=True)
+        payload = b'\x7fELF' + name.encode()
+        with tarfile.open(archive, 'w') as tar:
+            libraries = ('libmpv.so.2', 'ajn-mvtools.so', 'libavfilter.so.12', 'libplacebo.so.387',
+                         'libavcodec.so.63', 'libx264.so.163', 'libavformat.so.64', 'libssl.so.3')
+            for member in (*libraries, 'licenses/mvtools/LICENSE', 'licenses/mvtools/UPSTREAM.md'):
+                data = payload if member in libraries else b'fixture notice'
+                entry = tarfile.TarInfo(member)
+                entry.size = len(data)
+                tar.addfile(entry, io.BytesIO(data))
+        return hashlib.sha256(archive.read_bytes()).hexdigest(), payload
+
+    def set_pin(self, name, digest):
+        self.write('project/packaging/mpv/linux-runtime.sha256', f'{digest}  {name}\n')
+
+    def configure(self, *args, check=True):
+        return self.command(CMAKE, '-S', self.project, '-B', self.build_dir, '-G', 'Ninja',
+                            '-DMIKAI_LINUX_BUNDLE_MPV=ON', f'-DMIKAI_PATCHELF_EXECUTABLE={self.patchelf}',
+                            *args, check=check)
+
+    def assert_digest_refused(self, result, expected, actual):
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn('The Linux mpv archive SHA-256 does not match the configured expectation',
+                      result.stdout)
+        self.assertIn(f'expected {expected}', result.stdout)
+        self.assertIn(f'got {actual}', result.stdout)
+
+    def test_incremental_build_follows_changed_pin(self):
+        first_digest, first_payload = self.make_archive('first.tar')
+        second_digest, second_payload = self.make_archive('second.tar')
+        self.set_pin('first.tar', first_digest)
+        self.configure()
+        self.command(CMAKE, '--build', self.build_dir)
+        deployed = self.build_dir / 'mpv/libmpv.so.2'
+        self.assertEqual(deployed.read_bytes(), first_payload)
+
+        self.set_pin('second.tar', second_digest)
+        self.command(CMAKE, '--build', self.build_dir)
+        self.assertEqual(deployed.read_bytes(), second_payload)
+
+    def test_explicit_digest_survives_pin_change_until_cleared(self):
+        first_digest, _ = self.make_archive('first.tar')
+        second_digest, second_payload = self.make_archive('second.tar')
+        self.set_pin('first.tar', first_digest)
+        self.configure(f'-DMIKAI_LINUX_MPV_EXPECTED_SHA256={first_digest}')
+
+        self.set_pin('second.tar', second_digest)
+        result = self.configure(check=False)
+        self.assert_digest_refused(result, first_digest, second_digest)
+
+        self.configure('-U', 'MIKAI_LINUX_MPV_EXPECTED_SHA256')
+        self.command(CMAKE, '--install', self.build_dir, '--prefix', self.root / 'install')
+        self.assertEqual((self.root / 'install/bin/mpv/libmpv.so.2').read_bytes(), second_payload)
+
+    def test_mismatched_archive_is_refused(self):
+        published_digest, _ = self.make_archive('published.tar')
+        other_digest, _ = self.make_archive('other.tar')
+        self.set_pin('published.tar', published_digest)
+        result = self.configure(f'-DMIKAI_LINUX_MPV_ARCHIVE={self.project / "release-artifacts/other.tar"}',
+                                check=False)
+        self.assert_digest_refused(result, published_digest, other_digest)
+
+
 @unittest.skipUnless(platform.system() == 'Linux', 'AppImage packaging requires Linux')
 class AppImageContracts(Fixture):
-    def stage(self, subdir, *, include_module=True, bundled=True):
-        fixture = self.root / 'fixture'
-        fixture.mkdir(exist_ok=True)
-        if not (fixture / 'cmake').exists():
-            (fixture / 'cmake').symlink_to(ROOT / 'cmake', target_is_directory=True)
-        self.write('fixture/CMakeLists.txt', '''cmake_minimum_required(VERSION 3.25)
+    integration_files = ('applications/mikai.desktop', 'icons/hicolor/512x512/apps/mikai.png',
+                         'metainfo/mikai.metainfo.xml')
+
+    def stage(self, subdir, *, bindir=None, datadir=None, missing=None):
+        scratch = Path(tempfile.mkdtemp(dir=self.root))
+        fixture = scratch / 'fixture'
+        fixture.mkdir()
+        (fixture / 'cmake').symlink_to(ROOT / 'cmake', target_is_directory=True)
+        self.write(fixture / 'CMakeLists.txt', '''cmake_minimum_required(VERSION 3.25)
 project(mikai VERSION 1.2.3 LANGUAGES NONE)
-set(CMAKE_INSTALL_BINDIR bin)
-set(CMAKE_INSTALL_DATADIR share)
+include(GNUInstallDirs)
 set(MIKAI_LINUX_DEPLOY_QT ON)
 set(MIKAI_LINUX_MPV_TLS ON)
 configure_file("$ENV{MIKAI_SOURCE}/packaging/linux/release-config.cmake.in" mikai-linux-release.cmake @ONLY)
@@ -56,61 +146,97 @@ include(cmake/MikaiBenchmarks.cmake)
 foreach(clip IN LISTS MIKAI_BENCHMARK_CLIPS)
   file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/${MIKAI_BENCHMARK_SOURCE_SUBDIR}/${clip}" "fixture")
 endforeach()
-install(DIRECTORY "${MIKAI_BENCHMARK_SOURCE_SUBDIR}/" DESTINATION share/mikai/benchmarks)
-install(DIRECTORY payload/ DESTINATION . USE_SOURCE_PERMISSIONS)
-if(INCLUDE_MODULE)
-  install(FILES libmpv.so.2 DESTINATION "${MIKAI_LINUX_MPV_INSTALL_SUBDIR}")
+install(DIRECTORY "${MIKAI_BENCHMARK_SOURCE_SUBDIR}/" DESTINATION "${CMAKE_INSTALL_DATADIR}/mikai/benchmarks")
+install(DIRECTORY payload/ DESTINATION .)
+install(DIRECTORY integration/ DESTINATION "${CMAKE_INSTALL_DATADIR}")
+install(PROGRAMS mikai DESTINATION "${CMAKE_INSTALL_BINDIR}" OPTIONAL)
+file(RELATIVE_PATH qt_prefix "/${CMAKE_INSTALL_BINDIR}" "/")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/qt.conf" "[Paths]\\nPrefix=${qt_prefix}\\n")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qt.conf" DESTINATION "${CMAKE_INSTALL_BINDIR}")
+if(MIKAI_LINUX_MPV_BUNDLE)
+  install(FILES libmpv.so.2 DESTINATION "${MIKAI_LINUX_MPV_INSTALL_SUBDIR}" OPTIONAL)
 endif()
 ''')
-        if include_module:
-            self.write('fixture/libmpv.so.2', 'fixture module')
-        self.write('fixture/payload/bin/mikai', '''#!/bin/sh
+        if subdir and missing != 'libmpv.so.2':
+            self.write(fixture / 'libmpv.so.2', 'fixture module')
+        if missing != 'mikai':
+            self.write(fixture / 'mikai', '''#!/bin/sh
 printf '%s\\n' "$LD_LIBRARY_PATH" "$MIKAI_ORIG_LD_LIBRARY_PATH" "$1"
-''', executable=True)
-        self.write('fixture/payload/bin/qt.conf', '[Paths]\nPrefix=..\n')
-        for path in ('share/applications/mikai.desktop', 'share/icons/hicolor/512x512/apps/mikai.png',
-                     'share/metainfo/mikai.metainfo.xml', 'plugins/platforms/libqoffscreen.so'):
-            self.write(f'fixture/payload/{path}', 'fixture')
+''')
+        for path in self.integration_files:
+            if path != missing:
+                self.write(fixture / 'integration' / path, path)
+        self.write(fixture / 'payload/plugins/platforms/libqoffscreen.so', 'fixture')
         for module in ('QtQuick', 'QtQuick/Controls', 'QtQuick/Controls/Basic', 'QtQuick/Dialogs'):
             for entry in ('qmldir', 'libplugin.so'):
-                self.write(f'fixture/payload/qml/{module}/{entry}', 'fixture')
+                self.write(fixture / f'payload/qml/{module}/{entry}', 'fixture')
         for library in ('Core', 'Gui', 'Qml', 'Quick', 'QuickControls2'):
-            self.write(f'fixture/payload/lib/libQt6{library}.so.6', 'fixture')
-        tool = self.write('appimagetool', '#!/bin/sh\ntest -x "$1/AppRun" && printf fixture > "$2"\n',
+            self.write(fixture / f'payload/lib/libQt6{library}.so.6', 'fixture')
+        tool = self.write(scratch / 'appimagetool', '#!/bin/sh\ntest -x "$1/AppRun" && printf fixture > "$2"\n',
                           executable=True)
         self.env['MIKAI_SOURCE'] = str(ROOT)
-        with tempfile.TemporaryDirectory(dir=self.root) as scratch:
-            build = Path(scratch) / 'build'
-            self.command(CMAKE, '-S', fixture, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
-                         f'-DMIKAI_LINUX_MPV_INSTALL_SUBDIR={subdir}',
-                         f'-DMIKAI_LINUX_MPV_BUNDLE={"ON" if bundled else "OFF"}',
-                         f'-DINCLUDE_MODULE={"ON" if include_module else "OFF"}')
-            output = self.root / (Path(scratch).name + '-output')
-            result = self.command(CMAKE, f'-DBUILD_DIR={build}', f'-DOUTPUT_DIR={output}',
-                                  f'-DAPPIMAGE_TOOL={tool}', '-DMIKAI_PATCHELF_EXECUTABLE=/usr/bin/false',
-                                  '-P', ROOT / 'packaging/linux/AppImage.cmake', check=False)
+        install_dirs = [f'-DCMAKE_INSTALL_{kind}={value}' for kind, value in
+                        (('BINDIR', bindir), ('DATADIR', datadir)) if value is not None]
+        build = scratch / 'build'
+        self.command(CMAKE, '-S', fixture, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+                     '-DCMAKE_INSTALL_PREFIX=/usr', '-DCMAKE_INSTALL_LIBDIR=lib',
+                     f'-DMIKAI_LINUX_MPV_INSTALL_SUBDIR={subdir}',
+                     f'-DMIKAI_LINUX_MPV_BUNDLE={"ON" if subdir else "OFF"}', *install_dirs)
+        output = scratch / 'output'
+        result = self.command(CMAKE, f'-DBUILD_DIR={build}', f'-DOUTPUT_DIR={output}',
+                              f'-DAPPIMAGE_TOOL={tool}', '-DMIKAI_PATCHELF_EXECUTABLE=/usr/bin/false',
+                              '-P', ROOT / 'packaging/linux/AppImage.cmake', check=False)
         return result, output / 'Mikai.AppDir'
+
+    def assert_staged_layout(self, appdir, subdir, bindir='bin', datadir='share'):
+        self.assertTrue((appdir / 'usr' / bindir / 'mikai').is_file())
+        for path in self.integration_files:
+            self.assertEqual((appdir / 'usr' / datadir / path).read_text(), path)
+            self.assertEqual((appdir / Path(path).name).read_text(), path)
+        self.assertEqual(os.readlink(appdir / '.DirIcon'), 'mikai.png')
+        expected_path = str(appdir / 'usr/lib')
+        if subdir:
+            self.assertTrue((appdir / 'usr' / subdir / 'libmpv.so.2').is_file())
+            expected_path += ':' + str(appdir / 'usr' / subdir)
+        launch = self.command(appdir / 'AppRun', 'video file')
+        self.assertEqual(launch.stdout.splitlines(),
+                         [expected_path + ':/fixture-host-libs', '/fixture-host-libs', 'video file'])
 
     def test_staged_module_and_launcher_match(self):
         self.env['LD_LIBRARY_PATH'] = '/fixture-host-libs'
         for subdir in ('bin/mpv', 'lib/mikai/mpv', "lib/quoted '$path'/mpv", ''):
             with self.subTest(subdir=subdir):
-                result, appdir = self.stage(subdir, include_module=bool(subdir), bundled=bool(subdir))
+                result, appdir = self.stage(subdir)
                 self.assertEqual(result.returncode, 0, result.stdout)
-                expected_path = str(appdir / 'usr/lib')
-                if subdir:
-                    self.assertTrue((appdir / 'usr' / subdir / 'libmpv.so.2').is_file())
-                    expected_path += ':' + str(appdir / 'usr' / subdir)
-                launch = self.command(appdir / 'AppRun', 'video file')
-                self.assertEqual(launch.stdout.splitlines(),
-                                 [expected_path + ':/fixture-host-libs', '/fixture-host-libs', 'video file'])
+                self.assert_staged_layout(appdir, subdir)
 
-    def test_missing_module_names_configured_path(self):
-        result, appdir = self.stage('lib/mikai/mpv', include_module=False)
+    def test_custom_install_paths_stage_and_launch(self):
+        self.env['LD_LIBRARY_PATH'] = '/fixture-host-libs'
+        subdir = 'lib/mikai/mpv'
+        for dirs in (dict(bindir='libexec'), dict(datadir='data'), dict(bindir="libexec/quoted '$path'")):
+            with self.subTest(**dirs):
+                result, appdir = self.stage(subdir, **dirs)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assert_staged_layout(appdir, subdir, **dirs)
+
+    def assert_missing(self, result, appdir, path):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn('The install tree is incomplete, missing', result.stdout)
-        self.assertIn(str(appdir / 'usr/lib/mikai/mpv/libmpv.so.2'), result.stdout)
+        self.assertIn(str(appdir / 'usr' / path), result.stdout)
         self.assertFalse((appdir.parent / 'mikai-1.2.3-x86_64.AppImage').exists())
+
+    def test_missing_file_names_configured_path(self):
+        subdir = 'lib/mikai/mpv'
+        for missing, configured, dirs in (
+                ('mikai', 'libexec/mikai', dict(bindir='libexec')),
+                ('applications/mikai.desktop', 'data/applications/mikai.desktop', dict(datadir='data'))):
+            with self.subTest(missing=missing):
+                result, appdir = self.stage(subdir, missing=missing, **dirs)
+                self.assert_missing(result, appdir, configured)
+
+    def test_missing_module_names_configured_path(self):
+        result, appdir = self.stage('lib/mikai/mpv', missing='libmpv.so.2')
+        self.assert_missing(result, appdir, 'lib/mikai/mpv/libmpv.so.2')
 
 
 @unittest.skipUnless(platform.system() == 'Linux' and platform.machine() == 'x86_64',
