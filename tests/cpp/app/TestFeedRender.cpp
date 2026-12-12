@@ -2010,6 +2010,11 @@ void TestFeedRender::theTitlePageRendersItsEpisodes() {
     QVERIFY2(tabs->isAncestorOf(push), "an episode pill lives outside the provider tabs");
     QVERIFY2(push->height() >= mikai::app::theme::kTitleEpisodeButtonHeight, "an episode pill is shorter than button height");
     QVERIFY2(push->width() >= mikai::app::theme::kTitleEpisodeButtonHeight, "an episode pill is narrower than button height");
+    QVERIFY2(push->mapTo(tabs, QPoint(0, push->height())).y() <= tabs->height(),
+             qPrintable(QStringLiteral("episode pill %1 is clipped below episodeTabs (%2 > %3)")
+                            .arg(push->text())
+                            .arg(push->mapTo(tabs, QPoint(0, push->height())).y())
+                            .arg(tabs->height())));
   }
   QCOMPARE(labels.size(), kEpisodes);
 }

@@ -204,7 +204,7 @@ inline constexpr int kRelatedCarouselMax = 6;
 inline constexpr int kCarouselCardSpacing = 10;
 inline constexpr int kCarouselTrackInset = 2;
 
-inline constexpr int kSearchSidebarWidth = 208;
+inline constexpr int kSearchSidebarWidth = 228;
 inline constexpr int kSearchSidebarRailWidth = 64;
 inline constexpr int kSearchSidebarInset = 16;
 inline constexpr int kSearchSidebarRailInset = kSpacingSmall;

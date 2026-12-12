@@ -6,6 +6,7 @@
 #include "UpdateInstallerScripts.hpp"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -547,6 +548,43 @@ bool downloadAndVerifyUpdate(const UpdateCheckResult& release, InstallKind kind,
         return fail(QCoreApplication::translate(
             "UpdateCheck", "Could not create update staging directory."));
     }
+
+    // Reuse an already-staged verified package for this exact release asset
+    // instead of re-downloading when a previous restart prompt was deferred.
+    if (!expectedSha.isEmpty()) {
+        QDir updatesDir(updatesRoot);
+        const QString prefix = safeVersion + QLatin1Char('-');
+        const QFileInfoList existingDirs =
+            updatesDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time);
+        for (const QFileInfo& dirInfo : existingDirs) {
+            if (dirInfo.isSymLink() || !dirInfo.fileName().startsWith(prefix)) continue;
+            const QString candidateDir = dirInfo.absoluteFilePath();
+            const QString candidateFile = QDir(candidateDir).filePath(asset->name);
+            const QFileInfo fileInfo(candidateFile);
+            if (!fileInfo.isFile() || fileInfo.isSymLink()) continue;
+            if (asset->size > 0 && fileInfo.size() != asset->size) continue;
+            QFile existing(candidateFile);
+            if (!existing.open(QIODevice::ReadOnly)) continue;
+            QCryptographicHash hasher(QCryptographicHash::Sha256);
+            if (!hasher.addData(&existing)) continue;
+            const QString actualSha = QString::fromLatin1(hasher.result().toHex());
+            if (actualSha.compare(expectedSha, Qt::CaseInsensitive) == 0) {
+                if (progress) {
+                    const qint64 total = asset->size > 0 ? asset->size : fileInfo.size();
+                    progress(total, total);
+                }
+                if (out != nullptr) {
+                    out->stagedPath = candidateFile;
+                    out->stagingDir = candidateDir;
+                    out->assetName = asset->name;
+                    out->version = release.version;
+                    out->installKind = kind;
+                }
+                return true;
+            }
+        }
+    }
+
     QTemporaryDir stage(QDir(updatesRoot).filePath(safeVersion + QStringLiteral("-XXXXXX")));
     if (!stage.isValid()) {
         return fail(QCoreApplication::translate(

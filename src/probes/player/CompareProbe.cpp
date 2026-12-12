@@ -789,10 +789,8 @@ struct NativeWindowIdentity {
     QString ownerClass;
 };
 
-NativeWindowIdentity nativeWindowIdentity(QWidget* widget) {
+NativeWindowIdentity nativeWindowIdentityFromWinId(WId wid) {
     NativeWindowIdentity identity;
-    if (widget == nullptr) return identity;
-    const WId wid = widget->winId();
     identity.windowId = static_cast<quintptr>(wid);
 #ifdef Q_OS_WIN
     const HWND hwnd = reinterpret_cast<HWND>(wid);
@@ -816,6 +814,16 @@ NativeWindowIdentity nativeWindowIdentity(QWidget* widget) {
     }
 #endif
     return identity;
+}
+
+NativeWindowIdentity nativeWindowIdentity(QWidget* widget) {
+    if (widget == nullptr) return {};
+    return nativeWindowIdentityFromWinId(widget->winId());
+}
+
+NativeWindowIdentity nativeWindowIdentity(QWindow* window) {
+    if (window == nullptr) return {};
+    return nativeWindowIdentityFromWinId(window->winId());
 }
 
 /// One observation of the pin transition. The identity, render context, source
@@ -1367,8 +1375,6 @@ int main(int argc, char** argv) {
     // never disturbs playback; the plain run starts paused and cannot.
     const bool pinContinuity = ajiMode || pinContinuityMode;
     static StubHost host;
-    const QString url =
-    static StubHost host;
     {
         mplayer::quick::PlayerController idleController(
             QStringLiteral("compare no-video guard"), QString(), {}, 0, &host);
@@ -1849,7 +1855,7 @@ int main(int argc, char** argv) {
             PinContinuitySample sample;
             sample.phase = phase;
             const NativeWindowIdentity compareIdentity = nativeWindowIdentity(compare);
-            const NativeWindowIdentity playerIdentity = nativeWindowIdentity(surface);
+            const NativeWindowIdentity playerIdentity = nativeWindowIdentity(window);
             sample.compareWindowId = compareIdentity.windowId;
             sample.playerWindowId = playerIdentity.windowId;
             sample.compareAlive = compareIdentity.windowAlive;

@@ -944,17 +944,28 @@ launcher options. Exit status is zero only when every recorded check passes.
 ## Release gallery probe (`--full-docs-gallery`)
 
 `release_gallery_probe` (built from `src/probes/app/ReleaseGalleryProbe.cpp`) is
-an explicit `EXCLUDE_FROM_ALL` desktop probe that drives the production QML
-surfaces and captures the documentation screenshot set. The full 18-image gallery
-is generated with the `--full-docs-gallery` flag:
+an explicit `EXCLUDE_FROM_ALL` desktop probe that drives the production QML and
+Widgets surfaces and captures the desktop documentation screenshot set. It
+requires a real desktop (or Xvfb + Openbox with `QT_QPA_PLATFORM=xcb`), an
+absolute `MIKAI_MPV_MODULE` path pointing to the bundled `libmpv` module, a
+local video fixture, a credit string, and a **fresh** `--output-dir` outside
+tracked historical captures (an existing directory exits with status `2` to
+protect archived galleries):
 
 ```bash
-cmake --build build/release --target release_gallery_probe --parallel 4
-./build/release/release_gallery_probe --full-docs-gallery --output-dir docs/images/gallery-2026-11-21
+cmake --build build/linux-release --target release_gallery_probe --parallel 4
+MIKAI_MPV_MODULE="$(realpath build/linux-release/mpv/libmpv.so.2)" \
+  ./build/linux-release/release_gallery_probe \
+    --full-docs-gallery \
+    --output-dir build/gallery-capture \
+    --video /path/to/local/video.mkv \
+    --video-credit "Title — Credit"
 ```
 
-The gallery is captured on Linux x86_64 (Qt 6.12.0, xcb/Xvfb) against mikai
-0.2.3.2 and contains exactly 18 PNGs:
+The current `0.2.5` gallery under `docs/images/gallery-2026-12-11/` contains 28
+PNGs (22 desktop captures from `release_gallery_probe --full-docs-gallery` plus
+6 Mikai Web browser captures). See [`docs/images/README.md`](../../docs/images/README.md)
+for the complete inventory. The original 18-PNG core desktop set includes:
 
 | File | Geometry | Subject |
 |---|---|---|

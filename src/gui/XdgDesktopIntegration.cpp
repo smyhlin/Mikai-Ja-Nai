@@ -161,7 +161,7 @@ bool packagedEntry(const QByteArray& bytes) {
     const QByteArray packaged =
         "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Mikai Ja Nai\n"
         "GenericName=Video Player\nComment=Watch video with optional Anime4K processing\n"
-        "Exec=mikai --open-video %u\nTryExec=mikai\nIcon=mikai\nTerminal=false\n"
+        "Exec=mikai -- %u\nTryExec=mikai\nIcon=mikai\nTerminal=false\n"
         "Categories=AudioVideo;Video;Player;\n"
         "MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;x-scheme-handler/mikai-janai;\n"
         "StartupNotify=true\nStartupWMClass=mikai\nKeywords=video;player;anime;Anime4K;\n";

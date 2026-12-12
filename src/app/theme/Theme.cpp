@@ -48,7 +48,8 @@ QLabel, QCheckBox, QRadioButton {
     background: transparent;
 }
 QLabel#heading { font-size: 20px; font-weight: 700; background: transparent; }
-QLabel#sectionHeading, QLabel#pageHeading { font-size: 15px; font-weight: 600; padding-top: %15px; background: transparent; }
+QLabel#pageHeading { font-size: 18px; font-weight: 700; padding-top: %15px; background: transparent; }
+QLabel#sectionHeading { font-size: 16px; font-weight: 700; padding-top: %15px; background: transparent; }
 QLabel#muted, QLabel#status, QLabel#benchmarkClipCount, QLabel#benchmarkModelCount {
     color: %4; background: transparent;
 }
@@ -612,9 +613,9 @@ QWidget#titlePage QWidget#titleHeader {
     border-bottom: 1px solid %8;
 }
 QWidget#titlePage QWidget#titleHeader QPushButton {
-    background: %43;
+    background: transparent;
     color: %6;
-    border: 1px solid %44;
+    border: 1px solid transparent;
     border-radius: %42px;
     min-height: %12px;
     max-height: %12px;
@@ -623,15 +624,18 @@ QWidget#titlePage QWidget#titleHeader QPushButton {
     font-weight: 500;
     text-align: center;
 }
-QWidget#titlePage QWidget#titleHeader QPushButton:hover:enabled { border-color: %4; }
+QWidget#titlePage QWidget#titleHeader QPushButton:hover:enabled {
+    background: %2;
+    border-color: %8;
+}
 QWidget#titlePage QWidget#titleHeader QPushButton:pressed { background: %3; }
 QWidget#titlePage QWidget#titleHeader QPushButton:focus { border-color: %4; }
 QWidget#titlePage QWidget#titleHeader QPushButton:disabled { color: %7; }
 /* The same specificity as the header's pill rule, plus the chip's id: the
    gear states its whole 40 px square, so no inherited padding can widen it. */
 QWidget#titlePage QWidget#titleHeader QPushButton#settingsChip {
-    background: %43;
-    border: 1px solid %44;
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: %42px;
     min-width: %12px;
     max-width: %12px;
@@ -639,9 +643,43 @@ QWidget#titlePage QWidget#titleHeader QPushButton#settingsChip {
     max-height: %12px;
     padding: 0;
 }
-QWidget#titlePage QWidget#titleHeader QPushButton#settingsChip:hover { border-color: %4; }
+QWidget#titlePage QWidget#titleHeader QPushButton#settingsChip:hover {
+    background: %2;
+    border-color: %8;
+}
 QWidget#titlePage QWidget#titleHeader QPushButton#settingsChip:pressed { background: %3; }
 QWidget#titlePage QWidget#titleHeader QPushButton#settingsChip:focus { border-color: %4; }
+QWidget#titlePage QLabel#titleHeaderTitle {
+    color: %6;
+    font-size: %25px;
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    padding: 0 %37px;
+}
+QWidget#titlePage QLabel#titleNavDivider {
+    color: %7;
+    font-size: %26px;
+    background: transparent;
+    border: none;
+    padding: 0 2px;
+}
+QWidget#titlePage QWidget#titleHeader QPushButton#titleHeaderWatchButton {
+    background: %4;
+    color: %39;
+    border: 1px solid %4;
+    border-radius: %42px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 0 14px;
+    font-size: %26px;
+    font-weight: 600;
+}
+QWidget#titlePage QWidget#titleHeader QPushButton#titleHeaderWatchButton:hover:enabled {
+    background: %5;
+    border-color: %5;
+    color: %40;
+}
 QWidget#titlePage QLabel#status,
 QWidget#titlePage QLabel#muted { color: %7; font-size: %29px; }
 
@@ -674,12 +712,21 @@ QWidget#titlePage QLabel#titleFacts { color: %7; font-size: %26px; }
 QWidget#titlePage QLabel#titleScores {
     color: %6;
     font-size: %26px;
-    font-weight: 500;
-    background: transparent;
-    border: none;
-    padding: 0;
+    font-weight: 600;
+    background: %2;
+    border: 1px solid %8;
+    border-radius: %42px;
+    padding: 4px 10px;
 }
-QWidget#titlePage QLabel#titleGenreChip,
+QWidget#titlePage QLabel#titleGenreChip {
+    color: %6;
+    background: %2;
+    border: 1px solid %8;
+    border-radius: %42px;
+    padding: %49px %48px;
+    font-size: %26px;
+    font-weight: 500;
+}
 QWidget#titlePage QLabel#titleTagChip {
     color: %7;
     background: transparent;
@@ -731,7 +778,19 @@ QWidget#titlePage QPushButton[actionRole="ghost"]:focus { border-color: %4; }
 QWidget#titlePage QPushButton[actionRole="ghost"]:disabled {
     color: %7; background: transparent; border-color: %8;
 }
-QWidget#titlePage QPushButton#titleDetailsToggle,
+QWidget#titlePage QPushButton#titleDetailsToggle {
+    background: %2;
+    color: %6;
+    border: 1px solid %8;
+    border-radius: %42px;
+    min-height: %45px;
+    max-height: %45px;
+}
+QWidget#titlePage QPushButton#titleDetailsToggle:hover:enabled {
+    background: %3;
+    color: %6;
+    border-color: %4;
+}
 QWidget#titlePage QPushButton#titleSynopsisToggle { border-color: transparent; }
 QWidget#titlePage QPushButton#titleDetailsToggle:hover:enabled,
 QWidget#titlePage QPushButton#titleSynopsisToggle:hover:enabled {
@@ -1258,26 +1317,45 @@ QWidget#searchPage QToolButton#homeButton:checked:hover,
 QWidget#searchPage QToolButton#homeButton:checked:focus {
     border-left-color: @primary;
 }
-QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton,
-QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip,
-QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton,
-QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton {
+QWidget#searchPage QWidget#searchSidebar QFrame#sidebarDivider {
+    background: @pillBorder;
+    border: none;
+    max-height: 1px;
+    margin: 4px 2px;
+}
+QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton {
     background: @secondary;
     color: @text;
     border: 1px solid @border;
     border-radius: %1px;
     min-height: %2px;
     max-height: %2px;
-    padding: 0 %6px;
-    font-weight: 500;
-    text-align: center;
+    padding: 0 %18px;
+    font-weight: 600;
+    text-align: left;
 }
-QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:hover,
+QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:hover {
+    background: @secondaryHover;
+    border-color: @primary;
+}
+QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip,
+QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton,
+QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton {
+    background: transparent;
+    color: @text;
+    border: 1px solid transparent;
+    border-radius: %1px;
+    min-height: %2px;
+    max-height: %2px;
+    padding: 0 %18px;
+    font-weight: 500;
+    text-align: left;
+}
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip:hover,
 QWidget#searchPage QWidget#searchSidebar QToolButton#mikaiWebButton:hover,
 QWidget#searchPage QWidget#searchSidebar QToolButton#checkForUpdatesButton:hover {
     background: @secondaryHover;
-    border-color: @primary;
+    border-color: @border;
 }
 QWidget#searchPage QWidget#searchSidebar QToolButton#openMediaButton:pressed,
 QWidget#searchPage QWidget#searchSidebar QToolButton#settingsChip:pressed,
