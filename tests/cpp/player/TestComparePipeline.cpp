@@ -323,6 +323,28 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
     QVERIFY(std::abs(canvas->camera().split - 0.625) < 0.01);
     QCOMPARE(canvas->transform(), transform);
 
+    // Closed-selector arrow-key navigation must keep focus on Mode and Filter
+    // so keyboard users can scan adjacent modes without re-tabbing (#520).
+    const int sideMode = modeBox->findData(QStringLiteral("side_by_side"));
+    QVERIFY(sideMode >= 0);
+    window.activateWindow();
+    modeBox->setFocus();
+    modeBox->setCurrentIndex(sideMode);
+    QCOMPARE(window.focusWidget(), modeBox);
+    QTest::keyClick(modeBox, Qt::Key_Down);
+    QCOMPARE(window.focusWidget(), modeBox);
+    const int afterFirstDown = modeBox->currentIndex();
+    QVERIFY(afterFirstDown != sideMode);
+    QTest::keyClick(modeBox, Qt::Key_Down);
+    QCOMPARE(window.focusWidget(), modeBox);
+    QVERIFY(modeBox->currentIndex() != afterFirstDown);
+    if (auto* filterBox = window.findChild<QComboBox*>(QStringLiteral("compareFilterBox"))) {
+        filterBox->setFocus();
+        const int beforeFilter = filterBox->currentIndex();
+        QTest::keyClick(filterBox, beforeFilter == 0 ? Qt::Key_Down : Qt::Key_Up);
+        QCOMPARE(window.focusWidget(), filterBox);
+    }
+
     // Switching to Horizontal split via modeBox_ must return focus off the
     // combobox so Space triggers Original peek instead of reopening the popup.
     const int splitHMode = modeBox->findData(QStringLiteral("split_h"));
@@ -351,8 +373,7 @@ void TestComparePipeline::spacePeekEndsOnReleaseDeactivateAndHide() {
 
     // Side-by-side mode (CompareGrid / ComparePane) must also peek Original on Space.
     auto* grid = window.findChild<CompareGrid*>();
-    const int sideMode = modeBox->findData(QStringLiteral("side_by_side"));
-    QVERIFY(grid != nullptr && sideMode >= 0);
+    QVERIFY(grid != nullptr);
     QVERIFY(grid->focusPolicy() != Qt::NoFocus);
     modeBox->setFocus();
     modeBox->setCurrentIndex(sideMode);

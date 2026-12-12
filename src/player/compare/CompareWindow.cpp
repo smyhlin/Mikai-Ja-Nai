@@ -21,6 +21,7 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QColor>
+#include <QAbstractItemView>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
@@ -1171,7 +1172,44 @@ void CompareWindow::buildUi() {
         grid_->setSmoothScaling(smooth);
         if (mode_ == CompareMode::Difference) updateCanvasImages();
     });
-    const auto returnFocusToSurface = [this](int) {
+    struct ClosedComboNavGuard final : QObject {
+        bool navigatingClosed = false;
+        bool eventFilter(QObject* watched, QEvent* event) override {
+            if (event->type() == QEvent::KeyPress) {
+                auto* combo = qobject_cast<QComboBox*>(watched);
+                auto* keyEvent = static_cast<QKeyEvent*>(event);
+                const bool popupClosed = combo != nullptr &&
+                                         (combo->view() == nullptr || !combo->view()->isVisible());
+                switch (keyEvent->key()) {
+                    case Qt::Key_Up:
+                    case Qt::Key_Down:
+                    case Qt::Key_PageUp:
+                    case Qt::Key_PageDown:
+                    case Qt::Key_Home:
+                    case Qt::Key_End:
+                        navigatingClosed = popupClosed;
+                        break;
+                    default:
+                        navigatingClosed = false;
+                        break;
+                }
+            } else if (event->type() == QEvent::KeyRelease ||
+                       event->type() == QEvent::MouseButtonPress ||
+                       event->type() == QEvent::FocusOut) {
+                navigatingClosed = false;
+            }
+            return QObject::eventFilter(watched, event);
+        }
+    };
+    auto* comboNavGuard = new ClosedComboNavGuard();
+    comboNavGuard->setParent(this);
+    modeBox_->installEventFilter(comboNavGuard);
+    filterBox_->installEventFilter(comboNavGuard);
+    const auto returnFocusToSurface = [this, comboNavGuard](int) {
+        if (comboNavGuard->navigatingClosed) {
+            comboNavGuard->navigatingClosed = false;
+            return;
+        }
         QWidget* target = stack_ != nullptr ? stack_->currentWidget() : nullptr;
         if (target != nullptr && target->isVisible()) {
             target->setFocus();

@@ -755,7 +755,9 @@ void CompareCanvas::drawForeground(QPainter* painter, const QRectF&) {
     QString pillText;
     QColor pillAccent = compareSide(0);
     if (heldSide_ == kHeldOriginal && !imageOriginal_.isNull()) {
-        pillText = tr("PEEK · ORIGINAL (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
+        pillText = tr("PEEK · ORIGINAL (%1×%2)")
+                       .arg(imageOriginal_.width())
+                       .arg(imageOriginal_.height());
         pillAccent = QColor(148, 163, 184);
     } else if (heldSide_ == 0 || heldSide_ == kHeldOriginal) {
         pillText = tr("PEEK · SIDE A (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
