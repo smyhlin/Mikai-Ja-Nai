@@ -156,8 +156,8 @@ void TitlePage::buildHeader() {
     headerOuterLayout_->addWidget(headerRow_, 1);
 
     headerRowLayout_ = new QHBoxLayout(headerRow_);
-    headerRowLayout_->setContentsMargins(theme::kTitlePageInset, theme::kSpacingSmall,
-                                         theme::kTitlePageInset, theme::kSpacingSmall);
+    headerRowLayout_->setContentsMargins(theme::kTitlePageInset, theme::kSpacingMedium,
+                                         theme::kTitlePageInset, theme::kSpacingMedium);
     headerRowLayout_->setSpacing(theme::kSpacingSmall);
 
     backButton_ = new QPushButton(tr("Back"), headerRow_);
@@ -244,7 +244,8 @@ void TitlePage::buildHeader() {
     headerRowLayout_->addWidget(navDivider);
     headerRowLayout_->addWidget(homeButton_);
     headerRowLayout_->addSpacing(theme::kSpacingSmall);
-    headerRowLayout_->addWidget(headerTitle_, 1);
+    headerRowLayout_->addWidget(headerTitle_);
+    headerRowLayout_->addStretch(1);
     headerRowLayout_->addWidget(headerWatchButton_);
     headerRowLayout_->addWidget(status_);
     headerRowLayout_->addWidget(rateLabel_);
@@ -361,11 +362,12 @@ void TitlePage::buildHero() {
 
     scores_ = new QLabel(hero_);
     scores_->setObjectName(QStringLiteral("titleScores"));
-    scores_->setWordWrap(false);
-    scores_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    wrapLabel(scores_);
     scores_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     scores_->hide();
-    textColumn->addWidget(scores_, 0, Qt::AlignLeft);
+    // Added without an alignment flag: an aligned item keeps its single-line
+    // size hint, which is what clipped a wrapped score line.
+    textColumn->addWidget(scores_);
 
     // Genre and tag chips: wrapped like the disclosure actions, filled from the
     // retained detail, hidden until there is one.
