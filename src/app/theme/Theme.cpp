@@ -713,10 +713,9 @@ QWidget#titlePage QLabel#titleScores {
     color: %6;
     font-size: %26px;
     font-weight: 600;
-    background: %2;
-    border: 1px solid %8;
-    border-radius: %42px;
-    padding: 4px 10px;
+    background: transparent;
+    border: none;
+    padding: 0;
 }
 QWidget#titlePage QLabel#titleGenreChip {
     color: %6;
