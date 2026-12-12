@@ -54,20 +54,22 @@ set(MIKAI_LINUX_MPV_BUILD_LIBRARIES "${MIKAI_LINUX_MPV_INSTALL_LIBRARIES}")
 mikai_linux_deploy_mpv_build_tree(player "Deploying fixture mpv")
 ''').parent
         self.write('project/main.c', 'int main(void) { return 0; }\n')
-        for path in ('cmake/MikaiLinuxMpv.cmake', 'cmake/MikaiPatchelf.cmake'):
+        for path in ('cmake/MikaiLinuxMpv.cmake', 'cmake/MikaiPatchelf.cmake',
+                     'cmake/MikaiSyncLinuxMpvDir.cmake'):
             target = self.project / path
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(ROOT / path, target)
         self.patchelf = self.write('patchelf', '#!/bin/sh\nexit 0\n', executable=True)
         self.build_dir = self.root / 'build'
 
-    def make_archive(self, name):
+    def make_archive(self, name, extra_libraries=()):
         archive = self.project / 'release-artifacts' / name
         archive.parent.mkdir(exist_ok=True)
         payload = b'\x7fELF' + name.encode()
         with tarfile.open(archive, 'w') as tar:
             libraries = ('libmpv.so.2', 'ajn-mvtools.so', 'libavfilter.so.12', 'libplacebo.so.387',
-                         'libavcodec.so.63', 'libx264.so.163', 'libavformat.so.64', 'libssl.so.3')
+                         'libavcodec.so.63', 'libx264.so.163', 'libavformat.so.64', 'libssl.so.3',
+                         *extra_libraries)
             for member in (*libraries, 'licenses/mvtools/LICENSE', 'licenses/mvtools/UPSTREAM.md'):
                 data = payload if member in libraries else b'fixture notice'
                 entry = tarfile.TarInfo(member)
@@ -91,17 +93,22 @@ mikai_linux_deploy_mpv_build_tree(player "Deploying fixture mpv")
         self.assertIn(f'got {actual}', result.stdout)
 
     def test_incremental_build_follows_changed_pin(self):
-        first_digest, first_payload = self.make_archive('first.tar')
-        second_digest, second_payload = self.make_archive('second.tar')
+        first_digest, first_payload = self.make_archive('first.tar', ('libold-private.so.7',))
+        second_digest, second_payload = self.make_archive('second.tar', ('libnew-private.so.8',))
         self.set_pin('first.tar', first_digest)
         self.configure()
         self.command(CMAKE, '--build', self.build_dir)
         deployed = self.build_dir / 'mpv/libmpv.so.2'
         self.assertEqual(deployed.read_bytes(), first_payload)
+        self.assertTrue((self.build_dir / 'mpv/libold-private.so.7').is_file())
+        unrelated = self.write(self.build_dir / 'mpv/unrelated-note.txt', 'keep me\n')
 
         self.set_pin('second.tar', second_digest)
         self.command(CMAKE, '--build', self.build_dir)
         self.assertEqual(deployed.read_bytes(), second_payload)
+        self.assertTrue((self.build_dir / 'mpv/libnew-private.so.8').is_file())
+        self.assertFalse((self.build_dir / 'mpv/libold-private.so.7').exists())
+        self.assertEqual(unrelated.read_text(), 'keep me\n')
 
     def test_explicit_digest_survives_pin_change_until_cleared(self):
         first_digest, _ = self.make_archive('first.tar')
@@ -372,6 +379,62 @@ exec "$REAL_CMAKE" "${args[@]}"
                 result = self.package(distro, '--mpv-archive', self.archive,
                                       '--mpv-expected-sha256', wrong)
                 self.assert_digest_refused(distro, result, wrong)
+
+    def test_deb_wrapper_resolves_bare_relative_docker_mounts(self):
+        caller = self.root / 'caller dir'
+        caller.mkdir()
+        qt_rel = Path('qt sdk')
+        (caller / qt_rel / 'lib/cmake/Qt6').mkdir(parents=True)
+        self.write(caller / qt_rel / 'bin/lrelease', '#!/bin/sh\nexit 0\n', executable=True)
+        shader_rel = Path('anime4k shaders.tar.gz')
+        (caller / shader_rel).write_bytes(b'fixture-shaders')
+        mpv_rel = Path('mpv runtime.tar.zst')
+        mpv_rel_path = caller / mpv_rel
+        mpv_rel_path.write_bytes(self.archive.read_bytes())
+        mounts_log = self.root / 'docker-mounts.log'
+        self.write(self.root / 'bin/docker', f'''#!/usr/bin/env python3
+import pathlib, sys
+if sys.argv[1:3] == ['image', 'inspect']:
+    sys.exit(0)
+mounts = []
+it = iter(sys.argv[1:])
+for arg in it:
+    if arg == '-v':
+        mounts.append(next(it))
+pathlib.Path({str(mounts_log)!r}).write_text('\\n'.join(mounts) + '\\n')
+for m in mounts:
+    host, _, rest = m.partition(':')
+    if rest.startswith('/work'):
+        out = pathlib.Path(host) / 'out'
+        out.mkdir(parents=True, exist_ok=True)
+        (out / 'mikai.deb').write_bytes(b'deb')
+''', executable=True)
+
+        for mode in ('flag', 'env'):
+            with self.subTest(mode=mode):
+                out_rel = f'deb out {mode}'
+                work_rel = f'deb work {mode}'
+                env = dict(self.env)
+                args = ['bash', str(self.project / 'packaging/linux/deb-package.sh'),
+                        '--output-dir', out_rel, '--qt-dir', str(qt_rel),
+                        '--work-dir', work_rel, '--mpv-archive', str(mpv_rel),
+                        '--mpv-expected-sha256', self.digest]
+                if mode == 'flag':
+                    args.extend(['--anime4k-archive', str(shader_rel)])
+                else:
+                    env['MIKAI_ANIME4K_ARCHIVE'] = str(shader_rel)
+                result = subprocess.run(args, cwd=caller, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                mounts = mounts_log.read_text().splitlines()
+                expected = {
+                    f'{(caller / qt_rel).resolve()}:/qt:ro',
+                    f'{(caller / work_rel).resolve()}:/work',
+                    f'{(caller / shader_rel).resolve()}:/anime4k.tar.gz:ro',
+                    f'{mpv_rel_path.resolve()}:/mpv/runtime.tar.zst:ro',
+                }
+                for item in expected:
+                    self.assertIn(item, mounts)
 
 
 if __name__ == '__main__':

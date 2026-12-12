@@ -586,7 +586,6 @@ int runDefault(const QString& url) {
         QDropEvent drop(QPointF(dropPoint), Qt::CopyAction, &mime,
                         Qt::NoButton, Qt::NoModifier);
         QCoreApplication::sendEvent(window, &drop);
-        const bool tookOver = waitFor([&] {
         check(drop.isAccepted(),
               QStringLiteral("the Quick DropArea accepted the local video copy action"));
         const bool tookOver = waitFor([&] {
@@ -620,7 +619,6 @@ int runDefault(const QString& url) {
     check(session->sourceEpoch() == sourceEpochBeforePip,
           QStringLiteral("PiP did not reopen or replace the active media source"));
     check(window->compactPip(), QStringLiteral("window reports its compact PiP presentation"));
-    const QImage pipPicture = window->grabVideoFrame();
     const qreal pipDpr = window->devicePixelRatio();
     evidence.insert(QStringLiteral("pipDevicePixelRatio"), pipDpr);
     evidence.insert(QStringLiteral("pipLogicalWidth"), window->width());
