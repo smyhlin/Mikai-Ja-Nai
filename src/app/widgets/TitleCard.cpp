@@ -140,8 +140,8 @@ TitleCard::TitleCard(const backend::AnimeSummary& summary, QWidget* parent)
     badgesRow->addStretch(1);
 
     episodes_ = makeLabel(QStringLiteral("carouselEpisodes"), QString());
-    episodes_->setWordWrap(true);
-    episodes_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    episodes_->setWordWrap(false);
+    episodes_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
     // The title box is always two lines tall, so a one-line title would leave
     // the status and the count floating halfway down the card against a
@@ -194,13 +194,21 @@ void TitleCard::retranslateUi() {
     }
     const QString status = labels::status(statusRaw_);
     status_->setText(status.isEmpty() ? QString::fromLatin1(kPending) : status);
-    const QString count =
-        hasDetailStats_
-            ? tr("Aired: %1 · Localized: %2 · Total: %3")
-                  .arg(aired_)
-                  .arg(localized_)
-                  .arg(planned_ > 0 ? QString::number(planned_) : tr("unknown"))
-            : episodeCountText(aired_, planned_);
+    QString count;
+    if (hasDetailStats_) {
+        if (planned_ > 0) {
+            count = QStringLiteral("%1 / %2").arg(aired_).arg(planned_);
+        } else if (aired_ > 0) {
+            count = episodeCountText(aired_, 0);
+        }
+        if (localized_ > 0 && localized_ != aired_) {
+            count = count.isEmpty()
+                        ? QStringLiteral("UA %1").arg(localized_)
+                        : QStringLiteral("%1 · UA %2").arg(count).arg(localized_);
+        }
+    } else {
+        count = episodeCountText(aired_, planned_);
+    }
     episodes_->setText(count.isEmpty() ? QString::fromLatin1(kPending) : count);
 }
 

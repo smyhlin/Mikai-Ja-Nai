@@ -105,9 +105,16 @@ void TitlePage::buildUi() {
                      previous.gradientHeight != appearance.gradientHeight)) {
                     backdrop_->refreshPalette();
                 }
-                if ((previous.siteTheme != appearance.siteTheme ||
-                     previous.accent != appearance.accent) && hasDetail_) {
-                    refreshDetailTexts();
+                if (previous.siteTheme != appearance.siteTheme ||
+                    previous.accent != appearance.accent) {
+                    const QColor playInk(theme::paletteFor(appearance).textOnAccent);
+                    if (heroWatchButton_ != nullptr) {
+                        heroWatchButton_->setIcon(playTriangleIcon(playInk, 13));
+                    }
+                    if (headerWatchButton_ != nullptr) {
+                        headerWatchButton_->setIcon(playTriangleIcon(playInk, 12));
+                    }
+                    if (hasDetail_) refreshDetailTexts();
                 }
                 if (previous.radiusStep != appearance.radiusStep) {
                     refreshReleaseChipSizing();
@@ -149,9 +156,9 @@ void TitlePage::buildHeader() {
     headerOuterLayout_->addWidget(headerRow_, 1);
 
     headerRowLayout_ = new QHBoxLayout(headerRow_);
-    headerRowLayout_->setContentsMargins(theme::kTitlePageInset, theme::kSpacingMedium,
-                                         theme::kTitlePageInset, theme::kSpacingMedium);
-    headerRowLayout_->setSpacing(theme::kSpacingMedium);
+    headerRowLayout_->setContentsMargins(theme::kTitlePageInset, theme::kSpacingSmall,
+                                         theme::kTitlePageInset, theme::kSpacingSmall);
+    headerRowLayout_->setSpacing(theme::kSpacingSmall);
 
     backButton_ = new QPushButton(tr("Back"), headerRow_);
     backButton_->setObjectName(QStringLiteral("titleBack"));
@@ -204,15 +211,60 @@ void TitlePage::buildHeader() {
     // style padding may widen.
     settingsButton_->setFixedSize(theme::kControlHeight, theme::kControlHeight);
 
+    headerTitle_ = new QLabel(headerRow_);
+    headerTitle_->setObjectName(QStringLiteral("titleHeaderTitle"));
+    headerTitle_->setTextFormat(Qt::PlainText);
+    headerTitle_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    headerTitle_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    headerTitle_->setMinimumWidth(0);
+    headerTitle_->setWordWrap(false);
+    headerTitle_->hide();
+
+    headerWatchButton_ = new QPushButton(tr("Watch"), headerRow_);
+    headerWatchButton_->setObjectName(QStringLiteral("titleHeaderWatchButton"));
+    headerWatchButton_->setCursor(Qt::PointingHandCursor);
+    headerWatchButton_->setFocusPolicy(Qt::TabFocus);
+    headerWatchButton_->setIcon(playTriangleIcon(QColor(theme::paletteFor(currentAppearance()).textOnAccent), 12));
+    headerWatchButton_->setIconSize(QSize(12, 12));
+    headerWatchButton_->hide();
+    connect(headerWatchButton_, &QPushButton::clicked, this, [this] {
+        if (heroWatchButton_ != nullptr && heroWatchButton_->isEnabled()) {
+            heroWatchButton_->click();
+        }
+    });
+
+    auto* navDivider = new QLabel(QStringLiteral("/"), headerRow_);
+    navDivider->setObjectName(QStringLiteral("titleNavDivider"));
+    navDivider->setTextFormat(Qt::PlainText);
+
     rateLabel_ = new RateLimitLabel(client_, headerRow_);
     connect(rateLabel_, &RateLimitLabel::clicked, this,
             &TitlePage::accessSettingsRequested);
     headerRowLayout_->addWidget(backButton_);
+    headerRowLayout_->addWidget(navDivider);
     headerRowLayout_->addWidget(homeButton_);
-    headerRowLayout_->addStretch(1);
+    headerRowLayout_->addSpacing(theme::kSpacingSmall);
+    headerRowLayout_->addWidget(headerTitle_, 1);
+    headerRowLayout_->addWidget(headerWatchButton_);
     headerRowLayout_->addWidget(status_);
     headerRowLayout_->addWidget(rateLabel_);
     headerRowLayout_->addWidget(settingsButton_);
+    if (overviewScroll_ != nullptr) {
+        connect(overviewScroll_->verticalScrollBar(), &QScrollBar::valueChanged, this,
+                [this](int value) {
+                    if (headerTitle_ == nullptr || heading_ == nullptr) return;
+                    const QString text = heading_->text().trimmed();
+                    const bool showTitle = !text.isEmpty() && value > 160;
+                    if (showTitle && headerTitle_->text() != text) {
+                        headerTitle_->setText(text);
+                    }
+                    headerTitle_->setVisible(showTitle);
+                    if (headerWatchButton_ != nullptr) {
+                        headerWatchButton_->setVisible(showTitle && heroWatchButton_ != nullptr &&
+                                                       heroWatchButton_->isEnabled());
+                    }
+                });
+    }
 }
 
 void TitlePage::refreshActionWidths() {
@@ -262,7 +314,7 @@ void TitlePage::buildHero() {
     studio_->setObjectName(QStringLiteral("titleStudio"));
     studio_->setTextFormat(Qt::PlainText);
     wrapLabel(studio_);
-    studio_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    studio_->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
     posterLayout->addWidget(studio_);
     posterLayout->addStretch(1);
     heroLayout_->addWidget(heroPosterHost_, 0, Qt::AlignLeft | Qt::AlignTop);
@@ -309,12 +361,11 @@ void TitlePage::buildHero() {
 
     scores_ = new QLabel(hero_);
     scores_->setObjectName(QStringLiteral("titleScores"));
-    wrapLabel(scores_);
+    scores_->setWordWrap(false);
+    scores_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     scores_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     scores_->hide();
-    // Added without an alignment flag: an aligned item keeps its single-line
-    // size hint, which is what clipped a wrapped score line.
-    textColumn->addWidget(scores_);
+    textColumn->addWidget(scores_, 0, Qt::AlignLeft);
 
     // Genre and tag chips: wrapped like the disclosure actions, filled from the
     // retained detail, hidden until there is one.
@@ -329,6 +380,8 @@ void TitlePage::buildHero() {
     heroWatchButton_ = new QPushButton(tr("Watch"), hero_);
     heroWatchButton_->setObjectName(QStringLiteral("titleHeroWatchButton"));
     theme::applyActionRole(heroWatchButton_, theme::ActionRole::Primary);
+    heroWatchButton_->setIcon(playTriangleIcon(QColor(theme::paletteFor(currentAppearance()).textOnAccent), 13));
+    heroWatchButton_->setIconSize(QSize(13, 13));
     heroWatchButton_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
     heroWatchButton_->setCursor(Qt::PointingHandCursor);
     heroWatchButton_->setEnabled(false);
@@ -1222,9 +1275,9 @@ void TitlePage::refreshDetailTexts() {
     disclosureRow_->setVisible(true);
     metaButton_->show();
 
-    // The hero caption and the sheet read one model; both hide what it lacks.
+    // Studio folds into the hero facts row so the floating poster stays clean.
     studio_->setText(detail_.studio);
-    studio_->setVisible(!detail_.studio.isEmpty());
+    studio_->hide();
     const QString detailName = labels::titleName(detail_.titles);
     const QString visibleTitle = detailName == QLatin1String("?") ? ref_ : detailName;
     heading_->setText(visibleTitle);
@@ -1292,6 +1345,7 @@ void TitlePage::refreshDetailTexts() {
     const QString formatText = labels::format(detail_.format);
     const QString seasonText = labels::season(detail_.start_date);
     QStringList facts;
+    if (!detail_.studio.isEmpty()) facts << detail_.studio;
     if (!statusText.isEmpty()) facts << statusText;
     if (!formatText.isEmpty()) facts << formatText;
     if (!seasonText.isEmpty()) facts << seasonText;
@@ -1508,8 +1562,9 @@ void TitlePage::refreshLinkTexts() {
         const QString text = link.first.toHtmlEscaped();
         const auto render = [label, glow, url, text, palette](bool hovered) {
             const QString& color = hovered ? palette.accent : palette.titleMuted;
-            label->setText(QStringLiteral("<a style=\"color: %1; text-decoration: underline; font-weight: 400;\" href=\"%2\">%3</a>")
-                               .arg(color, url, text));
+            const QString decoration = hovered ? QStringLiteral("underline") : QStringLiteral("none");
+            label->setText(QStringLiteral("<a style=\"color: %1; text-decoration: %2; font-weight: 500;\" href=\"%3\">%4</a>")
+                               .arg(color, decoration, url, text));
             glow->setEnabled(hovered);
         };
         render(false);

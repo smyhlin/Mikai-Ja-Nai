@@ -360,6 +360,12 @@ void TitlePage::updateWatchPanel() {
         heroWatchButton_->setToolTip(playable ? tr("%1 — watch").arg(watchEpisode_->text())
                                               : tr("This player has no video for this episode"));
     }
+    if (headerWatchButton_ != nullptr) {
+        headerWatchButton_->setText(actionText);
+        headerWatchButton_->setEnabled(playable);
+        headerWatchButton_->setToolTip(playable ? tr("%1 — watch").arg(watchEpisode_->text())
+                                                : tr("This player has no video for this episode"));
+    }
     watchButton_->setEnabled(playable);
     watchButton_->setToolTip(playable ? tr("%1 — watch").arg(watchEpisode_->text())
                                       : tr("This player has no video for this episode"));
