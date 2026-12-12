@@ -273,15 +273,25 @@ QJsonArray recentTitlesForWeb() {
     return result;
 }
 
-QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 100) {
+bool qualifiesForContinueWatching(const TitleWatchProgress& entry) {
+    if (entry.current.isEmpty()) return false;
+    if (entry.watched.contains(entry.current)) return false;
+    const double offset = entry.offsets.value(entry.current, 0.0);
+    return std::isfinite(offset) && offset >= 30.0;
+}
+
+QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 100, const QString& view = {}) {
     const auto recent = recentTitlesForWeb();
     QMap<QString, QJsonObject> metadata;
     for (const auto& value : recent) metadata.insert(value.toObject().value(QStringLiteral("ref")).toString(), value.toObject());
     const auto progress = WatchHistory().entries();
+    const bool continueOnly = view == QLatin1String("continue");
     QStringList refs;
     refs.reserve(progress.size());
     for (auto it = progress.cbegin(); it != progress.cend(); ++it) {
-        if (validRef(it.key())) refs.append(it.key());
+        if (!validRef(it.key())) continue;
+        if (continueOnly && !qualifiesForContinueWatching(it.value())) continue;
+        refs.append(it.key());
     }
     const int total = static_cast<int>(refs.size());
     const int pages = qMax(1, (total + limit - 1) / limit);
@@ -297,6 +307,7 @@ QJsonObject historyLibrary(const QString& ref = {}, int page = 1, int limit = 10
     QJsonObject result{{QStringLiteral("recent"), recent}, {QStringLiteral("entries"), entries},
         {QStringLiteral("page"), page}, {QStringLiteral("pages"), pages},
         {QStringLiteral("total"), total}};
+    if (!view.isEmpty()) result.insert(QStringLiteral("view"), view);
     if (!ref.isEmpty()) result.insert(QStringLiteral("history"), historyValue(progress.value(ref)));
     return result;
 }
@@ -866,14 +877,17 @@ void CompanionSession::dispatch(QTcpSocket* socket, const QByteArray& name, cons
         if (query.isEmpty()) { capabilities(socket); return; }
     } else if (name == "api/history") {
         const auto ref = value(query, "ref");
+        const auto view = value(query, "view");
         bool pageOk = true, limitOk = true;
         const auto page = query.hasQueryItem(QStringLiteral("page")) ? value(query, "page").toInt(&pageOk) : 1;
         const auto limit = query.hasQueryItem(QStringLiteral("limit")) ? value(query, "limit").toInt(&limitOk) : 100;
+        const bool viewOk = view.isEmpty() || view == QLatin1String("all") || view == QLatin1String("continue");
         bool keysOk = true;
         for (const auto& entry : query.queryItems())
-            if (entry.first != QLatin1String("ref") && entry.first != QLatin1String("page") && entry.first != QLatin1String("limit")) keysOk = false;
-        if ((ref.isEmpty() || validRef(ref)) && pageOk && limitOk && keysOk && page >= 1 && page <= 100000 && limit >= 1 && limit <= 500) {
-            json(socket, historyLibrary(ref, page, limit));
+            if (entry.first != QLatin1String("ref") && entry.first != QLatin1String("page") &&
+                entry.first != QLatin1String("limit") && entry.first != QLatin1String("view")) keysOk = false;
+        if ((ref.isEmpty() || validRef(ref)) && pageOk && limitOk && viewOk && keysOk && page >= 1 && page <= 100000 && limit >= 1 && limit <= 500) {
+            json(socket, historyLibrary(ref, page, limit, view));
             return;
         }
     } else if (name == "api/progress") {

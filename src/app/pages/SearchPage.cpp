@@ -168,6 +168,12 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     mediaButton_->setMenu(mediaMenu);
     sidebarLayout->addWidget(mediaButton_);
 
+    auto* sidebarDivider = new QFrame(sidebar_);
+    sidebarDivider->setObjectName(QStringLiteral("sidebarDivider"));
+    sidebarDivider->setFrameShape(QFrame::HLine);
+    sidebarDivider->setFixedHeight(1);
+    sidebarLayout->addWidget(sidebarDivider);
+
     keysButton_ = new QToolButton(sidebar_);
     keysButton_->setObjectName(QStringLiteral("settingsChip"));
     keysButton_->setText(tr("Shortcuts"));
@@ -221,6 +227,8 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
     updatesButton_->setToolTip(tr("Check for updates"));
     updatesButton_->setAccessibleName(tr("Check for updates"));
     updatesButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    updatesButton_->setIcon(theme::packageIcon());
+    updatesButton_->setIconSize(sidebarGlyphBox);
     updatesButton_->setFixedHeight(theme::kControlHeight);
     updatesButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     theme::applyActionRole(updatesButton_, theme::ActionRole::Secondary);
@@ -387,7 +395,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
 
     status_ = new QLabel(pageIntro_);
     status_->setObjectName(QStringLiteral("status"));
-    status_->setContentsMargins(theme::kSpacingSmall, 0, 0, 0);
+    status_->setContentsMargins(0, 0, 0, 0);
     introLayout->addWidget(status_);
     rootLayout_->addWidget(pageIntro_);
 
@@ -1576,23 +1584,24 @@ SearchPage::CarouselSection* SearchPage::buildCarousel(const QString& key) {
     // is 40 px tall, and a caption placed under that row floated a pager's height
     // away from the title it describes. Title and caption share a column; the
     // controls align to the title's top edge.
-    auto* titleColumn = new QVBoxLayout();
-    titleColumn->setContentsMargins(0, 0, 0, 0);
-    titleColumn->setSpacing(theme::kSpacingXs / 2);
+    auto* titleRow = new QHBoxLayout();
+    titleRow->setContentsMargins(0, 0, 0, 0);
+    titleRow->setSpacing(theme::kSpacingSmall);
     section->heading = new QLabel(carouselHeading(key), section->section);
     section->heading->setObjectName(QStringLiteral("sectionHeading"));
     section->heading->setContentsMargins(0, 0, 0, 0);
-    titleColumn->addWidget(section->heading);
+    titleRow->addWidget(section->heading, 0, Qt::AlignVCenter);
     section->state = new QLabel(tr("Collection not loaded yet"), section->section);
     section->state->setObjectName(QStringLiteral("muted"));
-    section->state->setContentsMargins(theme::kSpacingSmall, 0, 0, 0);
-    section->state->setWordWrap(true);
-    titleColumn->addWidget(section->state);
-    header->addLayout(titleColumn, 1);
+    section->state->setContentsMargins(0, 0, 0, 0);
+    section->state->setWordWrap(false);
+    titleRow->addWidget(section->state, 0, Qt::AlignVCenter);
+    titleRow->addStretch(1);
+    header->addLayout(titleRow, 1);
     section->previous = new CarouselButton(CarouselButton::Direction::Left, section->section);
     section->next = new CarouselButton(CarouselButton::Direction::Right, section->section);
     for (QPushButton* button : {section->previous, section->next}) {
-        header->addWidget(button, 0, Qt::AlignTop);
+        header->addWidget(button, 0, Qt::AlignVCenter);
     }
     layout->addLayout(header);
 

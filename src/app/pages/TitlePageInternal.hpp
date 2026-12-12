@@ -67,6 +67,7 @@
 #include <QMouseEvent>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QProcess>
 #include "backend/Downloads.hpp"
@@ -179,6 +180,32 @@ inline QColor episodeTypeColor(const QString& type) {
     if (type == QLatin1String("mixed")) return QColor(theme::kEpisodeMixed);
     if (type == QLatin1String("filler")) return QColor(theme::kEpisodeFiller);
     return {};
+}
+
+inline QIcon playTriangleIcon(const QColor& color, int size = 14) {
+    QIcon icon;
+    for (const qreal dpr : {1.0, 2.0}) {
+        QPixmap pm(qRound(size * dpr), qRound(size * dpr));
+        pm.setDevicePixelRatio(dpr);
+        pm.fill(Qt::transparent);
+        QPainter painter(&pm);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        QPainterPath path;
+        const qreal x0 = size * 0.24;
+        const qreal x1 = size * 0.84;
+        const qreal y0 = size * 0.16;
+        const qreal y1 = size * 0.84;
+        const qreal ym = size * 0.50;
+        path.moveTo(x0, y0);
+        path.lineTo(x1, ym);
+        path.lineTo(x0, y1);
+        path.closeSubpath();
+        painter.drawPath(path);
+        icon.addPixmap(pm);
+    }
+    return icon;
 }
 
 inline QPixmap episodeTypeDot(const QString& type, qreal devicePixelRatio) {
@@ -455,6 +482,8 @@ private:
         QImage result(pixels, QImage::Format_ARGB32_Premultiplied);
         result.fill(Qt::transparent);
         QPainter painter(&result);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
         painter.scale(dpr, dpr);
         const theme::Appearance& appearance = currentAppearance();
         const auto palette = theme::paletteFor(appearance);
@@ -465,49 +494,53 @@ private:
         const qreal gradientHeight =
             qBound(0, height() * qBound(0, appearance.gradientHeight, 100) / 100,
                    height());
-        if (intensity > 0.0) {
+        if (intensity > 0.0 && gradientHeight > 0.0) {
             if (!image_.isNull()) {
-                const qreal baseOpacity = light ? 0.07 : 0.14;
-                const qreal opacity = qMin(light ? 0.10 : 0.20,
-                                           baseOpacity * intensity * (100.0 / 30.0));
+                QSize targetSize = image_.size();
+                targetSize.scale(width(), height(), Qt::KeepAspectRatioByExpanding);
+                const QImage scaled = image_.scaled(targetSize, Qt::KeepAspectRatioByExpanding,
+                                                    Qt::SmoothTransformation);
+                const int sx = qMax(0, (scaled.width() - width()) / 2);
+                const int sy = qMax(0, (scaled.height() - height()) / 3);
+                const qreal baseOpacity = light ? 0.11 : 0.24;
+                const qreal opacity = qMin(light ? 0.16 : 0.34,
+                                           baseOpacity * intensity * (100.0 / 35.0));
                 painter.setOpacity(opacity);
-                painter.drawImage(QPoint(0, 0),
-                                  image_.scaled(theme::kTitleBackdropWidth,
-                                                theme::kTitleBackdropHeight,
-                                                Qt::KeepAspectRatioByExpanding,
-                                                Qt::SmoothTransformation));
+                painter.drawImage(QRect(0, 0, width(), height()), scaled,
+                                  QRect(sx, sy, qMin(width(), scaled.width() - sx),
+                                        qMin(height(), scaled.height() - sy)));
                 painter.setOpacity(1.0);
             }
             QColor configured = theme::gradientColor(appearance);
-            configured.setAlphaF(intensity * (light ? 0.08 : 0.16));
+            configured.setAlphaF(intensity * (light ? 0.09 : 0.16));
             painter.fillRect(rect(), configured);
+
+            // Seamless edge fade into the active theme background — no boxed border or hardcoded radius.
             QImage mask(pixels, QImage::Format_Alpha8);
             mask.fill(0);
+            const qreal fadeX = qMax<qreal>(24.0, width() * 0.14);
+            const qreal fadeStartY = gradientHeight * 0.40;
             for (int y = 0; y < pixels.height(); ++y) {
                 const qreal logicalY = y / dpr;
-                const qreal top = qBound<qreal>(0.0, logicalY / 16.0, 1.0);
-                const qreal fadeStart = gradientHeight * 0.35;
-                const qreal bottom = logicalY <= fadeStart
+                const qreal top = qBound<qreal>(0.0, logicalY / 20.0, 1.0);
+                const qreal bottom = logicalY <= fadeStartY
                                          ? 1.0
                                          : qBound<qreal>(0.0,
                                                          (gradientHeight - logicalY) /
-                                                             qMax<qreal>(1.0, gradientHeight - fadeStart),
+                                                             qMax<qreal>(1.0, gradientHeight - fadeStartY),
                                                          1.0);
                 const qreal vertical = top * bottom;
                 for (int x = 0; x < pixels.width(); ++x) {
                     const qreal logicalX = x / dpr;
-                    const qreal left = qBound<qreal>(0.0, logicalX / 16.0, 1.0);
-                    const qreal right = qBound<qreal>(0.0, (width() * 0.85 - logicalX) /
-                                                               qMax(1.0, width() * 0.85 - 16.0), 1.0);
+                    const qreal left = qBound<qreal>(0.0, logicalX / fadeX, 1.0);
+                    const qreal right = qBound<qreal>(0.0, (width() - logicalX) / fadeX, 1.0);
                     mask.scanLine(y)[x] = uchar(qRound(255.0 * vertical * left * right));
                 }
             }
             painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
             painter.drawImage(QRect(0, 0, width(), height()), mask);
-            painter.end();
-        } else {
-            painter.end();
         }
+        painter.end();
         composite_ = QPixmap::fromImage(std::move(result));
         composite_.setDevicePixelRatio(dpr);
         update();

@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [User guide](user-guide.md) · [Release status](release-status.md) · [Troubleshooting](troubleshooting.md)
 
-Start on [Latest stable release](https://github.com/smyhlin/Mikai-Ja-Nai/releases/latest). Download the package for your platform and the `SHA256SUMS` file from that release. The examples below use [v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2). Substitute the exact filenames when following these steps for another version.
+Start on [Latest stable release](https://github.com/smyhlin/Mikai-Ja-Nai/releases/latest). Download the package for your platform and the `SHA256SUMS` file from that release. The examples below use [v0.2.5](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.5). Substitute the exact filenames when following these steps for another version.
 
 ## Choose a package
 
@@ -22,8 +22,8 @@ The published Windows and Linux builds are unsigned. The release checksum checks
 1. Save the setup EXE or portable ZIP beside `SHA256SUMS`. In PowerShell, compute the hash for the file you chose. Compare it with that filename's entry in `SHA256SUMS`.
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 -LiteralPath ".\mikai-0.2.4.2-windows-x64-portable.zip"
-   Select-String -SimpleMatch "mikai-0.2.4.2-windows-x64-portable.zip" .\SHA256SUMS
+   Get-FileHash -Algorithm SHA256 -LiteralPath ".\mikai-0.2.5-windows-x64-portable.zip"
+   Select-String -SimpleMatch "mikai-0.2.5-windows-x64-portable.zip" .\SHA256SUMS
    ```
 
 2. For **setup**, run the verified EXE and complete the per-user installer. Launch **Mikai Ja Nai** from the Start Menu. Setup can update or repair a registered installation for the current Windows user.
@@ -44,24 +44,24 @@ sha256sum --ignore-missing -c SHA256SUMS
 **AppImage.** Make it executable, then run it.
 
 ```sh
-chmod u+x ./mikai-0.2.4.2-x86_64.AppImage
-./mikai-0.2.4.2-x86_64.AppImage
+chmod u+x ./mikai-0.2.5-x86_64.AppImage
+./mikai-0.2.5-x86_64.AppImage
 ```
 
 If the host cannot mount the AppImage through FUSE, try its extraction mode. It needs writable temporary space.
 
 ```sh
-APPIMAGE_EXTRACT_AND_RUN=1 ./mikai-0.2.4.2-x86_64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./mikai-0.2.5-x86_64.AppImage
 ```
 
 **Tarball.** Extract the full directory and start the packaged entry point.
 
 ```sh
-tar -xzf mikai-0.2.4.2-linux-x86_64.tar.gz
-./mikai-0.2.4.2-linux-x86_64/bin/mikai
+tar -xzf mikai-0.2.5-linux-x86_64.tar.gz
+./mikai-0.2.5-linux-x86_64/bin/mikai
 ```
 
-Keep the package tree intact. The v0.2.4.2 tarball deploys Qt 6.12 and a private libmpv under `bin/mpv/`. Its `VERSION` file records runtime details. Packages still depend on a compatible system loader, graphics driver and audio session. [Linux runtime requirements](building.md#platforms-and-prerequisites)
+Keep the package tree intact. The published v0.2.5 tarball deploys Qt 6.12 (libraries, plugins, and QML imports) and a private libmpv under `bin/mpv/`. Its `VERSION` file records runtime details. Packages still depend on a compatible system loader, graphics driver and audio session. [Linux runtime requirements](building.md#platforms-and-prerequisites)
 
 ## First launch and updates
 
@@ -72,6 +72,6 @@ Keep the package tree intact. The v0.2.4.2 tarball deploys Qt 6.12 and a private
 
 ## Stable builds and source builds
 
-Published binaries stay as they were built, even when the source tree moves ahead (the current verification tree is at `0.2.5`). The newer updater and release-preparation workflow in [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) have their own verification record. They are not changes to the packages already attached to v0.2.4.2. [Release and source status](release-status.md)
+Published binaries stay as they were built, even when the source tree moves ahead. Source verification on `dev` does not retroactively modify packages already attached to [v0.2.5](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.5). [Release and source status](release-status.md)
 
 If a new installation fails to launch, see [Troubleshooting](troubleshooting.md#installation-and-startup). To configure Qt and compile this checkout, see [Building from source](building.md).

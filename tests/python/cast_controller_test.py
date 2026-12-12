@@ -33,10 +33,10 @@ class CastBrowser:
         self.slow = Device()
         self.slow.uuid = UUID('00000000-0000-4000-8000-000000000002')
         self.slow.friendly_name = 'Slow TV'
-        third_party = Device()
-        third_party.uuid = UUID('00000000-0000-4000-8000-000000000003')
-        third_party.cast_type = None
-        third_party.friendly_name = 'Third-party TV'
+        self.third_party = Device()
+        self.third_party.uuid = UUID('00000000-0000-4000-8000-000000000003')
+        self.third_party.cast_type = None
+        self.third_party.friendly_name = 'Third-party TV'
         audio = Device()
         audio.uuid = UUID('00000000-0000-4000-8000-000000000004')
         audio.cast_type = 'audio'
@@ -45,7 +45,7 @@ class CastBrowser:
         group.uuid = UUID('00000000-0000-4000-8000-000000000005')
         group.cast_type = 'group'
         group.friendly_name = 'Home Group'
-        for device in (Device(), self.slow, third_party, audio, group):
+        for device in (Device(), self.slow, self.third_party, audio, group):
             self.devices[device.uuid] = device
             self.listener.add(device.uuid, 'fake')
         self.thread = Thread(target=self.monitor, daemon=True)
@@ -64,6 +64,16 @@ class CastBrowser:
             elif mode == "return":
                 self.devices[self.slow.uuid] = self.slow
                 self.listener.add(self.slow.uuid, 'fake')
+            elif mode == "reclassify_audio":
+                reclassified = Device()
+                reclassified.uuid = self.third_party.uuid
+                reclassified.cast_type = 'audio'
+                reclassified.friendly_name = self.third_party.friendly_name
+                self.devices[reclassified.uuid] = reclassified
+                self.listener.update(reclassified.uuid, 'fake')
+            elif mode == "reclassify_video":
+                self.devices[self.third_party.uuid] = self.third_party
+                self.listener.update(self.third_party.uuid, 'fake')
             ack.write_text(mode)
 
     def stop_discovery(self):
@@ -197,6 +207,17 @@ def main(helper):
                 load(slow_uuid)
                 check("error", code="deviceMissing")
                 discovery("return")
+                send("devices")
+                check("devices", devices=[{"id": uuid, "name": "Fixture TV"},
+                                          {"id": slow_uuid, "name": "Slow TV"},
+                                          {"id": third_party_uuid, "name": "Third-party TV"}])
+                discovery("reclassify_audio")
+                send("devices")
+                check("devices", devices=[{"id": uuid, "name": "Fixture TV"},
+                                          {"id": slow_uuid, "name": "Slow TV"}])
+                load(third_party_uuid)
+                check("error", code="deviceMissing")
+                discovery("reclassify_video")
                 send("devices")
                 check("devices", devices=[{"id": uuid, "name": "Fixture TV"},
                                           {"id": slow_uuid, "name": "Slow TV"},

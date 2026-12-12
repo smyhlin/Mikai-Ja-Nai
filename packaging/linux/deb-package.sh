@@ -48,8 +48,14 @@ if ! command -v docker >/dev/null 2>&1; then
   printf '%s\n' 'Docker is required to build a package on a different distribution than this host.' >&2
   exit 1
 fi
+qt_dir="$(cd -- "$qt_dir" && pwd -P)"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
+
+resolve_existing_file() {
+  local target="$1"
+  printf '%s/%s\n' "$(cd -- "$(dirname -- "$target")" && pwd -P)" "$(basename -- "$target")"
+}
 
 source "$script_dir/mpv-input.sh"
 resolve_mpv_input
@@ -59,11 +65,17 @@ resolve_mpv_input
 anime4k_pin="$(sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' \
   "$repo_root/packaging/shaders/anime4k-manifest.json" | head -1)"
 anime4k_archive="${anime4k_archive_arg:-${MIKAI_ANIME4K_ARCHIVE:-}}"
-if [[ -z "$anime4k_archive" && -n "$anime4k_pin" ]]; then
+if [[ -n "$anime4k_archive" ]]; then
+  if [[ ! -f "$anime4k_archive" ]]; then
+    printf 'Anime4K archive not found: %s\n' "$anime4k_archive" >&2
+    exit 2
+  fi
+  anime4k_archive="$(resolve_existing_file "$anime4k_archive")"
+elif [[ -n "$anime4k_pin" ]]; then
   for candidate in \
       "${XDG_CACHE_HOME:-$HOME/.cache}/mikai/anime4k/anime4k-$anime4k_pin.tar.gz" \
       "$repo_root"/build/*/_dist-cache/anime4k/anime4k-$anime4k_pin.tar.gz; do
-    if [[ -f "$candidate" ]]; then anime4k_archive="$candidate"; break; fi
+    if [[ -f "$candidate" ]]; then anime4k_archive="$(resolve_existing_file "$candidate")"; break; fi
   done
 fi
 
@@ -74,6 +86,7 @@ if [[ -e "$output_dir" ]]; then
   fi
 fi
 mkdir -p "$output_dir"
+output_dir="$(cd -- "$output_dir" && pwd -P)"
 
 if ((rebuild)) || ! docker image inspect "$image" >/dev/null 2>&1; then
   docker build -t "$image" -f "$repo_root/packaging/debian/docker/Dockerfile" "$repo_root/packaging/debian/docker"
@@ -95,6 +108,7 @@ if [[ -z "$work_dir" ]]; then
   trap cleanup EXIT
 else
   mkdir -p "$work_dir"
+  work_dir="$(cd -- "$work_dir" && pwd -P)"
 fi
 
 anime4k_mount=()

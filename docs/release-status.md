@@ -6,12 +6,24 @@ Published packages, release-specific changes and checksums are available on the 
 
 | Scope | Recorded result |
 | --- | --- |
-| Published stable | [v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2), with the assets and checksums below. |
-| Source audit | [PR #357](https://github.com/smyhlin/Mikai-Ja-Nai/pull/357) and [PR #359](https://github.com/smyhlin/Mikai-Ja-Nai/pull/359) landed as `5520f33`. The [main CI run](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/46487658906) passed 82 Linux and 83 Windows CTest entries. |
+| Published stable | [v0.2.5](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.5) (tagged at `308f41ed`), with the assets and [SHA256SUMS](https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v0.2.5/SHA256SUMS) below. |
+| Release CI run | [Run `48749116020`](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/48749116020) passed both `windows-x64 / Qt 6.12` and `linux-x86_64 / Qt 6.12` (87 CTest entries on each platform). |
 | Additional workflow lanes | The sanitizer matrix and exact packaged-runtime renderer lane are manual-dispatch jobs and were skipped in that push run. |
-| Publication | The stable assets predate the source audit. Nightly packages are staged in Actions and are eligible for versioned prerelease promotion after the source, package and redistribution checks pass. The checked-in base profiles currently block public promotion. |
+| Publication | Builds are unsigned; verify downloads against the release `SHA256SUMS`. Nightly packages are staged in Actions; checked-in base profiles block automatic public promotion until verified. |
 
-### v0.2.4.2 hotfix — Windows runtime DLL fix & playback/settings hardening (`#261`–`#306`) — 2026-11-25
+### v0.2.5 — Casting, Mikai Web & backlog overhaul — 2026-12-11
+
+[Release v0.2.5](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.5) (`308f41ed`) ships the 22 PR #505 backlog fixes, third-party Chromecast discovery & launch hardening, progressive HLS encoder teardown/4K-fallback fixes, fullscreen cursor auto-hide, paused-frame AnimeJaNai refresh, Compare **Space** Original peek across all layouts, and unified docs with the 28-image `gallery-2026-12-11/` capture.
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `mikai-0.2.5-windows-x64-setup.exe` | 63,873,449 | `d4432136348ac49c53792b6fe0a8d2a23b5bf73cfb1078b64fcabbfa6640a4c3` |
+| `mikai-0.2.5-windows-x64-portable.zip` | 86,268,736 | `9eb5241db1166a0bca667092f271a94911f481a10d823cd231bdadde673bf415` |
+| `mikai-0.2.5-windows-x64-release.json` | 89,846 | `bf38ceee300d2e775ceaa55858b905cb521da16f15d38c0a9f88db1e14058216` |
+| `mikai-0.2.5-x86_64.AppImage` | 178,235,896 | `c69d90da1c28b1dfa3b83b485a822c01c038ff83dea4d052ecc68ff03c21ba23` |
+| `mikai-0.2.5-linux-x86_64.tar.gz` | 102,316,304 | `76ea30722a232558f62122de87a9b06d2ae0121ae91b32e5e91c44cd552e3a42` |
+
+### Historical: v0.2.4.2 hotfix — Windows runtime DLL fix & playback/settings hardening (`#261`–`#306`) — 2026-11-25
 
 [Release v0.2.4.2](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.4.2) fixes the Windows `v0.2.4.1` startup crash (`Entry Point Not Found: pthread_cond_timedwait64`) and ships all post-`v0.2.4.1` playback continuity, scaling, debanding, and settings improvements (`#261`–`#306`):
 

@@ -28,20 +28,20 @@ file(RELATIVE_PATH mikai_linux_mpv_from_bin
 # the runtime-selection tests resolve the same module. `target` is the
 # executable target; `comment` is the POST_BUILD step's wording.
 function(mikai_linux_deploy_mpv_build_tree target comment)
-  set(_mikai_linux_mpv_copy_commands
-    COMMAND "${CMAKE_COMMAND}" -E make_directory
-      "$<TARGET_FILE_DIR:${target}>/${mikai_linux_mpv_from_bin}")
-  foreach(_library IN LISTS MIKAI_LINUX_MPV_BUILD_LIBRARIES)
-    get_filename_component(_library_name "${_library}" NAME)
-    list(APPEND _mikai_linux_mpv_copy_commands
-      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${_library}" "$<TARGET_FILE_DIR:${target}>/${mikai_linux_mpv_from_bin}/${_library_name}")
-  endforeach()
-  # A new archive can keep the same module path and library names. Run the
-  # post-build deployment again even when the executable's sources are unchanged.
+  set(_mikai_linux_mpv_manifest "${CMAKE_CURRENT_BINARY_DIR}/mikai-linux-mpv-${target}.manifest")
+  string(JOIN "\n" _mikai_linux_mpv_manifest_body ${MIKAI_LINUX_MPV_BUILD_LIBRARIES})
+  if(NOT _mikai_linux_mpv_manifest_body STREQUAL "")
+    string(APPEND _mikai_linux_mpv_manifest_body "\n")
+  endif()
+  file(GENERATE OUTPUT "${_mikai_linux_mpv_manifest}" CONTENT "${_mikai_linux_mpv_manifest_body}")
+  # A new archive can keep the same module path and library names or retire
+  # private libraries. Run the post-build sync whenever the stamp changes.
   set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${MIKAI_LINUX_MPV_STAMP}")
   add_custom_command(TARGET ${target} POST_BUILD
-    ${_mikai_linux_mpv_copy_commands}
+    COMMAND "${CMAKE_COMMAND}"
+      "-DDEST_DIR=$<TARGET_FILE_DIR:${target}>/${mikai_linux_mpv_from_bin}"
+      "-DMANIFEST_SRC=${_mikai_linux_mpv_manifest}"
+      -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/MikaiSyncLinuxMpvDir.cmake"
     COMMENT "${comment}"
     VERBATIM)
 endfunction()

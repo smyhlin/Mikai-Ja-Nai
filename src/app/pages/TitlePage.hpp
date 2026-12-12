@@ -615,6 +615,8 @@ protected:
     QPushButton* homeButton_ = nullptr;
     QPushButton* settingsButton_ = nullptr;
     QLabel* episodesHeading_ = nullptr;
+    QLabel* headerTitle_ = nullptr;
+    QPushButton* headerWatchButton_ = nullptr;
     QLabel* status_ = nullptr;
     QScrollArea* overviewScroll_ = nullptr;
     RateLimitLabel* rateLabel_ = nullptr;

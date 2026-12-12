@@ -48,6 +48,8 @@ def run():
         # Third-party Chromecast Built-in TVs (e.g. LG webOS) leave cast_type
         # as None because pychromecast only maps Google-branded model names.
         if info is None or info.cast_type not in (CAST_TYPE_CHROMECAST, None):
+            with lock:
+                devices.pop(str(uuid), None)
             return
         with lock:
             devices[str(uuid)] = info

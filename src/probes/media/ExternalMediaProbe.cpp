@@ -993,9 +993,9 @@ int main(int argc, char** argv) {
         const bool compareAction = activateMenuAction(
             local, QStringLiteral("picture"), PlayerMenuModel::Action::OpenCompare);
         QTest::qWait(250);
-        CompareWindow* compare = nullptr;
+        mplayer::shell::CompareWindow* compare = nullptr;
         for (QWidget* top : QApplication::topLevelWidgets()) {
-            if (auto* candidate = qobject_cast<CompareWindow*>(top);
+            if (auto* candidate = qobject_cast<mplayer::shell::CompareWindow*>(top);
                 candidate != nullptr && candidate->isVisible()) {
                 compare = candidate;
                 break;
