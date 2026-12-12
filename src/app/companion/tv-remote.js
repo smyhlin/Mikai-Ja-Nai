@@ -97,6 +97,27 @@
       return false;
     }
 
+    function stripMarker(state) {
+      if (!state || !state[marker]) return state || null;
+      const next = Object.assign({}, state);
+      delete next[marker];
+      return next;
+    }
+
+    function normalizeRoute(hash) {
+      const value = String(hash || "");
+      if (!value.startsWith("#browse")) return value;
+      const qIndex = value.indexOf("?");
+      const params = new URLSearchParams(qIndex >= 0 ? value.slice(qIndex + 1) : "");
+      if (!params.get("page") || params.get("page") === "1") params.delete("page");
+      const entries = Array.from(params.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+      const normalized = new URLSearchParams(entries).toString();
+      return normalized ? `#browse?${normalized}` : "#browse";
+    }
+
+    let lastPlaybackOpener = null;
+
     // The TV browser may use History directly instead of sending key 461.
     // Keep one same-URL entry for the visible transient layers. Pop it without
     // closing again after an explicit close, and re-arm it when a lower layer remains.
@@ -105,10 +126,18 @@
       const hasLayer = editor || activeDialog() || (drawer.open && !frame.closest("[hidden]")) ||
         fullPlayer() || external.open;
       if (history.state && history.state[marker]) {
-        transientUrl = location.href;
         if (!hasLayer) {
-          retiringEntry = true;
-          history.back();
+          if (transientUrl === location.href) {
+            retiringEntry = true;
+            history.back();
+          } else {
+            // Arrived at a stale marker entry from another route (e.g. Back/Forward):
+            // clean the marker in-place so Forward traversal is never trapped.
+            history.replaceState(stripMarker(history.state), "", location.href);
+            transientUrl = "";
+          }
+        } else {
+          transientUrl = location.href;
         }
       } else if (hasLayer) {
         history.pushState(Object.assign({}, history.state, {[marker]:true}), "", location.href);
@@ -124,6 +153,10 @@
       transientUrl = "";
       retiringEntry = false;
       // HTML dialog close and prefixed fullscreen changes can settle on another turn.
+      setTimeout(syncLayers, 0);
+    });
+    window.addEventListener("hashchange", () => {
+      transientUrl = "";
       setTimeout(syncLayers, 0);
     });
     external.addEventListener("toggle", syncLayers);
@@ -185,7 +218,7 @@
 
     document.addEventListener("click", event => {
       const card = event.target.closest('a.card[href^="#title/"],a.recent-card[href^="#title/"]');
-      if (card) returnToCard = {route:location.hash, href:card.getAttribute("href"), kind:card.classList.contains("recent-card") ? "recent-card" : "card"};
+      if (card) returnToCard = {route:normalizeRoute(location.hash), href:card.getAttribute("href"), kind:card.classList.contains("recent-card") ? "recent-card" : "card"};
     }, true);
 
     function navigateFocus(key) {
@@ -243,7 +276,7 @@
       focus,
       syncLayers,
       restoreCatalogueFocus() {
-        if (!returnToCard || returnToCard.route !== location.hash ||
+        if (!returnToCard || returnToCard.route !== normalizeRoute(location.hash) ||
             visibleControl(document.activeElement)) return;
         for (const card of document.querySelectorAll('a.card[href],a.recent-card[href]')) {
           if (card.getAttribute("href") === returnToCard.href &&
@@ -253,7 +286,28 @@
       },
       preparePlayback() {
         const target = document.activeElement;
-        playbackOpener = target.closest("#play-form,#external") ? {target,route:location.hash} : null;
+        if (target && target.closest("#play-form,#external")) {
+          const fallback = target.closest("#external") ? openLink : (document.getElementById("play-button") || openLink);
+          playbackOpener = {target, fallback, route:normalizeRoute(location.hash)};
+          lastPlaybackOpener = playbackOpener;
+        } else {
+          playbackOpener = null;
+        }
+      },
+      restoreAfterPlaybackStop(wasInsidePlayer) {
+        const opener = lastPlaybackOpener;
+        lastPlaybackOpener = null;
+        const active = document.activeElement;
+        if (!wasInsidePlayer && active && active !== document.body && visibleControl(active)) return;
+        const route = normalizeRoute(location.hash);
+        if (opener && opener.route === route) {
+          if (focus(opener.target)) return;
+          if (focus(opener.fallback)) return;
+        }
+        const main = document.querySelector("main");
+        const candidates = Array.from((main || document).querySelectorAll(controls)).filter(visibleControl);
+        if (focus(candidates[0])) return;
+        focus(openLink);
       },
       showPlayback() {
         const opener = playbackOpener;
@@ -261,7 +315,7 @@
         const target = document.activeElement;
         // Preparation disables the submit button and may leave focus on body.
         // Preserve any deliberate focus or route change while it was pending.
-        if (!opener || opener.route !== location.hash ||
+        if (!opener || opener.route !== normalizeRoute(location.hash) ||
             (target !== opener.target && target !== document.body)) return;
         finishEditing(false);
         external.open = false;
