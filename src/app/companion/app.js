@@ -388,6 +388,15 @@ let queuedSeek = null;
 let queuedSeekPlayIntent = null;
 let failedResume = null;
 let directRetrySeek = null;
+let pendingReloadSeek = null;
+let stopFocusOwned = false;
+let pendingPlaybackLink = null;
+let queuedProgress = null;
+let queuedProgressScheduled = false;
+let sharedContinueEntries = [];
+const continuePages = new Map();
+let lastContinuePage = 1;
+let queuedRemoteCommand = null;
 let playbackProvider = "";
 let pendingHistoryRewind = null;
 let seekTarget = null;
@@ -547,6 +556,10 @@ function recoverPlayback(receipt) {
   playing = receipt.selection;
   rememberedDuration = Number(playing.durationHint) || rememberedDuration;
   seekTarget = playing.explicitSeek ? Number(playing.startSeconds) || 0 : null;
+  const savedCheckpoint = Number(receipt.resumePosition);
+  const originSeconds = Number(playing.startSeconds) || 0;
+  pendingReloadSeek = Number.isFinite(savedCheckpoint) && savedCheckpoint > originSeconds + 1
+    ? {id: receipt.id, position: savedCheckpoint} : null;
   desiredPlaying = typeof receipt.paused === "boolean" ? !receipt.paused : playing.playAfterSeek !== false;
   stopping = false;
   el("retry-playback").hidden = true;
@@ -720,19 +733,40 @@ function go(route) {
   else location.hash = route;
 }
 
-function titleFromLink(text) {
+function normalizeProviderKey(value) {
+  const key = String(value || "").trim().toLowerCase();
+  return key === "moonanime" ? "moon" : key;
+}
+
+function parsePlaybackLink(text) {
   try {
     const url = new URL(text);
     if (url.protocol === "mikai-janai:" && url.hostname === "play") {
-      const ref = url.searchParams.get("ref") || "";
-      return validRef(ref) ? ref : "";
+      const ref = (url.searchParams.get("ref") || "").trim();
+      if (!validRef(ref)) return null;
+      const team = (url.searchParams.get("team") || "").trim();
+      const rawProvider = (url.searchParams.get("provider") || url.searchParams.get("p") || "").trim();
+      const provider = normalizeProviderKey(rawProvider);
+      const episodeNum = (url.searchParams.get("episode") || url.searchParams.get("ep") || "").trim();
+      const releaseId = (url.searchParams.get("release") || "").trim();
+      const rawTime = url.searchParams.get("t");
+      let timeSec = null;
+      if (rawTime !== null && rawTime.trim() !== "") {
+        const parsedTime = Number(rawTime);
+        if (Number.isFinite(parsedTime) && parsedTime >= 0 && parsedTime <= 86400) timeSec = parsedTime;
+      }
+      return {ref, team, provider, rawProvider, episode: episodeNum, release: releaseId, timeSec, playback: true};
     }
     if (!["www.mikai.me", "mikai.me"].includes(url.hostname) ||
-        !["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
+        !["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
     const match = /^\/anime\/([^/]+)\/?$/.exec(url.pathname);
     const ref = match ? decodeURIComponent(match[1]) : "";
-    return validRef(ref) ? ref : "";
-  } catch { return ""; }
+    return validRef(ref) ? {ref, playback: false} : null;
+  } catch { return null; }
+}
+
+function titleFromLink(text) {
+  return parsePlaybackLink(text)?.ref || "";
 }
 
 function renderSkeleton() {
@@ -816,10 +850,33 @@ function setTitle() {
   const active = playing?.ref === details.ref ? playing.release : "";
   const saved = storage.read("mikai-release:" + details.ref);
   const preferred = playable.filter(item => releaseMatchesFavourite(item));
+  if (pendingPlaybackLink && pendingPlaybackLink.ref === details.ref) {
+    const link = pendingPlaybackLink;
+    pendingPlaybackLink = null;
+    const matchTeam = item => !link.team || item.teams?.some(team =>
+      String(team.slug || "").toLowerCase() === link.team.toLowerCase() ||
+      String(team.name || "").toLowerCase() === link.team.toLowerCase());
+    const matchProvider = item => !link.provider || item.providers?.some(p => normalizeProviderKey(p) === link.provider) ||
+      item.episodes?.some(ep => (!link.episode || ep.number === link.episode) &&
+        ep.providers?.some(p => normalizeProviderKey(p) === link.provider));
+    const matchEpisode = item => !link.episode || item.episodes?.some(ep => ep.number === link.episode);
+    const matched = (link.release && playable.find(item => item.id === link.release)) ||
+      playable.find(item => matchTeam(item) && matchProvider(item) && matchEpisode(item)) ||
+      (link.team ? playable.find(item => matchTeam(item) && matchEpisode(item)) : null) ||
+      (link.team ? playable.find(item => matchTeam(item)) : null) ||
+      (!link.team && link.provider ? playable.find(item => matchProvider(item) && matchEpisode(item)) : null) ||
+      (!link.team && !link.provider && link.episode ? playable.find(item => matchEpisode(item)) : null);
+    details.opening = {
+      release: matched?.id || "__unavailable__",
+      episode: link.episode || "",
+      provider: link.provider || "",
+      timeSec: link.timeSec
+    };
+  }
   const intent = details.opening;
   const requested = intent && playable.find(item => item.id === intent.release);
   const requestedEpisode = requested?.episodes.find(item => item.number === intent.episode);
-  const advertised = requestedEpisode?.providers || [];
+  const advertised = (requestedEpisode?.providers || requested?.providers || []).map(normalizeProviderKey);
   const opening = requested || playable.find(item => item.id === active) ||
     playable.find(item => item.id === saved) ||
     preferred.find(item => item.id === currentFavourite?.releaseId) ||
@@ -830,7 +887,7 @@ function setTitle() {
   const current = history?.current;
   renderEpisodes(requestedEpisode?.number || (playing?.ref === details.ref ? playing.episode : current || ""));
   if (intent && (!requested || intent.episode && !requestedEpisode ||
-      intent.provider && !advertised.includes(intent.provider))) {
+      intent.provider && !advertised.includes(normalizeProviderKey(intent.provider)))) {
     status("availability", "updateSourceUnavailable");
   } else if (intent?.provider) {
     const availability = el("availability");
@@ -1577,6 +1634,9 @@ async function revoke(id) {
 
 function finishStop(version, id) {
   if (version !== playbackVersion) return false;
+  const dock = el("watch-dock") || screen;
+  const hadPlayerFocus = stopFocusOwned || !!(dock && dock.contains(document.activeElement));
+  stopFocusOwned = false;
   if (id) forgetReceipt(id);
   playing = null;
   stopping = false;
@@ -1586,11 +1646,14 @@ function finishStop(version, id) {
   renderActiveProcessing();
   placeSession();
   updateTransport();
+  tvRemote?.restoreAfterPlaybackStop(hadPlayerFocus);
   return true;
 }
 
 function stopPlayback() {
   if (stopInFlight) return stopPromise;
+  const dock = el("watch-dock") || screen;
+  stopFocusOwned = !!(dock && dock.contains(document.activeElement));
   clearPlaybackRecovery();
   saveProgress();
   clearExternalSubtitles();
@@ -1656,15 +1719,26 @@ function selectedPlayback() {
   const processing = processingSnapshot();
   const intent = details.opening;
   const episodes = currentEpisodes();
-  const available = episodes.find(item => item.number === episode.value)?.providers || [];
-  const provider = intent?.release === release.value && available.includes(intent.provider) ? intent.provider : "";
+  const ep = episodes.find(item => item.number === episode.value);
+  const available = (ep?.providers || currentRelease()?.providers || []);
+  const wantProvider = normalizeProviderKey(intent?.provider);
+  const matchedProvider = intent?.release === release.value && wantProvider
+    ? (available.find(p => normalizeProviderKey(p) === wantProvider) || "")
+    : "";
+  const provider = matchedProvider ? normalizeProviderKey(matchedProvider) : "";
+  const useIntentTime = intent?.release === release.value &&
+    (!intent.episode || intent.episode === episode.value) &&
+    Number.isFinite(intent?.timeSec) && intent.timeSec >= 0;
+  const startSeconds = useIntentTime ? intent.timeSec : 0;
+  if (useIntentTime) intent.timeSec = null;
   return {
     ref: details.ref, title: details.title || details.ref, titles: details.titles || details.names, release: release.value, episode: episode.value,
     height: el("height").value, model: processing.selectionId, videoEncoder: videoEncoderChoice(), streamEncoding: streamEncodingChoice(),
+    ...(useIntentTime ? {startSeconds, explicitSeek: true, resumePositioned: true} : {}),
     source: {kind: "catalogue", ref: details.ref, release: release.value, episode: episode.value,
       height: Number(el("height").value), ...(provider ? {provider} : {})},
     processing, processingLabel: processingLabel(processing),
-    episodes: episodesForProvider(episodes, provider, episode.value)
+    episodes: episodesForProvider(episodes, matchedProvider || provider, episode.value)
   };
 }
 
@@ -2021,8 +2095,9 @@ function localRecentItems() {
 
 function recentItems() {
   if (!sharedHistoryReady) return localRecentItems();
+  const baseEntries = sharedContinueEntries.length ? sharedContinueEntries : sharedEntries;
   const recentRefs = new Set(sharedRecent.map(item => item.ref));
-  const entries = [...sharedRecent, ...sharedEntries.filter(item => !recentRefs.has(item.ref))];
+  const entries = [...sharedRecent, ...baseEntries.filter(item => !recentRefs.has(item.ref))];
   return entries.flatMap(item => {
     const h = histories.get(item.ref) || item.history || {};
     const episode = h.current;
@@ -2042,22 +2117,31 @@ function remember(offset) {
 }
 
 function requestedHistoryPage() {
-  return currentView === "library" && libraryTab === "history"
+  return currentView === "library" && (libraryTab === "history" || libraryTab === "continue")
     ? Math.max(1, Math.min(100000, Number(new URLSearchParams(location.hash.split("?")[1]).get("page")) || 1))
     : 1;
 }
 
-function applyHistorySnapshot(data, ref, requestedPage, updated = null) {
+function applyHistorySnapshot(data, ref, requestedPage, updated = null, view = "") {
   if (!Array.isArray(data.recent) || !Array.isArray(data.entries)) return false;
   const page = Number(data.page) || requestedPage;
   const pages = Math.max(1, Number(data.pages) || 1);
+  const resolvedView = data.view || view;
   sharedRecent = data.recent.filter(row => validRef(row?.ref) && typeof row.title === "string").slice(0, 12);
   const entries = data.entries.filter(row => validRef(row?.ref));
-  historyPages.delete(page);
-  historyPages.set(page, {entries,pages});
-  if (historyPages.size > 8) historyPages.delete(historyPages.keys().next().value);
-  lastHistoryPage = page;
-  if (page === 1) sharedEntries = entries;
+  if (resolvedView === "continue") {
+    continuePages.delete(page);
+    continuePages.set(page, {entries, pages});
+    if (continuePages.size > 8) continuePages.delete(continuePages.keys().next().value);
+    lastContinuePage = page;
+    if (page === 1) sharedContinueEntries = entries;
+  } else {
+    historyPages.delete(page);
+    historyPages.set(page, {entries, pages});
+    if (historyPages.size > 8) historyPages.delete(historyPages.keys().next().value);
+    lastHistoryPage = page;
+    if (page === 1) sharedEntries = entries;
+  }
   for (const rows of [entries, sharedRecent])
     for (const row of rows)
       if (row.history && !updated?.has(row.ref)) histories.set(row.ref, row.history);
@@ -2070,14 +2154,18 @@ async function refreshHistory() {
   const refresh = historyRefresh = {updated:null};
   const ref = details?.ref || "";
   const requested = requestedHistoryPage();
+  const view = (currentView === "home" || (currentView === "library" && libraryTab === "continue"))
+    ? "continue" : "";
   const route = routeVersion;
   try {
-    const data = await request("history", {...(ref ? {ref} : {}), page:requested, limit:100});
+    const data = await request("history", {...(ref ? {ref} : {}), ...(view ? {view} : {}), page:requested, limit:100});
     if (refresh !== historyRefresh || route !== routeVersion ||
-        !applyHistorySnapshot(data, ref, requested, refresh.updated)) return false;
+        !applyHistorySnapshot(data, ref, requested, refresh.updated, view)) return false;
     if (currentView === "library" && ["continue","history","recent"].includes(libraryTab)) {
       const section = el("library-section");
-      if (section && (libraryTab !== "history" || lastHistoryPage === requested) &&
+      const pageMatches = libraryTab === "history" ? lastHistoryPage === requested
+        : libraryTab === "continue" ? lastContinuePage === requested : true;
+      if (section && pageMatches &&
           !section.querySelector('[data-confirm="true"]') && !section.contains(document.activeElement))
         renderHistoryLibrary(section, libraryTab);
     }
@@ -2089,17 +2177,7 @@ async function refreshHistory() {
   finally { if (historyRefresh === refresh) historyRefresh = null; }
 }
 
-function reportProgress(position, {finished=false, reset=false} = {}) {
-  const target = playing, receipt = ownedReceipt;
-  const id = receipt?.id, ref = target?.ref;
-  if (!id || !ref || receipt.pending || !mediaUrl || !Number.isFinite(position) ||
-      position < 0 || (!finished && !reset && position < 30)) return;
-  if (!finished) {
-    const signature = id + ":" + Math.floor(position) + ":" + reset;
-    if (!reset && (signature === lastProgressReport || progressPending)) return;
-    lastProgressReport = signature;
-    progressPending = true;
-  }
+function sendProgressTask(id, ref, position, {finished=false, reset=false, target, receipt}) {
   const payload = {id, position: reset ? 0 : position.toFixed(3),
     finished: finished ? "1" : "0", reset: reset ? "1" : "0"};
   const version = playbackVersion, attachment = mediaAttachment;
@@ -2107,9 +2185,7 @@ function reportProgress(position, {finished=false, reset=false} = {}) {
   const current = finished
     ? () => version === playbackVersion && attachment === mediaAttachment && ownedReceipt === receipt
     : null;
-  // Writes precede queued replacements/stops. Only completion retries; never
-  // send its payload against (or act on its response in) a newer generation.
-  return queueCommand(async () => {
+  return async () => {
     let response;
     for (let attempt = 0; ; ++attempt) {
       if (current && !current()) return false;
@@ -2130,21 +2206,59 @@ function reportProgress(position, {finished=false, reset=false} = {}) {
     }
     if (finished) {
       if (!current() || response.episode !== target.episode || !response.history) return false;
-      // A snapshot already in flight can still supply other titles on its page.
-      if (historyRefresh) (historyRefresh.updated ??= new Set()).add(ref);
       storage.write(progressKey(target), 0);
       remember(0);
     } else progressPending = false;
     if (response.history) {
+      // A snapshot already in flight can still supply other titles on its page,
+      // but cannot regress a title whose progress or completion was acknowledged.
+      if (historyRefresh) (historyRefresh.updated ??= new Set()).add(ref);
       histories.set(ref, response.history);
       if (details?.ref === ref) {
         selectEpisode(false);
-        if (finished) paintTitleHistoryActions();
+        paintTitleHistoryActions();
       }
       renderRecent();
     }
     return true;
-  });
+  };
+}
+
+function reportProgress(position, {finished=false, reset=false} = {}) {
+  const target = playing, receipt = ownedReceipt;
+  const id = receipt?.id, ref = target?.ref;
+  if (!id || !ref || receipt.pending || !mediaUrl || !Number.isFinite(position) ||
+      position < 0 || (!finished && !reset && position < 30)) return;
+  if (!finished) {
+    const signature = id + ":" + Math.floor(position) + ":" + reset;
+    if (!reset && signature === lastProgressReport) return;
+    if (!reset && progressPending) {
+      queuedProgress = {id, ref, position, reset: false, target, receipt};
+      if (!queuedProgressScheduled) {
+        queuedProgressScheduled = true;
+        queueCommand(async () => {
+          queuedProgressScheduled = false;
+          const next = queuedProgress;
+          queuedProgress = null;
+          if (!next) return false;
+          const sig = next.id + ":" + Math.floor(next.position) + ":" + next.reset;
+          if (sig === lastProgressReport) return false;
+          lastProgressReport = sig;
+          progressPending = true;
+          return sendProgressTask(next.id, next.ref, next.position, next)();
+        });
+      }
+      return;
+    }
+    if (reset) queuedProgress = null;
+    lastProgressReport = signature;
+    progressPending = true;
+  } else {
+    queuedProgress = null;
+  }
+  // Writes precede queued replacements/stops. Only completion retries; never
+  // send its payload against (or act on its response in) a newer generation.
+  return queueCommand(sendProgressTask(id, ref, position, {finished, reset, target, receipt}));
 }
 
 function renderRecent() {
@@ -2220,10 +2334,20 @@ function offerResume() {
 function saveProgress() {
   const key = progressKey();
   const position = absolutePosition();
-  if (!key || !mediaUrl || pendingResume || completionHandled || !Number.isFinite(position) || position < 20) return;
+  if (!key || !mediaUrl || completionHandled || !Number.isFinite(position) || position < 20) return;
+  if (pendingResume) {
+    if (position <= pendingResume) return;
+    // Viewer watched past the old saved checkpoint without clicking Resume/Start over.
+    pendingResume = 0;
+    el("resume-actions").hidden = true;
+  }
   // The browser media clock restarts at zero for every new HLS generation.
   storage.write(key, position);
   remember(position);
+  if (ownedReceipt && ownedReceipt.id === playbackId && !ownedReceipt.stopping) {
+    ownedReceipt.resumePosition = position;
+    rememberReceipt(ownedReceipt);
+  }
   reportProgress(position);
 }
 
@@ -2415,10 +2539,11 @@ function startOver() {
 async function openExternal(event) {
   event.preventDefault();
   const entered = el("external-url").value.trim();
-  const ref = titleFromLink(entered);
-  if (ref) {
+  const parsed = parsePlaybackLink(entered);
+  if (parsed?.ref) {
+    if (parsed.playback) pendingPlaybackLink = parsed;
     if (tvMode) el("external").open = false;
-    go("#title/" + encodeURIComponent(ref));
+    go("#title/" + encodeURIComponent(parsed.ref));
     return;
   }
   const source = {kind: "direct", url: entered};
@@ -2431,7 +2556,8 @@ async function openExternal(event) {
     const version = ++playbackVersion;
     desiredPlaying = true;
     rememberedDuration = 0;
-    playing = {direct: true, source, episodes: [], processing: {family: "none", anime4kId: ""}};
+    playing = {direct: true, browserOriginal: true, source, episodes: [],
+      processing: processingSnapshot(), videoEncoder: videoEncoderChoice(), streamEncoding: streamEncodingChoice()};
     directUrl = source.url;
     mediaFinished = true;
     placeSession();
@@ -3018,6 +3144,13 @@ function renderCatalogueTools({draft = browseFilters, open = false, advancedOpen
   const yearEnd = make("div");
   yearEnd.append(field(t("yearTo"), yearTo), yearRangeError);
   grid.append(field(t("yearFrom"), yearFrom), yearEnd);
+  if (draft.years) {
+    const exactYears = make("input");
+    exactYears.type = "hidden";
+    exactYears.name = "years";
+    exactYears.value = draft.years;
+    form.append(exactYears);
+  }
   if (showYearRangeError) showRangeError(true);
   const genreOptions = metadataOptions("genres"), tagOptions = metadataOptions("tags");
   for (const [name, label, options] of [["genres", "genres", genreOptions], ["genres_exclude", "excludeGenres", genreOptions],
@@ -3116,11 +3249,19 @@ function renderTitleExtras() {
   actions.append(actionButton(t("openOnDesktop"), event => runAction(event.currentTarget, () => desktopAction("title", {ref: title.ref}), "")));
   const selected = episode.value, history = histories.get(title.ref) || {}, isWatched = history.watched?.includes(selected);
   if (selected) {
-    const watched=actionButton(t(isWatched ? "markUnwatched" : "markWatched"), event => runAction(event.currentTarget,
-      () => historyAction("watched", {ref:title.ref,episode:selected,watched:!histories.get(title.ref)?.watched?.includes(selected)}), "historyUpdated"));
-    watched.id="title-watched-action";actions.append(watched);
-    const reset=actionButton(t("resetProgress"),event=>runAction(event.currentTarget,()=>historyAction("reset",{ref:title.ref,episode:selected}),"progressReset"));
-    reset.id="title-reset-action";reset.hidden=!(Number(history.offsets?.[selected])>0);actions.append(reset);
+    const watched = actionButton(t(isWatched ? "markUnwatched" : "markWatched"), event => {
+      const ep = episode.value;
+      if (!ep) return;
+      return runAction(event.currentTarget,
+        () => historyAction("watched", {ref: title.ref, episode: ep, watched: !histories.get(title.ref)?.watched?.includes(ep)}), "historyUpdated");
+    });
+    watched.id = "title-watched-action"; actions.append(watched);
+    const reset = actionButton(t("resetProgress"), event => {
+      const ep = episode.value;
+      if (!ep) return;
+      return runAction(event.currentTarget, () => historyAction("reset", {ref: title.ref, episode: ep}), "progressReset");
+    });
+    reset.id = "title-reset-action"; reset.hidden = !(Number(history.offsets?.[selected]) > 0); actions.append(reset);
   }
   actions.append(actionButton(t("addToList"), () => openListEditor(title.ref)));
   const mikai = make("a", t("viewOnMikai"), "text-button"); mikai.href = "https://mikai.me/anime/" + encodeURIComponent(title.ref); mikai.target = "_blank"; mikai.rel = "noopener noreferrer"; actions.append(mikai);
@@ -3529,7 +3670,10 @@ async function renderLibrary(route, version, signal) {
   const tab = tabs.includes(params.get("tab")) ? params.get("tab") : "continue";
   libraryTab = tab; const render = ++libraryRenderVersion;
   const target = el("library-content"), content = make("div", "", "library-section"); content.id = "library-section";
+  const restoreTabFocus = !!document.activeElement?.closest?.(".library-tabs");
   target.replaceChildren(libraryTabs(tab === "collection" ? "collections" : tab), content);
+  const activeTab = target.querySelector('.library-tabs [aria-current="page"]');
+  if (restoreTabFocus && activeTab) activeTab.focus({preventScroll: true});
   requestAnimationFrame(() => {
     const active = target.querySelector('.library-tabs [aria-current="page"]');
     if (active && currentView === "library") {
@@ -3572,8 +3716,18 @@ async function renderLibrary(route, version, signal) {
 }
 function renderHistoryLibrary(target, tab) {
   const number = requestedHistoryPage();
-  const snapshot = tab === "history" ? historyPages.get(number) : null;
-  const items = tab === "continue" ? recentItems() : tab === "recent" ? sharedRecent : snapshot?.entries || [];
+  const snapshot = tab === "history" ? historyPages.get(number)
+    : tab === "continue" ? continuePages.get(number) : null;
+  const items = tab === "continue"
+    ? (snapshot ? snapshot.entries.flatMap(item => {
+        const h = histories.get(item.ref) || item.history || {};
+        const ep = h.current;
+        const offset = Number(h.offsets?.[ep]);
+        if (!ep || !Number.isFinite(offset) || offset < 30 || h.watched?.includes(ep)) return [];
+        return [{...item, episode: ep, offset, duration: Number(h.durations?.[ep]) || 0,
+          release: storage.read("mikai-release:" + item.ref) || ""}];
+      }) : recentItems())
+    : tab === "recent" ? sharedRecent : snapshot?.entries || [];
   const heading = make("div", "", "content-heading");
   const key = {continue:"continueWatching",history:"history",recent:"recentTitles"}[tab];
   heading.append(make("h2", t(key)), actionButton(t("syncNow"), event => runAction(event.currentTarget, async () => { if (!await refreshHistory()) throw new Error("loadFailed"); renderHistoryLibrary(target, tab); }, "synced"), "text-button"));
@@ -3600,7 +3754,7 @@ function renderHistoryLibrary(target, tab) {
   target.replaceChildren(heading, make("p", t("historyPrivacy"), "note"), grid.children.length ? grid : emptyState("emptyHistory", "emptyHistoryNote", (() => {
     const link = make("a", t("navBrowse"), "button primary"); link.href = "#browse?"; return link;
   })()));
-  if (snapshot) target.append(pageNavigation({pages:snapshot.pages}, number, page => libraryRoute("history", {page}), 100000));
+  if (snapshot) target.append(pageNavigation({pages:snapshot.pages}, number, page => libraryRoute(tab, {page}), 100000));
 }
 function renderLinkHistory(target, items) {
   const heading = make("div", "", "content-heading"); heading.append(make("h2", t("videoLinks")), actionButton(t("openLink"), openVideoLinkPanel, "primary"));
@@ -4116,17 +4270,38 @@ function renderPreferences(target) {
   form.addEventListener("submit",event=>{event.preventDefault();runAction(submit,async()=>{const data=resultOf(await request("transliterate",{text:text.value,lang:translitLanguage.value,system:system.value}));result.textContent=textOf(data?.text||data?.result||data?.transliterated||data);},"");});target.append(translit);
 }
 function remoteCommand(command,value=undefined){
-  if(!remoteSnapshot?.sourceToken||remoteCommandPending)return Promise.resolve(false);
-  const token=remoteSnapshot.sourceToken;remoteCommandPending=true;
+  if(!remoteSnapshot?.sourceToken)return Promise.resolve(false);
+  const token=remoteSnapshot.sourceToken;
+  if(remoteCommandPending){
+    // Coalesce/queue the latest edit bound to the currently visible PC source
+    // so it is never silently dropped while an earlier command is in flight.
+    queuedRemoteCommand={token,command,value};
+    return Promise.resolve(true);
+  }
+  remoteCommandPending=true;
   return request("desktop-action",{action:"player",sourceToken:token,command,...(value!==undefined?{value}:{})},"POST")
     .then(()=>refreshDesktopPlayer()).catch(error=>{showToast(t(localizedErrorKey(error.message)||"desktopActionFailed"),true);return refreshDesktopPlayer();})
-    .finally(()=>{remoteCommandPending=false;});
+    .finally(()=>{
+      remoteCommandPending=false;
+      const next=queuedRemoteCommand;
+      queuedRemoteCommand=null;
+      if(next&&remoteSnapshot?.sourceToken===next.token){
+        remoteCommand(next.command,next.value);
+      }
+    });
 }
 async function refreshDesktopPlayer(){
   if((!(currentView==="library"&&libraryTab==="desktop")&&!playerPanelIsOpen("desktop"))||document.hidden)return;
   const version=++desktopRefreshVersion;
-  try{const fresh=resultOf(await request("desktop"));if(version!==desktopRefreshVersion)return;desktopInfo=fresh;remoteSnapshot=desktopInfo.player||null;paintDesktopPlayer();}
-  catch{const node=el("desktop-remote-status");if(node)node.textContent=t("offline");}
+  try{
+    const fresh=resultOf(await request("desktop"));
+    if(version!==desktopRefreshVersion)return;
+    desktopInfo=fresh;remoteSnapshot=desktopInfo.player||null;paintDesktopPlayer();
+  }catch{
+    if(version!==desktopRefreshVersion)return;
+    const node=el("desktop-remote-status");if(node)node.textContent=t("offline");
+  }
+  if(version!==desktopRefreshVersion)return;
   clearTimeout(remotePollTimer);remotePollTimer=setTimeout(refreshDesktopPlayer,2000);
 }
 function renderDesktopPlayer(target){
@@ -4219,13 +4394,17 @@ function clearExternalSubtitles() {
   ++externalSubtitleGeneration;
   externalSubtitleCues = []; externalSubtitleName = "";
   if (externalSubtitleTrack) {
+    // Chromium returns null for track.cues while mode === "disabled", so switch
+    // temporarily to "hidden" before removing retained cues.
+    if (externalSubtitleTrack.mode === "disabled") externalSubtitleTrack.mode = "hidden";
     for (const cue of Array.from(externalSubtitleTrack.cues || [])) externalSubtitleTrack.removeCue(cue);
     externalSubtitleTrack.mode = "disabled";
   }
 }
 function applyExternalSubtitles(){
   if(!externalSubtitleCues.length||!externalSubtitleTrack)return;
-  const visible=externalSubtitleTrack.mode==="showing";
+  const prevMode=externalSubtitleTrack.mode;
+  if(prevMode==="disabled")externalSubtitleTrack.mode="hidden";
   const cues=Array.from(externalSubtitleTrack.cues||[]);for(const cue of cues)externalSubtitleTrack.removeCue(cue);
   const origin = streamOrigin();
   for (const cue of externalSubtitleCues) {
@@ -4237,7 +4416,7 @@ function applyExternalSubtitles(){
     }
     externalSubtitleTrack.addCue(timed);
   }
-  externalSubtitleTrack.mode=visible?"showing":"hidden";
+  externalSubtitleTrack.mode=prevMode==="showing"?"showing":"disabled";
 }
 async function importSubtitles(file){
   if(!file)return;if(file.size>5*1024*1024)throw new Error("subtitleTooLarge");
@@ -4816,8 +4995,13 @@ function installFeatureEvents(){
 el("search-form").addEventListener("submit", event => {
   event.preventDefault();
   const entered = el("query").value.trim();
-  const ref = titleFromLink(entered);
-  go(ref ? "#title/" + encodeURIComponent(ref) : browseRoute(entered, 1));
+  const parsed = parsePlaybackLink(entered);
+  if (parsed?.ref) {
+    if (parsed.playback) pendingPlaybackLink = parsed;
+    go("#title/" + encodeURIComponent(parsed.ref));
+    return;
+  }
+  go(browseRoute(entered, 1));
 });
 el("previous").addEventListener("click", () => { if (page > 1) go(browseRoute(query, page - 1)); });
 el("next").addEventListener("click", () => { if (results && page < results.pages) go(browseRoute(query, page + 1)); });
@@ -4830,7 +5014,9 @@ el("language").addEventListener("click", () => {
   applyLocale();
   if (["library","explore"].includes(currentView)) navigate(true);
 });
-el("clear-recent").addEventListener("click", refreshHistory);
+el("clear-recent").addEventListener("click", event => runAction(event.currentTarget, async () => {
+  if (!await refreshHistory()) throw new Error("loadFailed");
+}, "synced"));
 release.addEventListener("change", () => {
   if (details) storage.write("mikai-release:" + details.ref, release.value);
   renderEpisodes();
@@ -4952,9 +5138,30 @@ el("speed").addEventListener("change", () => {
 el("resume").addEventListener("click", resumePlayback);
 el("restart").addEventListener("click", startOver);
 el("poster").addEventListener("error", () => { el("poster").hidden = true; });
+document.addEventListener("focusin", event => {
+  if (!stopFocusOwned) return;
+  const dock = el("watch-dock") || screen;
+  if (dock && !dock.contains(event.target)) stopFocusOwned = false;
+});
 video.addEventListener("loadedmetadata", () => {
   if (!currentMedia()) return;
   video.playbackRate = Number(el("speed").value) || 1;
+  if (pendingReloadSeek && ownedReceipt?.id === pendingReloadSeek.id) {
+    const savedPos = pendingReloadSeek.position;
+    pendingReloadSeek = null;
+    const targetLocal = savedPos - streamOrigin();
+    if (targetLocal > 0.5 && Number.isFinite(video.duration) && targetLocal < video.duration - 0.5) {
+      try { video.currentTime = targetLocal; } catch { /* Ignore seek error before buffer ready. */ }
+      resumeOffered = true;
+      return;
+    }
+    if (savedPos >= 20) {
+      pendingResume = savedPos;
+      resumeOffered = true;
+      showResume();
+      return;
+    }
+  }
   offerResume();
 });
 video.addEventListener("timeupdate", () => {

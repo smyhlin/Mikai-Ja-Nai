@@ -21,6 +21,7 @@
     },
     {
       "name": "debug",
+      "generator": "MinGW Makefiles",
       "displayName": "Debug (Windows MinGW64)",
       "description": "Debug using the Qt/MinGW toolchain selected by PATH and CMAKE_PREFIX_PATH or Qt6_DIR.",
       "inherits": "base",
@@ -31,6 +32,7 @@
     },
     {
       "name": "native",
+      "generator": "MinGW Makefiles",
       "displayName": "Release + model inspection (Windows MinGW64)",
       "description": "Local model inspection, not a public package. Requires -DORT_INCLUDE_DIR=<onnxruntime>/include on first configure.",
       "inherits": "base",

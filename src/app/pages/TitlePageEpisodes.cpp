@@ -1199,6 +1199,7 @@ QPushButton* TitlePage::buildEpisodeButton(EpisodeEntryPtr entry, QWidget* grid)
                 episodeContextMenu(entry, button->mapToGlobal(position));
             });
     applyEpisodeState(entry);
+    button->show();
     return button;
 }
 
@@ -1666,7 +1667,28 @@ void TitlePage::fitEpisodeSection() {
                 (state.subpageHost != nullptr && !state.subpageHost->isHidden())
                     ? state.subpageHost->sizeHint().height()
                     : 0;
-            const int gridHeight = state.grid->sizeHint().height();
+            int gridHeight = state.grid->sizeHint().height();
+            if (state.gridLayout != nullptr) {
+                state.gridLayout->invalidate();
+                state.gridLayout->activate();
+                gridHeight = qMax(gridHeight, state.gridLayout->sizeHint().height());
+                gridHeight = qMax(gridHeight, state.gridLayout->minimumSize().height());
+            }
+            if (!state.displayed.isEmpty()) {
+                const int cols = qMax(1, state.columns);
+                const int rows = (static_cast<int>(state.displayed.size()) + cols - 1) / cols;
+                const QMargins gm = state.gridLayout != nullptr
+                                        ? state.gridLayout->contentsMargins()
+                                        : QMargins{};
+                const int vs = state.gridLayout != nullptr && state.gridLayout->verticalSpacing() >= 0
+                                   ? state.gridLayout->verticalSpacing()
+                                   : theme::kSpacingSmall;
+                const int explicitGridHeight =
+                    gm.top() + gm.bottom() +
+                    rows * theme::kTitleEpisodeButtonHeight +
+                    qMax(0, rows - 1) * vs;
+                gridHeight = qMax(gridHeight, explicitGridHeight);
+            }
             int filtersHeight = 0;
             if (state.filterGroup != nullptr) {
                 if (auto* fw = qobject_cast<QWidget*>(state.filterGroup->parent());

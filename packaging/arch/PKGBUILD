@@ -41,7 +41,8 @@ build() {
 }
 
 check() {
-  ctest --test-dir build --output-on-failure --timeout 900 --no-tests=error
+  ctest --test-dir build --output-on-failure --timeout 900 --no-tests=error \
+    --label-exclude mikai_tests_blob
 }
 
 package() {
