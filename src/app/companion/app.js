@@ -396,7 +396,7 @@ let queuedProgressScheduled = false;
 let sharedContinueEntries = [];
 const continuePages = new Map();
 let lastContinuePage = 1;
-let queuedRemoteCommand = null;
+let queuedRemoteCommands = [];
 let playbackProvider = "";
 let pendingHistoryRewind = null;
 let seekTarget = null;
@@ -856,9 +856,12 @@ function setTitle() {
     const matchTeam = item => !link.team || item.teams?.some(team =>
       String(team.slug || "").toLowerCase() === link.team.toLowerCase() ||
       String(team.name || "").toLowerCase() === link.team.toLowerCase());
-    const matchProvider = item => !link.provider || item.providers?.some(p => normalizeProviderKey(p) === link.provider) ||
-      item.episodes?.some(ep => (!link.episode || ep.number === link.episode) &&
-        ep.providers?.some(p => normalizeProviderKey(p) === link.provider));
+    const matchProvider = item => !link.provider ||
+      (link.episode
+        ? item.episodes?.some(ep => ep.number === link.episode &&
+            (ep.providers || item.providers || []).some(p => normalizeProviderKey(p) === link.provider))
+        : (item.providers?.some(p => normalizeProviderKey(p) === link.provider) ||
+            item.episodes?.some(ep => ep.providers?.some(p => normalizeProviderKey(p) === link.provider))));
     const matchEpisode = item => !link.episode || item.episodes?.some(ep => ep.number === link.episode);
     const matched = (link.release && playable.find(item => item.id === link.release)) ||
       playable.find(item => matchTeam(item) && matchProvider(item) && matchEpisode(item)) ||
@@ -1412,8 +1415,9 @@ function playbackLabel() {
 
 function episodesForProvider(episodes, provider, activeEpisode = "") {
   if (!provider) return episodes;
+  const want = normalizeProviderKey(provider);
   return episodes.filter(item => item.number === activeEpisode ||
-    Array.isArray(item.providers) && item.providers.includes(provider));
+    Array.isArray(item.providers) && item.providers.some(p => normalizeProviderKey(p) === want));
 }
 
 function activePlaybackEpisodes() {
@@ -3358,7 +3362,8 @@ function featureFailure(target, retry, error) {
 }
 function exploreRoute(view, values = {}) {
   const params = new URLSearchParams(Object.entries(values).filter(([, value]) => value != null && value !== ""));
-  return "#explore/" + view + (params.size ? "?" + params : "");
+  const query = params.toString();
+  return "#explore/" + view + (query ? "?" + query : "");
 }
 function featureSearch(view, params) {
   const form = make("form", "", "search feature-search"); form.setAttribute("role", "search");
@@ -4273,9 +4278,15 @@ function remoteCommand(command,value=undefined){
   if(!remoteSnapshot?.sourceToken)return Promise.resolve(false);
   const token=remoteSnapshot.sourceToken;
   if(remoteCommandPending){
-    // Coalesce/queue the latest edit bound to the currently visible PC source
-    // so it is never silently dropped while an earlier command is in flight.
-    queuedRemoteCommand={token,command,value};
+    // Preserve FIFO order across distinct actions; coalesce only redundant
+    // consecutive changes to the same continuous control (#535).
+    const continuous=["volume","seek","rate"].includes(command);
+    const tail=queuedRemoteCommands[queuedRemoteCommands.length-1];
+    if(continuous&&tail&&tail.token===token&&tail.command===command){
+      tail.value=value;
+    }else{
+      queuedRemoteCommands.push({token,command,value});
+    }
     return Promise.resolve(true);
   }
   remoteCommandPending=true;
@@ -4283,10 +4294,12 @@ function remoteCommand(command,value=undefined){
     .then(()=>refreshDesktopPlayer()).catch(error=>{showToast(t(localizedErrorKey(error.message)||"desktopActionFailed"),true);return refreshDesktopPlayer();})
     .finally(()=>{
       remoteCommandPending=false;
-      const next=queuedRemoteCommand;
-      queuedRemoteCommand=null;
-      if(next&&remoteSnapshot?.sourceToken===next.token){
-        remoteCommand(next.command,next.value);
+      while(queuedRemoteCommands.length){
+        const next=queuedRemoteCommands.shift();
+        if(remoteSnapshot?.sourceToken===next.token){
+          remoteCommand(next.command,next.value);
+          break;
+        }
       }
     });
 }

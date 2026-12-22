@@ -1235,7 +1235,9 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
         failure(socket, QStringLiteral("retiring"), "409 Conflict");
         return;
     }
-    if (request.startSeconds > 0 && playback_ && request.previous == playback_->id) {
+    if (request.startSeconds > 0 && playback_ && request.previous == playback_->id &&
+        request.directUrl.isEmpty() && !request.ref.isEmpty() &&
+        playback_->ref == request.ref && playback_->episode == request.episode) {
         const std::lock_guard lock(playback_->detailMutex);
         const double remaining = playback_->detail.sourceDurationSeconds;
         if (remaining > 0 && request.startSeconds >= remaining + playback_->startSeconds) {
