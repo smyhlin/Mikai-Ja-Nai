@@ -368,6 +368,10 @@ private:
     Runner& runner_;
     QLineEdit* token_ = nullptr;
     QLineEdit* openSubtitlesKey_ = nullptr;
+    bool openSubtitlesKeyUnreadable_ = false;
+    bool openSubtitlesKeyEdited_ = false;
+    QLabel* diagHeadingLabel_ = nullptr;
+    QLabel* diagHintLabel_ = nullptr;
     QLabel* openSubtitlesTitle_ = nullptr;
     QLabel* openSubtitlesHint_ = nullptr;
     QLabel* openSubtitlesLink_ = nullptr;

@@ -234,7 +234,14 @@ QWidget* SettingsDialog::buildGeneralTab() {
     openSubtitlesKey_->setEchoMode(QLineEdit::Password);
     openSubtitlesKey_->setClearButtonEnabled(true);
     openSubtitlesKey_->setMinimumHeight(theme::kSettingsControlSize);
-    openSubtitlesKey_->setText(mikai::gui::loadOpenSubtitlesApiKey());
+    mikai::gui::OpenSubtitlesApiKeyStatus osKeyStatus =
+        mikai::gui::OpenSubtitlesApiKeyStatus::Missing;
+    openSubtitlesKey_->setText(mikai::gui::loadOpenSubtitlesApiKeyWithStatus(&osKeyStatus));
+    openSubtitlesKeyUnreadable_ =
+        (osKeyStatus == mikai::gui::OpenSubtitlesApiKeyStatus::Unreadable);
+    openSubtitlesKeyEdited_ = false;
+    connect(openSubtitlesKey_, &QLineEdit::textEdited, this,
+            [this](const QString&) { openSubtitlesKeyEdited_ = true; });
     subtitlesLayout->addWidget(openSubtitlesKey_);
     root->addWidget(subtitlesCard);
 
@@ -571,16 +578,14 @@ QWidget* SettingsDialog::buildGeneralTab() {
     QVBoxLayout* diagLayout = nullptr;
     QFrame* diagCard = makeSettingsCard(page, &diagLayout);
     diagLayout->setSpacing(theme::kSpacingSmall);
-    auto* diagHeading = new QLabel(tr("Diagnostics & logs"), diagCard);
-    diagHeading->setObjectName(QStringLiteral("diagHeadingLabel"));
-    styleSectionHeading(diagHeading);
-    diagLayout->addWidget(diagHeading);
-    auto* diagHint = new QLabel(
+    diagHeadingLabel_ = new QLabel(tr("Diagnostics & logs"), diagCard);
+    styleSectionHeading(diagHeadingLabel_);
+    diagLayout->addWidget(diagHeadingLabel_);
+    diagHintLabel_ = new QLabel(
         tr("Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports."),
         diagCard);
-    diagHint->setObjectName(QStringLiteral("diagHintLabel"));
-    styleMutedCaption(diagHint);
-    diagLayout->addWidget(diagHint);
+    styleMutedCaption(diagHintLabel_);
+    diagLayout->addWidget(diagHintLabel_);
     auto* diagButtons = new QHBoxLayout();
     diagButtons->setSpacing(theme::kSpacingSmall);
     auto* openLogsBtn = new QPushButton(tr("Open logs folder"), diagCard);
@@ -1014,16 +1019,14 @@ void SettingsDialog::retranslateGeneralTab() {
         const auto mode = static_cast<mplayer::VideoScaleMode>(scalingMode_->itemData(i).toInt());
         scalingMode_->setItemText(i, mplayer::videoScaleModeLabel(mode));
     }
+    if (diagHeadingLabel_ != nullptr) {
+        diagHeadingLabel_->setText(tr("Diagnostics & logs"));
+    }
+    if (diagHintLabel_ != nullptr) {
+        diagHintLabel_->setText(tr(
+            "Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports."));
+    }
     if (generalScroll_ != nullptr) {
-        if (auto* diagHeading =
-                generalScroll_->findChild<QLabel*>(QStringLiteral("diagHeadingLabel"))) {
-            diagHeading->setText(tr("Diagnostics & logs"));
-        }
-        if (auto* diagHint =
-                generalScroll_->findChild<QLabel*>(QStringLiteral("diagHintLabel"))) {
-            diagHint->setText(tr(
-                "Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports."));
-        }
         if (auto* openLogsBtn =
                 generalScroll_->findChild<QPushButton*>(QStringLiteral("openLogsFolderButton"))) {
             openLogsBtn->setText(tr("Open logs folder"));

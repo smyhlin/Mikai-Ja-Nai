@@ -721,11 +721,11 @@ void AnimeJanaiManagerPanel::buildUi() {
     factorLayout->setContentsMargins(0, 0, 0, 0);
     factorLayout->setSpacing(theme::kSpacingXs);
     chainRifeNumSpin_ = new QSpinBox(factorBox);
-    chainRifeNumSpin_->setRange(1, 16);
+    chainRifeNumSpin_->setRange(1, 256);
     polishInteractiveControl(chainRifeNumSpin_);
     auto* slashLabel = new QLabel(QStringLiteral("/"), factorBox);
     chainRifeDenSpin_ = new QSpinBox(factorBox);
-    chainRifeDenSpin_->setRange(1, 16);
+    chainRifeDenSpin_->setRange(1, 256);
     polishInteractiveControl(chainRifeDenSpin_);
     factorLayout->addWidget(chainRifeNumSpin_);
     factorLayout->addWidget(slashLabel);
@@ -735,7 +735,7 @@ void AnimeJanaiManagerPanel::buildUi() {
         makeFieldLabel(tr("Interpolation FPS factor"), chainRifeContainer_, chainRifeNumSpin_);
 
     chainRifeSceneSpin_ = new QDoubleSpinBox(chainRifeContainer_);
-    chainRifeSceneSpin_->setDecimals(3);
+    chainRifeSceneSpin_->setDecimals(6);
     chainRifeSceneSpin_->setRange(0.0, 1.0);
     chainRifeSceneSpin_->setSingleStep(0.010);
     polishInteractiveControl(chainRifeSceneSpin_);

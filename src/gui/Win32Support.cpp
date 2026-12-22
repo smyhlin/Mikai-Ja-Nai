@@ -110,19 +110,27 @@ QString decodeStoredKey(const QByteArray& stored, bool* ok) {
 }  // namespace
 
 QString loadOpenSubtitlesApiKey() {
+    return loadOpenSubtitlesApiKeyWithStatus(nullptr);
+}
+
+QString loadOpenSubtitlesApiKeyWithStatus(OpenSubtitlesApiKeyStatus* status) {
+    if (status != nullptr) *status = OpenSubtitlesApiKeyStatus::Missing;
     const QString path = openSubtitlesApiKeyFilePath();
     QFile file(path);
     if (file.exists()) {
         if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             qWarning("mikai: could not read the stored OpenSubtitles API key");
+            if (status != nullptr) *status = OpenSubtitlesApiKeyStatus::Unreadable;
             return {};
         }
         bool ok = false;
         const QString key = decodeStoredKey(file.readAll(), &ok);
         if (!ok) {
             qWarning("mikai: the stored OpenSubtitles API key could not be decrypted");
+            if (status != nullptr) *status = OpenSubtitlesApiKeyStatus::Unreadable;
             return {};
         }
+        if (status != nullptr) *status = OpenSubtitlesApiKeyStatus::Loaded;
         return key;
     }
     // One-time migration: the legacy plaintext QSettings value moves to the
@@ -136,10 +144,12 @@ QString loadOpenSubtitlesApiKey() {
     if (!saveOpenSubtitlesApiKey(legacy, &reason)) {
         qWarning().noquote() << "mikai: could not migrate the OpenSubtitles API key:"
                              << reason;
+        if (status != nullptr) *status = OpenSubtitlesApiKeyStatus::Loaded;
         return legacy;
     }
     settings.remove(QStringLiteral("access/openSubtitlesApiKey"));
     qInfo("mikai: migrated the OpenSubtitles API key out of QSettings");
+    if (status != nullptr) *status = OpenSubtitlesApiKeyStatus::Loaded;
     return legacy;
 }
 

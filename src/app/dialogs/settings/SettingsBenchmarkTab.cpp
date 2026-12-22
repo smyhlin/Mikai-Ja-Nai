@@ -451,7 +451,7 @@ QWidget* SettingsDialog::buildBenchmarkTab() {
                 child->setCheckState(0, state);
                 checked += state == Qt::Checked ? 1 : 0;
             }
-            if (state == Qt::Unchecked) releaseUnavailableBenchmarkRows(group);
+            // Never delete real catalogue rows on Clear selection (#611).
             group->setCheckState(0, available == 0 || checked == 0
                                         ? Qt::Unchecked
                                         : checked == available ? Qt::Checked

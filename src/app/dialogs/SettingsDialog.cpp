@@ -585,10 +585,13 @@ void SettingsDialog::save() {
 
     // Saving credentials can fail independently of the stores above. Keep the
     // draft editable and do not report a completed Save until it succeeds.
-    {
+    // Never delete an unreadable stored key file when saving unrelated settings.
+    const QString trimmedOsKey = openSubtitlesKey_->text().trimmed();
+    const bool skipUnreadableKey =
+        openSubtitlesKeyUnreadable_ && !openSubtitlesKeyEdited_ && trimmedOsKey.isEmpty();
+    if (!skipUnreadableKey) {
         QString keyReason;
-        if (!mikai::gui::saveOpenSubtitlesApiKey(openSubtitlesKey_->text().trimmed(),
-                                                 &keyReason)) {
+        if (!mikai::gui::saveOpenSubtitlesApiKey(trimmedOsKey, &keyReason)) {
             showGeneralError(
                 tr("The OpenSubtitles API key could not be saved: %1")
                     .arg(keyReason.isEmpty() ? tr("the key file could not be written")
@@ -597,6 +600,8 @@ void SettingsDialog::save() {
                    "Unsaved language and appearance previews will still be restored."));
             return;
         }
+        openSubtitlesKeyUnreadable_ = false;
+        openSubtitlesKeyEdited_ = false;
     }
 
     // OS integrations are the final fallible writes. Their own rollback does
@@ -611,10 +616,14 @@ void SettingsDialog::save() {
 
     // Every fallible write has succeeded, so the remaining preferences can now
     // be committed. Cancel rolls back previews, not previously saved stores.
+    if (!saveAppearance(appearanceDraft_)) {
+        showGeneralError(
+            tr("Could not save preferences. Check that your settings file is writable."));
+        return;
+    }
     applyAppearancePreview();
     appearanceStyleTimer_->stop();
     applyAppearanceStyles();
-    saveAppearance(appearanceDraft_);
     mplayer::shell::setAccent(theme::accentColor(appearanceDraft_));
     mplayer::shell::setCornerRadius(theme::radiusSmall(appearanceDraft_));
     openingAppearance_ = appearanceDraft_;
@@ -717,6 +726,12 @@ void SettingsDialog::save() {
         }
     }
     settings.endGroup();
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        showGeneralError(
+            tr("Could not save preferences. Check that your settings file is writable."));
+        return;
+    }
 
     openingLanguageCode_ = activeInterfaceLanguage();
     openingLanguagePreference_ = chosenLanguage;

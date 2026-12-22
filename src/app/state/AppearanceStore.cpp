@@ -66,7 +66,7 @@ theme::Appearance loadAppearance() {
     return appearance;
 }
 
-void saveAppearance(const theme::Appearance& appearance) {
+bool saveAppearance(const theme::Appearance& appearance) {
     QSettings settings;
     settings.setValue(QString::fromUtf8(kCustomizationTheme), theme::themeId(appearance.siteTheme));
     settings.setValue(QString::fromUtf8(kCustomizationTitleLanguage),
@@ -93,7 +93,11 @@ void saveAppearance(const theme::Appearance& appearance) {
         settings.remove(QString::fromUtf8(kCustomizationGradientColor));
     }
     settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        return false;
+    }
     setCurrentAppearance(appearance);
+    return true;
 }
 
 const theme::Appearance& currentAppearance() { return stored(); }

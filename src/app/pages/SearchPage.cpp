@@ -10,7 +10,11 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
         feedSeq_.insert(key, 0);
     }
     QSettings settings;
-    enabledFeeds_ = feeds::enabled(settings.value(feeds::settingsKey()).toString());
+    enabledFeeds_ = settings.contains(feeds::settingsKey())
+                        ? feeds::enabled(settings.value(feeds::settingsKey()).toString().isEmpty()
+                                             ? QStringLiteral("")
+                                             : settings.value(feeds::settingsKey()).toString())
+                        : feeds::enabled(QString());
     recentItems_ = readRecentTitles();
 
     setObjectName(QStringLiteral("searchPage"));
@@ -2356,7 +2360,11 @@ void SearchPage::flushRecentPosters() {
 void SearchPage::refreshFeedSettings() {
     QSettings settings;
     const QSet<QString> previous = enabledFeeds_;
-    enabledFeeds_ = feeds::enabled(settings.value(feeds::settingsKey()).toString());
+    enabledFeeds_ = settings.contains(feeds::settingsKey())
+                        ? feeds::enabled(settings.value(feeds::settingsKey()).toString().isEmpty()
+                                             ? QStringLiteral("")
+                                             : settings.value(feeds::settingsKey()).toString())
+                        : feeds::enabled(QString());
     if (previous == enabledFeeds_) {
         return;
     }

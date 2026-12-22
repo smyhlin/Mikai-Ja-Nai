@@ -1129,6 +1129,9 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
     rawDescription_ = detail.description.trimmed();
     fullDescription_ = rawDescription_.isEmpty() ? tr("No description available.") : rawDescription_;
     favouriteRef_ = favouriteTeams_.canonicalize(ref_, detail.ref, detail.ids);
+    if (!detail.ref.isEmpty()) {
+        ref_ = detail.ref;
+    }
     populateDetail(detail);
     const QString cover = backend::coverUrl(detail);
     Q_EMIT recentTitleLoaded(detail.ref.isEmpty() ? ref_ : detail.ref, heading_->text(),
