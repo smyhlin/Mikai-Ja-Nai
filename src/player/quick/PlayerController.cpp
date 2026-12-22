@@ -261,6 +261,9 @@ void PlayerController::connectSession() {
     connect(session_, &VideoSession::mediaLoaded, this, &PlayerController::onMediaLoaded);
     connect(session_, &VideoSession::mediaEnded, this, &PlayerController::onMediaEnded);
     connect(session_, &VideoSession::durationChanged, this, &PlayerController::onEngineDuration);
+    connect(session_, &VideoSession::seekableChanged, this, [this](bool) {
+        if (!closed_) emit seekableChanged();
+    });
     connect(session_, &VideoSession::positionChanged, this, &PlayerController::onEnginePosition);
     cumulativeSeekTimer_.setSingleShot(true);
     cumulativeSeekTimer_.setInterval(180);
@@ -387,6 +390,38 @@ void PlayerController::connectSession() {
         }
     });
     connect(session_, &VideoSession::mediaTracksChanged, this, [this] {
+        if (!closed_ && session_ != nullptr && session_->mediaTracks().ready &&
+            carriedTrackIdentityEpoch_ == session_->sourceEpoch() &&
+            (carriedAudioIdentity_.valid || carriedSubtitleIdentity_.valid)) {
+            const auto& snap = session_->mediaTracks();
+            const auto sel = session_->mediaTrackSelection();
+            const auto matchByIdentity = [&](MediaTrackType type, const CarriedTrackIdentity& id,
+                                             std::optional<int64_t> currentId) {
+                if (!id.valid) return;
+                // Keep exact current selection if its language/title already matches.
+                for (const MediaTrack& t : snap.tracks) {
+                    if (t.type == type && !t.external && currentId && t.id == *currentId &&
+                        t.language == id.language && t.title == id.title) return;
+                }
+                const MediaTrack* exactMatch = nullptr;
+                const MediaTrack* langMatch = nullptr;
+                for (const MediaTrack& t : snap.tracks) {
+                    if (t.type != type || t.external) continue;
+                    if (t.language == id.language && t.title == id.title) { exactMatch = &t; break; }
+                    if (langMatch == nullptr && !id.language.isEmpty() && t.language == id.language)
+                        langMatch = &t;
+                }
+                const MediaTrack* target = exactMatch ? exactMatch : langMatch;
+                if (target != nullptr && (!currentId || *currentId != target->id)) {
+                    session_->selectMediaTrack(type, target->id, snap.coreIdentity, snap.sourceEpoch);
+                }
+            };
+            matchByIdentity(MediaTrackType::Audio, carriedAudioIdentity_, sel.audio);
+            matchByIdentity(MediaTrackType::Subtitle, carriedSubtitleIdentity_, sel.subtitle);
+            carriedAudioIdentity_ = {};
+            carriedSubtitleIdentity_ = {};
+            carriedTrackIdentityEpoch_ = 0;
+        }
         setVariantsVisibility();
         refreshTrackMenus();
     });
@@ -655,12 +690,19 @@ void PlayerController::togglePlayPause() {
     session_->togglePause();
 }
 
+bool PlayerController::seekable() const {
+    return session_ != nullptr && session_->isSeekable();
+}
+
 void PlayerController::seekTo(double seconds) {
     if (closed_ || session_ == nullptr || !session_->hasVideo() || !std::isfinite(seconds)) return;
+    if (session_->seekableKnown() && !session_->isSeekable()) return;
     resumePending_ = false;
     resumeFallbackScheduled_ = false;
     episodeSeekPending_ = 0.0;
+    episodeSeekFallbackScheduled_ = false;
     episodeStartPending_.reset();
+    episodeStartFallbackScheduled_ = false;
     seekToInternal(seconds, /*exact=*/false);
 }
 
@@ -685,9 +727,14 @@ void PlayerController::seekToInternal(double seconds, bool exact) {
 
 void PlayerController::seekBy(double seconds) {
     if (closed_ || session_ == nullptr || !session_->hasVideo()) return;
+    if (session_->seekableKnown() && !session_->isSeekable()) return;
     if (!std::isfinite(seconds) || qFuzzyIsNull(seconds)) return;
+    resumePending_ = false;
+    resumeFallbackScheduled_ = false;
     episodeSeekPending_ = 0.0;
+    episodeSeekFallbackScheduled_ = false;
     episodeStartPending_.reset();
+    episodeStartFallbackScheduled_ = false;
     if (!cumulativeSeekTimer_.isActive()) {
         cumulativeSeekAnchor_ = position_;
         cumulativeSeekDelta_ = 0.0;

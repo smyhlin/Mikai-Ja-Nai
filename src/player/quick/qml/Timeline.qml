@@ -25,7 +25,7 @@ Item {
     readonly property real minimumValue: 0
     readonly property real maximumValue: mediaDuration
     readonly property real stepSize: 5
-    readonly property bool seekable: mediaDuration > 0
+    readonly property bool seekable: mediaDuration > 0 && controller.seekable
     readonly property bool dragging: scrub.pressed && scrub.dragStarted
     readonly property bool interactionActive: root.dragging || root.activeFocus
 

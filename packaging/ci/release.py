@@ -90,13 +90,16 @@ def optional_package_names(release_version, profile):
     return [f'mikai-{release_version}-x86_64.AppImage'] if profile == 'linux-x86_64' else []
 
 
-def release_names(release_version):
-    return {name for profile in ('windows-x64', 'linux-x86_64')
-            for name in package_names(release_version, profile)} | {
+def release_names(release_version, include_appimage=False):
+    names = {name for profile in ('windows-x64', 'linux-x86_64')
+             for name in package_names(release_version, profile)} | {
         f'mikai-{release_version}-{profile}-verification.zip'
         for profile in ('windows-x64', 'linux-x86_64')} | {
         f'mikai-{release_version}-source.tar.gz', 'third-party.json',
         'provenance.json', 'RELEASE-NOTES.txt', 'SHA256SUMS'}
+    if include_appimage:
+        names.update(optional_package_names(release_version, 'linux-x86_64'))
+    return names
 
 
 def assemble(artifacts, output, tag, expected_commit=None):
@@ -137,6 +140,10 @@ def assemble(artifacts, output, tag, expected_commit=None):
             if (name not in indexed or path.is_symlink() or not path.is_file()
                     or digest(path) != indexed[name]['sha256']):
                 raise RuntimeError(f'{profile}: missing or modified verified artifact {name}')
+            smoke = report.get('appimageSmoke', {})
+            if (not isinstance(smoke, dict) or smoke.get('status') != 'passed'
+                    or smoke.get('file') != name or smoke.get('sha256') != digest(path)):
+                raise RuntimeError(f'{profile}: AppImage entry-point smoke verification missing or mismatched for {name}')
             shutil.copy2(path, output / name)
             records.append({'file': name, 'sha256': digest(path), 'bytes': path.stat().st_size,
                             'profile': profile})
@@ -167,11 +174,15 @@ def assemble(artifacts, output, tag, expected_commit=None):
                   'optionalNativeIncluded': False,
                   'claim': 'Workflow-recorded build inputs and verification logs; not a signed SLSA attestation.'}
     (output / 'provenance.json').write_text(json.dumps(provenance, indent=2) + '\n', encoding='utf-8')
+    has_appimage = any(r['file'].endswith('.AppImage') for r in records)
+    linux_note = ('Linux: x86_64 archive and verified standalone AppImage.\n'
+                  if has_appimage else
+                  'Linux: dependency-based x86_64 archive; not a standalone AppImage.\n')
     (output / 'RELEASE-NOTES.txt').write_text(
         (f'Nightly prerelease from commit {commit}. Experimental, unreleased changes.\n\n'
          if tag == 'nightly' else '') +
         f'Mikai {version()}\n\nWindows: unsigned portable ZIP and per-user setup.\n'
-        'Linux: dependency-based x86_64 archive; not a standalone AppImage.\n'
+        + linux_note +
         'Optional native inference components and acquired models are excluded.\n'
         'See bundled licenses, third-party.json, source archive and verification logs.\n'
         'Preparation is not publication or legal clearance.\n', encoding='utf-8')

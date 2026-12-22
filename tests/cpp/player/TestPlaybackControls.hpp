@@ -45,6 +45,8 @@ private slots:
     void skipAtEndDoesNotRestartTheSource();
     void eofEmitsFinishedOnceWithoutSteppingTheHost();
     void asynchronousUnfilteredCaptureUsesTheSessionCallback();
+    void droppedNonMediaFilesAreIgnoredAndExtensionlessVideoLoads();
+    void unreachableStartSettlesAndNonSeekableBlocksSeek();
 
 private:
     bool requireRuntime();

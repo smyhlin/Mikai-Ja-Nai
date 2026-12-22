@@ -28,6 +28,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QMetaObject>
+#include <QMimeDatabase>
 #include <QRunnable>
 #include <QSettings>
 #include <QThreadPool>
@@ -65,6 +66,26 @@ constexpr QLatin1StringView kVideoSuffixes[] = {
     "m2ts"_L1, "mts"_L1, "flv"_L1, "wmv"_L1, "mpg"_L1, "mpeg"_L1, "ogv"_L1,
     "3gp"_L1, "3g2"_L1, "mxf"_L1, "vob"_L1, "asf"_L1, "rmvb"_L1, "rm"_L1,
     "divx"_L1, "f4v"_L1, "m3u8"_L1, "m3u"_L1};
+
+bool isPlayableVideoDrop(const QString& localPath, const QString& suffix) {
+    const auto matches = [&suffix](QLatin1StringView supported) {
+        return suffix.compare(supported, Qt::CaseInsensitive) == 0;
+    };
+    if (!suffix.isEmpty() && std::ranges::any_of(kVideoSuffixes, matches)) return true;
+    const QMimeDatabase mimeDb;
+    const QMimeType contentMime = mimeDb.mimeTypeForFile(localPath, QMimeDatabase::MatchContent);
+    const QString name = contentMime.name();
+    if (name.startsWith(QLatin1String("video/"))) return true;
+    if (name == QLatin1String("application/ogg") ||
+        name == QLatin1String("application/x-matroska") ||
+        name == QLatin1String("application/vnd.rn-realmedia") ||
+        name == QLatin1String("application/mxf") ||
+        name == QLatin1String("application/vnd.apple.mpegurl") ||
+        name == QLatin1String("application/x-mpegurl")) {
+        return true;
+    }
+    return false;
+}
 
 QString sidecarPatterns(std::span<const QLatin1StringView> suffixes) {
     QString patterns;
@@ -473,6 +494,26 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
     if (resume) {
         rememberExternalSubtitles();
         MediaTrackSelection selection = session_->mediaTrackSelection();
+        carriedAudioIdentity_ = {};
+        carriedSubtitleIdentity_ = {};
+        carriedTrackIdentityEpoch_ = 0;
+        if (session_->mediaTracks().ready) {
+            for (const MediaTrack& track : session_->mediaTracks().tracks) {
+                if (track.external) {
+                    if (track.type == MediaTrackType::Audio && selection.audio == track.id)
+                        selection.audio.reset();
+                    if (track.type == MediaTrackType::Subtitle && selection.subtitle == track.id)
+                        selection.subtitle.reset();
+                    continue;
+                }
+                if (track.type == MediaTrackType::Audio && selection.audio == track.id) {
+                    carriedAudioIdentity_ = {true, track.language, track.title};
+                }
+                if (track.type == MediaTrackType::Subtitle && selection.subtitle == track.id) {
+                    carriedSubtitleIdentity_ = {true, track.language, track.title};
+                }
+            }
+        }
         if (carriedSubtitleOff_) selection.subtitle = 0;
         if (selection.audio.has_value() || selection.subtitle.has_value()) {
             session_->setNextMediaTrackSelection(selection);
@@ -481,7 +522,12 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
         carriedExternalSubtitles_.clear();
         carriedSelectedSubtitle_.clear();
         carriedSubtitleOff_ = false;
+        carriedAudioIdentity_ = {};
+        carriedSubtitleIdentity_ = {};
+        carriedTrackIdentityEpoch_ = 0;
     }
+    episodeStartFallbackScheduled_ = false;
+    episodeSeekFallbackScheduled_ = false;
     url_ = url;
     mediaOrigin_ = directMedia_ ? caption_ : mediaOrigin_;
     engineReady_ = session_->open(url, episodeMediaToken());
@@ -491,6 +537,9 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
     if (engineReady_) {
         runtimePendingVisible_ = false;
         resumePauseGeneration_ = session_->pauseRequestGeneration();
+        if (carriedAudioIdentity_.valid || carriedSubtitleIdentity_.valid) {
+            carriedTrackIdentityEpoch_ = session_->sourceEpoch();
+        }
         if (previewService_ != nullptr) {
             previewService_->setSource(previewSourceUrl(url), session_->sourceEpoch());
         }
@@ -597,12 +646,15 @@ void PlayerController::onEngineDuration(double seconds) {
         if (seconds + kEndMargin >= *episodeStartPending_) {
             const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
             episodeStartPending_.reset();
+            episodeStartFallbackScheduled_ = false;
             seekToInternal(target, /*exact=*/true);
-        } else {
+        } else if (!episodeStartFallbackScheduled_) {
+            episodeStartFallbackScheduled_ = true;
             const quint64 token = episodeMediaToken();
             const uint64_t epoch = session_->sourceEpoch();
             const double pendingTarget = *episodeStartPending_;
             QTimer::singleShot(1500, this, [this, token, epoch, pendingTarget] {
+                episodeStartFallbackScheduled_ = false;
                 if (closed_ || session_ == nullptr || token != episodeMediaToken() ||
                     epoch != session_->sourceEpoch() || !episodeStartPending_.has_value() ||
                     *episodeStartPending_ != pendingTarget) return;
@@ -615,12 +667,14 @@ void PlayerController::onEngineDuration(double seconds) {
                 } else {
                     episodeStartPending_.reset();
                     flashStatus(tr("Start time is past the end of this episode."), false);
+                    onEnginePosition(session_->position());
                 }
             });
         }
     }
     if (episodeSeekPending_ > 0.0 && seconds > 0.0) {
         if (seconds + kEndMargin >= episodeSeekPending_) {
+            episodeSeekFallbackScheduled_ = false;
             const double target = std::min(episodeSeekPending_, std::max(0.0, seconds - kEndMargin));
             if (target > 0.0) {
                 const quint64 token = episodeMediaToken();
@@ -642,17 +696,20 @@ void PlayerController::onEngineDuration(double seconds) {
                     },
                     Qt::QueuedConnection);
             }
-        } else {
+        } else if (!episodeSeekFallbackScheduled_) {
+            episodeSeekFallbackScheduled_ = true;
             const quint64 token = episodeMediaToken();
             const uint64_t epoch = session_->sourceEpoch();
             const double pendingSeek = episodeSeekPending_;
             QTimer::singleShot(1500, this, [this, token, epoch, pendingSeek] {
+                episodeSeekFallbackScheduled_ = false;
                 if (closed_ || session_ == nullptr || token != episodeMediaToken() ||
                     epoch != session_->sourceEpoch() || episodeSeekPending_ != pendingSeek) return;
                 const double measured = session_->duration();
                 if (!std::isfinite(measured) || measured <= 0.0) return;
                 if (measured + kEndMargin < episodeSeekPending_) {
                     episodeSeekPending_ = 0.0;
+                    onEnginePosition(session_->position());
                 }
             });
         }
@@ -873,7 +930,7 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
         };
         if (std::ranges::any_of(kSubtitleSuffixes, matches)) subtitles.append(local);
         else if (std::ranges::any_of(kAudioSuffixes, matches)) audio.append(local);
-        else if (mediaPath.isEmpty() && std::ranges::any_of(kVideoSuffixes, matches)) mediaPath = local;
+        else if (mediaPath.isEmpty() && isPlayableVideoDrop(local, suffix)) mediaPath = local;
     }
     // Audio dropped into an existing player is a sidecar. Without a source it
     // remains valid standalone media; a real video in the drop takes priority.
@@ -1198,34 +1255,34 @@ void PlayerController::openCastDialog() {
     if (!castDialog_) {
         const auto sourceEpoch = session_->sourceEpoch();
         const QPointer<PlayerController> owner(this);
-        int castAudioIndex = -1;
-        const auto trackSelection = session_->mediaTrackSelection();
-        if (trackSelection.audio.has_value()) {
-            if (*trackSelection.audio == 0) {
-                castAudioIndex = -2;
-            } else {
-                int idx = 0;
-                for (const MediaTrack& track : session_->mediaTracks().tracks) {
-                    if (track.type != MediaTrackType::Audio) continue;
-                    if (track.id == *trackSelection.audio) {
-                        castAudioIndex = idx;
-                        break;
-                    }
-                    ++idx;
+        const auto resolveEmbeddedAudio = [owner, sourceEpoch]() -> std::optional<int> {
+            if (!owner || owner->closed_ || !owner->session_ ||
+                owner->session_->sourceEpoch() != sourceEpoch || !owner->session_->hasVideo())
+                return std::nullopt;
+            const auto sel = owner->session_->mediaTrackSelection();
+            if (!sel.audio.has_value()) return -1;
+            if (*sel.audio == 0) return -2;
+            int embeddedIdx = 0;
+            for (const MediaTrack& track : owner->session_->mediaTracks().tracks) {
+                if (track.type != MediaTrackType::Audio) continue;
+                if (track.id == *sel.audio) {
+                    return track.external ? -3 : embeddedIdx;
                 }
+                if (!track.external) ++embeddedIdx;
             }
-        }
+            return -1;
+        };
         cast::Source castSource{session_->sourceUrl(), windowTitle(), session_->duration(),
                                 session_->position(), session_->animeJanaiPlan(),
                                 session_->sourceColorProfile().isHdr()};
-        castSource.audioTrackIndex = castAudioIndex;
+        castSource.audioTrackIndex = resolveEmbeddedAudio().value_or(-1);
         auto* dialog = new cast::CastDialog(castSource, window_.get(),
             [owner, sourceEpoch]() -> std::optional<double> {
                 if (!owner || owner->closed_ || !owner->session_ ||
                     owner->session_->sourceEpoch() != sourceEpoch || !owner->session_->hasVideo())
                     return std::nullopt;
                 return owner->session_->position();
-            });
+            }, resolveEmbeddedAudio);
         castDialog_ = dialog;
         connect(dialog, &QDialog::finished, this, [this, dialog] {
             if (castDialog_ == dialog) castDialog_.clear();

@@ -12,4 +12,5 @@ private slots:
     void estimatesActualEncoderProfilesAndAudioChanges();
     void tinyVideoGetsBroadUncalibratedAudioBounds();
     void sharesExactOutputGeometry();
+    void acceptsFractionalSixtySecondPresetAndRejectsOverLimit();
 };

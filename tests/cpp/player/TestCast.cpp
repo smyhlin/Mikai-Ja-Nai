@@ -64,6 +64,8 @@ private slots:
     void processedPublicationRequiresConfirmedH264();
     void unsupportedProcessingRefusesBeforeSourceAccess();
     void compatibleVideoCanStartBeforeFfmpegFinishes();
+    void compatibleModeHonorsSelectedAudioTrackAndAudioOff();
+    void compatibleModePreservesPortraitRotation();
 #ifdef MIKAI_CAST_VLC_WEBSOCKETS
     void vlcConfirmsOurVideoBeforeStarting();
     void vlcLeavesUnrelatedPlaybackAlone();
@@ -1067,6 +1069,118 @@ void TestCast::vlcLeavesUnrelatedPlaybackAlone() {
     for (const auto& frame : frames) QVERIFY(!frame.first().toString().contains(QLatin1String("openURL")));
 }
 #endif
+
+void TestCast::compatibleModeHonorsSelectedAudioTrackAndAudioOff() {
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffmpeg.isEmpty() || ffprobe.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString input = directory.filePath(QStringLiteral("dual.mkv"));
+    QProcess gen;
+    gen.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("testsrc2=size=320x180:rate=24"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("sine=frequency=440:sample_rate=48000"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("sine=frequency=880:sample_rate=48000"),
+                       QStringLiteral("-t"), QStringLiteral("2"),
+                       QStringLiteral("-map"), QStringLiteral("0:v"), QStringLiteral("-map"), QStringLiteral("1:a"), QStringLiteral("-map"), QStringLiteral("2:a"),
+                       QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                       QStringLiteral("-c:a"), QStringLiteral("aac"), input});
+    QVERIFY(gen.waitForFinished(15000) && gen.exitCode() == 0);
+
+    // Select second audio track (index 1 -> 880 Hz).
+    {
+        QTemporaryDir outDir;
+        mplayer::cast::Source src;
+        src.url = QUrl::fromLocalFile(input).toString();
+        src.duration = 2.0;
+        src.audioTrackIndex = 1;
+        std::atomic_bool cancelled{false};
+        const auto media = mplayer::cast::prepareMedia(src, mplayer::cast::VideoMode::Compatible,
+            outDir.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+        QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
+        QProcess decode;
+        decode.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                              QStringLiteral("-i"), media.path,
+                              QStringLiteral("-ac"), QStringLiteral("1"), QStringLiteral("-ar"), QStringLiteral("16000"),
+                              QStringLiteral("-f"), QStringLiteral("s16le"), QStringLiteral("-")});
+        QVERIFY(decode.waitForFinished(10000) && decode.exitCode() == 0);
+        const QByteArray pcm = decode.readAllStandardOutput();
+        const int samples = pcm.size() / 2;
+        QVERIFY(samples > 8000);
+        const auto* data = reinterpret_cast<const qint16*>(pcm.constData());
+        int crossings = 0;
+        for (int i = 1; i < samples; ++i) {
+            if ((data[i - 1] < 0 && data[i] >= 0) || (data[i - 1] >= 0 && data[i] < 0)) ++crossings;
+        }
+        const double hz = (double(crossings) / 2.0) / (double(samples) / 16000.0);
+        QVERIFY2(hz > 750.0 && hz < 1000.0, qPrintable(QStringLiteral("expected ~880 Hz, got %1 Hz").arg(hz)));
+    }
+
+    // Audio Off (-2 -> no audio stream in HLS output).
+    {
+        QTemporaryDir outDir;
+        mplayer::cast::Source src;
+        src.url = QUrl::fromLocalFile(input).toString();
+        src.duration = 2.0;
+        src.audioTrackIndex = -2;
+        std::atomic_bool cancelled{false};
+        const auto media = mplayer::cast::prepareMedia(src, mplayer::cast::VideoMode::Compatible,
+            outDir.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+        QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
+        QProcess probe;
+        probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"),
+                              QStringLiteral("-select_streams"), QStringLiteral("a"),
+                              QStringLiteral("-show_entries"), QStringLiteral("stream=codec_name"),
+                              QStringLiteral("-of"), QStringLiteral("json"), media.path});
+        QVERIFY(probe.waitForFinished(10000) && probe.exitCode() == 0);
+        QCOMPARE(QJsonDocument::fromJson(probe.readAllStandardOutput()).object().value(QStringLiteral("streams")).toArray().size(), 0);
+    }
+}
+
+void TestCast::compatibleModePreservesPortraitRotation() {
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffmpeg.isEmpty() || ffprobe.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString base = directory.filePath(QStringLiteral("base.mp4"));
+    const QString portrait = directory.filePath(QStringLiteral("portrait90.mp4"));
+    QProcess gen;
+    gen.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("testsrc2=size=640x360:rate=24"),
+                       QStringLiteral("-t"), QStringLiteral("2"),
+                       QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), base});
+    QVERIFY(gen.waitForFinished(15000) && gen.exitCode() == 0);
+    QProcess rot;
+    rot.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-display_rotation:v:0"), QStringLiteral("90"),
+                       QStringLiteral("-i"), base, QStringLiteral("-c"), QStringLiteral("copy"), portrait});
+    QVERIFY(rot.waitForFinished(10000) && rot.exitCode() == 0);
+
+    QTemporaryDir outDir;
+    mplayer::cast::Source src;
+    src.url = QUrl::fromLocalFile(portrait).toString();
+    src.duration = 2.0;
+    std::atomic_bool cancelled{false};
+    const auto media = mplayer::cast::prepareMedia(src, mplayer::cast::VideoMode::Compatible,
+        outDir.path(), cancelled, [](mplayer::cast::PreparationPhase, int) {});
+    QVERIFY2(!media.path.isEmpty(), qPrintable(media.error));
+    QProcess probe;
+    probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"),
+                          QStringLiteral("-select_streams"), QStringLiteral("v:0"),
+                          QStringLiteral("-show_entries"), QStringLiteral("stream=width,height"),
+                          QStringLiteral("-of"), QStringLiteral("json"), media.path});
+    QVERIFY(probe.waitForFinished(10000) && probe.exitCode() == 0);
+    const QJsonObject stream = QJsonDocument::fromJson(probe.readAllStandardOutput())
+        .object().value(QStringLiteral("streams")).toArray().first().toObject();
+    QVERIFY2(stream.value(QStringLiteral("height")).toInt() > stream.value(QStringLiteral("width")).toInt(),
+             qPrintable(QStringLiteral("expected upright portrait HLS, got %1x%2")
+                 .arg(stream.value(QStringLiteral("width")).toInt())
+                 .arg(stream.value(QStringLiteral("height")).toInt())));
+}
 
 int main(int argc, char* argv[]) {
     if (argc == 2 && QByteArrayView(argv[1]) == mplayer::cast::kProgressiveEncoderFlag) {

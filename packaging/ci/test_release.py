@@ -374,6 +374,46 @@ class ReleaseContractTests(unittest.TestCase):
         with mock.patch.dict(os.environ, manual_environment, clear=False):
             release.validate('v0.1.0')
 
+    def test_appimage_assembly_requires_verified_smoke_and_checksum(self):
+        manifest = {'schema': 'mikai.packaging.third-party/1',
+                    'profiles': {name: {'publicReleaseReady': True, 'blockers': []}
+                                 for name in ('windows-x64', 'linux-x86_64')}}
+        (self.root / 'packaging/third-party.json').write_text(json.dumps(manifest), encoding='utf-8')
+        self.git('add', 'packaging/third-party.json')
+        self.git('commit', '--allow-empty', '-m', 'ready manifest for appimage')
+        self.commit = self.git('rev-parse', 'HEAD')
+        self.git('tag', '-f', 'v0.1.0', self.commit)
+        self.git('update-ref', 'refs/remotes/origin/main', self.commit)
+        artifacts = self.root / 'appimage-artifacts'
+        artifacts.mkdir()
+        for profile in ('windows-x64', 'linux-x86_64'):
+            fixture, _, _ = self.make_artifact_input(profile=profile)
+            (fixture / f'mikai-{profile}').rename(artifacts / f'mikai-{profile}')
+        appimage_name = 'mikai-0.1.0-x86_64.AppImage'
+        linux_dir = artifacts / 'mikai-linux-x86_64'
+        appimage = linux_dir / 'packages' / appimage_name
+        appimage.write_bytes(b'appimage-payload')
+        appimage_sha = self.checksum(appimage)
+        report_path = linux_dir / 'evidence' / 'verification.json'
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        report['artifacts'].append({'file': appimage_name, 'sha256': appimage_sha, 'bytes': appimage.stat().st_size})
+        report_path.write_text(json.dumps(report), encoding='utf-8')
+        # Missing appimageSmoke must be rejected.
+        with self.assertRaisesRegex(RuntimeError, 'AppImage entry-point smoke'):
+            release.assemble(artifacts, self.root / 'out-no-smoke', 'v0.1.0')
+        # Valid appimageSmoke must assemble cleanly and pass gate().
+        report['appimageSmoke'] = {'status': 'passed', 'file': appimage_name, 'sha256': appimage_sha,
+                                   'versionOutput': f'mikai 0.1.0 ({self.commit[:7]})'}
+        report_path.write_text(json.dumps(report), encoding='utf-8')
+        out = self.root / 'out-with-appimage'
+        release.assemble(artifacts, out, 'v0.1.0')
+        self.assertEqual({p.name for p in out.iterdir()}, release.release_names('0.1.0', include_appimage=True))
+        checksums = release.gate(out)
+        self.assertEqual(checksums[appimage_name], appimage_sha)
+        provenance = json.loads((out / 'provenance.json').read_text(encoding='utf-8'))
+        self.assertIn(appimage_name, {a['file'] for a in provenance['artifacts']})
+        self.assertIn('verified standalone AppImage', (out / 'RELEASE-NOTES.txt').read_text(encoding='utf-8'))
+
 
 
 class InstallerOwnershipContractTests(unittest.TestCase):

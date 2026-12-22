@@ -60,6 +60,7 @@ def main():
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--qt-prefix', type=Path, default=os.getenv('MIKAI_QT_PREFIX'))
+    parser.add_argument('--appimagetool', type=Path, default=os.getenv('MIKAI_APPIMAGETOOL'))
     args = parser.parse_args()
     if not args.qt_prefix:
         parser.error('--qt-prefix or MIKAI_QT_PREFIX is required')
@@ -324,6 +325,33 @@ def main():
         else:
             run('package', ['bash', ROOT / 'packaging/linux/package.sh', '--build-dir', build,
                             '--output-dir', output, '--config', 'Release'], timeout=1800)
+            if args.appimagetool:
+                appimage_dir = scratch / 'appimage-out'
+                run('appimage-package', ['bash', ROOT / 'packaging/linux/appimage.sh',
+                                         '--build-dir', build, '--output-dir', appimage_dir,
+                                         '--appimagetool', args.appimagetool], timeout=1800)
+                appimages = sorted(appimage_dir.glob('mikai-*-x86_64.AppImage'))
+                if len(appimages) != 1 or not appimages[0].is_file():
+                    raise RuntimeError(f'AppImage packaging did not produce exactly one AppImage in {appimage_dir}')
+                appimage = output / appimages[0].name
+                shutil.copy2(appimages[0], appimage)
+                appimage.chmod(0o755)
+                smoke_env = dict(env, APPIMAGE_EXTRACT_AND_RUN='1', QT_QPA_PLATFORM='offscreen')
+                smoke_proc = subprocess.run([str(appimage), '--version'], cwd=scratch,
+                                            env=smoke_env, capture_output=True, text=True,
+                                            timeout=120, check=False)
+                version_output = (smoke_proc.stdout + smoke_proc.stderr).strip()
+                (evidence / 'appimage-smoke.log').write_text(version_output + '\n', encoding='utf-8')
+                commit_head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+                if smoke_proc.returncode != 0 or commit_head[:7] not in version_output:
+                    raise RuntimeError(
+                        f'AppImage entry-point smoke failed (exit {smoke_proc.returncode}): {version_output}')
+                verdict['appimageSmoke'] = {
+                    'status': 'passed',
+                    'file': appimage.name,
+                    'sha256': digest(appimage),
+                    'versionOutput': version_output,
+                }
         files = [{'file': path.name, 'sha256': digest(path), 'bytes': path.stat().st_size}
                  for path in sorted(output.iterdir()) if path.is_file()]
         if not files:

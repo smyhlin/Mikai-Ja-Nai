@@ -135,6 +135,8 @@ bool exactKeys(const QJsonObject& object, const QStringList& required,
     return true;
 }
 
+bool validEpisode(const QString& episode);
+
 bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayRequest* result) {
     PlayRequest request;
     if (!body.isEmpty()) {
@@ -218,7 +220,7 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
             request.legacyPreset, request.height}).toJson(QJsonDocument::Compact);
     }
     if (request.directUrl.isEmpty() && (!validRef(request.ref) || request.releaseId.isEmpty() ||
-        request.releaseId.size() > 128 || request.episode.isEmpty() || request.episode.size() > 40)) return false;
+        request.releaseId.size() > 128 || !validEpisode(request.episode))) return false;
     if (isClientRequestId(request.previous)) request.previous = request.previous.toLower();
     *result = std::move(request);
     return true;

@@ -12,4 +12,7 @@ private slots:
     void cancellationPreservesExistingDestination();
     void invalidDestinationReportsFailure();
     void backgroundExportLetsGuiTimersRun();
+    void sameBinLowColorPairPreservesExactColorsWithoutFlicker();
+    void nearestNeighborExportPreservesSharpStripes();
+    void exportDialogDisclosesGifCentisecondRounding();
 };

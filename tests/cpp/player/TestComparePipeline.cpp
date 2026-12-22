@@ -25,6 +25,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QToolButton>
 #include <QWheelEvent>
 
@@ -607,4 +608,124 @@ void TestComparePipeline::controllerDestructionClosesAuxiliariesBeforeReleasingS
     QVERIFY(clipClosedBeforeSession);
     QVERIFY(informationClosedBeforeSession);
     QTRY_VERIFY_WITH_TIMEOUT(guardedSession == nullptr, 5000);
+}
+
+void TestComparePipeline::differenceUsesMatchedCanvasScalingForMismatchedSizes() {
+    using namespace mplayer::shell;
+    const QImage a = texturedFrame(64, 36);
+    const QImage bSmooth = fitFrame(a, QSize(128, 72), true);
+    const QImage bNearest = fitFrame(a, QSize(128, 72), false);
+
+    CompareWindow window(nullptr, QStringLiteral("off"));
+    QVERIFY(window.filterBox_ != nullptr);
+    QVERIFY(window.gain_ != nullptr);
+    QVERIFY(window.canvas_ != nullptr);
+    const int smoothIndex = window.filterBox_->findData(true);
+    const int nearestIndex = window.filterBox_->findData(false);
+    QVERIFY(smoothIndex >= 0 && nearestIndex >= 0);
+
+    const int diffIndex = window.modeBox_->findData(QString::fromLatin1(modeKey(CompareMode::Difference)));
+    QVERIFY(diffIndex >= 0);
+    window.modeBox_->setCurrentIndex(diffIndex);
+    QCOMPARE(window.mode_, CompareMode::Difference);
+    window.canvas_->setMode(CompareMode::Difference);
+    window.gain_->setValue(64);
+    window.renderedA_ = a;
+    window.renderedB_ = bSmooth;
+    window.filterBox_->setCurrentIndex(smoothIndex);
+    window.updateCanvasImages();
+
+    const auto countNonBlack = [&] {
+        int sampled = 0;
+        int nonBlack = 0;
+        for (int y = 0; y < 72; y += 3) {
+            for (int x = 0; x < 128; x += 3) {
+                int px = 0, py = 0;
+                uchar b = 0, g = 0, r = 0;
+                QRgb rgb = 0;
+                if (window.canvas_->pixelAt(window.canvas_->mapFromScene(QPointF(x + 0.5, y + 0.5)),
+                                            px, py, b, g, r, &rgb)) {
+                    ++sampled;
+                    if (rgb != qRgb(0, 0, 0)) ++nonBlack;
+                }
+            }
+        }
+        return std::pair<int, int>{sampled, nonBlack};
+    };
+    // Matching Bilinear filter must produce zero ghost edges at Gain 64.
+    const auto [smoothSampled, smoothNonBlack] = countNonBlack();
+    QVERIFY(smoothSampled > 100);
+    QCOMPARE(smoothNonBlack, 0);
+
+    // Switching to Nearest Neighbor via filterBox_ against Bilinear B must reveal differences
+    // automatically via the signal handler, proving the filter selector updates Difference live.
+    window.filterBox_->setCurrentIndex(nearestIndex);
+    const auto [mismatchSampled, mismatchNonBlack] = countNonBlack();
+    QVERIFY(mismatchSampled > 100);
+    QVERIFY(mismatchNonBlack > 0);
+
+    // Matching Nearest Neighbor against a Nearest-scaled B must again be exact zero.
+    window.renderedB_ = bNearest;
+    window.updateCanvasImages();
+    const auto [nearestSampled, nearestNonBlack] = countNonBlack();
+    QVERIFY(nearestSampled > 100);
+    QCOMPARE(nearestNonBlack, 0);
+}
+
+void TestComparePipeline::stationaryHoverUpdatesOnFlickerAndPeekAndClearsOnLeave() {
+    using namespace mplayer::shell;
+    QImage red(160, 120, QImage::Format_RGB32);
+    red.fill(qRgb(255, 0, 0));
+    QImage blue(160, 120, QImage::Format_RGB32);
+    blue.fill(qRgb(0, 0, 255));
+    QImage green(160, 120, QImage::Format_RGB32);
+    green.fill(qRgb(0, 255, 0));
+
+    CompareCanvas canvas;
+    canvas.resize(240, 200);
+    canvas.show();
+    canvas.setOriginalImage(green);
+    canvas.setSideImages(red, blue, {});
+    canvas.setMode(CompareMode::Flicker);
+    canvas.setFlickerShowA(true);
+    canvas.fitToContent();
+    QCoreApplication::processEvents();
+
+    QSignalSpy hover(&canvas, &CompareCanvas::hoverPixel);
+    const QPoint center = canvas.viewport()->rect().center();
+    QMouseEvent move(QEvent::MouseMove, center, canvas.viewport()->mapToGlobal(center),
+                     Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(canvas.viewport(), &move);
+    QVERIFY(!hover.isEmpty());
+    QVERIFY(hover.last().at(2).toBool());
+    QCOMPARE(hover.last().at(3).value<QRgb>(), qRgb(255, 0, 0));
+
+    // Without moving the cursor, toggling Flicker and Original peek must refresh hoverPixel.
+    const int beforeToggle = hover.count();
+    canvas.setFlickerShowA(false);
+    QVERIFY(hover.count() > beforeToggle);
+    QVERIFY(hover.last().at(2).toBool());
+    QCOMPARE(hover.last().at(3).value<QRgb>(), qRgb(0, 0, 255));
+
+    const int beforePeek = hover.count();
+    canvas.setHeldSide(CompareCanvas::kHeldOriginal);
+    QVERIFY(hover.count() > beforePeek);
+    QVERIFY(hover.last().at(2).toBool());
+    QCOMPARE(hover.last().at(3).value<QRgb>(), qRgb(0, 255, 0));
+
+    const int beforeRelease = hover.count();
+    canvas.setHeldSide(-1);
+    QVERIFY(hover.count() > beforeRelease);
+    QVERIFY(hover.last().at(2).toBool());
+    QCOMPARE(hover.last().at(3).value<QRgb>(), qRgb(0, 0, 255));
+
+    // After Leave, hover must clear and stationary updates must not resurrect stale coordinates.
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(&canvas, &leave);
+    QVERIFY(!hover.last().at(2).toBool());
+    const int afterLeave = hover.count();
+    canvas.setFlickerShowA(true);
+    for (int i = afterLeave; i < hover.count(); ++i) {
+        QVERIFY(!hover.at(i).at(2).toBool());
+    }
 }

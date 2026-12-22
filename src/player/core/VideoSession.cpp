@@ -972,6 +972,10 @@ bool VideoSession::open(const QString& url, quint64 mediaToken) {
     observedOutputWidth_ = 0.0;
     observedOutputHeight_ = 0.0;
     observedOutputRotation_ = 0.0;
+    if (observedSeekable_.has_value()) {
+        observedSeekable_.reset();
+        emit seekableChanged(true);
+    }
     publishDisplayAspectRatio(0.0);
     emit streamStatsChanged(0.0, 0.0, StreamFpsSource::Unknown);
     try {
@@ -1081,6 +1085,10 @@ bool VideoSession::startPendingUrl(double resumeAt) {
     // shape the replacement, and a reset published aspect lets an identical
     // value from the new file be announced rather than suppressed as unchanged.
     observedOutputWidth_ = observedOutputHeight_ = observedOutputRotation_ = 0.0;
+    if (observedSeekable_.has_value()) {
+        observedSeekable_.reset();
+        emit seekableChanged(true);
+    }
     publishDisplayAspectRatio(0.0);
     hasVideo_ = false;
     observedColorProfile_ = {};
@@ -1201,6 +1209,10 @@ void VideoSession::close() {
     observedOutputWidth_ = 0.0;
     observedOutputHeight_ = 0.0;
     observedOutputRotation_ = 0.0;
+    if (observedSeekable_.has_value()) {
+        observedSeekable_.reset();
+        emit seekableChanged(true);
+    }
     publishDisplayAspectRatio(0.0);
     observedContainerFps_ = 0.0;
     emit sourceEpochChanged(mpv_->sourceEpoch());
@@ -2627,6 +2639,12 @@ void VideoSession::observePlaybackState() {
           [this](const Property& p) { observedOutputHeight_ = p.isNumber() ? p.number : 0.0; });
     watch("video-out-params/rotate", MPV_FORMAT_DOUBLE,
           [this](const Property& p) { observedOutputRotation_ = p.isNumber() ? p.number : 0.0; });
+    watch("seekable", MPV_FORMAT_FLAG, [this](const Property& p) {
+        if (!p.isFlag()) return;
+        const bool prev = isSeekable();
+        observedSeekable_ = p.flag;
+        if (prev != p.flag) emit seekableChanged(p.flag);
+    });
     watch("cache-speed", MPV_FORMAT_DOUBLE,
           [this](const Property& p) { observedCacheSpeed_ = p.isNumber() ? p.number : 0.0; });
     watch("estimated-vf-fps", MPV_FORMAT_DOUBLE, [this](const Property& p) {
@@ -2853,6 +2871,13 @@ void VideoSession::publishDisplayAspectRatio(double ratio) {
     if (ratio == displayAspectRatio_) return;
     displayAspectRatio_ = ratio;
     emit displayAspectRatioChanged(ratio);
+}
+
+int VideoSession::videoRotation() const {
+    const double reported = std::isfinite(observedOutputRotation_) ? observedOutputRotation_ : 0.0;
+    long rotation = std::lround(reported) % 360;
+    if (rotation < 0) rotation += 360;
+    return static_cast<int>(rotation);
 }
 
 // ── getters ───────────────────────────────────────────────────────────────

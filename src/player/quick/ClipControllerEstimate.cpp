@@ -51,6 +51,8 @@ QString ClipController::estimatedSizeDetails() const {
     if (!estimatedSizeReady()) {
         if (estimateFeatures_ && source_ && !source_->mediaTracks().ready)
             return tr("Audio track information is unavailable.");
+        if (estimateFeatures_)
+            return tr("The selected clip range or output size cannot be estimated.");
         return estimateUnavailable_ ? tr("No usable source frames could be analysed.")
                                     : tr("Decoding a few frames from the selected clip; no trial encoding.");
     }
@@ -231,7 +233,7 @@ void ClipController::refreshSizeEstimate() {
     if (invalidated_ || stopped_ || !estimateSlot_) return;
     sizeEstimate_.reset();
     if (estimateProfile_ && estimateFeatures_ && source_ && source_->mediaTracks().ready) {
-        const auto output = shell::clipOutputSize(sourceSize_, qualityHeight_);
+        const auto output = shell::clipOutputSize(uprightSourceSize(), qualityHeight_);
         if (output) {
             const bool includeAudio = !externalAudio_.isEmpty() || audioTrack_.value_or(0) > 0;
             sizeEstimate_ = shell::estimateClipSize(*estimateProfile_, *output, sourceFps_,

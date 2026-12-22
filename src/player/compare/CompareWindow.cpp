@@ -2512,7 +2512,7 @@ void CompareWindow::exportComparison() {
     const int delay = 1000 / std::max(1, flicker_->value());
     const QPointer<CompareWindow> self(this);
     const QString source = frozenSource_;
-    QPointer<CompareExportDialog> dialog = new CompareExportDialog(this, source);
+    QPointer<CompareExportDialog> dialog = new CompareExportDialog(this, source, flicker_->value());
     exportDialogActive_ = true;
     updateExport();
     const int result = dialog->exec();
@@ -2522,9 +2522,14 @@ void CompareWindow::exportComparison() {
     dialog->deleteLater();
     exportDialogActive_ = false;
     updateExport();
-    if (result != QDialog::Accepted || path.isEmpty() || !isVisible() ||
-        !exportButton_->isEnabled() || frozenSource_ != source ||
-        renderedA_.cacheKey() != a.cacheKey() || renderedB_.cacheKey() != b.cacheKey()) return;
+    if (result != QDialog::Accepted || path.isEmpty() || !isVisible()) return;
+    if (!exportButton_->isEnabled() || frozenSource_ != source ||
+        renderedA_.cacheKey() != a.cacheKey() || renderedB_.cacheKey() != b.cacheKey()) {
+        QMessageBox::information(
+            this, tr("Comparison changed"),
+            tr("The frozen comparison changed while choosing a destination. Recapture the frame and export again."));
+        return;
+    }
 
     auto finish = [this, path](bool succeeded, const QString& error) {
         gifExport_.clear();

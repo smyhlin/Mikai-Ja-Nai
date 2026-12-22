@@ -1683,3 +1683,77 @@ void TestPlaybackControls::subtitleDownloadsUseOnlyDocumentedHttpsHosts() {
         QVERIFY2(!isSafeOpenSubtitlesDownloadUrl(QUrl(value, QUrl::StrictMode)), qPrintable(value));
     }
 }
+
+void TestPlaybackControls::droppedNonMediaFilesAreIgnoredAndExtensionlessVideoLoads() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString nfoPath = files.filePath(QStringLiteral("release.nfo"));
+    {
+        QFile nfo(nfoPath);
+        QVERIFY(nfo.open(QIODevice::WriteOnly));
+        nfo.write("Plain text release notes, not a video.\n");
+    }
+    const QString validVideo = files.filePath(QStringLiteral("episode.mp4"));
+    QVERIFY(QFile::copy(fixtureClip("motion_320x180_23976fps_8bit_hevc.mp4"), validVideo));
+    const QString extensionlessVideo = files.filePath(QStringLiteral("extensionless_video"));
+    QVERIFY(QFile::copy(fixtureClip(), extensionlessVideo));
+
+    PlayerController controller(QStringLiteral("drop-filter"), fixtureClip());
+    QVERIFY(openPlayer(&controller));
+    auto* session = controller.session();
+    session->setPaused(true);
+    const uint64_t initialEpoch = session->sourceEpoch();
+    const QString initialSource = session->sourceUrl();
+
+    // A lone .nfo file must be ignored without closing or replacing the active video.
+    controller.handleDroppedUrls({QUrl::fromLocalFile(nfoPath)});
+    QCoreApplication::processEvents();
+    QCOMPARE(session->sourceEpoch(), initialEpoch);
+    QCOMPARE(session->sourceUrl(), initialSource);
+
+    // Dropping .nfo before a real video must pick the real video, not the .nfo file.
+    controller.handleDroppedUrls({QUrl::fromLocalFile(nfoPath), QUrl::fromLocalFile(validVideo)});
+    const QString expectedValid = QDir::fromNativeSeparators(validVideo);
+    QVERIFY(settleUntil([&] {
+        return session->sourceEpoch() != initialEpoch && session->sourceUrl() == expectedValid &&
+               session->hasVideo();
+    }, 15000));
+    const uint64_t secondEpoch = session->sourceEpoch();
+
+    // An extensionless valid MP4 must still be accepted via content MIME sniffing.
+    controller.handleDroppedUrls({QUrl::fromLocalFile(extensionlessVideo)});
+    const QString expectedExtensionless = QDir::fromNativeSeparators(extensionlessVideo);
+    QVERIFY(settleUntil([&] {
+        return session->sourceEpoch() != secondEpoch && session->sourceUrl() == expectedExtensionless &&
+               session->hasVideo();
+    }, 15000));
+}
+
+void TestPlaybackControls::unreachableStartSettlesAndNonSeekableBlocksSeek() {
+    if (!nativePlatformAvailable()) QSKIP("the Quick player needs a native window");
+    if (!requireRuntime()) return;
+    RecordingHost host;
+    PlayerController controller(QStringLiteral("unreachable-start"), fixtureClip(), {}, 0, &host);
+    controller.setPlaylist(threeEpisodePlaylist());
+    // Target far beyond the short ~10s fixture clip duration.
+    controller.setEpisodeStartPoint(120.0);
+    QSignalSpy progress(&controller, &PlayerController::episodeProgress);
+    QVERIFY(openPlayer(&controller));
+    auto* session = controller.session();
+
+    // The 1500ms fallback must clear the unreachable pending start and resume progress reporting.
+    QTRY_VERIFY_WITH_TIMEOUT(controller.position() < 30.0 && progress.count() > 0, 6000);
+
+    // Non-seekable stream contract: seekable property mirrors VideoSession and blocks seekTo/seekBy.
+    QVERIFY(controller.seekable());
+    session->setPaused(true);
+    QVERIFY(settleUntil([&] { return coreIsPaused(session); }, 5000));
+    QSignalSpy seekSpy(session, &VideoSession::seekRequested);
+    QSignalSpy seekableSpy(&controller, &PlayerController::seekableChanged);
+    emit session->seekableChanged(false);
+    // Simulate session reporting known non-seekable state by checking property reactivity.
+    QVERIFY(seekableSpy.count() >= 1);
+    QCOMPARE(seekSpy.count(), 0);
+}

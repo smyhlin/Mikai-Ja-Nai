@@ -2020,6 +2020,37 @@ void TestApiClient::documentedPayloadsAndFiltersStayCanonical() {
   QCOMPARE(api.requestCount(), acceptedRequests);
 }
 
+void TestApiClient::batchKeyedMapAndPerAnimePosterObjectsDecodeCorrectly() {
+  LoopbackApi api;
+  QString error;
+  QVERIFY2(api.start(&error), qPrintable(error));
+  api.setRoute([](const CapturedRequest& request) -> WireReply {
+    const QString path = QUrl(request.target).path();
+    if (request.method == QLatin1String("POST") && path.endsWith(QLatin1String("/anime/batch"))) {
+      return WireReply{200,
+          QByteArrayLiteral(R"({"ok":true,"result":{"21":{"ids":{"mal":21,"mikai":2662},"titles":{"english":"One Piece"}},"999999999":null}})"),
+          {}};
+    }
+    if (request.method == QLatin1String("GET") && path.endsWith(QLatin1String("/anime/2662/posters"))) {
+      return WireReply{200,
+          QByteArrayLiteral(R"({"ok":true,"result":{"anime":{"ids":{"mikai":2662}},"original":{},"uaPosters":[{"id":1099,"author":"Aloe","team":{"id":49,"name":"Togarashi","slug":"togarashi"}}]}})") ,
+          {}};
+    }
+    return WireReply{404,
+        QByteArrayLiteral(R"({"ok":false,"error":{"code":"not_found","message":"missing"}})"), {}};
+  });
+  MikaiClient client(QString::fromLatin1(kOldKey), api.baseUrl());
+  const auto batch = client.getAnimeBatch({QStringLiteral("mal:21"), QStringLiteral("mal:999999999")});
+  QCOMPARE(batch.size(), 1);
+  QCOMPARE(batch.first().titles.english, QStringLiteral("One Piece"));
+  const auto posters = client.getAnimePosters(QStringLiteral("2662"));
+  QCOMPARE(posters.size(), 1);
+  QCOMPARE(posters.first().id, 1099LL);
+  QCOMPARE(posters.first().author, QStringLiteral("Aloe"));
+  QVERIFY(posters.first().team.has_value());
+  QCOMPARE(posters.first().team->name, QStringLiteral("Togarashi"));
+}
+
 int runTestApiClient(int argc, char** argv) {
   TestApiClient suite;
   QStringList arguments;
