@@ -5,7 +5,7 @@ using namespace search_page_detail;
 
 SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* parent)
     : QWidget(parent), runner_(runner), client_(client) {
-    pageSize_ = theme::kSearchResultsPerPage;
+    pageSize_ = 20;
     for (const QString& key : feeds::all()) {
         feedSeq_.insert(key, 0);
     }
@@ -749,8 +749,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
 
     {
         QSettings settings;
-        const int savedSize = settings.value(QString::fromUtf8(kSearchPageSize),
-                                             theme::kSearchResultsPerPage).toInt();
+        const int savedSize = settings.value(QString::fromUtf8(kSearchPageSize), 20).toInt();
         if (savedSize == 20 || savedSize == 40 || savedSize == 60) {
             pageSize_ = savedSize;
         }
@@ -2417,7 +2416,6 @@ void SearchPage::loadOngoing() {
     showDiscovery();
     currentQuery_.clear();
     activeFormat_.clear();
-    pageSize_ = theme::kSearchResultsPerPage;
     page_ = 1;
     pages_ = 1;
     total_ = 0;

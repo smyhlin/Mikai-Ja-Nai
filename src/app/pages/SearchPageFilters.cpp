@@ -1171,14 +1171,21 @@ void SearchPage::resetCatalogueFilters() {
 void SearchPage::searchGenre(const QString& genre) {
     const QString name = genre.trimmed();
     if (name.isEmpty()) return;
-    query_->clear();
+    {
+        const QSignalBlocker blocker(query_);
+        query_->clear();
+    }
     catalogueQuery_ = backend::AnimeQuery{};
     catalogueQuery_.genres = QStringList{name};
+    activeFormat_.clear();
     applyCatalogueFilters();
 }
 
 void SearchPage::searchCatalogue(const backend::AnimeQuery& criteria) {
-    query_->clear();
+    {
+        const QSignalBlocker blocker(query_);
+        query_->clear();
+    }
     catalogueQuery_ = criteria;
     activeFormat_.clear();
     applyCatalogueFilters();

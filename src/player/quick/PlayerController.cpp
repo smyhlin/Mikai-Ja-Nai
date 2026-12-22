@@ -1335,7 +1335,7 @@ bool PlayerController::onShellKey(int key, int modifiers) {
     }
     if (control || alt) {
         const QVariantMap bindings = property(kPresetShortcutsProperty).toMap();
-        if (!bindings.isEmpty() && !shift) {
+        if (!bindings.isEmpty()) {
             const QKeySequence sequence(modifiers | key);
             const QString id = bindings.value(shell::shortcutClaimKey(sequence)).toString();
             if (!id.isEmpty()) {

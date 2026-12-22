@@ -51,6 +51,19 @@ void TitlePage::buildUi() {
     overviewScroll_->setObjectName(QStringLiteral("titleOverview"));
     if (QScrollBar* vbar = overviewScroll_->verticalScrollBar()) {
         vbar->setSingleStep(48);
+        connect(vbar, &QScrollBar::valueChanged, this, [this](int value) {
+            if (headerTitle_ == nullptr || heading_ == nullptr) return;
+            const QString text = heading_->text().trimmed();
+            const bool showTitle = !text.isEmpty() && value > 160;
+            if (showTitle && headerTitle_->text() != text) {
+                headerTitle_->setText(text);
+            }
+            headerTitle_->setVisible(showTitle);
+            if (headerWatchButton_ != nullptr) {
+                headerWatchButton_->setVisible(showTitle && heroWatchButton_ != nullptr &&
+                                               heroWatchButton_->isEnabled());
+            }
+        });
     }
     // The widget is sized explicitly from the column's own height-for-width in
     // reflowOverviewHeight(): letting QScrollArea size it from the children's
@@ -250,22 +263,6 @@ void TitlePage::buildHeader() {
     headerRowLayout_->addWidget(status_);
     headerRowLayout_->addWidget(rateLabel_);
     headerRowLayout_->addWidget(settingsButton_);
-    if (overviewScroll_ != nullptr) {
-        connect(overviewScroll_->verticalScrollBar(), &QScrollBar::valueChanged, this,
-                [this](int value) {
-                    if (headerTitle_ == nullptr || heading_ == nullptr) return;
-                    const QString text = heading_->text().trimmed();
-                    const bool showTitle = !text.isEmpty() && value > 160;
-                    if (showTitle && headerTitle_->text() != text) {
-                        headerTitle_->setText(text);
-                    }
-                    headerTitle_->setVisible(showTitle);
-                    if (headerWatchButton_ != nullptr) {
-                        headerWatchButton_->setVisible(showTitle && heroWatchButton_ != nullptr &&
-                                                       heroWatchButton_->isEnabled());
-                    }
-                });
-    }
 }
 
 void TitlePage::refreshActionWidths() {

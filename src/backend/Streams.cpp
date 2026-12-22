@@ -466,7 +466,7 @@ QString moonSourceText(QNetworkAccessManager* manager, const QString& pageUrl) {
     const QString js = decodeMoonPayload(html, pageUrl);
 
     static const QRegularExpression emptySource(
-        QStringLiteral("var rawVideo\\s*=\\s*[\"']\\s*[\"']|file:\\s*[\"']\\s*[\"']"));
+        QStringLiteral("var rawVideo\\s*=\\s*[\"']\\s*[\"']|file:\\s*[\"']\\s*[\"']|\"video\"\\s*:\\s*[\"']\\s*[\"']"));
     if (emptySource.match(js).hasMatch()) {
         throw NoSourceError(redactDiagnostic(
             QStringLiteral("moonanime has no video source for %1 (no_source)").arg(pageUrl)));
@@ -475,12 +475,16 @@ QString moonSourceText(QNetworkAccessManager* manager, const QString& pageUrl) {
     static const QRegularExpression xkPattern(
         QStringLiteral("function _0xd\\(e\\)\\{var k=\"([^\"]+)\""));
     static const QRegularExpression rawPattern(
-        QStringLiteral("var rawVideo = _0xd\\(\"([^\"]+)\"\\)"));
+        QStringLiteral("var rawVideo = _0xd\\(\"([^\"]*)\"\\)"));
     const QRegularExpressionMatch xkMatch = xkPattern.match(js);
     const QRegularExpressionMatch rawMatch = rawPattern.match(js);
     if (!xkMatch.hasMatch() || !rawMatch.hasMatch()) {
         throw StreamError(redactDiagnostic(
             QStringLiteral("moonanime keys not found in %1").arg(pageUrl)));
+    }
+    if (rawMatch.captured(1).trimmed().isEmpty()) {
+        throw NoSourceError(redactDiagnostic(
+            QStringLiteral("moonanime has no video source for %1 (no_source)").arg(pageUrl)));
     }
 
     const QByteArray xk = xkMatch.captured(1).toUtf8();
@@ -494,7 +498,12 @@ QString moonSourceText(QNetworkAccessManager* manager, const QString& pageUrl) {
         decoded[i] = static_cast<char>(static_cast<unsigned char>(raw.at(i)) ^
                                        static_cast<unsigned char>(xk.at(i % xk.size())));
     }
-    return QString::fromUtf8(decoded);
+    const QString result = QString::fromUtf8(decoded);
+    if (result.trimmed().isEmpty()) {
+        throw NoSourceError(redactDiagnostic(
+            QStringLiteral("moonanime has no video source for %1 (no_source)").arg(pageUrl)));
+    }
+    return result;
 }
 
 QString legacyMoonMaster(const QString& text, const QString& pageUrl) {
