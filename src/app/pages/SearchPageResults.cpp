@@ -528,7 +528,7 @@ void SearchPage::clearBlockFailure(FailureView* view, QLabel* state) {
 
 void SearchPage::updatePager() {
     const bool showPager = !homeCurrent_ && !entries_.isEmpty() &&
-                           (pages_ > 1 || pageSize_ != theme::kSearchResultsPerPage);
+                           (pages_ > 1 || pageSize_ != 20);
     pager_->setVisible(showPager);
     pager_->setState(page_, pages_, total_);
 }

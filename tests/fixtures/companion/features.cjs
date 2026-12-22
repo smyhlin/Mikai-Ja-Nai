@@ -149,7 +149,15 @@ function api(route, query, body) {
   if(route==='random')return title('anime-2');
   if(route==='updates')return pageResult([{anime:summary(1),episode:7,teamName:'Team One',
     publishedAt:'2026-12-01T08:00:00Z',...(providerContinuityFixture ? {releaseId:'release-1',provider:'moon'} : {})}]);
-  if(route==='progress')return {};
+  if(route==='progress'){
+    const ref=body?.ref||webPlayback?.source?.ref||'anime-1';
+    const ep=String(body?.episode||webPlayback?.source?.episode||'7');
+    const prev=histories.get(ref)||{current:ep,watched:[],offsets:{},durations:{}};
+    const watched=body?.finished==='1'&&!prev.watched.includes(ep)?[...prev.watched,ep]:prev.watched;
+    const next={...prev,current:ep,watched};
+    histories.set(ref,next);
+    return {episode:ep,history:next};
+  }
   if(route==='schedule')return {days:{monday:[{anime:summary(1),episode:7,airing:'2026-12-01T19:00:00Z'}],tuesday:[{anime:summary(2),episode:4,airing:'2026-12-02T20:00:00Z'}]}};
   if(route==='teams')return pageResult([{ref:'team-one',id:42,name:'Team One',description:'Ukrainian translation and dubbing.',poster:origin+'/art/2.svg',hasVoice:true,hasSubs:true,animeCount:24}]);
   if(route==='team')return {ref:'team-one',id:42,name:'Team One',description:'Ukrainian translation and dubbing.'};
@@ -647,14 +655,16 @@ async function providerContinuityContracts(page, navigate) {
   await page.evaluate(() => {
     mediaUrl = "/fixture/provider-playback";
     Object.defineProperty(video, "currentSrc", {configurable:true,value:mediaUrl});
+    Object.defineProperty(video, "ended", {configurable:true,value:true});
+    pollController = new AbortController();
     mediaFinished = true;
     completionHandled = false;
     el("autoplay-next").checked = true;
     updateTransport();
     finishEpisode();
-    delete video.currentSrc;
   });
   active = await settle(active.requestId);
+  await page.evaluate(() => { delete video.currentSrc; delete video.ended; });
   assert.equal(active.source.episode, '9');
   assert.equal(active.source.provider, 'moon');
   assert.deepEqual(await page.evaluate(() => activePlaybackEpisodes().map(item => item.number)), ['7','9']);

@@ -177,13 +177,27 @@ QWidget* SettingsDialog::buildPresetsTab() {
                             edit->setKeySequence(previous);
                             rowWidget->setProperty("hasBinding", !previous.isEmpty());
                             theme::repolish(rowWidget);
+                            const QString keyLabel = mplayer::shell::shortcutClaimKey(sequence);
                             showPresetError(presetConflictMessage(
-                                conflict, mplayer::shell::shortcutClaimKey(sequence),
+                                conflict,
+                                keyLabel.isEmpty() ? sequence.toString(QKeySequence::NativeText)
+                                                   : keyLabel,
                                 mplayer::anime4k::displayLabel(modeValue)));
                             return;
                         }
+                        previous = sequence;
+                    } else if (edit->hasFocus() && !previous.isEmpty()) {
+                        // QKeySequenceEdit can emit an empty sequence while the user
+                        // begins typing a replacement; keep `previous` so a rejected
+                        // key restores the saved binding instead of erasing it.
+                        rowWidget->setProperty("hasBinding", false);
+                        theme::repolish(rowWidget);
+                        presetError_->clear();
+                        presetError_->hide();
+                        return;
+                    } else {
+                        previous = sequence;
                     }
-                    previous = sequence;
                     rowWidget->setProperty("hasBinding", !sequence.isEmpty());
                     theme::repolish(rowWidget);
                     presetError_->clear();

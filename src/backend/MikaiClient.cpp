@@ -56,6 +56,11 @@ constexpr int kMaxRateLimitRetries = 3;
 constexpr int kCancelSliceMs = 200;
 constexpr qsizetype kMaxCacheEntries = 128;
 constexpr qsizetype kMaxCacheBytes = 4 * 1024 * 1024;
+// Catalogue pages and details can carry many nested rows. Account writes
+// and the credential profile have smaller response shapes.
+constexpr qint64 kCatalogueJsonBudget = 8 * 1024 * 1024;
+constexpr qint64 kMutationJsonBudget = 1024 * 1024;
+constexpr qint64 kCredentialJsonBudget = 256 * 1024;
 
 struct CachedJson {
     QJsonObject body;
@@ -155,6 +160,14 @@ QString apiTransportError(const HttpFetchResult& result, int timeoutMs) {
         return QStringLiteral("the request timed out after %1 ms").arg(timeoutMs);
     }
     return result.networkError;
+}
+
+void requireJsonBudget(const HttpFetchResult& result) {
+    if (result.responseTooLarge) {
+        throw MikaiApiError(QStringLiteral("response_too_large"),
+                            QStringLiteral("the JSON response exceeded its size limit"),
+                            result.status);
+    }
 }
 
 // An isolated caller - a test, a probe - installs its own .env location here so
@@ -718,7 +731,7 @@ QJsonObject MikaiClient::apiGet(const QString& url, const QMap<QString, QString>
         }
 
         const HttpFetchResult result =
-            runBlockingFetch(managerForThread(), request, HttpFetchOptions{timeoutMs, false, {}});
+            runBlockingFetch(managerForThread(), request, HttpFetchOptions{timeoutMs, false, {}, kCatalogueJsonBudget});
         const QString transportError = apiTransportError(result, timeoutMs);
         const int status = result.status;
         limiter_.applyQuota(result.quota.limit, result.quota.remaining, result.quota.reset,
@@ -727,6 +740,7 @@ QJsonObject MikaiClient::apiGet(const QString& url, const QMap<QString, QString>
             throw MikaiApiError(QStringLiteral("cancelled"),
                                 QStringLiteral("the request was cancelled"), 0);
         }
+        requireJsonBudget(result);
         if (status == 429 && attempt < kMaxRateLimitRetries) {
             continue;  // the limiter parked us; the same request may now succeed
         }
@@ -831,7 +845,7 @@ QJsonObject MikaiClient::apiMutate(int methodEnum, const QString& url, const QJs
 
         const HttpFetchResult result = runBlockingRequest(
             managerForThread(), method, request, encoded,
-            HttpFetchOptions{timeoutMs, false, {}});
+            HttpFetchOptions{timeoutMs, false, {}, kMutationJsonBudget});
 
         const QString transportError = apiTransportError(result, timeoutMs);
         limiter_.applyQuota(result.quota.limit, result.quota.remaining, result.quota.reset,
@@ -840,6 +854,7 @@ QJsonObject MikaiClient::apiMutate(int methodEnum, const QString& url, const QJs
             throw MikaiApiError(QStringLiteral("cancelled"),
                                 QStringLiteral("the request was cancelled"), 0);
         }
+        requireJsonBudget(result);
         if (result.status == 429 && attempt < kMaxRateLimitRetries) {
             continue;
         }
@@ -1698,7 +1713,7 @@ QMap<QString, QVariant> MikaiClient::validateApiKey(const QString& candidateKey)
             // candidate's original epoch even if Save releases this waiter.
             limiter_.acquireSlot();
             result = runBlockingFetch(managerForThread(), request,
-                                      HttpFetchOptions{kValidateTimeoutMs, false, {}});
+                                      HttpFetchOptions{kValidateTimeoutMs, false, {}, kCredentialJsonBudget});
             const int status = result.status;
             limiter_.applyQuota(result.quota.limit, result.quota.remaining, result.quota.reset,
                                 result.quota.retryAfter, saved.generation, status);
@@ -1710,12 +1725,13 @@ QMap<QString, QVariant> MikaiClient::validateApiKey(const QString& candidateKey)
             // A candidate key, anonymous access included, has its own quota:
             // keep its response out of the saved key's counter.
             result = runBlockingFetch(managerForThread(), request,
-                                      HttpFetchOptions{kValidateTimeoutMs, false, {}});
+                                      HttpFetchOptions{kValidateTimeoutMs, false, {}, kCredentialJsonBudget});
             if (result.cancelled) {
                 throw MikaiApiError(QStringLiteral("cancelled"),
                                     QStringLiteral("the request was cancelled"), 0);
             }
         }
+        requireJsonBudget(result);
         const QString transportError = apiTransportError(result, kValidateTimeoutMs);
         if (!transportError.isEmpty() && !isHttpStatusError(result.status)) {
             throw MikaiApiError(QStringLiteral("network_error"), transportError, 0);

@@ -23,7 +23,9 @@ namespace {
 }
 
 QString text(const QUrlQuery& query, const char* key) {
-    return query.queryItemValue(QString::fromLatin1(key), QUrl::FullyDecoded).trimmed();
+    QString raw = query.queryItemValue(QString::fromLatin1(key), QUrl::FullyEncoded);
+    raw.replace(QLatin1Char('+'), QStringLiteral("%20"));
+    return QUrl::fromPercentEncoding(raw.toUtf8()).trimmed();
 }
 
 bool validRef(const QString& value) {

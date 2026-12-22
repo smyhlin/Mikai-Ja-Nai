@@ -11,8 +11,7 @@ The heavy archive has no ensemble model. Reject that combination instead of
 mapping it to the regular or ensemble graph. The dispatcher capability exports identify the source API and heavy mapping;
 neither indicates that inference is ready.
 
----
- a/src/aji_trt.cpp
+--- a/src/aji_trt.cpp
 +++ b/src/aji_trt.cpp
 @@ -932,6 +932,8 @@
  // ensemble appends _ensemble (rife_cuda.py's mapping).

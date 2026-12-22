@@ -6,8 +6,8 @@ Published packages, release-specific changes and checksums are available on the 
 
 | Scope | Recorded result |
 | --- | --- |
-| Published stable | [v0.2.5](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.5) (tagged at `308f41ed`), with the assets and [SHA256SUMS](https://github.com/smyhlin/Mikai-Ja-Nai/releases/download/v0.2.5/SHA256SUMS) below. |
-| Release CI run | [Run `48749116020`](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/48749116020) passed both `windows-x64 / Qt 6.12` and `linux-x86_64 / Qt 6.12` (87 CTest entries on each platform). |
+| Published stable | [v0.2.5.1](https://github.com/smyhlin/Mikai-Ja-Nai/releases/tag/v0.2.5.1) (tagged at `fcfc7029`, hotfix on top of `v0.2.5` `308f41ed`), with assets on the release page. |
+| Release CI run | [main CI Run `49016761693`](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/49016761693) and [tag publication Run `49024309444`](https://github.com/smyhlin/Mikai-Ja-Nai/actions/runs/49024309444). |
 | Additional workflow lanes | The sanitizer matrix and exact packaged-runtime renderer lane are manual-dispatch jobs and were skipped in that push run. |
 | Publication | Builds are unsigned; verify downloads against the release `SHA256SUMS`. Nightly packages are staged in Actions; checked-in base profiles block automatic public promotion until verified. |
 

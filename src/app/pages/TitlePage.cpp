@@ -51,6 +51,19 @@ void TitlePage::buildUi() {
     overviewScroll_->setObjectName(QStringLiteral("titleOverview"));
     if (QScrollBar* vbar = overviewScroll_->verticalScrollBar()) {
         vbar->setSingleStep(48);
+        connect(vbar, &QScrollBar::valueChanged, this, [this](int value) {
+            if (headerTitle_ == nullptr || heading_ == nullptr) return;
+            const QString text = heading_->text().trimmed();
+            const bool showTitle = !text.isEmpty() && value > 160;
+            if (showTitle && headerTitle_->text() != text) {
+                headerTitle_->setText(text);
+            }
+            headerTitle_->setVisible(showTitle);
+            if (headerWatchButton_ != nullptr) {
+                headerWatchButton_->setVisible(showTitle && heroWatchButton_ != nullptr &&
+                                               heroWatchButton_->isEnabled());
+            }
+        });
     }
     // The widget is sized explicitly from the column's own height-for-width in
     // reflowOverviewHeight(): letting QScrollArea size it from the children's
@@ -250,22 +263,6 @@ void TitlePage::buildHeader() {
     headerRowLayout_->addWidget(status_);
     headerRowLayout_->addWidget(rateLabel_);
     headerRowLayout_->addWidget(settingsButton_);
-    if (overviewScroll_ != nullptr) {
-        connect(overviewScroll_->verticalScrollBar(), &QScrollBar::valueChanged, this,
-                [this](int value) {
-                    if (headerTitle_ == nullptr || heading_ == nullptr) return;
-                    const QString text = heading_->text().trimmed();
-                    const bool showTitle = !text.isEmpty() && value > 160;
-                    if (showTitle && headerTitle_->text() != text) {
-                        headerTitle_->setText(text);
-                    }
-                    headerTitle_->setVisible(showTitle);
-                    if (headerWatchButton_ != nullptr) {
-                        headerWatchButton_->setVisible(showTitle && heroWatchButton_ != nullptr &&
-                                                       heroWatchButton_->isEnabled());
-                    }
-                });
-    }
 }
 
 void TitlePage::refreshActionWidths() {
@@ -1129,6 +1126,9 @@ void TitlePage::onLoaded(const backend::AnimeDetail& detail, const backend::Play
     rawDescription_ = detail.description.trimmed();
     fullDescription_ = rawDescription_.isEmpty() ? tr("No description available.") : rawDescription_;
     favouriteRef_ = favouriteTeams_.canonicalize(ref_, detail.ref, detail.ids);
+    if (!detail.ref.isEmpty()) {
+        ref_ = detail.ref;
+    }
     populateDetail(detail);
     const QString cover = backend::coverUrl(detail);
     Q_EMIT recentTitleLoaded(detail.ref.isEmpty() ? ref_ : detail.ref, heading_->text(),
@@ -1368,24 +1368,24 @@ void TitlePage::refreshDetailTexts() {
         rows.append({tr("Type"), formatText, criteria});
     }
     if (episodes.duration_min.value_or(0) > 0)
-        rows.append({tr("Duration"), tr("%1 min").arg(*episodes.duration_min), {}});
+        rows.append(DetailRow{tr("Duration"), tr("%1 min").arg(*episodes.duration_min), {}});
     if (!statusText.isEmpty()) {
         backend::AnimeQuery criteria;
         criteria.statuses = {detail_.status};
         rows.append({tr("Status"), statusText, criteria});
     }
-    if (!seasonText.isEmpty()) rows.append({tr("Season"), seasonText, {}});
+    if (!seasonText.isEmpty()) rows.append(DetailRow{tr("Season"), seasonText, {}});
     if (!detail_.source.isEmpty())
-        rows.append({tr("Original source"), labels::source(detail_.source), {}});
+        rows.append(DetailRow{tr("Original source"), labels::source(detail_.source), {}});
     if (!detail_.studio.isEmpty()) {
         backend::AnimeQuery criteria;
         criteria.studios = {detail_.studio};
         rows.append({tr("Studio"), detail_.studio, criteria});
     }
     if (!detail_.country.isEmpty())
-        rows.append({tr("Country"), labels::country(detail_.country), {}});
+        rows.append(DetailRow{tr("Country"), labels::country(detail_.country), {}});
     if (!detail_.age_rating.isEmpty())
-        rows.append({tr("Age rating"), labels::ageRating(detail_.age_rating), {}});
+        rows.append(DetailRow{tr("Age rating"), labels::ageRating(detail_.age_rating), {}});
 
     // Two facts per row, label above value, all of them built from the model.
     auto* gridHost = new QWidget(detailsFactsHost_);

@@ -1,4 +1,4 @@
-#requires -Version 7.1
+﻿#requires -Version 7.1
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
@@ -269,6 +269,10 @@ try {
         })
     }
     if ($existing.Count -gt 0) { throw 'A Mikai uninstall registration already exists for this user; refusing installation/upgrade.' }
+    $settingsKey = 'HKCU:\Software\Mikai\Mikai Wrapper'
+    if (Test-Path -LiteralPath $settingsKey) {
+        throw 'Existing Mikai user settings (HKCU\Software\Mikai\Mikai Wrapper) already exist for this user; refusing smoke run to avoid deleting portable settings.'
+    }
     $script:Evidence.checks.noExistingInstall = $true
 
     $script:Evidence.registryBefore = Get-IntegrationSnapshot

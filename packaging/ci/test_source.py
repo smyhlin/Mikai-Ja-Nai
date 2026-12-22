@@ -23,9 +23,10 @@ class SourcePackageTests(unittest.TestCase):
         self.git('init', '-q')
         self.git('config', 'user.email', 'fixture@example.invalid')
         self.git('config', 'user.name', 'Fixture')
+        (self.root / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.25)\nproject(mikai VERSION 0.1.0)\n', encoding='utf-8')
         (self.root / '.gitignore').write_text('.env\nprivate/\nignored.bin\n', encoding='utf-8')
         (self.root / 'tracked.txt').write_text('tracked source\n', encoding='utf-8')
-        self.git('add', '.gitignore', 'tracked.txt')
+        self.git('add', 'CMakeLists.txt', '.gitignore', 'tracked.txt')
         self.git('commit', '-qm', 'fixture')
 
     def tearDown(self):
@@ -49,7 +50,7 @@ class SourcePackageTests(unittest.TestCase):
         (self.root / 'resources' / 'benchmarks').mkdir()
         (self.root / 'resources' / 'benchmarks' / '480x360.mp4').write_bytes(b'clip')
         result = self.package()
-        archive = result / source_package.ARCHIVE_NAME
+        archive = result / 'mikai-0.1.0-source.tar.gz'
         with tarfile.open(archive, 'r:gz') as tar:
             names = set(tar.getnames())
         self.assertIn('mikai-0.1.0/resources/new-artwork.svg', names)
@@ -59,7 +60,7 @@ class SourcePackageTests(unittest.TestCase):
         self.assertNotIn('mikai-0.1.0/ignored.bin', names)
         provenance = json.loads((result / 'source-provenance.json').read_text(encoding='utf-8'))
         included = {entry['path'] for entry in provenance['files']}
-        self.assertEqual(included, {'.gitignore', 'tracked.txt', 'resources/new-artwork.svg',
+        self.assertEqual(included, {'CMakeLists.txt', '.gitignore', 'tracked.txt', 'resources/new-artwork.svg',
                                     'resources/benchmarks/480x360.mp4'})
         self.assertTrue(provenance['dirty'])
         self.assertEqual(provenance['commit_equivalence'], 'not-claimed')
@@ -78,7 +79,7 @@ class SourcePackageTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding='utf-8')
         result = self.package()
-        archive = result / source_package.ARCHIVE_NAME
+        archive = result / 'mikai-0.1.0-source.tar.gz'
         with tarfile.open(archive, 'r:gz') as tar:
             names = set(tar.getnames())
         self.assertIn('mikai-0.1.0/src/player/native/models/NativeCatalog.hpp', names)

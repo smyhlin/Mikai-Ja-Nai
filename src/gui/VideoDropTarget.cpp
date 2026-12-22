@@ -142,7 +142,8 @@ QString VideoDropTarget::classify(const QMimeData* mime, bool allowTracks, DropK
     if (mime == nullptr) return {};
     static constexpr QStringView videoSuffixes[]{
         u"mp4", u"mkv", u"webm", u"avi", u"mov", u"m4v",
-        u"ts", u"flv", u"m2ts", u"mpeg", u"mpg"};
+        u"ts", u"flv", u"m2ts", u"mpeg", u"mpg",
+        u"wmv", u"ogv", u"vob", u"3gp", u"m3u8", u"m3u"};
     static constexpr QStringView subtitleSuffixes[]{
         u"srt", u"ass", u"ssa", u"vtt", u"sub", u"sup"};
     static constexpr QStringView audioSuffixes[]{

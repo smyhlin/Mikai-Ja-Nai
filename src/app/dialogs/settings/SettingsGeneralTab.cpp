@@ -162,6 +162,14 @@ QWidget* SettingsDialog::buildGeneralTab() {
     token_->setAccessibleName(tr("Mikai API access token"));
     token_->setClearButtonEnabled(true);
     token_->setMinimumHeight(theme::kSettingsControlSize);
+    connect(token_, &QLineEdit::textEdited, this, [this](const QString&) {
+        ++tokenTestSeq_;
+        if (testButton_ != nullptr) testButton_->setEnabled(true);
+        if (status_ != nullptr) {
+            status_->clear();
+            status_->hide();
+        }
+    });
     applyTabularNumerals(token_);
     const QString current = client_.apiKey();
     if (!current.isEmpty()) {
@@ -234,7 +242,14 @@ QWidget* SettingsDialog::buildGeneralTab() {
     openSubtitlesKey_->setEchoMode(QLineEdit::Password);
     openSubtitlesKey_->setClearButtonEnabled(true);
     openSubtitlesKey_->setMinimumHeight(theme::kSettingsControlSize);
-    openSubtitlesKey_->setText(mikai::gui::loadOpenSubtitlesApiKey());
+    mikai::gui::OpenSubtitlesApiKeyStatus osKeyStatus =
+        mikai::gui::OpenSubtitlesApiKeyStatus::Missing;
+    openSubtitlesKey_->setText(mikai::gui::loadOpenSubtitlesApiKeyWithStatus(&osKeyStatus));
+    openSubtitlesKeyUnreadable_ =
+        (osKeyStatus == mikai::gui::OpenSubtitlesApiKeyStatus::Unreadable);
+    openSubtitlesKeyEdited_ = false;
+    connect(openSubtitlesKey_, &QLineEdit::textEdited, this,
+            [this](const QString&) { openSubtitlesKeyEdited_ = true; });
     subtitlesLayout->addWidget(openSubtitlesKey_);
     root->addWidget(subtitlesCard);
 
@@ -571,16 +586,14 @@ QWidget* SettingsDialog::buildGeneralTab() {
     QVBoxLayout* diagLayout = nullptr;
     QFrame* diagCard = makeSettingsCard(page, &diagLayout);
     diagLayout->setSpacing(theme::kSpacingSmall);
-    auto* diagHeading = new QLabel(tr("Diagnostics & logs"), diagCard);
-    diagHeading->setObjectName(QStringLiteral("diagHeadingLabel"));
-    styleSectionHeading(diagHeading);
-    diagLayout->addWidget(diagHeading);
-    auto* diagHint = new QLabel(
+    diagHeadingLabel_ = new QLabel(tr("Diagnostics & logs"), diagCard);
+    styleSectionHeading(diagHeadingLabel_);
+    diagLayout->addWidget(diagHeadingLabel_);
+    diagHintLabel_ = new QLabel(
         tr("Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports."),
         diagCard);
-    diagHint->setObjectName(QStringLiteral("diagHintLabel"));
-    styleMutedCaption(diagHint);
-    diagLayout->addWidget(diagHint);
+    styleMutedCaption(diagHintLabel_);
+    diagLayout->addWidget(diagHintLabel_);
     auto* diagButtons = new QHBoxLayout();
     diagButtons->setSpacing(theme::kSpacingSmall);
     auto* openLogsBtn = new QPushButton(tr("Open logs folder"), diagCard);
@@ -797,6 +810,8 @@ bool SettingsDialog::feedsChanged() const {
 
 void SettingsDialog::testToken() {
     const QString candidate = token_->text().trimmed();
+    const quint64 seq = ++tokenTestSeq_;
+    status_->show();
     styleStatusBanner(status_, QStringLiteral("info"));
     status_->setText(tr("Checking token…"));
     testButton_->setEnabled(false);
@@ -807,9 +822,11 @@ void SettingsDialog::testToken() {
             const QMap<QString, QVariant> result = client->validateApiKey(candidate);
             return QVariant::fromValue(result);
         },
-        [self](const QVariant& raw) {
-            if (!self) return;
+        [self, seq, candidate](const QVariant& raw) {
+            if (!self || seq != self->tokenTestSeq_ ||
+                self->token_->text().trimmed() != candidate) return;
             self->testButton_->setEnabled(true);
+            self->status_->show();
             const QMap<QString, QVariant> result = raw.toMap();
             if (result.value(QStringLiteral("valid")).toBool()) {
                 styleStatusBanner(self->status_, QStringLiteral("success"));
@@ -837,9 +854,11 @@ void SettingsDialog::testToken() {
                 self->status_->setText(tr("Error: %1").arg(displayError));
             }
         },
-        [self](const backend::Failure& failure) {
-            if (!self) return;
+        [self, seq, candidate](const backend::Failure& failure) {
+            if (!self || seq != self->tokenTestSeq_ ||
+                self->token_->text().trimmed() != candidate) return;
             self->testButton_->setEnabled(true);
+            self->status_->show();
             styleStatusBanner(self->status_, QStringLiteral("danger"));
             self->status_->setText(tr("Connection error: %1").arg(backend::failureLine(failure)));
         });
@@ -1014,16 +1033,14 @@ void SettingsDialog::retranslateGeneralTab() {
         const auto mode = static_cast<mplayer::VideoScaleMode>(scalingMode_->itemData(i).toInt());
         scalingMode_->setItemText(i, mplayer::videoScaleModeLabel(mode));
     }
+    if (diagHeadingLabel_ != nullptr) {
+        diagHeadingLabel_->setText(tr("Diagnostics & logs"));
+    }
+    if (diagHintLabel_ != nullptr) {
+        diagHintLabel_->setText(tr(
+            "Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports."));
+    }
     if (generalScroll_ != nullptr) {
-        if (auto* diagHeading =
-                generalScroll_->findChild<QLabel*>(QStringLiteral("diagHeadingLabel"))) {
-            diagHeading->setText(tr("Diagnostics & logs"));
-        }
-        if (auto* diagHint =
-                generalScroll_->findChild<QLabel*>(QStringLiteral("diagHintLabel"))) {
-            diagHint->setText(tr(
-                "Open the folder containing redacted session logs and crash reports, or copy basic system info for bug reports."));
-        }
         if (auto* openLogsBtn =
                 generalScroll_->findChild<QPushButton*>(QStringLiteral("openLogsFolderButton"))) {
             openLogsBtn->setText(tr("Open logs folder"));

@@ -829,6 +829,11 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
             return;
         }
         knownDevices_ = available;
+        // Never redirect the selected Chromecast while the receiver picker is
+        // disabled during an active connect or playback session (#605).
+        if (!devices_->isEnabled() || casting_ || loading_) {
+            return;
+        }
         const QString remembered = rememberedDeviceId_.isEmpty()
             ? devices_->currentData().toString() : rememberedDeviceId_;
         devices_->blockSignals(true);

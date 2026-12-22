@@ -67,9 +67,9 @@ int pictureRange(const QImage& image) { return image.isNull() ? 0 : bandRange(im
 
 bool carriesNoPicture(const QImage& image) {
     if (image.isNull()) return true;
-    // A real frame has both tone and range; a black card with dither has
-    // neither, and an inference failure that emits pure black has neither.
-    return bandRange(image) < 8 && bandMean(image) < 6.0;
+    // A real frame has tonal range; pure black, flat gray, and all-white
+    // outputs all fail this contract (matches PictureMetrics.hpp).
+    return bandRange(image) < 8;
 }
 
 double meanDifference(const QImage& a, const QImage& b) {

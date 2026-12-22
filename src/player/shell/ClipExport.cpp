@@ -1,4 +1,5 @@
 #include "ClipExport.hpp"
+#include "ExportSource.hpp"
 
 #include "MpvApi.hpp"
 #include "MpvHandle.hpp"
@@ -271,6 +272,10 @@ void ClipExport::start(const ClipExportRequest& request) {
         if (!destination.dir().exists()) {
             failure = QObject::tr("The destination folder does not exist."); done(); return;
         }
+        if (exportDestinationIsSource(request.source, request.outputPath)) {
+            failure = QObject::tr("Choose an output file other than the source video.");
+            done(); return;
+        }
         QSize size;
         if (!outputSize(request, size, failure)) { done(); return; }
 
@@ -420,6 +425,8 @@ void ClipExport::start(const ClipExportRequest& request) {
                     encoded.close();
                     if (state->cancelled.load(std::memory_order_relaxed)) {
                         failure = QObject::tr("Export cancelled.");
+                    } else if (exportDestinationIsSource(request.source, request.outputPath)) {
+                        failure = QObject::tr("Choose an output file other than the source video.");
                     } else if (request.replaceExisting) {
                         if (temporary.renameOverwrite(request.outputPath)) {
                             temporary.setAutoRemove(false);

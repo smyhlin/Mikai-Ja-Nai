@@ -2926,7 +2926,7 @@ QJsonObject exerciseComponentProgress(SettingsDialog& dialog, QSize requestedSiz
          ComponentProvisionStage::Extracting, 18, 90, 20, "known-size"},
         // No advertised total: the consumer has no honest fraction, so the only
         // truthful rendering is indeterminate rather than an invented number.
-        {QStringLiteral("rife-3.7.0"), QStringLiteral("rifeModelsCard"), 0, 0, -1,
+        {QStringLiteral("rife-3.12.5"), QStringLiteral("rifeModelsCard"), 0, 0, -1,
          ComponentProvisionStage::Extracting, 0, 0, -1, "unknown-size"}};
     if (!spatialId.isEmpty()) {
         presentations.append({spatialId, QStringLiteral("animeJanaiModelsCard"), 60, 200, 30,

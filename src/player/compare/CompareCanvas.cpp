@@ -763,12 +763,16 @@ void CompareCanvas::drawForeground(QPainter* painter, const QRectF&) {
         pillText = tr("PEEK · SIDE A (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
         pillAccent = compareSide(0);
     } else if (heldSide_ == 1) {
-        pillText = tr("PEEK · SIDE B (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
+        const QSize sideBSize = imageB_.isNull() ? imageSize_ : imageB_.size();
+        pillText = tr("PEEK · SIDE B (%1×%2)").arg(sideBSize.width()).arg(sideBSize.height());
         pillAccent = compareSide(1);
     } else if (mode_ == CompareMode::Flicker) {
+        const QSize activeSize = flickerShowA_
+                                     ? (imageA_.isNull() ? imageSize_ : imageA_.size())
+                                     : (imageB_.isNull() ? imageSize_ : imageB_.size());
         pillText = flickerShowA_
-                       ? tr("FLICKER · SIDE A (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height())
-                       : tr("FLICKER · SIDE B (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
+                       ? tr("FLICKER · SIDE A (%1×%2)").arg(activeSize.width()).arg(activeSize.height())
+                       : tr("FLICKER · SIDE B (%1×%2)").arg(activeSize.width()).arg(activeSize.height());
         pillAccent = flickerShowA_ ? compareSide(0) : compareSide(1);
     } else if (mode_ == CompareMode::Difference) {
         pillText = tr("DIFFERENCE · %1×%2").arg(imageSize_.width()).arg(imageSize_.height());

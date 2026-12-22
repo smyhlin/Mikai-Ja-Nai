@@ -68,8 +68,15 @@ bool unprotectCredential(const QByteArray& blob, QString* plaintext);
 // "access/openSubtitlesApiKey" is deleted on first migration.
 namespace mikai::gui {
 
+enum class OpenSubtitlesApiKeyStatus {
+    Missing,
+    Loaded,
+    Unreadable,
+};
+
 QString openSubtitlesApiKeyFilePath();
 QString loadOpenSubtitlesApiKey();
+QString loadOpenSubtitlesApiKeyWithStatus(OpenSubtitlesApiKeyStatus* status);
 bool saveOpenSubtitlesApiKey(const QString& key, QString* reason = nullptr);
 
 }  // namespace mikai::gui

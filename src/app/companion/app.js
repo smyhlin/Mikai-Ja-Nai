@@ -396,7 +396,7 @@ let queuedProgressScheduled = false;
 let sharedContinueEntries = [];
 const continuePages = new Map();
 let lastContinuePage = 1;
-let queuedRemoteCommand = null;
+let queuedRemoteCommands = [];
 let playbackProvider = "";
 let pendingHistoryRewind = null;
 let seekTarget = null;
@@ -856,9 +856,12 @@ function setTitle() {
     const matchTeam = item => !link.team || item.teams?.some(team =>
       String(team.slug || "").toLowerCase() === link.team.toLowerCase() ||
       String(team.name || "").toLowerCase() === link.team.toLowerCase());
-    const matchProvider = item => !link.provider || item.providers?.some(p => normalizeProviderKey(p) === link.provider) ||
-      item.episodes?.some(ep => (!link.episode || ep.number === link.episode) &&
-        ep.providers?.some(p => normalizeProviderKey(p) === link.provider));
+    const matchProvider = item => !link.provider ||
+      (link.episode
+        ? item.episodes?.some(ep => ep.number === link.episode &&
+            (ep.providers || item.providers || []).some(p => normalizeProviderKey(p) === link.provider))
+        : (item.providers?.some(p => normalizeProviderKey(p) === link.provider) ||
+            item.episodes?.some(ep => ep.providers?.some(p => normalizeProviderKey(p) === link.provider))));
     const matchEpisode = item => !link.episode || item.episodes?.some(ep => ep.number === link.episode);
     const matched = (link.release && playable.find(item => item.id === link.release)) ||
       playable.find(item => matchTeam(item) && matchProvider(item) && matchEpisode(item)) ||
@@ -1357,6 +1360,9 @@ async function navigate(force = false) {
   el("player-focus")?.setAttribute("aria-pressed","false");
   const view = route.startsWith("#title/") ? "title" : route.startsWith("#library") ? "library" :
     route.startsWith("#explore/") || route.startsWith("#entity/") ? "explore" : route.startsWith("#browse") ? "browse" : "home";
+  if (pendingPlaybackLink && !route.startsWith("#title/" + encodeURIComponent(pendingPlaybackLink.ref))) {
+    pendingPlaybackLink = null;
+  }
   updateNavigation(view);
   el("retry-title").hidden = true;
   details = null; placeProcessing(); placeSession();
@@ -1412,8 +1418,9 @@ function playbackLabel() {
 
 function episodesForProvider(episodes, provider, activeEpisode = "") {
   if (!provider) return episodes;
+  const want = normalizeProviderKey(provider);
   return episodes.filter(item => item.number === activeEpisode ||
-    Array.isArray(item.providers) && item.providers.includes(provider));
+    Array.isArray(item.providers) && item.providers.some(p => normalizeProviderKey(p) === want));
 }
 
 function activePlaybackEpisodes() {
@@ -2020,7 +2027,7 @@ function adjacentEpisode(direction) {
   const next = episodes[index + direction];
   if (index < 0 || !next || preparing) return;
   const selection = {...playing, episode: next.number, startSeconds: 0, durationHint: 0,
-    explicitSeek: false, playAfterSeek: true,
+    explicitSeek: false, resumePositioned: false, playAfterSeek: true,
     ...(playing.source?.kind === "catalogue" ? {source: {...playing.source, episode: next.number}} : {})};
   if (details?.ref === playing.ref && release.value === playing.release) {
     episode.value = next.number;
@@ -2451,6 +2458,10 @@ function settleHistoryRewind() {
   if (position >= 30) return;
   const key = progressKey();
   if (key) storage.remove(key);
+  if (receipt.resumePosition) {
+    receipt.resumePosition = 0;
+    rememberReceipt(receipt);
+  }
   reportProgress(position, {reset:true});
 }
 
@@ -3358,7 +3369,8 @@ function featureFailure(target, retry, error) {
 }
 function exploreRoute(view, values = {}) {
   const params = new URLSearchParams(Object.entries(values).filter(([, value]) => value != null && value !== ""));
-  return "#explore/" + view + (params.size ? "?" + params : "");
+  const query = params.toString();
+  return "#explore/" + view + (query ? "?" + query : "");
 }
 function featureSearch(view, params) {
   const form = make("form", "", "search feature-search"); form.setAttribute("role", "search");
@@ -3516,7 +3528,15 @@ async function renderEntity(kind, encodedRef, params, version, signal) {
     const copy = make("div", "", "entity-description");
     const description = kind === "blog" && item.contentHtml ? item.contentHtml
       : item.description || item.biography || item.content || item.body || item.excerpt;
-    if (description) copy.append(articleNode(description));
+    if (description) {
+      const withSpoilers = kind === "blog" ? description
+        : String(description)
+            .replace(/::spoiler\s*\n([\s\S]*?)\n::/g, (_m, inner) =>
+              `<details class="spoiler"><summary>${t("revealCommentSpoiler")}</summary><p>${inner}</p></details>`)
+            .replace(/:inline-spoiler\[([^\]]*)\]/g, (_m, inner) =>
+              `<span data-text-spoiler>${inner}</span>`);
+      copy.append(articleNode(withSpoilers));
+    }
     if (kind === "team") {
       copy.append(detailRows([["ID", item.id || item.team?.id], [t("released"), dateLabel(item.birthday)]]));
       const teamId = item.id || item.team?.id;
@@ -3767,7 +3787,12 @@ function renderLinkHistory(target, items) {
     copy.append(make("h3", label), make("p", url, "note"));
     const actions = make("div", "", "actions");
     actions.append(actionButton(t("open"), () => {
-      const ref = titleFromLink(url); if (ref) { go("#title/" + encodeURIComponent(ref)); return; }
+      const parsed = parsePlaybackLink(url);
+      if (parsed?.ref) {
+        if (parsed.playback) pendingPlaybackLink = parsed;
+        go("#title/" + encodeURIComponent(parsed.ref));
+        return;
+      }
       el("external-url").value = url; openVideoLinkPanel();
     }, "primary"));
     actions.append(actionButton(t("openOnDesktop"), event => runAction(event.currentTarget, () => desktopAction(titleFromLink(url) ? "title" : "media", titleFromLink(url) ? {ref:titleFromLink(url)} : {url}), "")));
@@ -4069,8 +4094,9 @@ async function openCollectionEditor(id = "", provided = null, initialAnime = "")
   form.append(field(t("collectionTitle"),name),field(t("description"),description),field(t("privacy"),visibility),advanced,save);
   if (id) form.append(actionButton(t("deleteCollection"),event=>confirmAction(event.currentTarget,async()=>{await accountAction("collection.delete",{id});dialog.close();go(libraryRoute("collections"));}),"text-button danger"));
   form.addEventListener("submit",event=>{event.preventDefault();runAction(save,async()=>{
+    const trimmedIcon = icon.value.trim();
     await accountAction(id?"collection.update":"collection.create",id?{id}:{},{name:name.value.trim(),description:description.value,visibility:visibility.value,
-      ...(icon.value?{icon:icon.value}:{}),...(!id && initialAnime ? {anime:initialAnime} : {}),
+      ...(id || trimmedIcon ? {icon: trimmedIcon} : {}),...(!id && initialAnime ? {anime:initialAnime} : {}),
       linkEnabled:linkEnabled.checked,spoiler:spoiler.checked});
     dialog.close();if(currentView==="library")navigate(true);
   },"collectionUpdated");});dialog.querySelector(".dialog-body").replaceChildren(form);
@@ -4266,16 +4292,31 @@ function renderPreferences(target) {
   const system=selectControl("system",[],"",true),translitLanguage=selectControl("lang",[{value:"ja",label:"日本語 / Japanese"},{value:"zh",label:"中文 / Chinese"},{value:"ko",label:"한국어 / Korean"},{value:"en",label:"English"}],"ja"),result=make("output","","translit-result");result.setAttribute("aria-live","polite");
   const submit=make("button",t("transliterate"),"primary");submit.type="submit";
   form.append(make("p",t("transliterateNote"),"note"),field(t("textToConvert"),text),field(t("language"),translitLanguage),field(t("system"),system),submit,result);translit.append(form);
-  let loaded=false;translit.addEventListener("toggle",async()=>{if(!translit.open||loaded)return;loaded=true;try{const data=resultOf(await request("translit-systems"));const rows=Array.isArray(data)?data:rowsOf(data);system.replaceChildren(...selectControl("system",rows,"",true).children);}catch{loaded=false;}});
+  let loaded=false,translitSystems=[];
+  const updateTranslitSystems=()=>{
+    const lang=translitLanguage.value;
+    const match=translitSystems.find(row=>String(row?.lang||row?.language||row?.code||"").toLowerCase()===lang.toLowerCase());
+    const opts=Array.isArray(match?.systems)?match.systems:translitSystems.filter(row=>!row?.lang&&!row?.language||String(row?.lang||row?.language).toLowerCase()===lang.toLowerCase());
+    const mapped=opts.map(opt=>typeof opt==="string"?{value:opt,label:opt}:{value:String(opt?.id||opt?.value||opt?.slug||opt?.key||opt?.code||opt?.name||""),label:String(opt?.label||opt?.name||opt?.title||opt?.id||"")}).filter(o=>o.value);
+    system.replaceChildren(...selectControl("system",mapped,"",true).children);
+  };
+  translitLanguage.addEventListener("change",updateTranslitSystems);
+  translit.addEventListener("toggle",async()=>{if(!translit.open||loaded)return;loaded=true;try{const data=resultOf(await request("translit-systems"));translitSystems=Array.isArray(data)?data:rowsOf(data);updateTranslitSystems();}catch{loaded=false;}});
   form.addEventListener("submit",event=>{event.preventDefault();runAction(submit,async()=>{const data=resultOf(await request("transliterate",{text:text.value,lang:translitLanguage.value,system:system.value}));result.textContent=textOf(data?.text||data?.result||data?.transliterated||data);},"");});target.append(translit);
 }
 function remoteCommand(command,value=undefined){
   if(!remoteSnapshot?.sourceToken)return Promise.resolve(false);
   const token=remoteSnapshot.sourceToken;
   if(remoteCommandPending){
-    // Coalesce/queue the latest edit bound to the currently visible PC source
-    // so it is never silently dropped while an earlier command is in flight.
-    queuedRemoteCommand={token,command,value};
+    // Preserve FIFO order across distinct actions; coalesce only redundant
+    // consecutive changes to the same continuous control (#535).
+    const continuous=["volume","seek","rate"].includes(command);
+    const tail=queuedRemoteCommands[queuedRemoteCommands.length-1];
+    if(continuous&&tail&&tail.token===token&&tail.command===command){
+      tail.value=value;
+    }else{
+      queuedRemoteCommands.push({token,command,value});
+    }
     return Promise.resolve(true);
   }
   remoteCommandPending=true;
@@ -4283,10 +4324,12 @@ function remoteCommand(command,value=undefined){
     .then(()=>refreshDesktopPlayer()).catch(error=>{showToast(t(localizedErrorKey(error.message)||"desktopActionFailed"),true);return refreshDesktopPlayer();})
     .finally(()=>{
       remoteCommandPending=false;
-      const next=queuedRemoteCommand;
-      queuedRemoteCommand=null;
-      if(next&&remoteSnapshot?.sourceToken===next.token){
-        remoteCommand(next.command,next.value);
+      while(queuedRemoteCommands.length){
+        const next=queuedRemoteCommands.shift();
+        if(remoteSnapshot?.sourceToken===next.token){
+          remoteCommand(next.command,next.value);
+          break;
+        }
       }
     });
 }
@@ -4789,7 +4832,7 @@ function startPlayerEpisode(number) {
   if(preparing||stopping||ownedReceipt?.pending)return;
   const selection=sourceSelectionForEpisode(number);if(!selection)return;
   el("height").value=String(selection.height);storage.write("mikai-web-quality",selection.height);
-  closePlayerPanel(false);startEpisode({...selection,startSeconds:0,durationHint:0,explicitSeek:false,playAfterSeek:true});
+  closePlayerPanel(false);startEpisode({...selection,startSeconds:0,durationHint:0,explicitSeek:false,resumePositioned:false,playAfterSeek:true});
 }
 function applyPlayerSource() {
   if(preparing||stopping||ownedReceipt?.pending||!playing)return;

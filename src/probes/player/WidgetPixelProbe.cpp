@@ -315,11 +315,11 @@ int main(int argc, char** argv) {
 
         // The renderer performs this read on its owning render thread. The request is
         // bound to this exact session/context/source/playhead; the GUI never makes GL current.
-        RenderDiagnosticsRequest diagnosticRequest;
+        mplayer::RenderDiagnosticsRequest diagnosticRequest;
         diagnosticRequest.contextGeneration = session->renderContextGeneration();
         diagnosticRequest.sourceEpoch = session->sourceEpoch();
         diagnosticRequest.position = session->position();
-        RenderDiagnosticsResult renderDiagnostics;
+        mplayer::RenderDiagnosticsResult renderDiagnostics;
         bool diagnosticsCompleted = false;
         QEventLoop diagnosticsLoop;
         QTimer diagnosticsTimeout;
@@ -327,7 +327,7 @@ int main(int argc, char** argv) {
         QObject::connect(&diagnosticsTimeout, &QTimer::timeout, &diagnosticsLoop,
                          &QEventLoop::quit);
         window->requestRenderDiagnostics(
-            diagnosticRequest, [&](RenderDiagnosticsResult result) {
+            diagnosticRequest, [&](mplayer::RenderDiagnosticsResult result) {
                 renderDiagnostics = std::move(result);
                 diagnosticsCompleted = true;
                 diagnosticsLoop.quit();
