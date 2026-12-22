@@ -55,9 +55,8 @@ def run():
             devices[str(uuid)] = info
 
     def removed(uuid, _service, _cast_info):
-        if uuid not in browser.devices:
-            with lock:
-                devices.pop(str(uuid), None)
+        with lock:
+            devices.pop(str(uuid), None)
 
     def owns_media():
         return (selected is not None and media_url is not None
@@ -76,7 +75,10 @@ def run():
             selected = None
             media_url = None
             if device is not None:
-                device.disconnect(timeout=0)
+                try:
+                    device.disconnect(timeout=0)
+                except TimeoutError:
+                    pass
 
     def status():
         if not owns_media():
@@ -120,8 +122,10 @@ def run():
                         return
                     if (state.get("state") == "IDLE"
                             and state.get("idle_reason") in {"ERROR", "CANCELLED", "INTERRUPTED"}):
-                        stop()
-                        send("error", code="mediaRejected")
+                        try:
+                            stop()
+                        finally:
+                            send("error", code="mediaRejected")
                         return
                     if state.get("state") == "BUFFERING" and not buffering_announced:
                         send("buffering")
@@ -140,7 +144,10 @@ def run():
                     send("error", code="requestFailed" if connected else "deviceMissing")
         finally:
             if not registered and device is not None:
-                device.disconnect(timeout=0)
+                try:
+                    device.disconnect(timeout=0)
+                except TimeoutError:
+                    pass
 
     zconf = Zeroconf(interfaces=[sys.argv[1]], ip_version=IPVersion.V4Only)
     listener = pychromecast.SimpleCastListener(discovered, removed, discovered)
@@ -183,7 +190,10 @@ def run():
                             elif action == "play":
                                 mc.play()
                             elif action == "seek":
-                                mc.seek(seconds(command["position"]))
+                                resume_state = (
+                                    "PAUSE" if mc.status.player_state == "PAUSED" else "PLAY"
+                                )
+                                mc.seek(seconds(command["position"]), resume_state=resume_state)
                         else:
                             send("status", active=False)
             except Exception:
