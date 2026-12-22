@@ -75,7 +75,7 @@ QJsonObject inspectStreams(const QString& input, const QProcessEnvironment& envi
                      QStringLiteral("-probesize"), QStringLiteral("1048576")};
     if (webSource(input)) args += httpInputOptions();
     args << QStringLiteral("-show_entries") << QStringLiteral(
-        "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,profile,channels,sample_rate,color_transfer,color_space,color_primaries:stream_disposition=attached_pic:format=duration")
+        "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,profile,channels,sample_rate,color_transfer,color_space,color_primaries:stream_disposition=attached_pic:stream_side_data=rotation:format=duration")
          << QStringLiteral("-of") << QStringLiteral("json") << input;
     QProcess process;
     process.setProcessEnvironment(environment);
@@ -121,8 +121,20 @@ bool hdrTransfer(const QJsonObject& stream) {
     return transfer == QLatin1String("smpte2084") || transfer == QLatin1String("arib-std-b67");
 }
 
-StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
+bool hasDisplayRotation(const QJsonObject& stream) {
+    for (const auto& entry : stream.value(QStringLiteral("side_data_list")).toArray()) {
+        const auto obj = entry.toObject();
+        if (obj.contains(QStringLiteral("rotation"))) {
+            const int deg = std::abs(obj.value(QStringLiteral("rotation")).toInt());
+            if (deg % 360 != 0) return true;
+        }
+    }
+    return false;
+}
+
+StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr, int audioTrackIndex = -1) {
     QJsonObject video, audio;
+    int seenAudio = 0;
     for (const auto& entry : streams) {
         const auto stream = entry.toObject();
         const auto type = stream.value(QStringLiteral("codec_type")).toString();
@@ -130,7 +142,14 @@ StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
             !stream.value(QStringLiteral("disposition")).toObject()
                  .value(QStringLiteral("attached_pic")).toInt())
             video = stream;
-        if (audio.isEmpty() && type == QLatin1String("audio")) audio = stream;
+        if (type == QLatin1String("audio")) {
+            if (audioTrackIndex >= 0) {
+                if (seenAudio == audioTrackIndex) audio = stream;
+            } else if (audioTrackIndex == -1 && audio.isEmpty()) {
+                audio = stream;
+            }
+            ++seenAudio;
+        }
     }
     const auto fps = video.value(QStringLiteral("r_frame_rate")).toString().split(QLatin1Char('/'));
     const double denominator = fps.value(1).toDouble();
@@ -138,15 +157,18 @@ StreamCopy copyCompatibleTracks(const QJsonArray& streams, bool hdr) {
     const int width = video.value(QStringLiteral("width")).toInt();
     const int height = video.value(QStringLiteral("height")).toInt();
     hdr = hdr || hdrTransfer(video);
-    return {
-        !hdr &&
-        video.value(QStringLiteral("codec_name")) == QLatin1String("h264") &&
-        video.value(QStringLiteral("pix_fmt")) == QLatin1String("yuv420p") &&
-        width > 0 && width <= 1920 && height > 0 && height <= 1080 && hz > 0 && hz <= 30,
+    const bool rotated = hasDisplayRotation(video);
+    const bool audioOk = audioTrackIndex == -2 || (
         audio.value(QStringLiteral("codec_name")) == QLatin1String("aac") &&
         audio.value(QStringLiteral("profile")) == QLatin1String("LC") &&
         audio.value(QStringLiteral("channels")).toInt() > 0 && audio.value(QStringLiteral("channels")).toInt() <= 2 &&
-        audio.value(QStringLiteral("sample_rate")).toString().toInt() <= 48000,
+        audio.value(QStringLiteral("sample_rate")).toString().toInt() <= 48000);
+    return {
+        !hdr && !rotated &&
+        video.value(QStringLiteral("codec_name")) == QLatin1String("h264") &&
+        video.value(QStringLiteral("pix_fmt")) == QLatin1String("yuv420p") &&
+        width > 0 && width <= 1920 && height > 0 && height <= 1080 && hz > 0 && hz <= 30,
+        audioOk,
         hdr
     };
 }
@@ -533,7 +555,8 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
     const bool streaming = mode == VideoMode::Compatible;
     if (streaming) progress(PreparationPhase::Buffering, -1);
     const auto metadata = streaming ? inspectStreams(input, environment) : QJsonObject{};
-    auto copy = streaming ? copyCompatibleTracks(metadata.value(QStringLiteral("streams")).toArray(), source.hdr)
+    auto copy = streaming ? copyCompatibleTracks(metadata.value(QStringLiteral("streams")).toArray(),
+                                               source.hdr, source.audioTrackIndex)
                           : StreamCopy{};
     // Explicit selection is a contract, not an encoder preference or fallback.
     const auto& encoding = source.streamEncoding;
@@ -579,8 +602,15 @@ PreparedMedia prepareMedia(const Source& source, VideoMode mode, const QString& 
         if (position > 0)
             args << QStringLiteral("-ss") << QString::number(position, 'f', 3);
     }
-    args << QStringLiteral("-i") << input << QStringLiteral("-map") << QStringLiteral("0:V:0")
-         << QStringLiteral("-map") << QStringLiteral("0:a:0?") << QStringLiteral("-sn")
+    args << QStringLiteral("-i") << input << QStringLiteral("-map") << QStringLiteral("0:V:0");
+    if (source.audioTrackIndex == -2) {
+        args << QStringLiteral("-an");
+    } else if (source.audioTrackIndex >= 0) {
+        args << QStringLiteral("-map") << QStringLiteral("0:a:%1?").arg(source.audioTrackIndex);
+    } else {
+        args << QStringLiteral("-map") << QStringLiteral("0:a:0?");
+    }
+    args << QStringLiteral("-sn")
          << QStringLiteral("-map_metadata") << QStringLiteral("-1")
          << QStringLiteral("-map_chapters") << QStringLiteral("-1")
          << QStringLiteral("-c:v") << encoder;

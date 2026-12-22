@@ -70,6 +70,8 @@ struct Source {
     VideoEncoder videoEncoder = VideoEncoder::Auto;
     StreamEncoding streamEncoding{};
     double sourceFps = 0;
+    // -1 = container default (first audio track), -2 = explicit Audio Off, >= 0 = 0-based audio stream index.
+    int audioTrackIndex = -1;
 };
 
 struct PreparedMedia {

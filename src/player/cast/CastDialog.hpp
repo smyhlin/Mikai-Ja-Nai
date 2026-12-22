@@ -111,6 +111,7 @@ private:
     bool playing_ = false;
     bool closing_ = false;
     bool preparationFailed_ = false;
+    bool loadFailed_ = false;
 };
 
 } // namespace mplayer::cast
