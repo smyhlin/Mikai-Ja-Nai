@@ -19,6 +19,7 @@ struct MediaTrack {
     QString language;
     QString codec;
     QString externalFilename;
+    int ffIndex = -1;
     int audioChannels = 0;
     bool selected = false;
     bool external = false;

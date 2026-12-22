@@ -22,9 +22,11 @@ struct ClipExportRequest {
     double startSeconds = 0.0;
     double endSeconds = 0.0;
     QSize sourceSize;
+    std::optional<int> sourceRotation;
     int maximumHeight = 1080;
     std::optional<qint64> audioTrackId;
     QString externalAudioPath;
+    int externalAudioStreamIndex = -1;
     std::vector<std::pair<std::string, std::string>> sourceOptions;
 };
 

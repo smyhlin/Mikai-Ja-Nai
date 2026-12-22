@@ -95,3 +95,15 @@ void TestClipSizeEstimate::sharesExactOutputGeometry() {
     QCOMPARE(clipOutputSize(QSize(1000, 700), 480).value(), QSize(686, 480));
     QVERIFY(!clipOutputSize(QSize(1920, 1080), 600));
 }
+
+void TestClipSizeEstimate::acceptsFractionalSixtySecondPresetAndRejectsOverLimit() {
+    const ClipEncodingProfile profile{ClipVideoEncoder::H264, "libx264", "preset=veryfast,crf=23,profile=high"};
+    ClipContentFeatures features;
+    features.sampleCount = 3;
+    const double fractionalStart = 5.001;
+    const double fractionalLength = (fractionalStart + 60.0) - fractionalStart;
+    QVERIFY(fractionalLength > 60.0);
+    QVERIFY(estimateClipSize(profile, QSize(1280, 720), 24.0, fractionalLength, true, features).has_value());
+    QVERIFY(estimateClipSize(profile, QSize(1280, 720), 24.0, 60.0, true, features).has_value());
+    QVERIFY(!estimateClipSize(profile, QSize(1280, 720), 24.0, 60.01, true, features).has_value());
+}

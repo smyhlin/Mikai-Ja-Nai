@@ -154,10 +154,13 @@ QStringList registeredGraphPaths(const QString& registryPath) {
 }  // namespace
 
 AnimeJanaiCatalogWatcher::AnimeJanaiCatalogWatcher(QObject* parent)
-    : QObject(parent), m_watcher(this), m_debounce(this) {
+    : QObject(parent), m_watcher(this), m_debounce(this), m_watchRetry(this) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(kCoalesceMilliseconds);
     connect(&m_debounce, &QTimer::timeout, this, &AnimeJanaiCatalogWatcher::evaluate);
+    m_watchRetry.setInterval(5000);
+    m_watchRetry.setTimerType(Qt::VeryCoarseTimer);
+    connect(&m_watchRetry, &QTimer::timeout, this, &AnimeJanaiCatalogWatcher::scheduleEvaluation);
 
     // A file watch is only installed for a catalogue-relevant file (config,
     // registry, model or sidecar). Publish it even when size and timestamps are
@@ -325,7 +328,11 @@ void AnimeJanaiCatalogWatcher::reconcileWatches(const QStringList& desired) {
     for (const QString& path : orderedPaths) {
         if (!present.contains(pathKey(path))) missing.push_back(path);
     }
-    if (!missing.isEmpty()) m_watcher.addPaths(missing);
+    // Only refused registrations need polling. The metadata snapshot covers
+    // every desired path, including in-place writes with a restored mtime.
+    const auto refused = missing.isEmpty() ? QStringList{} : m_watcher.addPaths(missing);
+    if (refused.isEmpty()) m_watchRetry.stop();
+    else if (!m_watchRetry.isActive()) m_watchRetry.start();
 }
 
 void AnimeJanaiCatalogWatcher::scheduleEvaluation() {

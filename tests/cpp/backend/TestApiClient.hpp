@@ -47,6 +47,7 @@ class TestApiClient : public QObject {
   void aFailureIsNotCachedAndACancelledCallReadsNothing();
   void fetchBytesReportsLoopbackDownloadProgress();
   void artworkAndPinnedPayloadsRespectTheirExplicitByteBudgets();
+  void jsonCallsRejectOversizedRepliesAndCanRetry();
   void aNoLengthBodyCannotBypassTheTransportBudget();
   void aFinishedReplyCannotBypassTheFinalReadBudget();
   void aRejectedRedirectIsNeverContacted();
@@ -89,6 +90,7 @@ class TestApiClient : public QObject {
   void anEnvelopeFailureDecodesItsNamedReason();
   void apiV15EndpointsUseExpectedVerbsAndPaths();
   void documentedPayloadsAndFiltersStayCanonical();
+  void batchKeyedMapAndPerAnimePosterObjectsDecodeCorrectly();
 
  private:
   // Where the .env the client writes is redirected, so no test ever reads or

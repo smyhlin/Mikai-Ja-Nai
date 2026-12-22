@@ -1,6 +1,6 @@
 # Schema version 6 in CMakePresets.json requires CMake >= 3.25.
 cmake_minimum_required(VERSION 3.25)
-project(mikai VERSION 0.2.5.1 LANGUAGES CXX)
+project(mikai VERSION 0.2.6 LANGUAGES CXX)
 
 if(WIN32)
   enable_language(RC)
@@ -770,6 +770,10 @@ set_target_properties(mikai PROPERTIES WIN32_EXECUTABLE TRUE VERSION "${PROJECT_
 target_compile_definitions(mikai PRIVATE MIKAI_VERSION="${PROJECT_VERSION}")
 
 if(WIN32)
+  set(MIKAI_VERSION_TWEAK "${PROJECT_VERSION_TWEAK}")
+  if(MIKAI_VERSION_TWEAK STREQUAL "")
+    set(MIKAI_VERSION_TWEAK "0")
+  endif()
   set(mikai_manifest "${CMAKE_CURRENT_BINARY_DIR}/mikai.exe.manifest")
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/mikai.exe.manifest.in"
                  "${mikai_manifest}" @ONLY)

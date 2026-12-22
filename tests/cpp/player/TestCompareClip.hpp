@@ -11,4 +11,6 @@ private slots:
     void cancellationPreservesExistingDestination();
     void rejectsClipsLongerThanTenSeconds();
     void refusesProtectedSourceAndAliases();
+    void mp4PlacesMoovBeforeMdatForSequentialStreaming();
+    void nearestNeighborWebPResizesWithoutIntermediateShades();
 };

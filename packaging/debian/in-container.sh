@@ -8,11 +8,12 @@ set -euo pipefail
 
 SRC="${SRC:-/src}"
 QT_DIR="${QT_DIR:-/qt}"
-WORK="${WORK:-/work}"
+WORK_BASE="${WORK:-/work}"
 REVISION="${REVISION:-unknown}"
-BUILD="$WORK/build"
-STAGE="$WORK/stage"
-OUT="$WORK/out"
+SESSION="$(mktemp -d "$WORK_BASE/mikai-deb-session.XXXXXX")"
+BUILD="$SESSION/build"
+STAGE="$SESSION/stage"
+OUT="$SESSION/out"
 
 if [[ ! -f "$SRC/CMakeLists.txt" ]]; then
   printf 'Source tree not found at %s\n' "$SRC" >&2
@@ -190,6 +191,6 @@ if [[ -e /usr/bin/mikai ]]; then
   exit 5
 fi
 if [[ -n "${HOST_UID:-}" && -n "${HOST_GID:-}" ]]; then
-  chown -R "$HOST_UID:$HOST_GID" "$WORK"
+  chown -R "$HOST_UID:$HOST_GID" "$SESSION"
 fi
 printf 'Created %s\n' "$deb"

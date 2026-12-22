@@ -107,7 +107,9 @@ class Player:
     def play(self):
         self.status.player_state = 'PLAYING'
 
-    def seek(self, position):
+    def seek(self, position, resume_state=None):
+        if self.status.player_state == 'PAUSED':
+            assert resume_state == 'PAUSE', resume_state
         self.status.adjusted_current_time = position
 
     def stop(self):

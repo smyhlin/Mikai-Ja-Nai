@@ -28,7 +28,8 @@ class VlcReceiver;
 class CastDialog final : public QDialog {
     Q_OBJECT
 public:
-    CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition = {});
+    CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition = {},
+               std::function<std::optional<int>()> currentAudioTrack = {});
     ~CastDialog() override;
 
     // GUI-thread shutdown gate: cancellation is asynchronous and stays pending
@@ -62,6 +63,7 @@ private:
 
     Source source_;
     std::function<std::optional<double>()> currentPosition_;
+    std::function<std::optional<int>()> currentAudioTrack_;
     LanMediaSession lan_;
     std::shared_ptr<QTemporaryDir> currentFiles_;
     std::shared_ptr<Preparation> preparation_;
@@ -111,6 +113,10 @@ private:
     bool playing_ = false;
     bool closing_ = false;
     bool preparationFailed_ = false;
+    bool loadFailed_ = false;
+    VideoMode preparedMode_ = VideoMode::OriginalMp4;
+    QString preparedInterface_;
+    int preparedAudioTrack_ = -1;
 };
 
 } // namespace mplayer::cast

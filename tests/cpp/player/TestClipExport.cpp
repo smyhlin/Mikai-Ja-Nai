@@ -12,7 +12,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QElapsedTimer>
 #include <QThread>
@@ -869,4 +874,209 @@ void TestClipExport::cancellationPreservesDestinationAndRemovesPartialOutput() {
     QVERIFY(finishExport(finished));
     QVERIFY(!finished.constFirst().at(0).toBool());
     QCOMPARE(existingBytes(path), QByteArray("keep-existing-bytes"));
+}
+
+void TestClipExport::rotatedPortraitVideoRespectsSelectedUprightHeight() {
+    if (!requireRuntime()) return;
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffmpeg.isEmpty() || ffprobe.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString base = directory.filePath(QStringLiteral("base.mp4"));
+    const QString portrait = directory.filePath(QStringLiteral("portrait90.mp4"));
+    const QString out480 = directory.filePath(QStringLiteral("out480.mp4"));
+
+    QProcess gen;
+    gen.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"),
+                       QStringLiteral("-i"), QStringLiteral("testsrc2=size=1280x720:rate=24"),
+                       QStringLiteral("-t"), QStringLiteral("2"),
+                       QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                       QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), base});
+    QVERIFY(gen.waitForFinished(15000) && gen.exitCode() == 0);
+    QProcess rot;
+    rot.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-display_rotation:v:0"), QStringLiteral("90"),
+                       QStringLiteral("-i"), base, QStringLiteral("-c"), QStringLiteral("copy"), portrait});
+    QVERIFY(rot.waitForFinished(10000) && rot.exitCode() == 0);
+
+    ClipExport exporter;
+    QSignalSpy finished(&exporter, &ClipExport::finished);
+    ClipExportRequest request;
+    request.source = portrait;
+    request.outputPath = out480;
+    request.startSeconds = 0.0;
+    request.endSeconds = 1.0;
+    request.sourceSize = QSize(1280, 720);
+    request.maximumHeight = 480;
+    exporter.start(request);
+    QVERIFY2(finishExport(finished), "rotated portrait export did not finish");
+    QVERIFY2(finished.constFirst().at(0).toBool(), qPrintable(finished.constFirst().at(2).toString()));
+
+    QProcess probe;
+    probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"),
+                          QStringLiteral("-select_streams"), QStringLiteral("v:0"),
+                          QStringLiteral("-show_entries"), QStringLiteral("stream=width,height"),
+                          QStringLiteral("-of"), QStringLiteral("json"), out480});
+    QVERIFY(probe.waitForFinished(10000) && probe.exitCode() == 0);
+    const QJsonObject stream = QJsonDocument::fromJson(probe.readAllStandardOutput())
+        .object().value(QStringLiteral("streams")).toArray().first().toObject();
+    QCOMPARE(stream.value(QStringLiteral("width")).toInt(), 270);
+    QCOMPARE(stream.value(QStringLiteral("height")).toInt(), 480);
+}
+
+void TestClipExport::pqHdrSourceExportsToneMappedTaggedBt709() {
+    if (!requireRuntime()) return;
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffmpeg.isEmpty() || ffprobe.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString pqSource = directory.filePath(QStringLiteral("pq.mp4"));
+    const QString pqOut = directory.filePath(QStringLiteral("pq_out.mp4"));
+
+    QProcess gen;
+    gen.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"),
+                       QStringLiteral("-i"), QStringLiteral("color=c=0x808080:s=192x96:r=24:d=1.5"),
+                       QStringLiteral("-c:v"), QStringLiteral("libx265"),
+                       QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p10le"),
+                       QStringLiteral("-color_primaries"), QStringLiteral("bt2020"),
+                       QStringLiteral("-color_trc"), QStringLiteral("smpte2084"),
+                       QStringLiteral("-colorspace"), QStringLiteral("bt2020nc"),
+                       QStringLiteral("-x265-params"), QStringLiteral("log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc"),
+                       pqSource});
+    if (!gen.waitForFinished(15000) || gen.exitCode() != 0) QSKIP("FFmpeg libx265 unavailable for PQ fixture.");
+
+    ClipExport exporter;
+    QSignalSpy finished(&exporter, &ClipExport::finished);
+    ClipExportRequest request;
+    request.source = pqSource;
+    request.outputPath = pqOut;
+    request.startSeconds = 0.0;
+    request.endSeconds = 1.0;
+    request.sourceSize = QSize(192, 96);
+    request.maximumHeight = 480;
+    exporter.start(request);
+    QVERIFY2(finishExport(finished), "PQ HDR export did not finish");
+    QVERIFY2(finished.constFirst().at(0).toBool(), qPrintable(finished.constFirst().at(2).toString()));
+
+    QProcess probe;
+    probe.start(ffprobe, {QStringLiteral("-v"), QStringLiteral("error"),
+                          QStringLiteral("-select_streams"), QStringLiteral("v:0"),
+                          QStringLiteral("-show_entries"), QStringLiteral("stream=color_primaries,color_transfer,color_space"),
+                          QStringLiteral("-of"), QStringLiteral("json"), pqOut});
+    QVERIFY(probe.waitForFinished(10000) && probe.exitCode() == 0);
+    const QJsonObject stream = QJsonDocument::fromJson(probe.readAllStandardOutput())
+        .object().value(QStringLiteral("streams")).toArray().first().toObject();
+    QCOMPARE(stream.value(QStringLiteral("color_primaries")).toString(), QStringLiteral("bt709"));
+    QCOMPARE(stream.value(QStringLiteral("color_transfer")).toString(), QStringLiteral("bt709"));
+    QCOMPARE(stream.value(QStringLiteral("color_space")).toString(), QStringLiteral("bt709"));
+}
+
+void TestClipExport::multiTrackMkaSidecarExportsSelectedStream() {
+    if (!requireRuntime()) return;
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString video = directory.filePath(QStringLiteral("video.mp4"));
+    const QString mka = directory.filePath(QStringLiteral("voices.mka"));
+    const QString out = directory.filePath(QStringLiteral("out_880.mp4"));
+
+    QProcess genVideo;
+    genVideo.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                            QStringLiteral("-f"), QStringLiteral("lavfi"),
+                            QStringLiteral("-i"), QStringLiteral("testsrc2=size=320x180:rate=24"),
+                            QStringLiteral("-t"), QStringLiteral("3"),
+                            QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                            QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), video});
+    QVERIFY(genVideo.waitForFinished(15000) && genVideo.exitCode() == 0);
+
+    QProcess genMka;
+    genMka.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                          QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("sine=frequency=440:duration=3"),
+                          QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("sine=frequency=880:duration=3"),
+                          QStringLiteral("-map"), QStringLiteral("0:a"), QStringLiteral("-map"), QStringLiteral("1:a"),
+                          QStringLiteral("-c:a"), QStringLiteral("flac"),
+                          QStringLiteral("-disposition:a:0"), QStringLiteral("default"),
+                          QStringLiteral("-disposition:a:1"), QStringLiteral("0"), mka});
+    QVERIFY(genMka.waitForFinished(15000) && genMka.exitCode() == 0);
+
+    ClipExport exporter;
+    QSignalSpy finished(&exporter, &ClipExport::finished);
+    ClipExportRequest request;
+    request.source = video;
+    request.externalAudioPath = mka;
+    request.externalAudioStreamIndex = 1; // 880 Hz non-default stream
+    request.outputPath = out;
+    request.startSeconds = 0.5;
+    request.endSeconds = 2.0;
+    request.sourceSize = QSize(320, 180);
+    request.maximumHeight = 480;
+    exporter.start(request);
+    QVERIFY2(finishExport(finished), "multi-track MKA export did not finish");
+    QVERIFY2(finished.constFirst().at(0).toBool(), qPrintable(finished.constFirst().at(2).toString()));
+
+    QProcess decode;
+    decode.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                          QStringLiteral("-i"), out,
+                          QStringLiteral("-ac"), QStringLiteral("1"),
+                          QStringLiteral("-ar"), QStringLiteral("16000"),
+                          QStringLiteral("-f"), QStringLiteral("s16le"), QStringLiteral("-")});
+    QVERIFY(decode.waitForFinished(10000) && decode.exitCode() == 0);
+    const QByteArray pcm = decode.readAllStandardOutput();
+    const int samples = pcm.size() / 2;
+    QVERIFY(samples > 8000);
+    const auto* data = reinterpret_cast<const qint16*>(pcm.constData());
+    int crossings = 0;
+    for (int i = 1; i < samples; ++i) {
+        if ((data[i - 1] < 0 && data[i] >= 0) || (data[i - 1] >= 0 && data[i] < 0)) ++crossings;
+    }
+    const double estimatedHz = (double(crossings) / 2.0) / (double(samples) / 16000.0);
+    QVERIFY2(estimatedHz > 750.0 && estimatedHz < 1000.0,
+             qPrintable(QStringLiteral("expected ~880 Hz selected MKA stream, measured %1 Hz").arg(estimatedHz)));
+}
+
+void TestClipExport::rejectsZeroDurationLowFpsShortSelection() {
+    if (!requireRuntime()) return;
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) QSKIP("External FFmpeg tools are unavailable.");
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString lowFps = directory.filePath(QStringLiteral("lowfps.mp4"));
+    const QString existingOut = directory.filePath(QStringLiteral("keep.mp4"));
+    QFile f(existingOut);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("preserve-me");
+    f.close();
+
+    QProcess gen;
+    gen.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                       QStringLiteral("-f"), QStringLiteral("lavfi"),
+                       QStringLiteral("-i"), QStringLiteral("testsrc2=size=320x180:rate=4"),
+                       QStringLiteral("-t"), QStringLiteral("4"),
+                       QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                       QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), lowFps});
+    QVERIFY(gen.waitForFinished(15000) && gen.exitCode() == 0);
+
+    ClipExport exporter;
+    QSignalSpy finished(&exporter, &ClipExport::finished);
+    ClipExportRequest request;
+    request.source = lowFps;
+    request.outputPath = existingOut;
+    request.replaceExisting = true;
+    request.startSeconds = 0.540;
+    request.endSeconds = 0.640;
+    request.sourceSize = QSize(320, 180);
+    request.maximumHeight = 480;
+    exporter.start(request);
+    QVERIFY2(finishExport(finished), "low-fps short export did not finish");
+    QVERIFY2(!finished.constFirst().at(0).toBool(), "zero-duration MP4 must not report success");
+    QCOMPARE(existingBytes(existingOut), QByteArray("preserve-me"));
 }

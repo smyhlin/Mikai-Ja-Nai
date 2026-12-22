@@ -1,4 +1,5 @@
 #include "ClipController.hpp"
+#include "../shell/ExportSource.hpp"
 #include "../shell/ShellTheme.hpp"
 
 #include <QClipboard>
@@ -205,6 +206,7 @@ ClipController::ClipController(VideoSession* source, QString caption, QObject* p
     sourceEpoch_ = source->sourceEpoch();
     anchor_ = std::isfinite(source->position()) ? source->position() : 0.0;
     sourceSize_ = QSize(source->videoWidth(), source->videoHeight());
+    sourceRotation_ = source->videoRotation();
     initializeSizeEstimator();
     const QString previewUrl =
         (seedPreview != nullptr && !seedPreview->source().isEmpty() &&
@@ -226,12 +228,21 @@ ClipController::ClipController(VideoSession* source, QString caption, QObject* p
     connect(source, &VideoSession::videoSizeChanged, this, [this](int width, int height) {
         if (invalidated_ || stopped_ || width <= 0 || height <= 0) return;
         sourceSize_ = QSize(width, height);
+        if (source_) sourceRotation_ = source_->videoRotation();
         if (!estimateFeatures_ && !estimateAnalyzing_ && estimatePendingFrames_ == 0)
             scheduleSizeEstimate();
         else
             refreshSizeEstimate();
         emit selectionChanged();
         emit stateChanged();
+    });
+    connect(source, &VideoSession::displayAspectRatioChanged, this, [this](double) {
+        if (invalidated_ || stopped_ || !source_) return;
+        const int nextRotation = source_->videoRotation();
+        if (nextRotation == sourceRotation_) return;
+        sourceRotation_ = nextRotation;
+        refreshSizeEstimate();
+        emit selectionChanged();
     });
     connect(source, &VideoSession::streamStatsChanged, this,
             [this](double, double, StreamFpsSource) {
@@ -504,9 +515,11 @@ void ClipController::captureTracks() {
     if (source_ == nullptr || invalidated_ || stopped_ || !source_->mediaTracks().ready) return;
     audioTrack_ = source_->mediaTrackSelection().audio;
     externalAudio_.clear();
+    externalAudioFfIndex_ = -1;
     for (const auto& track : source_->mediaTracks().tracks) {
         if (track.type == MediaTrackType::Audio && audioTrack_ && track.id == *audioTrack_ && track.external) {
             externalAudio_ = track.externalFilename;
+            externalAudioFfIndex_ = track.ffIndex;
             break;
         }
     }
@@ -539,7 +552,8 @@ void ClipController::syncPreviewAudio() {
     for (const auto& track : snapshot.tracks) {
         if (track.type != MediaTrackType::Audio) continue;
         if (track.external) {
-            if (!externalAudio_.isEmpty() && track.externalFilename == externalAudio_) {
+            if (!externalAudio_.isEmpty() && track.externalFilename == externalAudio_ &&
+                (externalAudioFfIndex_ < 0 || track.ffIndex == externalAudioFfIndex_)) {
                 select(track.id);
                 return;
             }
@@ -555,8 +569,19 @@ void ClipController::syncPreviewAudio() {
                 track.language == sourceTrack->language) languageMatch = &track;
         }
     }
+    if (!externalAudio_.isEmpty()) {
+        // Requested a specific external sidecar stream: never silently substitute an embedded language.
+        select(0);
+        return;
+    }
     if (languageMatch != nullptr) select(languageMatch->id);
     else if (fallback != nullptr) select(fallback->id);
+}
+QSize ClipController::uprightSourceSize() const {
+    if (!sourceSize_.isValid()) return sourceSize_;
+    return (std::abs(sourceRotation_) % 180) == 90
+        ? QSize(sourceSize_.height(), sourceSize_.width())
+        : sourceSize_;
 }
 void ClipController::requestExport() {
     if (!canExport() || !source_) return;
@@ -566,9 +591,11 @@ void ClipController::requestExport() {
     request.startSeconds = selectionStart();
     request.endSeconds = selectionEnd();
     request.sourceSize = sourceSize_;
+    request.sourceRotation = sourceRotation_;
     request.maximumHeight = qualityHeight_;
     request.audioTrackId = audioTrack_;
     request.externalAudioPath = externalAudio_;
+    request.externalAudioStreamIndex = externalAudioFfIndex_;
     request.sourceOptions = {
         {"user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"},
         {"http-header-fields", "Accept-Language: uk-UA"}};
@@ -587,7 +614,7 @@ void ClipController::requestExport() {
         directory = QDir::homePath();
     }
     emit stateChanged();
-    emit outputRequested(QUrl::fromLocalFile(QDir(directory).filePath(name + QStringLiteral(".mp4"))));
+    emit outputRequested(QUrl::fromLocalFile(QDir(directory).filePath(name + QStringLiteral("-clip.mp4"))));
 }
 bool ClipController::pendingExportIsCurrent() const {
     return pendingExport_ && source_ && !invalidated_ && !stopped_ && selection_.valid() &&
@@ -610,6 +637,11 @@ void ClipController::acceptOutput(const QUrl& path) {
     }
     outputPath_ = path.toLocalFile();
     if (!outputPath_.endsWith(QLatin1String(".mp4"), Qt::CaseInsensitive)) outputPath_ += QStringLiteral(".mp4");
+    if (shell::exportDestinationIsSource(pendingExport_->source, outputPath_)) {
+        cancelOutput();
+        setStatus(QT_TR_NOOP("Choose an output file other than the source video."));
+        return;
+    }
     const QFileInfo output(outputPath_);
     if (output.exists() || output.isSymbolicLink()) {
         exportState_ = ExportState::Confirming;

@@ -416,6 +416,9 @@ public:
     double duration() const;
     int videoWidth() const;
     int videoHeight() const;
+    int videoRotation() const;
+    bool isSeekable() const { return observedSeekable_.value_or(true); }
+    bool seekableKnown() const { return observedSeekable_.has_value(); }
     double sourceFramesPerSecond() const { return observedContainerFps_; }
     bool hasVideo() const;
     bool isOpening() const { return opening_; }
@@ -509,6 +512,7 @@ signals:
                                    std::optional<native::Rational> frameFps);
     void nativeReferenceFrameFailed(const QString& reasonKey, const QString& reason, int frameIndex);
     void openingChanged(bool opening);
+    void seekableChanged(bool seekable);
 
 private:
     static const char* nativePlaybackStateName(native::NativePlaybackController::State state);
@@ -927,6 +931,7 @@ private:
     double observedPosition_ = 0.0;
     bool observedPaused_ = false;
     bool observedIdle_ = true;
+    std::optional<bool> observedSeekable_;
     double observedVideoWidth_ = 0.0;
     double observedVideoHeight_ = 0.0;
     double observedCacheSpeed_ = 0.0;

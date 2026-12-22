@@ -26,4 +26,8 @@ private slots:
     void noConsentPreservesExistingDestination();
     void danglingSymlinkIsPreservedWithoutConsent();
     void cancellationPreservesDestinationAndRemovesPartialOutput();
+    void rotatedPortraitVideoRespectsSelectedUprightHeight();
+    void pqHdrSourceExportsToneMappedTaggedBt709();
+    void multiTrackMkaSidecarExportsSelectedStream();
+    void rejectsZeroDurationLowFpsShortSelection();
 };

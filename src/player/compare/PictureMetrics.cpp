@@ -7,13 +7,13 @@
 
 namespace mplayer::shell {
 
-QImage fitFrame(const QImage& image, QSize size) {
+QImage fitFrame(const QImage& image, QSize size, bool smooth) {
     if (image.size() == size && image.format() == QImage::Format_RGB32) return image;
     QImage frame(size, QImage::Format_RGB32);
     if (frame.isNull()) return {};
     frame.fill(Qt::black);
     QPainter painter(&frame);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, smooth);
     const QSize fitted = image.size().scaled(size, Qt::KeepAspectRatio);
     painter.drawImage(QRect(QPoint((size.width() - fitted.width()) / 2,
                                   (size.height() - fitted.height()) / 2), fitted), image);
@@ -45,7 +45,7 @@ int bandRange(const QImage& image) {
 }
 
 /// Mean level inside the picture band, over all channels.
-double bandMean(const QImage& image) {
+[[maybe_unused]] double bandMean(const QImage& image) {
     if (image.isNull()) return 0.0;
     const QRect band = pictureBand(image.size());
     const QImage rgb = image.convertToFormat(QImage::Format_RGB888);
@@ -67,9 +67,9 @@ int pictureRange(const QImage& image) { return image.isNull() ? 0 : bandRange(im
 
 bool carriesNoPicture(const QImage& image) {
     if (image.isNull()) return true;
-    // A real frame has both tone and range; a black card with dither has
-    // neither, and an inference failure that emits pure black has neither.
-    return bandRange(image) < 8 && bandMean(image) < 6.0;
+    // A real frame has tonal range; pure black, flat gray, and all-white
+    // outputs all fail this contract (matches PictureMetrics.hpp).
+    return bandRange(image) < 8;
 }
 
 double meanDifference(const QImage& a, const QImage& b) {

@@ -4,6 +4,7 @@
 #include <backend/Errors.hpp>
 #include <backend/MikaiClient.hpp>
 #include <backend/Models.hpp>
+#include "support/Labels.hpp"
 #include <QDate>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -23,7 +24,9 @@ namespace {
 }
 
 QString text(const QUrlQuery& query, const char* key) {
-    return query.queryItemValue(QString::fromLatin1(key), QUrl::FullyDecoded).trimmed();
+    QString raw = query.queryItemValue(QString::fromLatin1(key), QUrl::FullyEncoded);
+    raw.replace(QLatin1Char('+'), QStringLiteral("%20"));
+    return QUrl::fromPercentEncoding(raw.toUtf8()).trimmed();
 }
 
 bool validRef(const QString& value) {
@@ -240,13 +243,16 @@ QJsonArray releases(const QVector<backend::Release>& values) {
         QStringList names, providers;
         for (const auto& entry : release.teams) { teams.append(team(entry)); names.append(entry.name); }
         for (const auto& episode : release.episodes) {
-            if (episode.sources.isEmpty() || episode.number.toString().isEmpty()) continue;
+            const bool hasIdentity = !labels::variant(episode.number).trimmed().isEmpty()
+                                     || !episode.label.trimmed().isEmpty();
+            const QString id = hasIdentity ? labels::episodeIdentifier(episode) : QString();
+            if (episode.sources.isEmpty() || id.isEmpty()) continue;
             QStringList sources;
             for (const auto& source : episode.sources) {
                 if (!sources.contains(source.provider)) sources.append(source.provider);
                 if (!providers.contains(source.provider)) providers.append(source.provider);
             }
-            episodes.append(QJsonObject{{QStringLiteral("number"), episode.number.toString()},
+            episodes.append(QJsonObject{{QStringLiteral("number"), id},
                 {QStringLiteral("label"), episode.label}, {QStringLiteral("kind"), episode.kind},
                 {QStringLiteral("providers"), QJsonArray::fromStringList(sources)}});
         }

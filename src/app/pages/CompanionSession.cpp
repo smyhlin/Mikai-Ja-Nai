@@ -135,6 +135,8 @@ bool exactKeys(const QJsonObject& object, const QStringList& required,
     return true;
 }
 
+bool validEpisode(const QString& episode);
+
 bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayRequest* result) {
     PlayRequest request;
     if (!body.isEmpty()) {
@@ -218,7 +220,7 @@ bool parsePlayRequest(const QUrlQuery& query, const QByteArray& body, PlayReques
             request.legacyPreset, request.height}).toJson(QJsonDocument::Compact);
     }
     if (request.directUrl.isEmpty() && (!validRef(request.ref) || request.releaseId.isEmpty() ||
-        request.releaseId.size() > 128 || request.episode.isEmpty() || request.episode.size() > 40)) return false;
+        request.releaseId.size() > 128 || !validEpisode(request.episode))) return false;
     if (isClientRequestId(request.previous)) request.previous = request.previous.toLower();
     *result = std::move(request);
     return true;
@@ -379,7 +381,7 @@ QJsonObject favouriteFor(const QString& ref) {
 QString streamFor(const backend::Release& release, const QString& number, int quality,
                   const QString& provider, QString& resolvedProvider) {
     for (const auto& episode : release.episodes) {
-        if (episode.number.toString() != number) continue;
+        if (labels::episodeIdentifier(episode) != number) continue;
         for (const auto& source : episode.sources) {
             if (!provider.isEmpty() && source.provider != provider) continue;
             try {
@@ -1235,7 +1237,9 @@ void CompanionSession::play(QTcpSocket* socket, const QUrlQuery& query, const QB
         failure(socket, QStringLiteral("retiring"), "409 Conflict");
         return;
     }
-    if (request.startSeconds > 0 && playback_ && request.previous == playback_->id) {
+    if (request.startSeconds > 0 && playback_ && request.previous == playback_->id &&
+        request.directUrl.isEmpty() && !request.ref.isEmpty() &&
+        playback_->ref == request.ref && playback_->episode == request.episode) {
         const std::lock_guard lock(playback_->detailMutex);
         const double remaining = playback_->detail.sourceDurationSeconds;
         if (remaining > 0 && request.startSeconds >= remaining + playback_->startSeconds) {

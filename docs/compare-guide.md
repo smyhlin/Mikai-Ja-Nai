@@ -34,7 +34,7 @@ Choose **Flicker** and wait until both currently selected renders are ready. **E
 
 | Format | Output |
 | --- | --- |
-| **GIF animation** | Looping animation with a 256-color palette per frame. |
+| **GIF animation** | Looping animation with a shared 256-color palette across both frames (timing rounds to 10 ms GIF centiseconds, e.g., 28 Hz → 40 ms/frame, 29 Hz → 30 ms/frame). |
 | **Animated WebP** | Looping animation using the same rendered pair. |
 | **MP4 video (silent)** | Motion JPEG video, up to ten seconds. Playback and upload support depend on the destination. |
 

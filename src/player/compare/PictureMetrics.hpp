@@ -12,7 +12,7 @@ namespace mplayer::shell {
 /// preserving aspect ratio; returns `image` unchanged when it already
 /// matches. (P2-01: the single definition; the copies in CompareGif.cpp
 /// and CompareClip.cpp are deleted.)
-QImage fitFrame(const QImage& image, QSize size);
+QImage fitFrame(const QImage& image, QSize size, bool smooth = true);
 
 /// Mean absolute per-channel difference inside the picture band.
 /// Returns -1 when either image is null or the geometry differs: two pictures

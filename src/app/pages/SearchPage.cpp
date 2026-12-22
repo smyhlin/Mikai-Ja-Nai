@@ -5,12 +5,16 @@ using namespace search_page_detail;
 
 SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* parent)
     : QWidget(parent), runner_(runner), client_(client) {
-    pageSize_ = theme::kSearchResultsPerPage;
+    pageSize_ = 20;
     for (const QString& key : feeds::all()) {
         feedSeq_.insert(key, 0);
     }
     QSettings settings;
-    enabledFeeds_ = feeds::enabled(settings.value(feeds::settingsKey()).toString());
+    enabledFeeds_ = settings.contains(feeds::settingsKey())
+                        ? feeds::enabled(settings.value(feeds::settingsKey()).toString().isEmpty()
+                                             ? QStringLiteral("")
+                                             : settings.value(feeds::settingsKey()).toString())
+                        : feeds::enabled(QString());
     recentItems_ = readRecentTitles();
 
     setObjectName(QStringLiteral("searchPage"));
@@ -745,8 +749,7 @@ SearchPage::SearchPage(Runner& runner, backend::MikaiClient& client, QWidget* pa
 
     {
         QSettings settings;
-        const int savedSize = settings.value(QString::fromUtf8(kSearchPageSize),
-                                             theme::kSearchResultsPerPage).toInt();
+        const int savedSize = settings.value(QString::fromUtf8(kSearchPageSize), 20).toInt();
         if (savedSize == 20 || savedSize == 40 || savedSize == 60) {
             pageSize_ = savedSize;
         }
@@ -1528,6 +1531,7 @@ void SearchPage::returnHome() {
         ++requestSeq_;
         ++catalogueRequestSeq_;
         ++teamRequestSeq_;
+        setSearchInFlight(false);
     } else {
         loadOngoing();
     }
@@ -2356,7 +2360,11 @@ void SearchPage::flushRecentPosters() {
 void SearchPage::refreshFeedSettings() {
     QSettings settings;
     const QSet<QString> previous = enabledFeeds_;
-    enabledFeeds_ = feeds::enabled(settings.value(feeds::settingsKey()).toString());
+    enabledFeeds_ = settings.contains(feeds::settingsKey())
+                        ? feeds::enabled(settings.value(feeds::settingsKey()).toString().isEmpty()
+                                             ? QStringLiteral("")
+                                             : settings.value(feeds::settingsKey()).toString())
+                        : feeds::enabled(QString());
     if (previous == enabledFeeds_) {
         return;
     }
@@ -2402,6 +2410,7 @@ void SearchPage::loadOngoing() {
     ++requestSeq_;
     ++catalogueRequestSeq_;
     ++teamRequestSeq_;
+    setSearchInFlight(false);
     if (teamHeroCard_ != nullptr) teamHeroCard_->hide();
     if (teamBackButton_ != nullptr) teamBackButton_->hide();
     if (teamDetailLabel_ != nullptr) teamDetailLabel_->hide();
@@ -2409,7 +2418,6 @@ void SearchPage::loadOngoing() {
     showDiscovery();
     currentQuery_.clear();
     activeFormat_.clear();
-    pageSize_ = theme::kSearchResultsPerPage;
     page_ = 1;
     pages_ = 1;
     total_ = 0;

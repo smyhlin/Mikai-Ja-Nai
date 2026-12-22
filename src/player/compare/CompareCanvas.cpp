@@ -279,6 +279,7 @@ void CompareCanvas::setFlickerShowA(bool showA) {
     if (mode_ == CompareMode::Flicker) {
         applyLayout();
         if (viewport() != nullptr) viewport()->update();
+        refreshHoverSample();
     }
 }
 
@@ -289,6 +290,7 @@ void CompareCanvas::setHeldSide(int side) {
     heldSide_ = side;
     applyLayout();
     if (viewport() != nullptr) viewport()->update();
+    refreshHoverSample();
 }
 
 void CompareCanvas::setSplit(double fraction) {
@@ -632,8 +634,30 @@ void CompareCanvas::mousePressEvent(QMouseEvent* event) {
     QGraphicsView::mousePressEvent(event);
 }
 
+void CompareCanvas::emitHoverAt(const QPoint& at) {
+    int x = 0;
+    int y = 0;
+    uchar b = 0;
+    uchar g = 0;
+    uchar r = 0;
+    QRgb px = 0;
+    if (pixelAt(at, x, y, b, g, r, &px)) {
+        emit hoverPixel(x, y, true, px);
+    } else {
+        emit hoverPixel(0, 0, false, 0);
+    }
+}
+
+void CompareCanvas::refreshHoverSample() {
+    if (hoverInside_) {
+        emitHoverAt(lastHoverPoint_);
+    }
+}
+
 void CompareCanvas::mouseMoveEvent(QMouseEvent* event) {
     const QPoint at = event->position().toPoint();
+    hoverInside_ = true;
+    lastHoverPoint_ = at;
     if ((panning_ || dragging_) && !(event->buttons() & Qt::LeftButton)) {
         panning_ = false;
         dragging_ = false;
@@ -665,17 +689,7 @@ void CompareCanvas::mouseMoveEvent(QMouseEvent* event) {
             unsetCursor();
         }
     }
-    int x = 0;
-    int y = 0;
-    uchar b = 0;
-    uchar g = 0;
-    uchar r = 0;
-    QRgb px = 0;
-    if (pixelAt(at, x, y, b, g, r, &px)) {
-        emit hoverPixel(x, y, true, px);
-    } else {
-        emit hoverPixel(0, 0, false, 0);
-    }
+    emitHoverAt(at);
     QGraphicsView::mouseMoveEvent(event);
 }
 
@@ -719,6 +733,7 @@ void CompareCanvas::mouseDoubleClickEvent(QMouseEvent* event) {
 }
 
 void CompareCanvas::leaveEvent(QEvent* event) {
+    hoverInside_ = false;
     emit hoverPixel(0, 0, false, 0);
     QGraphicsView::leaveEvent(event);
 }
@@ -763,12 +778,16 @@ void CompareCanvas::drawForeground(QPainter* painter, const QRectF&) {
         pillText = tr("PEEK · SIDE A (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
         pillAccent = compareSide(0);
     } else if (heldSide_ == 1) {
-        pillText = tr("PEEK · SIDE B (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
+        const QSize sideBSize = imageB_.isNull() ? imageSize_ : imageB_.size();
+        pillText = tr("PEEK · SIDE B (%1×%2)").arg(sideBSize.width()).arg(sideBSize.height());
         pillAccent = compareSide(1);
     } else if (mode_ == CompareMode::Flicker) {
+        const QSize activeSize = flickerShowA_
+                                     ? (imageA_.isNull() ? imageSize_ : imageA_.size())
+                                     : (imageB_.isNull() ? imageSize_ : imageB_.size());
         pillText = flickerShowA_
-                       ? tr("FLICKER · SIDE A (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height())
-                       : tr("FLICKER · SIDE B (%1×%2)").arg(imageSize_.width()).arg(imageSize_.height());
+                       ? tr("FLICKER · SIDE A (%1×%2)").arg(activeSize.width()).arg(activeSize.height())
+                       : tr("FLICKER · SIDE B (%1×%2)").arg(activeSize.width()).arg(activeSize.height());
         pillAccent = flickerShowA_ ? compareSide(0) : compareSide(1);
     } else if (mode_ == CompareMode::Difference) {
         pillText = tr("DIFFERENCE · %1×%2").arg(imageSize_.width()).arg(imageSize_.height());

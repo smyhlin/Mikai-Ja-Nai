@@ -285,7 +285,7 @@ void TestSystemIntegration::xdgExecEscapingAndDefaultChoice() {
   QVERIFY(text.contains(QStringLiteral("\\\\`")));
   QVERIFY(text.contains(QStringLiteral("\\\\\"")));
   QVERIFY(text.contains(QStringLiteral("\\\\\\\\mikai")));
-  QVERIFY(text.contains(QStringLiteral(" --open-video %u\n")));
+  QVERIFY(text.contains(QStringLiteral(" -- %u\n")));
   QVERIFY(text.contains(QStringLiteral("x-scheme-handler/mikai-janai;")));
   QVERIFY(!text.contains(QStringLiteral("Exec=/tmp")));
   QVERIFY(desktopContents(Entry::Startup, QStringLiteral("relative/path")).isEmpty());
@@ -391,7 +391,7 @@ void TestSystemIntegration::xdgPlaybackLinksLaunchAsOneLiteralArgument() {
     QVERIFY(arguments.open(QIODevice::ReadOnly));
     const QList<QByteArray> actual = arguments.readAll().trimmed().split('\n');
     QCOMPARE(actual.size(), 2);
-    QCOMPARE(actual.at(0), QByteArray("--open-video"));
+    QCOMPARE(actual.at(0), QByteArray("--"));
     const QString argument = QString::fromUtf8(actual.at(1));
     const QUrl expected(input);
     if (expected.isLocalFile()) {
@@ -432,7 +432,7 @@ void TestSystemIntegration::xdgReusesVerifiedPackageEntry() {
   QCOMPARE(packaged.readAll(), original);
   packaged.close();
   QByteArray legacy = original;
-  legacy.replace(" --open-video %u\n", " --open-video %f\n");
+  legacy.replace(" -- %u\n", " --open-video %f\n");
   legacy.replace("x-scheme-handler/mikai-janai;", "");
   legacy.replace("Name=Mikai Ja Nai\n", "Name=Mikai\n");
   QVERIFY(packaged.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -479,7 +479,7 @@ void TestSystemIntegration::xdgRecognizesAndRemovesLegacyGeneratedEntries() {
     const QString path = entryPath(entry);
     QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
     QString legacy = desktopContents(entry, executable);
-    legacy.replace(QStringLiteral(" --open-video %u\n"),
+    legacy.replace(QStringLiteral(" -- %u\n"),
                    QStringLiteral(" --open-video %f\n"));
     legacy.remove(QStringLiteral("x-scheme-handler/mikai-janai;"));
     legacy.replace(QStringLiteral("Name=Mikai Ja Nai\n"),
@@ -504,7 +504,7 @@ void TestSystemIntegration::xdgRecognizesAndRemovesLegacyGeneratedEntries() {
   const QString playerPath = entryPath(Entry::VideoPlayer);
   QVERIFY(QDir().mkpath(QFileInfo(playerPath).absolutePath()));
   QString legacyRetained = desktopContents(Entry::VideoPlayer, executable);
-  legacyRetained.replace(QStringLiteral(" --open-video %u\n"),
+  legacyRetained.replace(QStringLiteral(" -- %u\n"),
                          QStringLiteral(" --open-video %f\n"));
   legacyRetained.remove(QStringLiteral("x-scheme-handler/mikai-janai;"));
   legacyRetained.replace(QStringLiteral("Name=Mikai Ja Nai\n"),

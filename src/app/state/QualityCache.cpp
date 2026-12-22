@@ -21,6 +21,13 @@ namespace {
 
 QString defaultKey() { return QString::fromUtf8(kQualityUrls); }
 
+bool fresh(qint64 fetchedAt, qint64 now) {
+    // Tolerate subsecond wall-clock adjustments, but discard timestamps that
+    // could otherwise keep an old signed URL alive after a clock correction.
+    constexpr qint64 clockSkewMs = 1'000;
+    return fetchedAt <= now + clockSkewMs && fetchedAt >= now - kQualityCacheTtlMs;
+}
+
 }  // namespace
 
 QualityCache::QualityCache(QObject* parent) : QualityCache(defaultKey(), parent) {}
@@ -36,9 +43,10 @@ void QualityCache::setSettingsKey(const QString& key) {
 }
 
 void QualityCache::prune() {
-    const qint64 cutoff = QDateTime::currentMSecsSinceEpoch() - kQualityCacheTtlMs;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     for (auto it = entries_.begin(); it != entries_.end();) {
-        if (it->fetchedAt < cutoff || it->qualities.isEmpty()) {
+        if (!fresh(it->fetchedAt, now) || it->qualities.isEmpty()) {
+            dirty_ = true;
             it = entries_.erase(it);
         } else {
             ++it;
@@ -71,7 +79,7 @@ void QualityCache::load() {
         return;
     }
     const QJsonObject entries = document.object().value(QStringLiteral("entries")).toObject();
-    const qint64 cutoff = QDateTime::currentMSecsSinceEpoch() - kQualityCacheTtlMs;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     bool needsWrite = false;
     for (auto it = entries.constBegin(); it != entries.constEnd(); ++it) {
         const QJsonObject record = it.value().toObject();
@@ -86,7 +94,7 @@ void QualityCache::load() {
         const qint64 fetchedAt = atValue < 1e12
                                      ? static_cast<qint64>(atValue * 1000.0)
                                      : static_cast<qint64>(atValue);
-        if (fetchedAt < cutoff) {
+        if (!fresh(fetchedAt, now)) {
             needsWrite = true;
             continue;
         }
@@ -130,11 +138,11 @@ bool QualityCache::trimToLimit() {
 
 void QualityCache::flushNow() {
     const QMutexLocker lock(&mutex_);
+    prune();
     if (!dirty_) {
         // Avoid rewriting unchanged settings during teardown.
         return;
     }
-    prune();
     QJsonObject entries;
     for (auto it = entries_.constBegin(); it != entries_.constEnd(); ++it) {
         QJsonObject heights;
@@ -170,7 +178,7 @@ QMap<int, QString> QualityCache::qualities(const QString& embed) const {
     if (it == entries_.constEnd()) {
         return {};
     }
-    if (it->fetchedAt < QDateTime::currentMSecsSinceEpoch() - kQualityCacheTtlMs) {
+    if (!fresh(it->fetchedAt, QDateTime::currentMSecsSinceEpoch())) {
         return {};
     }
     return it->qualities;

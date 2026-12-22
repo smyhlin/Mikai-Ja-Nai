@@ -48,7 +48,7 @@ for tool in cmake ninja patchelf; do
     exit 1
   fi
 done
-for dependency in qt6-base qt6-declarative qt6-websockets qt6-tools libglvnd; do
+for dependency in qt6-base qt6-declarative qt6-imageformats qt6-websockets qt6-tools libglvnd; do
   if ! pacman -Q "$dependency" >/dev/null 2>&1; then
     printf 'Missing build dependency: %s (pacman -S --needed %s)\n' "$dependency" "$dependency" >&2
     exit 1
@@ -112,7 +112,9 @@ if [[ -n "$anime4k_archive" && ! -f "$anime4k_archive" ]]; then
 fi
 
 build_dir="$work_dir/pkgbuild"
-mkdir -p "$build_dir/out"
+pkg_out="$build_dir/out"
+rm -rf "$pkg_out"
+mkdir -p "$pkg_out"
 sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$digest/" -e "s/@MPV_SHA256@/$mpv_digest/" \
   -e "s/@REVISION@/$revision/" -e "s/@MPV_ARCHIVE_NAME@/$mpv_archive_name/" \
   packaging/arch/PKGBUILD > "$build_dir/PKGBUILD"
@@ -126,12 +128,12 @@ makepkg_args=(--noconfirm --force --cleanbuild --nodeps)
 if ((skip_check)); then makepkg_args+=(--nocheck); fi
 (
   cd "$build_dir"
-  PKGDEST="$build_dir/out" SRCDEST="$build_dir" \
+  PKGDEST="$pkg_out" SRCDEST="$build_dir" \
     MIKAI_ANIME4K_ARCHIVE="$anime4k_archive" makepkg "${makepkg_args[@]}"
 )
 
 shopt -s nullglob
-packages=("$build_dir"/out/*.pkg.tar.*)
+packages=("$pkg_out"/*.pkg.tar.*)
 if (( ${#packages[@]} == 0 )); then
   printf '%s\n' 'makepkg produced no package.' >&2
   exit 3

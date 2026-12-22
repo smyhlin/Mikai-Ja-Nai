@@ -212,8 +212,8 @@ int main(int argc, char** argv) {
         }
         if (heldIdleProved && !pointerWakeProved && chromePhase.elapsed() >= 2600 &&
             controller.autoHidden()) {
-            QMouseEvent move(QEvent::MouseMove, QPointF(20.0, 20.0), Qt::NoButton,
-                             Qt::NoButton, Qt::NoModifier);
+            QMouseEvent move(QEvent::MouseMove, QPointF(20.0, 20.0), QPointF(20.0, 20.0),
+                             Qt::NoButton, Qt::NoButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &move);
             pointerWakeProved = !controller.autoHidden() &&
                                 controller.stateName() == QLatin1String("FULLSCREEN_ACTIVE");

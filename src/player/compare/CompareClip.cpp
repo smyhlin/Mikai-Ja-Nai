@@ -158,111 +158,123 @@ bool writeMp4(QIODevice& out, const QImage frames[2], int delay,
     QByteArray stszData;
     be32(stszData, 0);
     be32(stszData, sampleCount);
-    QByteArray stcoData;
-    be32(stcoData, sampleCount);
-    quint64 sampleOffset = firstOffset64;
     for (quint32 i = 0; i < sampleCount; ++i) {
-        const QByteArray& sample = samples[i & 1u];
-        be32(stcoData, quint32(sampleOffset));
-        be32(stszData, quint32(sample.size()));
-        sampleOffset += quint64(sample.size());
+        be32(stszData, quint32(samples[i & 1u].size()));
     }
-    if (quint64(stcoData.size()) + 16 > kMaxAtomSize) {
+    const auto buildMoov = [&](quint64 dataOffset) -> QByteArray {
+        QByteArray stcoData;
+        be32(stcoData, sampleCount);
+        quint64 sampleOffset = dataOffset;
+        for (quint32 i = 0; i < sampleCount; ++i) {
+            const QByteArray& sample = samples[i & 1u];
+            be32(stcoData, quint32(sampleOffset));
+            sampleOffset += quint64(sample.size());
+        }
+        QByteArray stblChildren;
+        stblChildren.append(fullBox("stsd", 0, 0, stsdData));
+        stblChildren.append(fullBox("stts", 0, 0, sttsData));
+        stblChildren.append(fullBox("stsc", 0, 0, stscData));
+        stblChildren.append(fullBox("stsz", 0, 0, stszData));
+        stblChildren.append(fullBox("stco", 0, 0, stcoData));
+
+        QByteArray dref;
+        be32(dref, 1);
+        dref.append(fullBox("url ", 0, 1, {}));
+        const QByteArray dinf = container("dinf", fullBox("dref", 0, 0, dref));
+        QByteArray minfChildren = fullBox("vmhd", 0, 1, QByteArray(8, '\0'));
+        minfChildren.append(dinf);
+        minfChildren.append(container("stbl", stblChildren));
+        const quint32 durationTicks = frameTicks * sampleCount;
+        QByteArray mdhd;
+        be32(mdhd, 0);
+        be32(mdhd, 0);
+        be32(mdhd, timescale);
+        be32(mdhd, durationTicks);
+        be16(mdhd, 0x55c4);
+        be16(mdhd, 0);
+        QByteArray hdlr;
+        be32(hdlr, 0);
+        hdlr.append("vide", 4);
+        hdlr.append(QByteArray(12, '\0'));
+        hdlr.append("VideoHandler\0", 13);
+        QByteArray mdia;
+        mdia.append(fullBox("mdhd", 0, 0, mdhd));
+        mdia.append(fullBox("hdlr", 0, 0, hdlr));
+        mdia.append(container("minf", minfChildren));
+        QByteArray tkhd;
+        be32(tkhd, 0);
+        be32(tkhd, 0);
+        be32(tkhd, 1);
+        be32(tkhd, 0);
+        be32(tkhd, durationTicks);
+        tkhd.append(QByteArray(8, '\0'));
+        be16(tkhd, 0);
+        be16(tkhd, 0);
+        be16(tkhd, 0);
+        be16(tkhd, 0);
+        be32(tkhd, 0x00010000);
+        be32(tkhd, 0);
+        be32(tkhd, 0);
+        be32(tkhd, 0);
+        be32(tkhd, 0x00010000);
+        be32(tkhd, 0);
+        be32(tkhd, 0);
+        be32(tkhd, 0);
+        be32(tkhd, 0x40000000);
+        be32(tkhd, quint32(frames[0].width()) << 16);
+        be32(tkhd, quint32(frames[0].height()) << 16);
+        QByteArray trakContents = fullBox("tkhd", 0, 7, tkhd);
+        trakContents.append(container("mdia", mdia));
+        const QByteArray trak = container("trak", trakContents);
+        QByteArray mvhd;
+        be32(mvhd, 0);
+        be32(mvhd, 0);
+        be32(mvhd, timescale);
+        be32(mvhd, durationTicks);
+        be32(mvhd, 0x00010000);
+        be16(mvhd, 0x0100);
+        mvhd.append(QByteArray(10, '\0'));
+        be32(mvhd, 0x00010000);
+        be32(mvhd, 0);
+        be32(mvhd, 0);
+        be32(mvhd, 0);
+        be32(mvhd, 0x00010000);
+        be32(mvhd, 0);
+        be32(mvhd, 0);
+        be32(mvhd, 0);
+        be32(mvhd, 0x40000000);
+        mvhd.append(QByteArray(24, '\0'));
+        be32(mvhd, 2);
+        QByteArray moovContents = fullBox("mvhd", 0, 0, mvhd);
+        moovContents.append(trak);
+        return container("moov", moovContents);
+    };
+    if (quint64(sampleCount) * 4 + 20 > kMaxAtomSize) {
         if (error) *error = QCoreApplication::translate("CompareClip", "MP4 chunk table exceeds supported atom limits.");
         return false;
     }
-    QByteArray stblChildren;
-    stblChildren.append(fullBox("stsd", 0, 0, stsdData));
-    stblChildren.append(fullBox("stts", 0, 0, sttsData));
-    stblChildren.append(fullBox("stsc", 0, 0, stscData));
-    stblChildren.append(fullBox("stsz", 0, 0, stszData));
-    stblChildren.append(fullBox("stco", 0, 0, stcoData));
-
-    QByteArray dref;
-    be32(dref, 1);
-    dref.append(fullBox("url ", 0, 1, {}));
-    const QByteArray dinf = container("dinf", fullBox("dref", 0, 0, dref));
-    QByteArray minfChildren = fullBox("vmhd", 0, 1, QByteArray(8, '\0'));
-    minfChildren.append(dinf);
-    minfChildren.append(container("stbl", stblChildren));
-    const quint32 durationTicks = frameTicks * sampleCount;
-    QByteArray mdhd;
-    be32(mdhd, 0);
-    be32(mdhd, 0);
-    be32(mdhd, timescale);
-    be32(mdhd, durationTicks);
-    be16(mdhd, 0x55c4);
-    be16(mdhd, 0);
-    QByteArray hdlr;
-    be32(hdlr, 0);
-    hdlr.append("vide", 4);
-    hdlr.append(QByteArray(12, '\0'));
-    hdlr.append("VideoHandler\0", 13);
-    QByteArray mdia;
-    mdia.append(fullBox("mdhd", 0, 0, mdhd));
-    mdia.append(fullBox("hdlr", 0, 0, hdlr));
-    mdia.append(container("minf", minfChildren));
-    QByteArray tkhd;
-    be32(tkhd, 0);
-    be32(tkhd, 0);
-    be32(tkhd, 1);
-    be32(tkhd, 0);
-    be32(tkhd, durationTicks);
-    tkhd.append(QByteArray(8, '\0'));
-    be16(tkhd, 0);
-    be16(tkhd, 0);
-    be16(tkhd, 0);
-    be16(tkhd, 0);
-    be32(tkhd, 0x00010000);
-    be32(tkhd, 0);
-    be32(tkhd, 0);
-    be32(tkhd, 0);
-    be32(tkhd, 0x00010000);
-    be32(tkhd, 0);
-    be32(tkhd, 0);
-    be32(tkhd, 0);
-    be32(tkhd, 0x40000000);
-    be32(tkhd, quint32(frames[0].width()) << 16);
-    be32(tkhd, quint32(frames[0].height()) << 16);
-    QByteArray trakContents = fullBox("tkhd", 0, 7, tkhd);
-    trakContents.append(container("mdia", mdia));
-    const QByteArray trak = container("trak", trakContents);
-    QByteArray mvhd;
-    be32(mvhd, 0);
-    be32(mvhd, 0);
-    be32(mvhd, timescale);
-    be32(mvhd, durationTicks);
-    be32(mvhd, 0x00010000);
-    be16(mvhd, 0x0100);
-    mvhd.append(QByteArray(10, '\0'));
-    be32(mvhd, 0x00010000);
-    be32(mvhd, 0);
-    be32(mvhd, 0);
-    be32(mvhd, 0);
-    be32(mvhd, 0x00010000);
-    be32(mvhd, 0);
-    be32(mvhd, 0);
-    be32(mvhd, 0);
-    be32(mvhd, 0x40000000);
-    mvhd.append(QByteArray(24, '\0'));
-    be32(mvhd, 2);
-    QByteArray moovContents = fullBox("mvhd", 0, 0, mvhd);
-    moovContents.append(trak);
-    const QByteArray moov = container("moov", moovContents);
-    if (moov.isEmpty() || quint64(moov.size()) + firstOffset64 + payloadBytes > kMaxAtomSize) {
+    const QByteArray moovProbe = buildMoov(firstOffset64);
+    if (moovProbe.isEmpty() || quint64(moovProbe.size()) + firstOffset64 + payloadBytes > kMaxAtomSize) {
         if (error) *error = QCoreApplication::translate("CompareClip", "MP4 metadata exceeds supported atom limits.");
+        return false;
+    }
+    // Faststart layout: ftyp -> moov -> mdat so sequential HTTP readers can decode frame 1 immediately.
+    const QByteArray moov = buildMoov(firstOffset64 + quint64(moovProbe.size()));
+    if (moov.size() != moovProbe.size()) {
+        if (error) *error = QCoreApplication::translate("CompareClip", "MP4 metadata size changed unexpectedly.");
         return false;
     }
     QByteArray mdatHeader;
     be32(mdatHeader, quint32(8 + payloadBytes));
     mdatHeader.append("mdat", 4);
-    if (out.write(ftyp) != ftyp.size() || out.write(mdatHeader) != mdatHeader.size()) return false;
+    if (out.write(ftyp) != ftyp.size() || out.write(moov) != moov.size() ||
+        out.write(mdatHeader) != mdatHeader.size()) return false;
     for (quint32 i = 0; i < sampleCount; ++i) {
         if (cancelled.load(std::memory_order_relaxed)) return false;
         const QByteArray& sample = samples[i & 1u];
         if (out.write(sample) != sample.size()) return false;
     }
-    return !cancelled.load(std::memory_order_relaxed) && out.write(moov) == moov.size();
+    return !cancelled.load(std::memory_order_relaxed);
 }
 
 bool writeWebP(QIODevice& out, const QImage frames[2], int delay,
@@ -317,7 +329,7 @@ bool writeWebP(QIODevice& out, const QImage frames[2], int delay,
 
 bool saveComparisonClip(const QString& path, const QImage& a, const QImage& b, int frameDelayMs,
                         CompareClipFormat format, const std::atomic_bool& cancelled, QString* error,
-                        const QString& protectedSource) {
+                        const QString& protectedSource, bool smooth) {
     const auto fail = [error](const QString& message) { if (error) *error = message; return false; };
     if (error) error->clear();
     if (a.isNull() || b.isNull() || frameDelayMs <= 0 || qint64(frameDelayMs) * 2 > kMaxDurationMs)
@@ -331,7 +343,7 @@ bool saveComparisonClip(const QString& path, const QImage& a, const QImage& b, i
         return fail(QCoreApplication::translate("CompareClip", "Image dimensions or frame duration exceed WebP limits."));
     if (format != CompareClipFormat::Mp4 && format != CompareClipFormat::AnimatedWebP)
         return fail(QCoreApplication::translate("CompareClip", "Unsupported comparison clip format."));
-    QImage frames[2] = {fitFrame(a, size), fitFrame(b, size)};
+    QImage frames[2] = {fitFrame(a, size, smooth), fitFrame(b, size, smooth)};
     if (frames[0].isNull() || frames[1].isNull()) return fail(QCoreApplication::translate("CompareClip", "Not enough memory to prepare comparison frames."));
     if (cancelled.load(std::memory_order_relaxed)) return fail(QCoreApplication::translate("CompareClip", "Clip export cancelled."));
     if (exportDestinationIsSource(protectedSource, path))
@@ -365,7 +377,7 @@ CompareClipExport::~CompareClipExport() {
     cancelled_->store(true, std::memory_order_relaxed);
 }
 void CompareClipExport::start(const QString& path, const QImage& a, const QImage& b, int frameDelayMs, CompareClipFormat format,
-                             const QString& protectedSource) {
+                             const QString& protectedSource, bool smooth) {
     Q_ASSERT(!started_); Q_ASSERT(parent() == nullptr);
     if (started_) return;
     started_ = true;
@@ -374,9 +386,9 @@ void CompareClipExport::start(const QString& path, const QImage& a, const QImage
     const auto alive = alive_;
     QObject* ownerTarget = QCoreApplication::instance();
     CompareClipExport* self = this;
-    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, format, protectedSource, cancelled, alive] {
+    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, format, protectedSource, smooth, cancelled, alive] {
         QString error;
-        const bool succeeded = saveComparisonClip(path, a, b, frameDelayMs, format, *cancelled, &error, protectedSource);
+        const bool succeeded = saveComparisonClip(path, a, b, frameDelayMs, format, *cancelled, &error, protectedSource, smooth);
         if (ownerTarget == nullptr) return;
         QMetaObject::invokeMethod(
             ownerTarget,

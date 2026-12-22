@@ -128,7 +128,10 @@ docker run --rm \
   bash /src/packaging/debian/in-container.sh
 
 shopt -s nullglob
-packages=("$work_dir"/out/*.deb)
+packages=("$work_dir"/mikai-deb-session.*/out/*.deb)
+if (( ${#packages[@]} == 0 )); then
+  packages=("$work_dir"/out/*.deb)
+fi
 if (( ${#packages[@]} == 0 )); then
   printf '%s\n' 'The container produced no package.' >&2
   exit 3

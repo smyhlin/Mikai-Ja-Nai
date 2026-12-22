@@ -26,7 +26,8 @@ AppearanceNotifier& appearanceNotifier();
 theme::Appearance loadAppearance();
 
 /// Writes every appearance key. Called only when the viewer saves Settings.
-void saveAppearance(const theme::Appearance& appearance);
+/// Returns false and leaves currentAppearance() unchanged if QSettings fails.
+bool saveAppearance(const theme::Appearance& appearance);
 
 /// The appearance the running application actually uses. Loaded once at
 /// startup and replaced on save, so callers that paint (covers, page glow) and

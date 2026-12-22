@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -87,20 +88,54 @@ int binChannel(int index, int channel) {
                         : (index & 31);
 }
 
-bool makePalette(const QImage& frame, const std::atomic_bool& cancelled,
+bool collectExactPalette(const std::vector<const QImage*>& frames,
+                         const std::atomic_bool& cancelled,
+                         std::array<PaletteColor, 256>& palette,
+                         std::unordered_map<uint32_t, uint8_t>& exactLookup) {
+    exactLookup.clear();
+    exactLookup.reserve(256);
+    for (const QImage* frame : frames) {
+        for (int y = 0; y < frame->height(); ++y) {
+            if (cancelled.load(std::memory_order_relaxed)) return false;
+            const auto* row = reinterpret_cast<const QRgb*>(frame->constScanLine(y));
+            for (int x = 0; x < frame->width(); ++x) {
+                const QRgb pixel = row[x];
+                const uint32_t key = (static_cast<uint32_t>(qRed(pixel)) << 16) |
+                                     (static_cast<uint32_t>(qGreen(pixel)) << 8) |
+                                     static_cast<uint32_t>(qBlue(pixel));
+                auto it = exactLookup.find(key);
+                if (it != exactLookup.end()) continue;
+                if (exactLookup.size() >= palette.size()) {
+                    exactLookup.clear();
+                    return false;
+                }
+                const uint8_t idx = static_cast<uint8_t>(exactLookup.size());
+                exactLookup.emplace(key, idx);
+                palette[idx] = {static_cast<uint8_t>(qRed(pixel)),
+                                static_cast<uint8_t>(qGreen(pixel)),
+                                static_cast<uint8_t>(qBlue(pixel))};
+            }
+        }
+    }
+    return !exactLookup.empty();
+}
+
+bool makePalette(const std::vector<const QImage*>& frames, const std::atomic_bool& cancelled,
                  std::array<PaletteColor, 256>& palette,
                  std::array<uint8_t, kColorBins>& nearest) {
     std::vector<ColorBin> histogram(kColorBins);
-    for (int y = 0; y < frame.height(); ++y) {
-        if (cancelled.load(std::memory_order_relaxed)) return false;
-        const auto* row = reinterpret_cast<const QRgb*>(frame.constScanLine(y));
-        for (int x = 0; x < frame.width(); ++x) {
-            const QRgb pixel = row[x];
-            auto& bin = histogram[colorBin(qRed(pixel), qGreen(pixel), qBlue(pixel))];
-            ++bin.count;
-            bin.red += qRed(pixel);
-            bin.green += qGreen(pixel);
-            bin.blue += qBlue(pixel);
+    for (const QImage* frame : frames) {
+        for (int y = 0; y < frame->height(); ++y) {
+            if (cancelled.load(std::memory_order_relaxed)) return false;
+            const auto* row = reinterpret_cast<const QRgb*>(frame->constScanLine(y));
+            for (int x = 0; x < frame->width(); ++x) {
+                const QRgb pixel = row[x];
+                auto& bin = histogram[colorBin(qRed(pixel), qGreen(pixel), qBlue(pixel))];
+                ++bin.count;
+                bin.red += qRed(pixel);
+                bin.green += qGreen(pixel);
+                bin.blue += qBlue(pixel);
+            }
         }
     }
 
@@ -201,22 +236,17 @@ bool makePalette(const QImage& frame, const std::atomic_bool& cancelled,
 }
 
 bool writeFrame(QIODevice& output, const QImage& frame, int delay,
+                const std::array<PaletteColor, 256>& palette,
+                const std::array<uint8_t, kColorBins>& nearest,
+                const std::unordered_map<uint32_t, uint8_t>* exactLookup,
                 const std::atomic_bool& cancelled) {
-    std::array<PaletteColor, 256> palette{};
-    std::array<uint8_t, kColorBins> nearest{};
-    if (!makePalette(frame, cancelled, palette, nearest)) return false;
 
     QByteArray header("\x21\xf9\x04\x04", 4);
     appendWord(header, delay);
     header.append("\0\0\x2c\0\0\0\0", 7);
     appendWord(header, frame.width());
     appendWord(header, frame.height());
-    header.append('\x87'); // Local 256-color table.
-    for (const auto& color : palette) {
-        header.append(static_cast<char>(color.red));
-        header.append(static_cast<char>(color.green));
-        header.append(static_cast<char>(color.blue));
-    }
+    header.append('\x00'); // Use global shared palette to avoid unchanged-region flicker.
     header.append('\x08');
     if (output.write(header) != header.size()) return false;
 
@@ -236,18 +266,27 @@ bool writeFrame(QIODevice& output, const QImage& frame, int delay,
         const auto* row = reinterpret_cast<const QRgb*>(frame.constScanLine(y));
         for (int x = 0; x < frame.width(); ++x) {
             const QRgb source = row[x];
-            const int offset = (x + 1) * 3;
-            const int red = std::clamp(qRed(source) + currentError[offset] / 16, 0, 255);
-            const int green = std::clamp(qGreen(source) + currentError[offset + 1] / 16, 0, 255);
-            const int blue = std::clamp(qBlue(source) + currentError[offset + 2] / 16, 0, 255);
-            const uint8_t pixel = nearest[colorBin(red, green, blue)];
-            const auto& quantized = palette[pixel];
-            const int error[3] = {red - quantized.red, green - quantized.green, blue - quantized.blue};
-            for (int channel = 0; channel < 3; ++channel) {
-                currentError[offset + 3 + channel] += error[channel] * 7;
-                nextError[offset - 3 + channel] += error[channel] * 3;
-                nextError[offset + channel] += error[channel] * 5;
-                nextError[offset + 3 + channel] += error[channel];
+            uint8_t pixel = 0;
+            if (exactLookup != nullptr) {
+                const uint32_t key = (static_cast<uint32_t>(qRed(source)) << 16) |
+                                     (static_cast<uint32_t>(qGreen(source)) << 8) |
+                                     static_cast<uint32_t>(qBlue(source));
+                const auto it = exactLookup->find(key);
+                pixel = it != exactLookup->end() ? it->second : 0;
+            } else {
+                const int offset = (x + 1) * 3;
+                const int red = std::clamp(qRed(source) + currentError[offset] / 16, 0, 255);
+                const int green = std::clamp(qGreen(source) + currentError[offset + 1] / 16, 0, 255);
+                const int blue = std::clamp(qBlue(source) + currentError[offset + 2] / 16, 0, 255);
+                pixel = nearest[colorBin(red, green, blue)];
+                const auto& quantized = palette[pixel];
+                const int error[3] = {red - quantized.red, green - quantized.green, blue - quantized.blue};
+                for (int channel = 0; channel < 3; ++channel) {
+                    currentError[offset + 3 + channel] += error[channel] * 7;
+                    nextError[offset - 3 + channel] += error[channel] * 3;
+                    nextError[offset + channel] += error[channel] * 5;
+                    nextError[offset + 3 + channel] += error[channel];
+                }
             }
             if (prefix < 0) {
                 prefix = pixel;
@@ -285,7 +324,7 @@ bool writeFrame(QIODevice& output, const QImage& frame, int delay,
 
 bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
                        int frameDelayMs, const std::atomic_bool& cancelled, QString* error,
-                       const QString& protectedSource) {
+                       const QString& protectedSource, bool smooth) {
     const auto fail = [error](const QString& message) {
         if (error != nullptr) *error = message;
         return false;
@@ -298,25 +337,41 @@ bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
     }
     if (exportDestinationIsSource(protectedSource, path))
         return fail(QCoreApplication::translate("CompareGif", "Choose an output file other than the source video."));
+    const QImage fittedA = fitFrame(a, size, smooth);
+    const QImage fittedB = fitFrame(b, size, smooth);
+    if (fittedA.isNull() || fittedB.isNull()) {
+        return fail(QCoreApplication::translate("CompareGif", "Not enough memory for GIF export."));
+    }
+    std::array<PaletteColor, 256> palette{};
+    std::array<uint8_t, kColorBins> nearest{};
+    std::unordered_map<uint32_t, uint8_t> exactLookup;
+    const bool useExact = collectExactPalette({&fittedA, &fittedB}, cancelled, palette, exactLookup);
+    if (cancelled.load(std::memory_order_relaxed)) {
+        return fail(QCoreApplication::translate("CompareGif", "GIF export cancelled."));
+    }
+    if (!useExact && !makePalette({&fittedA, &fittedB}, cancelled, palette, nearest)) {
+        return fail(QCoreApplication::translate("CompareGif", "GIF export cancelled."));
+    }
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return fail(file.errorString());
     QByteArray header("GIF89a", 6);
     appendWord(header, size.width());
     appendWord(header, size.height());
-    header.append("\x70\0\0", 3);
+    header.append("\xf7\0\0", 3); // Global 256-color table shared across A/B.
+    for (const auto& color : palette) {
+        header.append(static_cast<char>(color.red));
+        header.append(static_cast<char>(color.green));
+        header.append(static_cast<char>(color.blue));
+    }
     header.append("\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0", 19);
     if (file.write(header) != header.size()) return fail(file.errorString());
     const int delay = static_cast<int>(
         std::clamp<qint64>((static_cast<qint64>(frameDelayMs) + 5) / 10, 1, 65535));
-    for (const QImage* image : {&a, &b}) {
+    for (const QImage* frame : {&fittedA, &fittedB}) {
         if (cancelled.load(std::memory_order_relaxed)) {
             return fail(QCoreApplication::translate("CompareGif", "GIF export cancelled."));
         }
-        const QImage frame = fitFrame(*image, size);
-        if (frame.isNull()) {
-            return fail(QCoreApplication::translate("CompareGif", "Not enough memory for GIF export."));
-        }
-        if (!writeFrame(file, frame, delay, cancelled)) {
+        if (!writeFrame(file, *frame, delay, palette, nearest, useExact ? &exactLookup : nullptr, cancelled)) {
             return fail(cancelled.load(std::memory_order_relaxed)
                             ? QCoreApplication::translate("CompareGif", "GIF export cancelled.")
                             : file.errorString());
@@ -347,7 +402,7 @@ CompareGifExport::~CompareGifExport() {
 }
 
 void CompareGifExport::start(const QString& path, const QImage& a, const QImage& b,
-                             int frameDelayMs, const QString& protectedSource) {
+                             int frameDelayMs, const QString& protectedSource, bool smooth) {
     Q_ASSERT(!started_);
     Q_ASSERT(parent() == nullptr);
     if (started_) return;
@@ -358,9 +413,9 @@ void CompareGifExport::start(const QString& path, const QImage& a, const QImage&
     const auto alive = alive_;
     QObject* ownerTarget = QCoreApplication::instance();
     CompareGifExport* self = this;
-    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, protectedSource, cancelled, alive] {
+    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, protectedSource, smooth, cancelled, alive] {
         QString error;
-        const bool succeeded = saveComparisonGif(path, a, b, frameDelayMs, *cancelled, &error, protectedSource);
+        const bool succeeded = saveComparisonGif(path, a, b, frameDelayMs, *cancelled, &error, protectedSource, smooth);
         if (ownerTarget == nullptr) return;
         QMetaObject::invokeMethod(
             ownerTarget,

@@ -1057,7 +1057,7 @@ int runCompareNativeBorrow(const QString& video) {
         const double shift = meanDifference(original, image);
         const QString signature =
             QString::number(image.width()) + QLatin1Char('x') + QString::number(image.height()) +
-            QLatin1Char(':') + QString::number(qHash(image.constBits(), image.sizeInBytes()));
+            QLatin1Char(':') + QString::number(qHashBits(image.constBits(), image.sizeInBytes()));
         const bool duplicate = seen.contains(signature);
         seen.insert(signature);
         std::fprintf(stderr, "%s %s: shift %.4f/255, %dx%d, %lld ms%s\n",
@@ -1236,8 +1236,8 @@ int runCompareRenderOnly(const QString& video) {
         const QImage comparable = image.convertToFormat(QImage::Format_RGB32);
         const QString signature = QString::number(comparable.width()) + QLatin1Char('x') +
                                   QString::number(comparable.height()) + QLatin1Char(':') +
-                                  QString::number(qHash(comparable.constBits(),
-                                                        comparable.sizeInBytes()));
+                                  QString::number(qHashBits(comparable.constBits(),
+                                                            comparable.sizeInBytes()));
         if (const auto duplicate = seenOutputs.constFind(signature);
             duplicate != seenOutputs.cend()) {
             std::fprintf(stderr,
