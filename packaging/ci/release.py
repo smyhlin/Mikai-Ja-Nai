@@ -86,6 +86,10 @@ def package_names(release_version, profile):
             else [f'mikai-{release_version}-linux-x86_64.tar.gz'])
 
 
+def optional_package_names(release_version, profile):
+    return [f'mikai-{release_version}-x86_64.AppImage'] if profile == 'linux-x86_64' else []
+
+
 def release_names(release_version):
     return {name for profile in ('windows-x64', 'linux-x86_64')
             for name in package_names(release_version, profile)} | {
@@ -120,6 +124,16 @@ def assemble(artifacts, output, tag, expected_commit=None):
             raise RuntimeError(f'{profile}: duplicate artifact records in verification report')
         for name in expected:
             path = directory / 'packages' / name
+            if (name not in indexed or path.is_symlink() or not path.is_file()
+                    or digest(path) != indexed[name]['sha256']):
+                raise RuntimeError(f'{profile}: missing or modified verified artifact {name}')
+            shutil.copy2(path, output / name)
+            records.append({'file': name, 'sha256': digest(path), 'bytes': path.stat().st_size,
+                            'profile': profile})
+        for name in optional_package_names(version(), profile):
+            path = directory / 'packages' / name
+            if not path.exists() and name not in indexed:
+                continue
             if (name not in indexed or path.is_symlink() or not path.is_file()
                     or digest(path) != indexed[name]['sha256']):
                 raise RuntimeError(f'{profile}: missing or modified verified artifact {name}')

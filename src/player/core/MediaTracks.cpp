@@ -62,6 +62,9 @@ std::optional<QVector<MediaTrack>> parseMediaTracks(const NodeValue& value, QStr
             else if (key == "demux-channel-count" && field.format == MPV_FORMAT_INT64 &&
                      field.integer > 0 && field.integer <= std::numeric_limits<int>::max())
                 track.audioChannels = static_cast<int>(field.integer);
+            else if (key == "ff-index" && field.format == MPV_FORMAT_INT64 &&
+                     field.integer >= 0 && field.integer <= std::numeric_limits<int>::max())
+                track.ffIndex = static_cast<int>(field.integer);
         }
         if (track.id <= 0) return refuse(QStringLiteral("audio/subtitle track has no positive integer ID"));
         QSet<int64_t>& ids = track.type == MediaTrackType::Audio ? audioIds : subtitleIds;

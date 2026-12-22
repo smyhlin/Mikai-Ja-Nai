@@ -505,9 +505,11 @@ void ClipController::captureTracks() {
     if (source_ == nullptr || invalidated_ || stopped_ || !source_->mediaTracks().ready) return;
     audioTrack_ = source_->mediaTrackSelection().audio;
     externalAudio_.clear();
+    externalAudioFfIndex_ = -1;
     for (const auto& track : source_->mediaTracks().tracks) {
         if (track.type == MediaTrackType::Audio && audioTrack_ && track.id == *audioTrack_ && track.external) {
             externalAudio_ = track.externalFilename;
+            externalAudioFfIndex_ = track.ffIndex;
             break;
         }
     }
@@ -540,7 +542,8 @@ void ClipController::syncPreviewAudio() {
     for (const auto& track : snapshot.tracks) {
         if (track.type != MediaTrackType::Audio) continue;
         if (track.external) {
-            if (!externalAudio_.isEmpty() && track.externalFilename == externalAudio_) {
+            if (!externalAudio_.isEmpty() && track.externalFilename == externalAudio_ &&
+                (externalAudioFfIndex_ < 0 || track.ffIndex == externalAudioFfIndex_)) {
                 select(track.id);
                 return;
             }
@@ -570,6 +573,7 @@ void ClipController::requestExport() {
     request.maximumHeight = qualityHeight_;
     request.audioTrackId = audioTrack_;
     request.externalAudioPath = externalAudio_;
+    request.externalAudioStreamIndex = externalAudioFfIndex_;
     request.sourceOptions = {
         {"user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"},
         {"http-header-fields", "Accept-Language: uk-UA"}};

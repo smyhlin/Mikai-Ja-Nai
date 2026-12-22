@@ -220,6 +220,7 @@ private:
     int qualityHeight_ = 1080;
     std::optional<qint64> audioTrack_;
     QString externalAudio_;
+    int externalAudioFfIndex_ = -1;
     QString previewExternalAudio_;
 
     ClipThumbnailModel thumbnails_;
