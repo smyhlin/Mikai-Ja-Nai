@@ -9,17 +9,18 @@
     <p>Mikai Ja Nai is a Qt desktop video player and Mikai catalogue browser. Ordinary playback
     uses libmpv. Anime4K shader presets and a visual comparison workspace are
     optional; original video playback does not require AI components.</p>
-    <p>The Linux package requires a compatible desktop OpenGL environment and
-    system libmpv. Optional Windows native inference bundles are not included or
-    supported by this Linux release path.</p>
+    <p>The Linux package requires a compatible desktop OpenGL environment.
+    Release archives bundle their own private libmpv runtime; system-libmpv
+    builds use the distribution's libmpv. Optional Windows native inference
+    bundles are not included or supported by this Linux release path.</p>
   </description>
   <launchable type="desktop-id">mikai.desktop</launchable>
   <provides><binary>mikai</binary></provides>
   <categories><category>AudioVideo</category><category>Player</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="@PROJECT_VERSION@" type="development" date="2026-11-22">
-      <description><p>Overhauled Categories, Search, and Teams workflows (60 issues), Qt Quick/QML player polish, crisp vertical scrolling, and TitlePage episode-grid layout fixes.</p></description>
+    <release version="@PROJECT_VERSION@" type="stable" date="2026-12-22">
+      <description><p>Stabilization update across Linux/Windows builds, packaging safety, settings persistence, TitlePage/Search navigation, Cut moment export, Compare, Chromecast casting, and Mikai Web.</p></description>
     </release>
   </releases>
 </component>
