@@ -281,7 +281,7 @@ bool writeFrame(QIODevice& output, const QImage& frame, int delay,
 
 bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
                        int frameDelayMs, const std::atomic_bool& cancelled, QString* error,
-                       const QString& protectedSource) {
+                       const QString& protectedSource, bool smooth) {
     const auto fail = [error](const QString& message) {
         if (error != nullptr) *error = message;
         return false;
@@ -294,8 +294,8 @@ bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
     }
     if (exportDestinationIsSource(protectedSource, path))
         return fail(QCoreApplication::translate("CompareGif", "Choose an output file other than the source video."));
-    const QImage fittedA = fitFrame(a, size);
-    const QImage fittedB = fitFrame(b, size);
+    const QImage fittedA = fitFrame(a, size, smooth);
+    const QImage fittedB = fitFrame(b, size, smooth);
     if (fittedA.isNull() || fittedB.isNull()) {
         return fail(QCoreApplication::translate("CompareGif", "Not enough memory for GIF export."));
     }
@@ -354,7 +354,7 @@ CompareGifExport::~CompareGifExport() {
 }
 
 void CompareGifExport::start(const QString& path, const QImage& a, const QImage& b,
-                             int frameDelayMs, const QString& protectedSource) {
+                             int frameDelayMs, const QString& protectedSource, bool smooth) {
     Q_ASSERT(!started_);
     Q_ASSERT(parent() == nullptr);
     if (started_) return;
@@ -365,9 +365,9 @@ void CompareGifExport::start(const QString& path, const QImage& a, const QImage&
     const auto alive = alive_;
     QObject* ownerTarget = QCoreApplication::instance();
     CompareGifExport* self = this;
-    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, protectedSource, cancelled, alive] {
+    QThreadPool::globalInstance()->start([self, ownerTarget, path, a, b, frameDelayMs, protectedSource, smooth, cancelled, alive] {
         QString error;
-        const bool succeeded = saveComparisonGif(path, a, b, frameDelayMs, *cancelled, &error, protectedSource);
+        const bool succeeded = saveComparisonGif(path, a, b, frameDelayMs, *cancelled, &error, protectedSource, smooth);
         if (ownerTarget == nullptr) return;
         QMetaObject::invokeMethod(
             ownerTarget,
