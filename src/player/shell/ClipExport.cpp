@@ -101,7 +101,8 @@ bool readU32(QFile& file, qint64 offset, quint32& value) {
 }
 
 bool inspectMp4Boxes(QFile& file, qint64 begin, qint64 end, int depth,
-                     const std::string& codec, bool& video, bool& audio, bool& mediaData) {
+                     const std::string& codec, bool& video, bool& audio, bool& mediaData,
+                     bool& hasPositiveDuration) {
     if (depth > 8) return false;
     qint64 offset = begin;
     while (offset + 8 <= end) {
@@ -126,6 +127,20 @@ bool inspectMp4Boxes(QFile& file, qint64 begin, qint64 end, int depth,
         const qint64 payload = offset + header;
         if (type == "mdat") {
             mediaData = true;
+        } else if (type == "mvhd" && boxEnd - payload >= 20) {
+            quint8 version = 0;
+            if (file.seek(payload) && file.read(reinterpret_cast<char*>(&version), 1) == 1) {
+                if (version == 0 && boxEnd - payload >= 20) {
+                    quint32 duration = 0;
+                    if (readU32(file, payload + 16, duration) && duration > 0) hasPositiveDuration = true;
+                } else if (version == 1 && boxEnd - payload >= 32) {
+                    char bytes[8];
+                    if (file.seek(payload + 24) && file.read(bytes, 8) == 8) {
+                        if (qFromBigEndian<quint64>(reinterpret_cast<const uchar*>(bytes)) > 0)
+                            hasPositiveDuration = true;
+                    }
+                }
+            }
         } else if (type == "stsd") {
             if (boxEnd - payload < 8) return false;
             quint32 entries = 0;
@@ -149,7 +164,7 @@ bool inspectMp4Boxes(QFile& file, qint64 begin, qint64 end, int depth,
         } else if (type == "moov" || type == "trak" || type == "mdia" ||
                    type == "minf" || type == "stbl" || type == "edts" ||
                    type == "dinf" || type == "udta") {
-            if (!inspectMp4Boxes(file, payload, boxEnd, depth + 1, codec, video, audio, mediaData)) return false;
+            if (!inspectMp4Boxes(file, payload, boxEnd, depth + 1, codec, video, audio, mediaData, hasPositiveDuration)) return false;
         }
         offset = boxEnd;
     }
@@ -165,8 +180,9 @@ bool mp4ContainsStreams(const QString& path, const std::string& codec, bool requ
     bool video = false;
     bool audio = false;
     bool mediaData = false;
-    if (!inspectMp4Boxes(file, 0, file.size(), 0, codec, video, audio, mediaData)) return false;
-    return video && mediaData && (!requireAudio || audio);
+    bool hasPositiveDuration = false;
+    if (!inspectMp4Boxes(file, 0, file.size(), 0, codec, video, audio, mediaData, hasPositiveDuration)) return false;
+    return video && mediaData && hasPositiveDuration && (!requireAudio || audio);
 }
 
 void publishCodec(const std::shared_ptr<PublishTarget>& slot, const QString& codec) {

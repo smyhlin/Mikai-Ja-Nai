@@ -45,7 +45,7 @@ int bandRange(const QImage& image) {
 }
 
 /// Mean level inside the picture band, over all channels.
-double bandMean(const QImage& image) {
+[[maybe_unused]] double bandMean(const QImage& image) {
     if (image.isNull()) return 0.0;
     const QRect band = pictureBand(image.size());
     const QImage rgb = image.convertToFormat(QImage::Format_RGB888);

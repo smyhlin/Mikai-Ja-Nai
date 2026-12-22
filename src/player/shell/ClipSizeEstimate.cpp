@@ -210,7 +210,7 @@ std::optional<ClipSizeEstimate> estimateClipSize(const ClipEncodingProfile& prof
         outputSize.width() < 2 || outputSize.height() < 2 || (outputSize.width() & 1) ||
         (outputSize.height() & 1) || !std::isfinite(sourceFps) || sourceFps <= 0.0 ||
         sourceFps > 1000.0 || !std::isfinite(durationSeconds) || durationSeconds <= 0.0 ||
-        durationSeconds > 60.0 || !finiteFeatures(features)) return std::nullopt;
+        durationSeconds > 60.0 + 1e-9 || !finiteFeatures(features)) return std::nullopt;
     const double multiplier = std::exp(0.55 * (features.spatial - 0.45) +
         0.30 * (features.temporal - 0.25) + 0.35 * (features.grain - 0.20));
     const double coefficient = profile.encoder == ClipVideoEncoder::H264 ? 0.075 * 1.15 : 0.12;

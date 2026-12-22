@@ -87,20 +87,22 @@ int binChannel(int index, int channel) {
                         : (index & 31);
 }
 
-bool makePalette(const QImage& frame, const std::atomic_bool& cancelled,
+bool makePalette(const std::vector<const QImage*>& frames, const std::atomic_bool& cancelled,
                  std::array<PaletteColor, 256>& palette,
                  std::array<uint8_t, kColorBins>& nearest) {
     std::vector<ColorBin> histogram(kColorBins);
-    for (int y = 0; y < frame.height(); ++y) {
-        if (cancelled.load(std::memory_order_relaxed)) return false;
-        const auto* row = reinterpret_cast<const QRgb*>(frame.constScanLine(y));
-        for (int x = 0; x < frame.width(); ++x) {
-            const QRgb pixel = row[x];
-            auto& bin = histogram[colorBin(qRed(pixel), qGreen(pixel), qBlue(pixel))];
-            ++bin.count;
-            bin.red += qRed(pixel);
-            bin.green += qGreen(pixel);
-            bin.blue += qBlue(pixel);
+    for (const QImage* frame : frames) {
+        for (int y = 0; y < frame->height(); ++y) {
+            if (cancelled.load(std::memory_order_relaxed)) return false;
+            const auto* row = reinterpret_cast<const QRgb*>(frame->constScanLine(y));
+            for (int x = 0; x < frame->width(); ++x) {
+                const QRgb pixel = row[x];
+                auto& bin = histogram[colorBin(qRed(pixel), qGreen(pixel), qBlue(pixel))];
+                ++bin.count;
+                bin.red += qRed(pixel);
+                bin.green += qGreen(pixel);
+                bin.blue += qBlue(pixel);
+            }
         }
     }
 
@@ -201,22 +203,16 @@ bool makePalette(const QImage& frame, const std::atomic_bool& cancelled,
 }
 
 bool writeFrame(QIODevice& output, const QImage& frame, int delay,
+                const std::array<PaletteColor, 256>& palette,
+                const std::array<uint8_t, kColorBins>& nearest,
                 const std::atomic_bool& cancelled) {
-    std::array<PaletteColor, 256> palette{};
-    std::array<uint8_t, kColorBins> nearest{};
-    if (!makePalette(frame, cancelled, palette, nearest)) return false;
 
     QByteArray header("\x21\xf9\x04\x04", 4);
     appendWord(header, delay);
     header.append("\0\0\x2c\0\0\0\0", 7);
     appendWord(header, frame.width());
     appendWord(header, frame.height());
-    header.append('\x87'); // Local 256-color table.
-    for (const auto& color : palette) {
-        header.append(static_cast<char>(color.red));
-        header.append(static_cast<char>(color.green));
-        header.append(static_cast<char>(color.blue));
-    }
+    header.append('\x00'); // Use global shared palette to avoid unchanged-region flicker.
     header.append('\x08');
     if (output.write(header) != header.size()) return false;
 
@@ -298,25 +294,36 @@ bool saveComparisonGif(const QString& path, const QImage& a, const QImage& b,
     }
     if (exportDestinationIsSource(protectedSource, path))
         return fail(QCoreApplication::translate("CompareGif", "Choose an output file other than the source video."));
+    const QImage fittedA = fitFrame(a, size);
+    const QImage fittedB = fitFrame(b, size);
+    if (fittedA.isNull() || fittedB.isNull()) {
+        return fail(QCoreApplication::translate("CompareGif", "Not enough memory for GIF export."));
+    }
+    std::array<PaletteColor, 256> palette{};
+    std::array<uint8_t, kColorBins> nearest{};
+    if (!makePalette({&fittedA, &fittedB}, cancelled, palette, nearest)) {
+        return fail(QCoreApplication::translate("CompareGif", "GIF export cancelled."));
+    }
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return fail(file.errorString());
     QByteArray header("GIF89a", 6);
     appendWord(header, size.width());
     appendWord(header, size.height());
-    header.append("\x70\0\0", 3);
+    header.append("\xf7\0\0", 3); // Global 256-color table shared across A/B.
+    for (const auto& color : palette) {
+        header.append(static_cast<char>(color.red));
+        header.append(static_cast<char>(color.green));
+        header.append(static_cast<char>(color.blue));
+    }
     header.append("\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0", 19);
     if (file.write(header) != header.size()) return fail(file.errorString());
     const int delay = static_cast<int>(
         std::clamp<qint64>((static_cast<qint64>(frameDelayMs) + 5) / 10, 1, 65535));
-    for (const QImage* image : {&a, &b}) {
+    for (const QImage* frame : {&fittedA, &fittedB}) {
         if (cancelled.load(std::memory_order_relaxed)) {
             return fail(QCoreApplication::translate("CompareGif", "GIF export cancelled."));
         }
-        const QImage frame = fitFrame(*image, size);
-        if (frame.isNull()) {
-            return fail(QCoreApplication::translate("CompareGif", "Not enough memory for GIF export."));
-        }
-        if (!writeFrame(file, frame, delay, cancelled)) {
+        if (!writeFrame(file, *frame, delay, palette, nearest, cancelled)) {
             return fail(cancelled.load(std::memory_order_relaxed)
                             ? QCoreApplication::translate("CompareGif", "GIF export cancelled.")
                             : file.errorString());

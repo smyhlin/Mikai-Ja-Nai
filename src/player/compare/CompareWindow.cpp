@@ -2525,7 +2525,9 @@ void CompareWindow::exportComparison() {
     dialog->deleteLater();
     exportDialogActive_ = false;
     updateExport();
-    if (result != QDialog::Accepted || path.isEmpty() || !isVisible()) return;
+    if (result != QDialog::Accepted || path.isEmpty() || !isVisible() ||
+        !exportButton_->isEnabled() || frozenSource_ != source ||
+        renderedA_.cacheKey() != a.cacheKey() || renderedB_.cacheKey() != b.cacheKey()) return;
 
     auto finish = [this, path](bool succeeded, const QString& error) {
         gifExport_.clear();
