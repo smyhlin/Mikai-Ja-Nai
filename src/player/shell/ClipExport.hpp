@@ -25,6 +25,7 @@ struct ClipExportRequest {
     int maximumHeight = 1080;
     std::optional<qint64> audioTrackId;
     QString externalAudioPath;
+    int externalAudioStreamIndex = -1;
     std::vector<std::pair<std::string, std::string>> sourceOptions;
 };
 

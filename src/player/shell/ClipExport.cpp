@@ -11,8 +11,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMetaObject>
 #include <QPointer>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QThreadPool>
 #include <QRunnable>
@@ -196,8 +201,39 @@ void publishCodec(const std::shared_ptr<PublishTarget>& slot, const QString& cod
     }, Qt::QueuedConnection);
 }
 
+void probeSourceGeometryAndHdr(const QString& source, int& rotation, bool& isHdr) {
+    rotation = 0;
+    isHdr = false;
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffprobe.isEmpty() || source.isEmpty()) return;
+    QProcess proc;
+    proc.setStandardInputFile(QProcess::nullDevice());
+    proc.setStandardErrorFile(QProcess::nullDevice());
+    proc.start(ffprobe, {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("v:0"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=color_transfer:stream_side_data=rotation"),
+        QStringLiteral("-of"), QStringLiteral("json"), source});
+    if (!proc.waitForFinished(5000) || proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)
+        return;
+    const QJsonArray streams = QJsonDocument::fromJson(proc.readAllStandardOutput())
+        .object().value(QStringLiteral("streams")).toArray();
+    if (streams.isEmpty()) return;
+    const QJsonObject video = streams.first().toObject();
+    const QString transfer = video.value(QStringLiteral("color_transfer")).toString();
+    isHdr = (transfer == QLatin1String("smpte2084") || transfer == QLatin1String("arib-std-b67"));
+    for (const QJsonValue& entry : video.value(QStringLiteral("side_data_list")).toArray()) {
+        const QJsonObject obj = entry.toObject();
+        if (obj.contains(QStringLiteral("rotation"))) {
+            rotation = obj.value(QStringLiteral("rotation")).toInt();
+            break;
+        }
+    }
+}
+
 bool hasSelectedAudioTrack(mpv_handle* handle, mplayer::MpvApi& api,
-                          qint64 requestedTrack, const QString& expectedExternalPath) {
+                          qint64 requestedTrack, const QString& expectedExternalPath,
+                          int expectedExternalFfIndex = -1) {
     mpv_node node{};
     if (api.functions().getProperty(handle, "track-list", MPV_FORMAT_NODE, &node) < 0) return false;
     // Copy into owned storage first, then read the validated parse: the raw
@@ -216,7 +252,32 @@ bool hasSelectedAudioTrack(mpv_handle* handle, mplayer::MpvApi& api,
         if (!track.externalKnown || !track.external) continue;
         const QString selectedPath = QFileInfo(track.externalFilename).canonicalFilePath();
         const QString requestedPath = QFileInfo(expectedExternalPath).canonicalFilePath();
-        if (!selectedPath.isEmpty() && selectedPath == requestedPath) return true;
+        if (selectedPath.isEmpty() || selectedPath != requestedPath) continue;
+        if (expectedExternalFfIndex >= 0 && track.ffIndex != expectedExternalFfIndex) continue;
+        return true;
+    }
+    return false;
+}
+
+bool selectExternalAudioTrackByFfIndex(mpv_handle* handle, mplayer::MpvApi& api,
+                                       const QString& expectedExternalPath,
+                                       int expectedFfIndex, qint64& selectedId) {
+    mpv_node node{};
+    if (api.functions().getProperty(handle, "track-list", MPV_FORMAT_NODE, &node) < 0) return false;
+    mplayer::NodeValue value;
+    mplayer::copyNode(&node, value);
+    api.functions().freeNodeContents(&node);
+    const std::optional<QVector<mplayer::MediaTrack>> tracks =
+        mplayer::parseMediaTracks(value, nullptr);
+    if (!tracks.has_value()) return false;
+    const QString requestedPath = QFileInfo(expectedExternalPath).canonicalFilePath();
+    for (const mplayer::MediaTrack& track : *tracks) {
+        if (track.type != mplayer::MediaTrackType::Audio || !track.externalKnown || !track.external)
+            continue;
+        if (QFileInfo(track.externalFilename).canonicalFilePath() != requestedPath) continue;
+        if (track.ffIndex != expectedFfIndex) continue;
+        selectedId = track.id;
+        return api.functions().setProperty(handle, "aid", MPV_FORMAT_INT64, &selectedId) >= 0;
     }
     return false;
 }
@@ -292,8 +353,18 @@ void ClipExport::start(const ClipExportRequest& request) {
             failure = QObject::tr("Choose an output file other than the source video.");
             done(); return;
         }
+        int sourceRotation = 0;
+        bool sourceIsHdr = false;
+        probeSourceGeometryAndHdr(request.source, sourceRotation, sourceIsHdr);
+        ClipExportRequest sizedRequest = request;
+        const bool quarterTurn = (std::abs(sourceRotation) % 180) == 90;
+        if (quarterTurn && request.sourceSize.isValid()) {
+            sizedRequest.sourceSize = QSize(request.sourceSize.height(), request.sourceSize.width());
+        }
         QSize size;
-        if (!outputSize(request, size, failure)) { done(); return; }
+        if (!outputSize(sizedRequest, size, failure)) { done(); return; }
+        // mpv applies display rotation after vf, so scale in coded frame orientation.
+        const QSize codedSize = quarterTurn ? QSize(size.height(), size.width()) : size;
 
         QTemporaryFile temporary(destination.dir().filePath(QStringLiteral(".clip-export-XXXXXX.mp4")));
         if (!temporary.open()) {
@@ -326,8 +397,13 @@ void ClipExport::start(const ClipExportRequest& request) {
             options.emplace_back("ovcopts", profile.videoOptions);
             options.emplace_back("oac", audioOff ? "no" : "aac");
             options.emplace_back("ofopts", "movflags=+faststart");
-            options.emplace_back("vf", "scale=" + std::to_string(size.width()) + ":" +
-                std::to_string(size.height()) + ",format=fmt=yuv420p");
+            std::string vfChain = "scale=" + std::to_string(codedSize.width()) + ":" +
+                std::to_string(codedSize.height()) + ",format=fmt=yuv420p";
+            if (sourceIsHdr) {
+                vfChain = "lavfi=[zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+                          "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv]," + vfChain;
+            }
+            options.emplace_back("vf", vfChain);
             if (audioOff) options.emplace_back("audio", "no");
             if (!request.externalAudioPath.isEmpty())
                 options.emplace_back("aid", "auto");
@@ -413,11 +489,24 @@ void ClipExport::start(const ClipExportRequest& request) {
                     }
                 } else if (event->event_id == MPV_EVENT_FILE_LOADED) {
                     const bool externalAudioRequested = !request.externalAudioPath.isEmpty();
-                    const qint64 requestedAudio = externalAudioRequested
+                    qint64 requestedAudio = externalAudioRequested
                         ? 0 : request.audioTrackId.value_or(0);
+                    if (externalAudioRequested && request.externalAudioStreamIndex >= 0) {
+                        qint64 matchedId = 0;
+                        if (!selectExternalAudioTrackByFfIndex(
+                                handle->raw(), api, request.externalAudioPath,
+                                request.externalAudioStreamIndex, matchedId)) {
+                            failure = QObject::tr("The selected audio stream in the sidecar could not be loaded.");
+                            const char* stop[] = {"stop", nullptr};
+                            api.functions().command(handle->raw(), stop);
+                            break;
+                        }
+                        requestedAudio = matchedId;
+                    }
                     requireAudio = !audioOff && hasSelectedAudioTrack(
                         handle->raw(), api, requestedAudio,
-                        externalAudioRequested ? request.externalAudioPath : QString());
+                        externalAudioRequested ? request.externalAudioPath : QString(),
+                        externalAudioRequested ? request.externalAudioStreamIndex : -1);
                     const bool audioExplicit = !request.externalAudioPath.isEmpty() ||
                         (request.audioTrackId && *request.audioTrackId > 0);
                     if (audioExplicit && !requireAudio) {
