@@ -8,6 +8,8 @@
 
 #include <QFile>
 #include <QImageReader>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 
 using mplayer::shell::CompareClipFormat;
@@ -123,4 +125,66 @@ void TestCompareClip::refusesProtectedSourceAndAliases() {
                                 cancelled, &error, source), qPrintable(error));
     QVERIFY(original.open(QIODevice::ReadOnly));
     QCOMPARE(original.readAll(), QByteArray("original"));
+}
+
+void TestCompareClip::mp4PlacesMoovBeforeMdatForSequentialStreaming() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("faststart.mp4"));
+    QImage a(64, 36, QImage::Format_RGB32);
+    a.fill(Qt::red);
+    QImage b(64, 36, QImage::Format_RGB32);
+    b.fill(Qt::blue);
+    std::atomic_bool cancelled{false};
+    QString error;
+    QVERIFY2(saveComparisonClip(path, a, b, 200, CompareClipFormat::Mp4, cancelled, &error), qPrintable(error));
+
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray bytes = file.readAll();
+    const int moovPos = findTag(bytes, "moov");
+    const int mdatPos = findTag(bytes, "mdat");
+    QVERIFY(moovPos > 0);
+    QVERIFY(mdatPos > moovPos);
+
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (!ffmpeg.isEmpty()) {
+        QProcess proc;
+        proc.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"),
+                            QStringLiteral("-i"), QStringLiteral("pipe:0"),
+                            QStringLiteral("-frames:v"), QStringLiteral("1"),
+                            QStringLiteral("-f"), QStringLiteral("framemd5"), QStringLiteral("-")});
+        QVERIFY(proc.waitForStarted(5000));
+        proc.write(bytes);
+        proc.closeWriteChannel();
+        QVERIFY(proc.waitForFinished(10000));
+        QCOMPARE(proc.exitCode(), 0);
+        QVERIFY2(!proc.readAllStandardOutput().trimmed().isEmpty(), "sequential pipe decode produced no frame");
+    }
+}
+
+void TestCompareClip::nearestNeighborWebPResizesWithoutIntermediateShades() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("nearest.webp"));
+    QImage a(12, 8, QImage::Format_RGB32);
+    for (int y = 0; y < a.height(); ++y) {
+        auto* row = reinterpret_cast<QRgb*>(a.scanLine(y));
+        for (int x = 0; x < a.width(); ++x) row[x] = (x & 1) ? qRgb(255, 255, 255) : qRgb(0, 0, 0);
+    }
+    QImage b(48, 32, QImage::Format_RGB32);
+    b.fill(Qt::black);
+    std::atomic_bool cancelled{false};
+    QString error;
+    QVERIFY2(saveComparisonClip(path, a, b, 200, CompareClipFormat::AnimatedWebP, cancelled, &error, {}, /*smooth=*/false),
+             qPrintable(error));
+
+    QImageReader reader(path);
+    const QImage f0 = reader.read();
+    QCOMPARE(f0.size(), QSize(48, 32));
+    for (int x = 4; x < 44; ++x) {
+        const int level = qRed(f0.pixel(x, 16));
+        QVERIFY2(level == 0 || level == 255,
+                 qPrintable(QStringLiteral("unexpected interpolated WebP level %1 at x=%2").arg(level).arg(x)));
+    }
 }

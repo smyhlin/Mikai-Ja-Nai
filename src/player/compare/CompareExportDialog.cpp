@@ -45,8 +45,9 @@ QString defaultDirectory() {
 
 }  // namespace
 
-CompareExportDialog::CompareExportDialog(QWidget* parent, const QString& protectedSource)
-    : QDialog(parent), protectedSource_(protectedSource) {
+CompareExportDialog::CompareExportDialog(QWidget* parent, const QString& protectedSource,
+                                         int flickerHz)
+    : QDialog(parent), protectedSource_(protectedSource), flickerHz_(flickerHz) {
     setWindowTitle(tr("Export comparison"));
     setModal(true);
 
@@ -63,6 +64,12 @@ CompareExportDialog::CompareExportDialog(QWidget* parent, const QString& protect
     auto* formatLabel = new QLabel(tr("Format:"), this);
     formatLabel->setBuddy(formatCombo_);
     form->addRow(formatLabel, formatCombo_);
+
+    cadenceNote_ = new QLabel(this);
+    cadenceNote_->setObjectName(QStringLiteral("compareExportCadenceNote"));
+    cadenceNote_->setWordWrap(true);
+    cadenceNote_->setVisible(false);
+    form->addRow(QString(), cadenceNote_);
 
     auto* directoryRow = new QHBoxLayout;
     directoryEdit_ = new QLineEdit(defaultDirectory(), this);
@@ -110,6 +117,30 @@ void CompareExportDialog::chooseDirectory() {
 }
 
 void CompareExportDialog::updateExtension() {
+    if (cadenceNote_ != nullptr) {
+        if (format() == CompareExportFormat::Gif && flickerHz_ > 0) {
+            const int rawMs = 1000 / std::max(1, flickerHz_);
+            const int gifCs = static_cast<int>(
+                std::clamp<qint64>((static_cast<qint64>(rawMs) + 5) / 10, 1, 65535));
+            const int gifMs = gifCs * 10;
+            if (gifMs != rawMs) {
+                cadenceNote_->setText(
+                    tr("GIF rounds delays to 10 ms steps: %1 Hz exports at %2 ms/frame (~%3 Hz). "
+                       "Animated WebP keeps %4 ms/frame.")
+                        .arg(flickerHz_)
+                        .arg(gifMs)
+                        .arg(1000.0 / gifMs, 0, 'f', 1)
+                        .arg(rawMs));
+                cadenceNote_->setVisible(true);
+            } else {
+                cadenceNote_->clear();
+                cadenceNote_->setVisible(false);
+            }
+        } else {
+            cadenceNote_->clear();
+            cadenceNote_->setVisible(false);
+        }
+    }
     const QString suffix = extensionFor(format());
     QString name = fileNameEdit_->text();
     if (name.isEmpty()) {

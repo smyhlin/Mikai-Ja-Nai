@@ -203,7 +203,9 @@ private:
     quint64 sourceEpoch_ = 0;
     double anchor_ = 0.0;
     ClipSelection selection_;
+    QSize uprightSourceSize() const;
     QSize sourceSize_;
+    int sourceRotation_ = 0;
     double sourceFps_ = 0.0;
     double position_ = 0.0;
     bool loopPreview_ = true;

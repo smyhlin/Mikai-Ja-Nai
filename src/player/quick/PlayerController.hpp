@@ -101,6 +101,7 @@ public:
     Q_PROPERTY(bool seriesExpanded READ seriesExpanded NOTIFY seriesExpandedChanged)
 
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
+    Q_PROPERTY(bool seekable READ seekable NOTIFY seekableChanged)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
     Q_PROPERTY(bool enginePauseHold READ enginePauseHold NOTIFY enginePauseHoldChanged)
@@ -416,6 +417,7 @@ public:
     bool seriesExpanded() const { return seriesExpanded_; }
 
     double duration() const { return duration_; }
+    bool seekable() const;
     double position() const { return position_; }
     bool playing() const { return playing_; }
     bool enginePauseHold() const { return enginePauseHold_; }
@@ -564,6 +566,7 @@ signals:
     void episodeSteppingChanged();
     void playlistChanged();
     void durationChanged();
+    void seekableChanged();
     void positionChanged();
     void playingChanged();
     void enginePauseHoldChanged();
@@ -881,7 +884,17 @@ private:
     double episodeResumeSeconds_ = 0.0;
     std::optional<double> episodeStartSeconds_;
     std::optional<double> episodeStartPending_;
+    bool episodeStartFallbackScheduled_ = false;
     double episodeSeekPending_ = 0.0;
+    bool episodeSeekFallbackScheduled_ = false;
+    struct CarriedTrackIdentity {
+        bool valid = false;
+        QString language;
+        QString title;
+    };
+    CarriedTrackIdentity carriedAudioIdentity_;
+    CarriedTrackIdentity carriedSubtitleIdentity_;
+    uint64_t carriedTrackIdentityEpoch_ = 0;
     /// Media token whose resume box was already offered; direct media is 0.
     quint64 resumeOfferedToken_ = static_cast<quint64>(-1);
     bool resumePending_ = false;

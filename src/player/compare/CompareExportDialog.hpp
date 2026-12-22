@@ -4,6 +4,7 @@
 #include <QString>
 
 class QComboBox;
+class QLabel;
 class QLineEdit;
 class QWidget;
 
@@ -15,7 +16,8 @@ class CompareExportDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit CompareExportDialog(QWidget* parent = nullptr, const QString& protectedSource = {});
+    explicit CompareExportDialog(QWidget* parent = nullptr, const QString& protectedSource = {},
+                                 int flickerHz = 0);
 
     QString outputPath() const { return outputPath_; }
     CompareExportFormat format() const;
@@ -28,8 +30,10 @@ private:
     QLineEdit* directoryEdit_ = nullptr;
     QLineEdit* fileNameEdit_ = nullptr;
     QComboBox* formatCombo_ = nullptr;
+    QLabel* cadenceNote_ = nullptr;
     QString outputPath_;
     QString protectedSource_;
+    int flickerHz_ = 0;
 };
 
 }  // namespace mplayer::shell

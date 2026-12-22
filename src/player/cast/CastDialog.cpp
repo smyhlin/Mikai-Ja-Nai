@@ -102,8 +102,10 @@ struct CastDialog::Preparation {
     PreparedMedia result;
 };
 
-CastDialog::CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition)
-    : QDialog(nullptr), source_(std::move(source)), currentPosition_(std::move(currentPosition)), lan_(this) {
+CastDialog::CastDialog(Source source, QWindow* owner, std::function<std::optional<double>()> currentPosition,
+                       std::function<std::optional<int>()> currentAudioTrack)
+    : QDialog(nullptr), source_(std::move(source)), currentPosition_(std::move(currentPosition)),
+      currentAudioTrack_(std::move(currentAudioTrack)), lan_(this) {
     setWindowTitle(tr("Play on another device"));
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
@@ -515,10 +517,25 @@ void CastDialog::startShare() {
     }
     const double clampedPosition = std::clamp(*position, 0.0, std::max(0.0, source_.duration - 0.1));
     const auto selectedMode = VideoMode(mode_->currentData().toInt());
+    const QString selectedInterface = interfaces_->currentData().toString();
+    int selectedAudioTrack = source_.audioTrackIndex;
+    if (currentAudioTrack_) {
+        if (const auto liveAudio = currentAudioTrack_(); liveAudio.has_value()) {
+            selectedAudioTrack = *liveAudio;
+        }
+    }
+    if (selectedMode == VideoMode::Compatible && selectedAudioTrack == -3) {
+        status_->setText(tr("External audio sidecars cannot be forwarded in Compatible sharing; select an embedded audio track or Audio Off."));
+        preparationFailed_ = true;
+        updateControls();
+        return;
+    }
     if (!lan_.mediaUrl().isEmpty()) {
         const bool needReprepare = loadFailed_ && (
+            selectedMode != preparedMode_ ||
+            selectedInterface != preparedInterface_ ||
             (lan_.isStreaming() && std::abs(clampedPosition - source_.position) > 1.0) ||
-            (selectedMode == VideoMode::OriginalMp4) == lan_.isStreaming());
+            (lan_.isStreaming() && selectedAudioTrack != preparedAudioTrack_));
         if (!needReprepare) {
             if (television) loadReceiver();
             if (destination == kAppleTv) loadAppleTv();
@@ -527,6 +544,10 @@ void CastDialog::startShare() {
         stopShare();
     }
     source_.position = clampedPosition;
+    source_.audioTrackIndex = selectedAudioTrack;
+    preparedMode_ = selectedMode;
+    preparedInterface_ = selectedInterface;
+    preparedAudioTrack_ = selectedAudioTrack;
     preparationFailed_ = false;
     auto request = std::make_shared<Preparation>();
     request->files = std::make_shared<QTemporaryDir>();
@@ -884,7 +905,7 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
                                      : tr("Chromecast playback ended."));
     } else if (kind == QLatin1String("error")) {
         loading_ = false;
-        loadFailed_ = true;
+        if (!casting_) loadFailed_ = true;
         if (event.value(QStringLiteral("code")) == QLatin1String("deviceMissing")) {
             castStatus_->setText(tr("That Chromecast is no longer available. Find devices again."));
             updateControls();

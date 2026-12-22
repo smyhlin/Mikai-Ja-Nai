@@ -2186,7 +2186,7 @@ async function refreshHistory() {
       const clampedPage = libraryTab === "history" ? lastHistoryPage
         : libraryTab === "continue" ? lastContinuePage : requested;
       if (section && (libraryTab === "history" || libraryTab === "continue") && clampedPage !== requested &&
-          !section.querySelector('[data-confirm="true"]') && !section.contains(document.activeElement)) {
+          !section.querySelector('[data-confirm="true"]')) {
         location.replace(libraryRoute(libraryTab, {page:clampedPage}));
         renderHistoryLibrary(section, libraryTab);
       } else if (section && clampedPage === requested &&
@@ -2626,7 +2626,7 @@ Object.assign(en, {
   licenses: "Licenses", posters: "Ukrainian posters", randomTitle: "Surprise me", allTitles: "All titles",
   all: "All", overview: "Overview", credits: "Credits", voiceCast: "Voice cast", staff: "Staff", comments: "Discussion",
   relatedTitles: "Related titles", similarTitles: "You may also like", artwork: "Artwork", titleInformation: "About this title",
-  viewOnMikai: "View on Mikai", openOnDesktop: "Open on PC", sentToDesktop: "Sent to your PC",
+  viewOnMikai: "View on Mikai", openOnDesktop: "Open on PC", sentToDesktop: "Opened on your PC",
   desktopUnavailable: "This desktop action is unavailable in this session.", desktopActionFailed: "The PC could not complete that action.",
   currentEpisode: "Selected episode", markWatched: "Mark as watched", markUnwatched: "Mark as unwatched",
   resetProgress: "Reset progress", progressReset: "Progress reset", historyUpdated: "History updated on PC",
@@ -2695,7 +2695,7 @@ Object.assign(uk, {
   licenses: "Ліцензії", posters: "Українські постери", randomTitle: "Випадковий тайтл", allTitles: "Усі тайтли",
   all: "Усі", overview: "Огляд", credits: "Учасники", voiceCast: "Озвучення", staff: "Автори", comments: "Обговорення",
   relatedTitles: "Пов’язані тайтли", similarTitles: "Може сподобатися", artwork: "Зображення", titleInformation: "Про тайтл",
-  viewOnMikai: "На сайті Mikai", openOnDesktop: "Відкрити на ПК", sentToDesktop: "Надіслано на ваш ПК",
+  viewOnMikai: "На сайті Mikai", openOnDesktop: "Відкрити на ПК", sentToDesktop: "Відкрито на вашому ПК",
   desktopUnavailable: "Ця дія недоступна в поточному сеансі.", desktopActionFailed: "ПК не зміг виконати цю дію.",
   currentEpisode: "Вибрана серія", markWatched: "Позначити переглянутою", markUnwatched: "Позначити непереглянутою",
   resetProgress: "Скинути прогрес", progressReset: "Прогрес скинуто", historyUpdated: "Історію оновлено на ПК",
@@ -3793,11 +3793,21 @@ function renderHistoryLibrary(target, tab) {
     if (current && tab !== "recent") {
       const watched = history.watched?.includes(current);
       actions.append(actionButton(t(watched ? "markUnwatched" : "markWatched"), event => runAction(event.currentTarget, async () => {
-        await historyAction("watched", {ref:item.ref, episode:current, watched:!watched}); renderHistoryLibrary(target, tab);
+        await historyAction("watched", {ref:item.ref, episode:current, watched:!watched});
+        if (currentView !== "library" || libraryTab !== tab || !target.isConnected) return;
+        const clamped = tab === "history" ? lastHistoryPage : tab === "continue" ? lastContinuePage : requestedHistoryPage();
+        if ((tab === "history" || tab === "continue") && clamped !== requestedHistoryPage())
+          location.replace(libraryRoute(tab, {page:clamped}));
+        renderHistoryLibrary(target, tab);
       }, "historyUpdated"), "text-button"));
     }
     const remove = actionButton(t(tab === "recent" ? "removeRecent" : "removeHistory"), event => confirmAction(event.currentTarget, async () => {
-      await historyAction(tab === "recent" ? "recent.remove" : "remove-title", {ref:item.ref}); renderHistoryLibrary(target, tab);
+      await historyAction(tab === "recent" ? "recent.remove" : "remove-title", {ref:item.ref});
+      if (currentView !== "library" || libraryTab !== tab || !target.isConnected) return;
+      const clamped = tab === "history" ? lastHistoryPage : tab === "continue" ? lastContinuePage : requestedHistoryPage();
+      if ((tab === "history" || tab === "continue") && clamped !== requestedHistoryPage())
+        location.replace(libraryRoute(tab, {page:clamped}));
+      renderHistoryLibrary(target, tab);
     }), "text-button subtle"); actions.append(remove); row.append(card, actions); grid.append(row);
   }
   target.replaceChildren(heading, make("p", t("historyPrivacy"), "note"), grid.children.length ? grid : emptyState("emptyHistory", "emptyHistoryNote", (() => {
@@ -4033,6 +4043,12 @@ async function openListEditor(ref, provided = null) {
   extra.append(dates);
   if (saved.startedAt || saved.finishedAt) extra.append(make("p", t("savedWatchDateNote"), "note"));
   extra.append(more); form.append(grid, field(t("notes"), note), actions, extra);
+  dialog.addEventListener("close", () => {
+    if (rewatchMutated && currentView === "library" && libraryTab === "list") {
+      rewatchMutated = false;
+      navigate(true);
+    }
+  });
   form.addEventListener("submit", event => { event.preventDefault(); runAction(save, async () => {
     const values = draft();
     const payload = Object.fromEntries(Object.entries(values).filter(([key,value]) => {
@@ -4040,7 +4056,9 @@ async function openListEditor(ref, provided = null) {
       return existing ? value !== saved[key] : key !== "rewatches" || value !== 0;
     }));
     if (Object.keys(payload).length) await accountAction("list.put", {ref}, payload);
-    dialog.close(); if (currentView === "library" && (Object.keys(payload).length || rewatchMutated)) navigate(true);
+    const shouldRefresh = currentView === "library" && (Object.keys(payload).length || rewatchMutated);
+    rewatchMutated = false;
+    dialog.close(); if (shouldRefresh) navigate(true);
   }, ""); }); body.replaceChildren(form);
 }
 Object.assign(en, {
@@ -4848,13 +4866,19 @@ function renderPlayerSource() {
   }
   const linkDetails=make("details","","player-link-disclosure");linkDetails.append(make("summary",t("playerOpenLink")));
   const form=make("form","","player-link-form"),input=make("input"); input.type="url"; input.required=true; input.maxLength=4096; input.placeholder="https://…";input.id="player-source-url";input.setAttribute("aria-label",t("directLabel"));
-  const open=make("button",t("open"),"primary");open.id="player-source-open";open.type="submit";open.disabled=preparing||stopping||!!ownedReceipt?.pending;form.append(input,open);linkDetails.append(form);target.append(linkDetails);
+  const canBrowserDirect = !context.processing || context.processing.family === "none";
+  const directCheck = make("input"); directCheck.type = "checkbox"; directCheck.id = "player-source-direct-original";
+  directCheck.checked = Boolean(context.browserOriginal && canBrowserDirect);
+  directCheck.disabled = !canBrowserDirect;
+  const directOption = make("label", "", "check");
+  directOption.append(directCheck, make("span", t("browserOriginal")));
+  const open=make("button",t("open"),"primary");open.id="player-source-open";open.type="submit";open.disabled=preparing||stopping||!!ownedReceipt?.pending;form.append(input,open,directOption);linkDetails.append(form);target.append(linkDetails);
   form.addEventListener("submit", async event=>{
     event.preventDefault();const source={kind:"direct",url:input.value.trim()};
     if(!validPlaybackSource(source)){showToast(t("invalidLink"),true);return;}
     if(stopping||preparing||ownedReceipt?.pending)return;
     source.url = new URL(source.url).href;
-    if (context.browserOriginal && (!context.processing || context.processing.family === "none")) {
+    if (directCheck.checked && canBrowserDirect) {
       closePlayerPanel(false);
       tvRemote?.preparePlayback();
       if (!await stopPlayback()) return;

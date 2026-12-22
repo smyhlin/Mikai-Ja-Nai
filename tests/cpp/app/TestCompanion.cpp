@@ -89,6 +89,7 @@ private slots:
     void activePlaybackRecoveryIsExplicitAndGenerationSafe();
     void cataloguePlaybackAndRevocation();
     void unknownDurationCompletionRequiresFinalEndpoint();
+    void labelOnlySpecialsSerializeAndResolveAndDesktopRefusalReturnsConflict();
 };
 
 void TestCompanion::processingSelectionsRetainNativeIdentity() {
@@ -1709,6 +1710,168 @@ void TestCompanion::unknownDurationCompletionRequiresFinalEndpoint() {
     QCOMPARE(complete(failedId, end).status, 400);
     QVERIFY(!history.isWatched(ref, secondEpisode));
     QCOMPARE(changes.size(), 1);
+}
+
+void TestCompanion::labelOnlySpecialsSerializeAndResolveAndDesktopRefusalReturnsConflict() {
+    QTcpServer upstream;
+    QVERIFY(upstream.listen(QHostAddress::LocalHost));
+    const auto base = QStringLiteral("http://127.0.0.1:%1").arg(upstream.serverPort());
+    QByteArray clip;
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (!ffmpeg.isEmpty()) {
+        QTemporaryDir files;
+        QVERIFY(files.isValid());
+        const auto path = files.filePath(QStringLiteral("special.mp4"));
+        QProcess makeClip;
+        makeClip.start(ffmpeg, {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-f"),
+            QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("testsrc2=size=160x96:rate=24"),
+            QStringLiteral("-t"), QStringLiteral("4"), QStringLiteral("-c:v"), QStringLiteral("libx264"),
+            QStringLiteral("-g"), QStringLiteral("24"), QStringLiteral("-movflags"), QStringLiteral("+faststart"), path});
+        QVERIFY(makeClip.waitForFinished(10000));
+        QFile video(path);
+        if (makeClip.exitCode() == 0 && video.open(QIODevice::ReadOnly)) clip = video.readAll();
+    }
+
+    const auto mediaUrl = base + QStringLiteral("/special.mp4");
+    const auto playerJson = QByteArray(R"({"ok":true,"result":{"licensed":false,"releases":[
+        {"id":"release-mixed","isCollab":false,"teams":[{"name":"Mixed Dub"}],"episodes":[
+            {"number":1,"sources":[{"provider":"direct","embedUrl":")") + mediaUrl.toUtf8() + R"("}]},
+            {"number":null,"label":"Special 1 & OVA","sources":[{"provider":"moon","embedUrl":")" + mediaUrl.toUtf8() + R"("}]},
+            {"number":null,"label":"No Source OVA","sources":[]},
+            {"number":null,"label":"","sources":[{"provider":"direct","embedUrl":")" + mediaUrl.toUtf8() + R"("}]}
+        ]},
+        {"id":"release-special-only","isCollab":false,"teams":[{"name":"Special Dub"}],"episodes":[
+            {"number":null,"label":"Special 1 & OVA","sources":[
+                {"provider":"broken","embedUrl":")" + base.toUtf8() + R"(/missing.mp4"},
+                {"provider":"moon","embedUrl":")" + mediaUrl.toUtf8() + R"("}
+            ]}
+        ]}
+    ]}})";
+
+    connect(&upstream, &QTcpServer::newConnection, this, [&] {
+        while (upstream.hasPendingConnections()) {
+            auto* socket = upstream.nextPendingConnection();
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+                if (!socket->peek(8192).contains("\r\n\r\n")) return;
+                const auto parts = socket->readAll().split('\n').first().split(' ');
+                const auto path = QUrl::fromEncoded(parts.value(1)).path();
+                QByteArray body;
+                QByteArray type = "application/json";
+                if (path == QLatin1String("/anime/special-show")) {
+                    body = R"({"ok":true,"result":{"ids":{"mikai":"special-show"},"titles":{"ua":"Спецвипуск"},"licensed":false}})";
+                } else if (path == QLatin1String("/anime/special-show/player")) {
+                    body = playerJson;
+                } else if (path == QLatin1String("/special.mp4")) {
+                    type = "video/mp4";
+                    body = clip;
+                }
+                socket->write(QByteArray("HTTP/1.1 ") + (body.isEmpty() ? "404 Not Found" : "200 OK")
+                    + "\r\nConnection: close\r\nContent-Type: " + type + "\r\nContent-Length: "
+                    + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        }
+    });
+
+    mikai::backend::MikaiClient client(QStringLiteral("fixture-private-key"), base);
+    const auto drain = qScopeGuard([] {
+        const auto done = std::make_shared<bool>(false);
+        mikai::app::Runner::shutdownAll([done] { *done = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(*done, 7000);
+    });
+    mikai::app::CompanionSession sharing(client, nullptr);
+    bool allowDesktopAction = false;
+    QJsonObject lastDesktopAction;
+    sharing.setDesktopBridge(
+        [] { return QJsonObject{{QStringLiteral("active"), false}}; },
+        [&](const QJsonObject& action) {
+            lastDesktopAction = action;
+            return allowDesktopAction;
+        });
+
+    auto* toggle = sharing.findChild<QPushButton*>(QStringLiteral("companionToggle"));
+    auto* link = sharing.findChild<QLineEdit*>(QStringLiteral("companionLink"));
+    QVERIFY(toggle && link);
+    if (!toggle->isEnabled()) QSKIP("No private IPv4 interface for the hosted companion fixture.");
+    toggle->click();
+    const QUrl origin(link->text());
+    QNetworkAccessManager browser;
+    browser.setProxy(QNetworkProxy::NoProxy);
+
+    // Issue #559: desktop action refusal returns HTTP 409 desktopRejected; acceptance returns 200.
+    const QByteArray desktopBody = QJsonDocument(QJsonObject{
+        {QStringLiteral("action"), QStringLiteral("title")},
+        {QStringLiteral("ref"), QStringLiteral("special-show")}}).toJson(QJsonDocument::Compact);
+    const auto rejected = get(browser, origin.resolved(QUrl(QStringLiteral("api/desktop-action"))),
+                              true, true, {}, {}, desktopBody);
+    QCOMPARE(rejected.status, 409);
+    QCOMPARE(rejected.object().value(QStringLiteral("error")).toString(), QStringLiteral("desktopRejected"));
+    QCOMPARE(lastDesktopAction.value(QStringLiteral("ref")).toString(), QStringLiteral("special-show"));
+
+    allowDesktopAction = true;
+    const auto acceptedAction = get(browser, origin.resolved(QUrl(QStringLiteral("api/desktop-action"))),
+                                    true, true, {}, {}, desktopBody);
+    QCOMPARE(acceptedAction.status, 200);
+    QCOMPARE(acceptedAction.object().value(QStringLiteral("accepted")).toBool(), true);
+
+    // Issue #601: mixed and special-only releases serialize label-only specials, skip empty/source-less rows.
+    const auto title = get(browser, origin.resolved(QUrl(QStringLiteral("api/title?ref=special-show"))));
+    QCOMPARE(title.status, 200);
+    const auto releasesArray = title.object().value(QStringLiteral("releases")).toArray();
+    QCOMPARE(releasesArray.size(), 2);
+    const auto mixedEps = releasesArray.at(0).toObject().value(QStringLiteral("episodes")).toArray();
+    QCOMPARE(mixedEps.size(), 2);
+    QCOMPARE(mixedEps.at(0).toObject().value(QStringLiteral("number")).toString(), QStringLiteral("1"));
+    QCOMPARE(mixedEps.at(1).toObject().value(QStringLiteral("number")).toString(), QStringLiteral("Special 1 & OVA"));
+    const auto specialOnlyEps = releasesArray.at(1).toObject().value(QStringLiteral("episodes")).toArray();
+    QCOMPARE(specialOnlyEps.size(), 1);
+    QCOMPARE(specialOnlyEps.at(0).toObject().value(QStringLiteral("number")).toString(), QStringLiteral("Special 1 & OVA"));
+    QVERIFY(specialOnlyEps.at(0).toObject().value(QStringLiteral("providers")).toArray().contains(QJsonValue(QStringLiteral("moon"))));
+
+    // Issue #601: history round-trip with label-only special identifier.
+    mikai::app::WatchHistory history;
+    const auto cleanHistory = qScopeGuard([&] { history.removeTitle(QStringLiteral("special-show")); });
+    const QByteArray watchedBody = QJsonDocument(QJsonObject{
+        {QStringLiteral("action"), QStringLiteral("watched")},
+        {QStringLiteral("ref"), QStringLiteral("special-show")},
+        {QStringLiteral("episode"), QStringLiteral("Special 1 & OVA")},
+        {QStringLiteral("watched"), true}}).toJson(QJsonDocument::Compact);
+    QCOMPARE(get(browser, origin.resolved(QUrl(QStringLiteral("api/history-action"))),
+                 true, true, {}, {}, watchedBody).status, 200);
+    QVERIFY(history.isWatched(QStringLiteral("special-show"), QStringLiteral("Special 1 & OVA")));
+
+    // Issue #601: playback resolves label-only special with explicit provider.
+    if (!clip.isEmpty()) {
+        const QJsonObject playBody{
+            {QStringLiteral("schema"), QStringLiteral("mikai.companion.play/2")},
+            {QStringLiteral("requestId"), QStringLiteral("22222222222222222222222222222222")},
+            {QStringLiteral("source"), QJsonObject{
+                {QStringLiteral("kind"), QStringLiteral("catalogue")},
+                {QStringLiteral("ref"), QStringLiteral("special-show")},
+                {QStringLiteral("release"), QStringLiteral("release-special-only")},
+                {QStringLiteral("episode"), QStringLiteral("Special 1 & OVA")},
+                {QStringLiteral("height"), 1080},
+                {QStringLiteral("provider"), QStringLiteral("moon")}}},
+            {QStringLiteral("processing"), mplayer::cast::processingSelectionToJson({})},
+            {QStringLiteral("videoEncoder"), QStringLiteral("auto")},
+            {QStringLiteral("streamEncoding"), mplayer::cast::streamEncodingToJson({})},
+            {QStringLiteral("startSeconds"), 0}};
+        const auto started = get(browser, origin.resolved(QUrl(QStringLiteral("api/play"))),
+                                 true, true, {}, {}, QJsonDocument(playBody).toJson(QJsonDocument::Compact));
+        QCOMPARE(started.status, 202);
+        const QString id = started.object().value(QStringLiteral("id")).toString();
+        QJsonObject state;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            (state = get(browser, origin.resolved(QUrl(QStringLiteral("api/state?id=") + id))).object())
+                .value(QStringLiteral("ready")).toBool() ||
+            !state.value(QStringLiteral("error")).toString().isEmpty(), 12000);
+        QVERIFY2(state.value(QStringLiteral("ready")).toBool(),
+                 qPrintable(state.value(QStringLiteral("error")).toString()));
+        QVERIFY(!state.value(QStringLiteral("sourceProvider")).toString().isEmpty());
+        QCOMPARE(get(browser, origin.resolved(QUrl(QStringLiteral("api/stop?id=") + id)), true, true).status, 200);
+    }
+    toggle->click();
 }
 
 int main(int argc, char* argv[]) {

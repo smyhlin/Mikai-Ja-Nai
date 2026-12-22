@@ -4482,6 +4482,10 @@
 <context>
     <name>QObject</name>
     <message>
+        <source>The selected clip range is too short for this video&apos;s frame rate to produce a playable MP4.</source>
+        <translation>Вибраний відрізок кліпу закороткий для частоти кадрів цього відео, щоб створити придатний до відтворення MP4.</translation>
+    </message>
+    <message>
         <location filename="../src/app/dialogs/settings/SettingsBenchmarkTab.cpp" line="804"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="1209"/>
         <source>Restore (Anime4K)</source>
@@ -12880,6 +12884,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::cast::CastDialog</name>
     <message>
+        <source>External audio sidecars cannot be forwarded in Compatible sharing; select an embedded audio track or Audio Off.</source>
+        <translation>Зовнішні аудіодоріжки не можна передавати в сумісному режимі трансляції; виберіть вбудовану аудіодоріжку або «Без звуку».</translation>
+    </message>
+    <message>
         <location filename="../src/player/cast/CastDialog.cpp" line="124"/>
         <source>Playing in VLC on Apple TV.</source>
         <translation>Відтворюється у VLC на Apple TV.</translation>
@@ -13217,6 +13225,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::quick::ClipController</name>
+    <message>
+        <source>The selected clip range or output size cannot be estimated.</source>
+        <translation>Не вдалося оцінити вибраний діапазон кліпу або вихідний розмір.</translation>
+    </message>
     <message>
         <location filename="../src/player/quick/ClipController.cpp" line="167"/>
         <location filename="../src/player/quick/ClipController.cpp" line="473"/>
@@ -14546,6 +14558,10 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 <context>
     <name>mplayer::shell::CompareExportDialog</name>
     <message>
+        <source>GIF rounds delays to 10 ms steps: %1 Hz exports at %2 ms/frame (~%3 Hz). Animated WebP keeps %4 ms/frame.</source>
+        <translation>GIF округлює затримку до кроку 10 мс: %1 Гц експортується з інтервалом %2 мс/кадр (~%3 Гц). Анімований WebP зберігає %4 мс/кадр.</translation>
+    </message>
+    <message>
         <location filename="../src/player/compare/CompareExportDialog.cpp" line="48"/>
         <source>Export comparison</source>
         <translation>Експорт порівняння</translation>
@@ -14672,6 +14688,14 @@ Any other settings already saved remain saved, even if you cancel. Unsaved langu
 </context>
 <context>
     <name>mplayer::shell::CompareWindow</name>
+    <message>
+        <source>Comparison changed</source>
+        <translation>Порівняння змінено</translation>
+    </message>
+    <message>
+        <source>The frozen comparison changed while choosing a destination. Recapture the frame and export again.</source>
+        <translation>Зафіксоване порівняння змінилося під час вибору файлу. Захопіть кадр повторно й повторіть експорт.</translation>
+    </message>
     <message>
         <location filename="../src/player/compare/CompareWindow.cpp" line="2706"/>
         <location filename="../src/player/compare/CompareWindow.cpp" line="2709"/>

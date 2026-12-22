@@ -22,4 +22,6 @@ private slots:
     void recaptureRetriesSelectedRender();
     void recapturePreservesCatalogueRefusal();
     void controllerDestructionClosesAuxiliariesBeforeReleasingSession();
+    void differenceUsesMatchedCanvasScalingForMismatchedSizes();
+    void stationaryHoverUpdatesOnFlickerAndPeekAndClearsOnLeave();
 };

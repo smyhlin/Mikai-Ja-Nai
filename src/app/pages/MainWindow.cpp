@@ -1366,11 +1366,10 @@ void MainWindow::openCompanion() {
                         if (!ch.isPrint()) return false;
                     parsed->releaseId = releaseId;
                 }
-                QTimer::singleShot(0, this, [this, reveal, link = *parsed] {
-                    if (destroying_) return;
-                    reveal();
-                    openTitle(link.ref, {}, false, link.hasPlaybackTarget() ? std::optional<PlaybackLink>(link) : std::nullopt);
-                });
+                if (destroying_) return false;
+                if (!openTitle(link.ref, {}, false, link.hasPlaybackTarget() ? std::optional<PlaybackLink>(link) : std::nullopt))
+                    return false;
+                reveal();
                 return true;
             }
             if (action == QLatin1String("media")) {

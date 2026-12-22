@@ -206,6 +206,7 @@ ClipController::ClipController(VideoSession* source, QString caption, QObject* p
     sourceEpoch_ = source->sourceEpoch();
     anchor_ = std::isfinite(source->position()) ? source->position() : 0.0;
     sourceSize_ = QSize(source->videoWidth(), source->videoHeight());
+    sourceRotation_ = source->videoRotation();
     initializeSizeEstimator();
     const QString previewUrl =
         (seedPreview != nullptr && !seedPreview->source().isEmpty() &&
@@ -227,12 +228,21 @@ ClipController::ClipController(VideoSession* source, QString caption, QObject* p
     connect(source, &VideoSession::videoSizeChanged, this, [this](int width, int height) {
         if (invalidated_ || stopped_ || width <= 0 || height <= 0) return;
         sourceSize_ = QSize(width, height);
+        if (source_) sourceRotation_ = source_->videoRotation();
         if (!estimateFeatures_ && !estimateAnalyzing_ && estimatePendingFrames_ == 0)
             scheduleSizeEstimate();
         else
             refreshSizeEstimate();
         emit selectionChanged();
         emit stateChanged();
+    });
+    connect(source, &VideoSession::displayAspectRatioChanged, this, [this](double) {
+        if (invalidated_ || stopped_ || !source_) return;
+        const int nextRotation = source_->videoRotation();
+        if (nextRotation == sourceRotation_) return;
+        sourceRotation_ = nextRotation;
+        refreshSizeEstimate();
+        emit selectionChanged();
     });
     connect(source, &VideoSession::streamStatsChanged, this,
             [this](double, double, StreamFpsSource) {
@@ -559,8 +569,19 @@ void ClipController::syncPreviewAudio() {
                 track.language == sourceTrack->language) languageMatch = &track;
         }
     }
+    if (!externalAudio_.isEmpty()) {
+        // Requested a specific external sidecar stream: never silently substitute an embedded language.
+        select(0);
+        return;
+    }
     if (languageMatch != nullptr) select(languageMatch->id);
     else if (fallback != nullptr) select(fallback->id);
+}
+QSize ClipController::uprightSourceSize() const {
+    if (!sourceSize_.isValid()) return sourceSize_;
+    return (std::abs(sourceRotation_) % 180) == 90
+        ? QSize(sourceSize_.height(), sourceSize_.width())
+        : sourceSize_;
 }
 void ClipController::requestExport() {
     if (!canExport() || !source_) return;
@@ -570,6 +591,7 @@ void ClipController::requestExport() {
     request.startSeconds = selectionStart();
     request.endSeconds = selectionEnd();
     request.sourceSize = sourceSize_;
+    request.sourceRotation = sourceRotation_;
     request.maximumHeight = qualityHeight_;
     request.audioTrackId = audioTrack_;
     request.externalAudioPath = externalAudio_;
