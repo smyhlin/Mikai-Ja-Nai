@@ -515,7 +515,11 @@ function restorePlayback() {
 function watchReceipt(receipt, version, signal) {
   monitor(receipt.id, version, signal).catch(error => {
     if (version !== playbackVersion || error.name === "AbortError") return;
-    if (error.message === "sessionEnded") forgetReceipt(receipt.id);
+    if (error.message === "sessionEnded") {
+      rememberFailedPlayhead();
+      if (failedResume && failedResume.version === playbackVersion) failedResume.ended = true;
+      forgetReceipt(receipt.id);
+    }
     playbackFailure(error.message);
   });
 }
@@ -598,7 +602,11 @@ function recoverPlayback(receipt) {
       delete receipt.recoveryToken;
       if (ownedReceipt?.id === receipt.id) rememberReceipt(receipt);
     }
-    if (error.message === "sessionEnded") forgetReceipt(receipt.id);
+    if (error.message === "sessionEnded") {
+      rememberFailedPlayhead();
+      if (failedResume && failedResume.version === playbackVersion) failedResume.ended = true;
+      forgetReceipt(receipt.id);
+    }
     playbackFailure(error.message);
   });
 }
@@ -1891,6 +1899,8 @@ function rememberFailedPlayhead() {
 
 function failedPlaybackCheckpoint() {
   const identity = directUrl || ownedReceipt?.id;
+  if (failedResume?.ended && failedResume.version === playbackVersion &&
+      (!directUrl || failedResume.attachment === mediaAttachment)) return failedResume;
   return identity && failedResume?.identity === identity &&
     failedResume.version === playbackVersion &&
     (!directUrl || failedResume.attachment === mediaAttachment) ? failedResume : null;
@@ -2616,7 +2626,7 @@ Object.assign(en, {
   licenses: "Licenses", posters: "Ukrainian posters", randomTitle: "Surprise me", allTitles: "All titles",
   all: "All", overview: "Overview", credits: "Credits", voiceCast: "Voice cast", staff: "Staff", comments: "Discussion",
   relatedTitles: "Related titles", similarTitles: "You may also like", artwork: "Artwork", titleInformation: "About this title",
-  viewOnMikai: "View on Mikai", openOnDesktop: "Open on PC", sentToDesktop: "Opened on your PC",
+  viewOnMikai: "View on Mikai", openOnDesktop: "Open on PC", sentToDesktop: "Sent to your PC",
   desktopUnavailable: "This desktop action is unavailable in this session.", desktopActionFailed: "The PC could not complete that action.",
   currentEpisode: "Selected episode", markWatched: "Mark as watched", markUnwatched: "Mark as unwatched",
   resetProgress: "Reset progress", progressReset: "Progress reset", historyUpdated: "History updated on PC",
@@ -2685,7 +2695,7 @@ Object.assign(uk, {
   licenses: "Ліцензії", posters: "Українські постери", randomTitle: "Випадковий тайтл", allTitles: "Усі тайтли",
   all: "Усі", overview: "Огляд", credits: "Учасники", voiceCast: "Озвучення", staff: "Автори", comments: "Обговорення",
   relatedTitles: "Пов’язані тайтли", similarTitles: "Може сподобатися", artwork: "Зображення", titleInformation: "Про тайтл",
-  viewOnMikai: "На сайті Mikai", openOnDesktop: "Відкрити на ПК", sentToDesktop: "Відкрито на вашому ПК",
+  viewOnMikai: "На сайті Mikai", openOnDesktop: "Відкрити на ПК", sentToDesktop: "Надіслано на ваш ПК",
   desktopUnavailable: "Ця дія недоступна в поточному сеансі.", desktopActionFailed: "ПК не зміг виконати цю дію.",
   currentEpisode: "Вибрана серія", markWatched: "Позначити переглянутою", markUnwatched: "Позначити непереглянутою",
   resetProgress: "Скинути прогрес", progressReset: "Прогрес скинуто", historyUpdated: "Історію оновлено на ПК",
@@ -3243,7 +3253,11 @@ function detailRows(entries) {
   return list;
 }
 async function desktopAction(action, values = {}) {
-  await request("desktop-action", {action, ...values}, "POST"); showToast(t("sentToDesktop"));
+  const result = await request("desktop-action", {action, ...values}, "POST");
+  if (result?.ok === false || result?.opened === false || result?.accepted === false) {
+    throw new Error("desktopRejected");
+  }
+  showToast(t("sentToDesktop"));
 }
 async function historyAction(action, values = {}) {
   const result = await request("history-action", {action, ...values}, "POST");

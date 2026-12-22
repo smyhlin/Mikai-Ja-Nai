@@ -1227,19 +1227,28 @@ QVector<AnimeDetail> MikaiClient::getAnimeBatch(const QStringList& refs,
     const auto groups = groupReferences(refs);
     QMap<QString, AnimeDetail> byReference;
     for (const auto& group : groups) {
-        const auto items = post(QStringLiteral("/anime/batch"),
-            {{QStringLiteral("source"), group.source}, {QStringLiteral("ids"), group.ids}}).value(QStringLiteral("result")).toArray();
-        for (const auto& item : items) {
-            if (!item.isObject()) continue;
+        const QJsonValue resultValue = post(QStringLiteral("/anime/batch"),
+            {{QStringLiteral("source"), group.source}, {QStringLiteral("ids"), group.ids}}).value(QStringLiteral("result"));
+        auto insertBatchItem = [&](const QJsonValue& item, const QString& keyId = {}) {
+            if (!item.isObject()) return;
             const auto object = item.toObject();
-            const auto observedId = object.value(QStringLiteral("ids")).toObject().value(group.source).toVariant().toString();
-            if (observedId.isEmpty()) continue;
+            QString observedId = object.value(QStringLiteral("ids")).toObject().value(group.source).toVariant().toString();
+            if (observedId.isEmpty()) observedId = keyId;
+            if (observedId.isEmpty()) return;
             for (qsizetype index = 0; index < group.ids.size(); ++index) {
                 // Match source identity, never response order: missing/omitted
                 // entries and a reordered response cannot name the wrong title.
                 if (group.ids.at(index).toString() == observedId)
                     byReference.insert(group.refs.at(index), parseDetail(object));
             }
+        };
+        if (resultValue.isObject()) {
+            const auto map = resultValue.toObject();
+            for (auto it = map.constBegin(); it != map.constEnd(); ++it)
+                insertBatchItem(it.value(), it.key());
+        } else {
+            for (const auto& item : resultValue.toArray())
+                insertBatchItem(item);
         }
     }
     QVector<AnimeDetail> result;
@@ -1279,10 +1288,12 @@ QJsonArray MikaiClient::getLicenseHolders() const {
 
 QVector<UaPoster> MikaiClient::getAnimePosters(const QString& ref) const {
     QVector<UaPoster> out;
-    const QJsonArray items =
+    const QJsonValue resultValue =
         get(QStringLiteral("/anime/") + encodePathSegment(ref) + QStringLiteral("/posters"))
-            .value(QStringLiteral("result"))
-            .toArray();
+            .value(QStringLiteral("result"));
+    const QJsonArray items = resultValue.isObject()
+        ? resultValue.toObject().value(QStringLiteral("uaPosters")).toArray()
+        : resultValue.toArray();
     out.reserve(items.size());
     for (const QJsonValue& value : items) {
         const QJsonObject raw = value.toObject();
