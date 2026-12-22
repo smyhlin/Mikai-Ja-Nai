@@ -558,7 +558,7 @@ void PlayerController::publishFinalEpisodeProgress() {
         loadedMediaEpoch_ == session_->sourceEpoch() && session_->duration() > 0.0 &&
         episodeIndex_ >= 0 && !resumePending_ && episodeSeekPending_ <= 0.0 &&
         !episodeStartPending_.has_value() && !resumeSheetVisible_) {
-        emit episodeProgress(episodeIndex_, seekGateTarget_.value_or(session_->position()),
+        emit episodeProgress(episodeIndex_, session_->position(),
                              session_->duration());
     }
 }
@@ -657,6 +657,8 @@ void PlayerController::togglePlayPause() {
 
 void PlayerController::seekTo(double seconds) {
     if (closed_ || session_ == nullptr || !session_->hasVideo() || !std::isfinite(seconds)) return;
+    resumePending_ = false;
+    resumeFallbackScheduled_ = false;
     episodeSeekPending_ = 0.0;
     episodeStartPending_.reset();
     seekToInternal(seconds, /*exact=*/false);

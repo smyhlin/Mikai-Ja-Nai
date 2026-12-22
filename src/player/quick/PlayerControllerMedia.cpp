@@ -60,6 +60,11 @@ constexpr QLatin1StringView kSubtitleSuffixes[] = {
 constexpr QLatin1StringView kAudioSuffixes[] = {
     "mka"_L1, "m4a"_L1, "aac"_L1, "mp3"_L1, "opus"_L1, "flac"_L1, "wav"_L1,
     "ac3"_L1, "eac3"_L1, "dts"_L1, "ogg"_L1, "aiff"_L1, "aif"_L1, "wma"_L1};
+constexpr QLatin1StringView kVideoSuffixes[] = {
+    "mp4"_L1, "mkv"_L1, "webm"_L1, "avi"_L1, "mov"_L1, "m4v"_L1, "ts"_L1,
+    "m2ts"_L1, "mts"_L1, "flv"_L1, "wmv"_L1, "mpg"_L1, "mpeg"_L1, "ogv"_L1,
+    "3gp"_L1, "3g2"_L1, "mxf"_L1, "vob"_L1, "asf"_L1, "rmvb"_L1, "rm"_L1,
+    "divx"_L1, "f4v"_L1, "m3u8"_L1, "m3u"_L1};
 
 QString sidecarPatterns(std::span<const QLatin1StringView> suffixes) {
     QString patterns;
@@ -467,9 +472,9 @@ bool PlayerController::openStream(const QString& url, int height, bool resume,
     }
     if (resume) {
         rememberExternalSubtitles();
-        if (carriedSubtitleOff_) {
-            MediaTrackSelection selection;
-            selection.subtitle = 0;
+        MediaTrackSelection selection = session_->mediaTrackSelection();
+        if (carriedSubtitleOff_) selection.subtitle = 0;
+        if (selection.audio.has_value() || selection.subtitle.has_value()) {
             session_->setNextMediaTrackSelection(selection);
         }
     } else {
@@ -588,34 +593,68 @@ void PlayerController::onEngineDuration(double seconds) {
     if (changed) emit durationChanged();
     constexpr double kEndMargin = 0.25;
     settleCarriedResume();
-    if (episodeStartPending_.has_value() && seconds > 0.0 &&
-        seconds + kEndMargin >= *episodeStartPending_) {
-        const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
-        episodeStartPending_.reset();
-        seekToInternal(target, /*exact=*/true);
-    }
-    if (episodeSeekPending_ > 0.0 && seconds > 0.0 &&
-        seconds + kEndMargin >= episodeSeekPending_) {
-        const double target = std::min(episodeSeekPending_, std::max(0.0, seconds - kEndMargin));
-        if (target > 0.0) {
+    if (episodeStartPending_.has_value() && seconds > 0.0) {
+        if (seconds + kEndMargin >= *episodeStartPending_) {
+            const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
+            episodeStartPending_.reset();
+            seekToInternal(target, /*exact=*/true);
+        } else {
             const quint64 token = episodeMediaToken();
             const uint64_t epoch = session_->sourceEpoch();
-            QMetaObject::invokeMethod(
-                this,
-                [this, target, token, epoch] {
-                    if (closed_ || token != episodeMediaToken() ||
-                        epoch != session_->sourceEpoch() || episodeSeekPending_ <= 0.0) return;
-                    if (resumeOfferedToken_ == token) {
+            const double pendingTarget = *episodeStartPending_;
+            QTimer::singleShot(1500, this, [this, token, epoch, pendingTarget] {
+                if (closed_ || session_ == nullptr || token != episodeMediaToken() ||
+                    epoch != session_->sourceEpoch() || !episodeStartPending_.has_value() ||
+                    *episodeStartPending_ != pendingTarget) return;
+                const double measured = session_->duration();
+                if (!std::isfinite(measured) || measured <= 0.0) return;
+                if (measured + kEndMargin >= *episodeStartPending_) {
+                    const double target = std::min(*episodeStartPending_, std::max(0.0, measured - kEndMargin));
+                    episodeStartPending_.reset();
+                    seekToInternal(target, /*exact=*/true);
+                } else {
+                    episodeStartPending_.reset();
+                    flashStatus(tr("Start time is past the end of this episode."), false);
+                }
+            });
+        }
+    }
+    if (episodeSeekPending_ > 0.0 && seconds > 0.0) {
+        if (seconds + kEndMargin >= episodeSeekPending_) {
+            const double target = std::min(episodeSeekPending_, std::max(0.0, seconds - kEndMargin));
+            if (target > 0.0) {
+                const quint64 token = episodeMediaToken();
+                const uint64_t epoch = session_->sourceEpoch();
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, target, token, epoch] {
+                        if (closed_ || token != episodeMediaToken() ||
+                            epoch != session_->sourceEpoch() || episodeSeekPending_ <= 0.0) return;
+                        if (resumeOfferedToken_ == token) {
+                            episodeSeekPending_ = 0.0;
+                            return;
+                        }
+                        // A partial HLS duration must not consume the saved point.
+                        // Consume only when this source can actually show the offer.
                         episodeSeekPending_ = 0.0;
-                        return;
-                    }
-                    // A partial HLS duration must not consume the saved point.
-                    // Consume only when this source can actually show the offer.
+                        resumeOfferedToken_ = token;
+                        offerResume(target);
+                    },
+                    Qt::QueuedConnection);
+            }
+        } else {
+            const quint64 token = episodeMediaToken();
+            const uint64_t epoch = session_->sourceEpoch();
+            const double pendingSeek = episodeSeekPending_;
+            QTimer::singleShot(1500, this, [this, token, epoch, pendingSeek] {
+                if (closed_ || session_ == nullptr || token != episodeMediaToken() ||
+                    epoch != session_->sourceEpoch() || episodeSeekPending_ != pendingSeek) return;
+                const double measured = session_->duration();
+                if (!std::isfinite(measured) || measured <= 0.0) return;
+                if (measured + kEndMargin < episodeSeekPending_) {
                     episodeSeekPending_ = 0.0;
-                    resumeOfferedToken_ = token;
-                    offerResume(target);
-                },
-                Qt::QueuedConnection);
+                }
+            });
         }
     }
     if (changed && !seekGateTarget_.has_value() && position_ > duration_ && duration_ > 0.0) {
@@ -834,7 +873,7 @@ void PlayerController::handleDroppedUrls(const QList<QUrl>& urls) {
         };
         if (std::ranges::any_of(kSubtitleSuffixes, matches)) subtitles.append(local);
         else if (std::ranges::any_of(kAudioSuffixes, matches)) audio.append(local);
-        else if (mediaPath.isEmpty()) mediaPath = local;
+        else if (mediaPath.isEmpty() && std::ranges::any_of(kVideoSuffixes, matches)) mediaPath = local;
     }
     // Audio dropped into an existing player is a sidecar. Without a source it
     // remains valid standalone media; a real video in the drop takes priority.
@@ -1159,9 +1198,28 @@ void PlayerController::openCastDialog() {
     if (!castDialog_) {
         const auto sourceEpoch = session_->sourceEpoch();
         const QPointer<PlayerController> owner(this);
-        auto* dialog = new cast::CastDialog({session_->sourceUrl(), windowTitle(), session_->duration(),
-                                            session_->position(), session_->animeJanaiPlan(),
-                                            session_->sourceColorProfile().isHdr()}, window_.get(),
+        int castAudioIndex = -1;
+        const auto trackSelection = session_->mediaTrackSelection();
+        if (trackSelection.audio.has_value()) {
+            if (*trackSelection.audio == 0) {
+                castAudioIndex = -2;
+            } else {
+                int idx = 0;
+                for (const MediaTrack& track : session_->mediaTracks().tracks) {
+                    if (track.type != MediaTrackType::Audio) continue;
+                    if (track.id == *trackSelection.audio) {
+                        castAudioIndex = idx;
+                        break;
+                    }
+                    ++idx;
+                }
+            }
+        }
+        cast::Source castSource{session_->sourceUrl(), windowTitle(), session_->duration(),
+                                session_->position(), session_->animeJanaiPlan(),
+                                session_->sourceColorProfile().isHdr()};
+        castSource.audioTrackIndex = castAudioIndex;
+        auto* dialog = new cast::CastDialog(castSource, window_.get(),
             [owner, sourceEpoch]() -> std::optional<double> {
                 if (!owner || owner->closed_ || !owner->session_ ||
                     owner->session_->sourceEpoch() != sourceEpoch || !owner->session_->hasVideo())

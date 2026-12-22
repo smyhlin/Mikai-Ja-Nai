@@ -2461,14 +2461,11 @@ void CompareWindow::updateCanvasImages() {
         QImage diffA = a;
         QImage diffB = b;
         if (diffA.size() != diffB.size()) {
-            const Qt::TransformationMode xform =
-                (filterBox_ != nullptr && filterBox_->currentData().toBool())
-                    ? Qt::SmoothTransformation
-                    : Qt::FastTransformation;
+            const bool smooth = filterBox_ != nullptr && filterBox_->currentData().toBool();
             const QSize target(std::max(diffA.width(), diffB.width()),
                                std::max(diffA.height(), diffB.height()));
-            if (diffA.size() != target) diffA = diffA.scaled(target, Qt::IgnoreAspectRatio, xform);
-            if (diffB.size() != target) diffB = diffB.scaled(target, Qt::IgnoreAspectRatio, xform);
+            if (diffA.size() != target) diffA = fitFrame(diffA, target, smooth);
+            if (diffB.size() != target) diffB = fitFrame(diffB, target, smooth);
         }
         // Gain 1 is the honest picture, so it is the colour-mapped one;
         // anything above it is an explicitly amplified grey.
@@ -2525,7 +2522,9 @@ void CompareWindow::exportComparison() {
     dialog->deleteLater();
     exportDialogActive_ = false;
     updateExport();
-    if (result != QDialog::Accepted || path.isEmpty() || !isVisible()) return;
+    if (result != QDialog::Accepted || path.isEmpty() || !isVisible() ||
+        !exportButton_->isEnabled() || frozenSource_ != source ||
+        renderedA_.cacheKey() != a.cacheKey() || renderedB_.cacheKey() != b.cacheKey()) return;
 
     auto finish = [this, path](bool succeeded, const QString& error) {
         gifExport_.clear();
@@ -2540,18 +2539,19 @@ void CompareWindow::exportComparison() {
         popup->setAttribute(Qt::WA_DeleteOnClose);
         popup->show();
     };
+    const bool smooth = filterBox_ != nullptr && filterBox_->currentData().toBool();
     if (format == CompareExportFormat::Gif) {
         auto* job = new CompareGifExport;
         gifExport_ = job;
         connect(job, &CompareGifExport::finished, this, finish, Qt::QueuedConnection);
-        job->start(path, a, b, delay, source);
+        job->start(path, a, b, delay, source, smooth);
     } else {
         auto* job = new CompareClipExport;
         clipExport_ = job;
         connect(job, &CompareClipExport::finished, this, finish, Qt::QueuedConnection);
         job->start(path, a, b, delay, format == CompareExportFormat::Mp4
                                          ? CompareClipFormat::Mp4
-                                         : CompareClipFormat::AnimatedWebP, source);
+                                         : CompareClipFormat::AnimatedWebP, source, smooth);
     }
     updateExport();
 }

@@ -507,19 +507,26 @@ void CastDialog::startShare() {
     if (interfaces_->currentIndex() < 0 ||
         (television && (!senderReady_ || devices_->currentIndex() < 0)) ||
         (destination == kAppleTv && vlcAddress(appleAddress_->text()).isEmpty())) return;
-    if (preparation_) return;
+    if (preparation_ && (lan_.mediaUrl().isEmpty() || preparation_->cancelled.load())) return;
     const auto position = currentPosition_ ? currentPosition_() : std::optional<double>(source_.position);
     if (!position.has_value() || !std::isfinite(*position)) {
         status_->setText(tr("The video changed. Open the share dialog again."));
         return;
     }
-    if (!lan_.isStreaming())
-        source_.position = std::clamp(*position, 0.0, std::max(0.0, source_.duration - 0.1));
+    const double clampedPosition = std::clamp(*position, 0.0, std::max(0.0, source_.duration - 0.1));
+    const auto selectedMode = VideoMode(mode_->currentData().toInt());
     if (!lan_.mediaUrl().isEmpty()) {
-        if (television) loadReceiver();
-        if (destination == kAppleTv) loadAppleTv();
-        return;
+        const bool needReprepare = loadFailed_ && (
+            (lan_.isStreaming() && std::abs(clampedPosition - source_.position) > 1.0) ||
+            (selectedMode == VideoMode::OriginalMp4) == lan_.isStreaming());
+        if (!needReprepare) {
+            if (television) loadReceiver();
+            if (destination == kAppleTv) loadAppleTv();
+            return;
+        }
+        stopShare();
     }
+    source_.position = clampedPosition;
     preparationFailed_ = false;
     auto request = std::make_shared<Preparation>();
     request->files = std::make_shared<QTemporaryDir>();
@@ -622,6 +629,7 @@ void CastDialog::stopShare() {
     casting_ = false;
     playing_ = false;
     preparationFailed_ = false;
+    loadFailed_ = false;
     lan_.stop();
     currentFiles_.reset();
     page_->clear();
@@ -865,6 +873,7 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
         }
         if (kind == QLatin1String("loaded")) {
             loading_ = false;
+            loadFailed_ = false;
             if (casting_) emit receiverStarted();
         }
         if (casting_ && state == QLatin1String("BUFFERING"))
@@ -875,6 +884,7 @@ void CastDialog::acceptEvent(const QJsonObject& event) {
                                      : tr("Chromecast playback ended."));
     } else if (kind == QLatin1String("error")) {
         loading_ = false;
+        loadFailed_ = true;
         if (event.value(QStringLiteral("code")) == QLatin1String("deviceMissing")) {
             castStatus_->setText(tr("That Chromecast is no longer available. Find devices again."));
             updateControls();
@@ -931,9 +941,10 @@ void CastDialog::updateControls() {
     transport_->setVisible(television && casting_);
     for (auto* tab : destinations_->buttons()) tab->setEnabled(!busy);
 
-    mode_->setEnabled(!busy && !ready);
-    interfaces_->setEnabled(!busy && !ready);
-    options_->setEnabled(!busy && !ready);
+    const bool unlockForRetry = ready && loadFailed_;
+    mode_->setEnabled(!busy && (!ready || unlockForRetry));
+    interfaces_->setEnabled(!busy && (!ready || unlockForRetry));
+    options_->setEnabled(!busy && (!ready || unlockForRetry));
     devices_->setVisible(haveSender);
     devices_->setEnabled(!busy && devices_->count());
     scan_->setVisible(haveSender && !casting_);

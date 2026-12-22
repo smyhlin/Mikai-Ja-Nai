@@ -140,6 +140,9 @@ private:
     QString selectedA_;
     QString selectedB_;
 
+    void refreshHoverSample();
+    void emitHoverAt(const QPoint& at);
+
     Camera camera_;
     CompareMode mode_ = CompareMode::SideBySide;
     QSize imageSize_;
@@ -147,6 +150,8 @@ private:
     bool flickerShowA_ = true;
     bool dragging_ = false;
     bool panning_ = false;
+    bool hoverInside_ = false;
+    QPoint lastHoverPoint_;
     QPoint lastPanPoint_;
 };
 
