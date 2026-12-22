@@ -279,6 +279,7 @@ void CompareCanvas::setFlickerShowA(bool showA) {
     if (mode_ == CompareMode::Flicker) {
         applyLayout();
         if (viewport() != nullptr) viewport()->update();
+        refreshHoverSample();
     }
 }
 
@@ -289,6 +290,7 @@ void CompareCanvas::setHeldSide(int side) {
     heldSide_ = side;
     applyLayout();
     if (viewport() != nullptr) viewport()->update();
+    refreshHoverSample();
 }
 
 void CompareCanvas::setSplit(double fraction) {
@@ -632,8 +634,30 @@ void CompareCanvas::mousePressEvent(QMouseEvent* event) {
     QGraphicsView::mousePressEvent(event);
 }
 
+void CompareCanvas::emitHoverAt(const QPoint& at) {
+    int x = 0;
+    int y = 0;
+    uchar b = 0;
+    uchar g = 0;
+    uchar r = 0;
+    QRgb px = 0;
+    if (pixelAt(at, x, y, b, g, r, &px)) {
+        emit hoverPixel(x, y, true, px);
+    } else {
+        emit hoverPixel(0, 0, false, 0);
+    }
+}
+
+void CompareCanvas::refreshHoverSample() {
+    if (hoverInside_) {
+        emitHoverAt(lastHoverPoint_);
+    }
+}
+
 void CompareCanvas::mouseMoveEvent(QMouseEvent* event) {
     const QPoint at = event->position().toPoint();
+    hoverInside_ = true;
+    lastHoverPoint_ = at;
     if ((panning_ || dragging_) && !(event->buttons() & Qt::LeftButton)) {
         panning_ = false;
         dragging_ = false;
@@ -665,17 +689,7 @@ void CompareCanvas::mouseMoveEvent(QMouseEvent* event) {
             unsetCursor();
         }
     }
-    int x = 0;
-    int y = 0;
-    uchar b = 0;
-    uchar g = 0;
-    uchar r = 0;
-    QRgb px = 0;
-    if (pixelAt(at, x, y, b, g, r, &px)) {
-        emit hoverPixel(x, y, true, px);
-    } else {
-        emit hoverPixel(0, 0, false, 0);
-    }
+    emitHoverAt(at);
     QGraphicsView::mouseMoveEvent(event);
 }
 
@@ -719,6 +733,7 @@ void CompareCanvas::mouseDoubleClickEvent(QMouseEvent* event) {
 }
 
 void CompareCanvas::leaveEvent(QEvent* event) {
+    hoverInside_ = false;
     emit hoverPixel(0, 0, false, 0);
     QGraphicsView::leaveEvent(event);
 }

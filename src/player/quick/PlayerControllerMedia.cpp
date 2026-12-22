@@ -588,34 +588,68 @@ void PlayerController::onEngineDuration(double seconds) {
     if (changed) emit durationChanged();
     constexpr double kEndMargin = 0.25;
     settleCarriedResume();
-    if (episodeStartPending_.has_value() && seconds > 0.0 &&
-        seconds + kEndMargin >= *episodeStartPending_) {
-        const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
-        episodeStartPending_.reset();
-        seekToInternal(target, /*exact=*/true);
-    }
-    if (episodeSeekPending_ > 0.0 && seconds > 0.0 &&
-        seconds + kEndMargin >= episodeSeekPending_) {
-        const double target = std::min(episodeSeekPending_, std::max(0.0, seconds - kEndMargin));
-        if (target > 0.0) {
+    if (episodeStartPending_.has_value() && seconds > 0.0) {
+        if (seconds + kEndMargin >= *episodeStartPending_) {
+            const double target = std::min(*episodeStartPending_, std::max(0.0, seconds - kEndMargin));
+            episodeStartPending_.reset();
+            seekToInternal(target, /*exact=*/true);
+        } else {
             const quint64 token = episodeMediaToken();
             const uint64_t epoch = session_->sourceEpoch();
-            QMetaObject::invokeMethod(
-                this,
-                [this, target, token, epoch] {
-                    if (closed_ || token != episodeMediaToken() ||
-                        epoch != session_->sourceEpoch() || episodeSeekPending_ <= 0.0) return;
-                    if (resumeOfferedToken_ == token) {
+            const double pendingTarget = *episodeStartPending_;
+            QTimer::singleShot(1500, this, [this, token, epoch, pendingTarget] {
+                if (closed_ || session_ == nullptr || token != episodeMediaToken() ||
+                    epoch != session_->sourceEpoch() || !episodeStartPending_.has_value() ||
+                    *episodeStartPending_ != pendingTarget) return;
+                const double measured = session_->duration();
+                if (!std::isfinite(measured) || measured <= 0.0) return;
+                if (measured + kEndMargin >= *episodeStartPending_) {
+                    const double target = std::min(*episodeStartPending_, std::max(0.0, measured - kEndMargin));
+                    episodeStartPending_.reset();
+                    seekToInternal(target, /*exact=*/true);
+                } else {
+                    episodeStartPending_.reset();
+                    flashStatus(tr("Start time is past the end of this episode."), false);
+                }
+            });
+        }
+    }
+    if (episodeSeekPending_ > 0.0 && seconds > 0.0) {
+        if (seconds + kEndMargin >= episodeSeekPending_) {
+            const double target = std::min(episodeSeekPending_, std::max(0.0, seconds - kEndMargin));
+            if (target > 0.0) {
+                const quint64 token = episodeMediaToken();
+                const uint64_t epoch = session_->sourceEpoch();
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, target, token, epoch] {
+                        if (closed_ || token != episodeMediaToken() ||
+                            epoch != session_->sourceEpoch() || episodeSeekPending_ <= 0.0) return;
+                        if (resumeOfferedToken_ == token) {
+                            episodeSeekPending_ = 0.0;
+                            return;
+                        }
+                        // A partial HLS duration must not consume the saved point.
+                        // Consume only when this source can actually show the offer.
                         episodeSeekPending_ = 0.0;
-                        return;
-                    }
-                    // A partial HLS duration must not consume the saved point.
-                    // Consume only when this source can actually show the offer.
+                        resumeOfferedToken_ = token;
+                        offerResume(target);
+                    },
+                    Qt::QueuedConnection);
+            }
+        } else {
+            const quint64 token = episodeMediaToken();
+            const uint64_t epoch = session_->sourceEpoch();
+            const double pendingSeek = episodeSeekPending_;
+            QTimer::singleShot(1500, this, [this, token, epoch, pendingSeek] {
+                if (closed_ || session_ == nullptr || token != episodeMediaToken() ||
+                    epoch != session_->sourceEpoch() || episodeSeekPending_ != pendingSeek) return;
+                const double measured = session_->duration();
+                if (!std::isfinite(measured) || measured <= 0.0) return;
+                if (measured + kEndMargin < episodeSeekPending_) {
                     episodeSeekPending_ = 0.0;
-                    resumeOfferedToken_ = token;
-                    offerResume(target);
-                },
-                Qt::QueuedConnection);
+                }
+            });
         }
     }
     if (changed && !seekGateTarget_.has_value() && position_ > duration_ && duration_ > 0.0) {
