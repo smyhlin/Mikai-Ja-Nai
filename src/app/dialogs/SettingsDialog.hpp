@@ -372,6 +372,7 @@ private:
     bool openSubtitlesKeyEdited_ = false;
     QLabel* diagHeadingLabel_ = nullptr;
     QLabel* diagHintLabel_ = nullptr;
+    quint64 tokenTestSeq_ = 0;
     QLabel* openSubtitlesTitle_ = nullptr;
     QLabel* openSubtitlesHint_ = nullptr;
     QLabel* openSubtitlesLink_ = nullptr;

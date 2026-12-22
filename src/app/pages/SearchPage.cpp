@@ -1531,6 +1531,7 @@ void SearchPage::returnHome() {
         ++requestSeq_;
         ++catalogueRequestSeq_;
         ++teamRequestSeq_;
+        setSearchInFlight(false);
     } else {
         loadOngoing();
     }
@@ -2409,6 +2410,7 @@ void SearchPage::loadOngoing() {
     ++requestSeq_;
     ++catalogueRequestSeq_;
     ++teamRequestSeq_;
+    setSearchInFlight(false);
     if (teamHeroCard_ != nullptr) teamHeroCard_->hide();
     if (teamBackButton_ != nullptr) teamBackButton_->hide();
     if (teamDetailLabel_ != nullptr) teamDetailLabel_->hide();

@@ -4292,7 +4292,16 @@ function renderPreferences(target) {
   const system=selectControl("system",[],"",true),translitLanguage=selectControl("lang",[{value:"ja",label:"日本語 / Japanese"},{value:"zh",label:"中文 / Chinese"},{value:"ko",label:"한국어 / Korean"},{value:"en",label:"English"}],"ja"),result=make("output","","translit-result");result.setAttribute("aria-live","polite");
   const submit=make("button",t("transliterate"),"primary");submit.type="submit";
   form.append(make("p",t("transliterateNote"),"note"),field(t("textToConvert"),text),field(t("language"),translitLanguage),field(t("system"),system),submit,result);translit.append(form);
-  let loaded=false;translit.addEventListener("toggle",async()=>{if(!translit.open||loaded)return;loaded=true;try{const data=resultOf(await request("translit-systems"));const rows=Array.isArray(data)?data:rowsOf(data);system.replaceChildren(...selectControl("system",rows,"",true).children);}catch{loaded=false;}});
+  let loaded=false,translitSystems=[];
+  const updateTranslitSystems=()=>{
+    const lang=translitLanguage.value;
+    const match=translitSystems.find(row=>String(row?.lang||row?.language||row?.code||"").toLowerCase()===lang.toLowerCase());
+    const opts=Array.isArray(match?.systems)?match.systems:translitSystems.filter(row=>!row?.lang&&!row?.language||String(row?.lang||row?.language).toLowerCase()===lang.toLowerCase());
+    const mapped=opts.map(opt=>typeof opt==="string"?{value:opt,label:opt}:{value:String(opt?.id||opt?.value||opt?.slug||opt?.key||opt?.code||opt?.name||""),label:String(opt?.label||opt?.name||opt?.title||opt?.id||"")}).filter(o=>o.value);
+    system.replaceChildren(...selectControl("system",mapped,"",true).children);
+  };
+  translitLanguage.addEventListener("change",updateTranslitSystems);
+  translit.addEventListener("toggle",async()=>{if(!translit.open||loaded)return;loaded=true;try{const data=resultOf(await request("translit-systems"));translitSystems=Array.isArray(data)?data:rowsOf(data);updateTranslitSystems();}catch{loaded=false;}});
   form.addEventListener("submit",event=>{event.preventDefault();runAction(submit,async()=>{const data=resultOf(await request("transliterate",{text:text.value,lang:translitLanguage.value,system:system.value}));result.textContent=textOf(data?.text||data?.result||data?.transliterated||data);},"");});target.append(translit);
 }
 function remoteCommand(command,value=undefined){

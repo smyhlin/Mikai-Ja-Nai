@@ -162,6 +162,14 @@ QWidget* SettingsDialog::buildGeneralTab() {
     token_->setAccessibleName(tr("Mikai API access token"));
     token_->setClearButtonEnabled(true);
     token_->setMinimumHeight(theme::kSettingsControlSize);
+    connect(token_, &QLineEdit::textEdited, this, [this](const QString&) {
+        ++tokenTestSeq_;
+        if (testButton_ != nullptr) testButton_->setEnabled(true);
+        if (status_ != nullptr) {
+            status_->clear();
+            status_->hide();
+        }
+    });
     applyTabularNumerals(token_);
     const QString current = client_.apiKey();
     if (!current.isEmpty()) {
@@ -802,6 +810,8 @@ bool SettingsDialog::feedsChanged() const {
 
 void SettingsDialog::testToken() {
     const QString candidate = token_->text().trimmed();
+    const quint64 seq = ++tokenTestSeq_;
+    status_->show();
     styleStatusBanner(status_, QStringLiteral("info"));
     status_->setText(tr("Checking token…"));
     testButton_->setEnabled(false);
@@ -812,9 +822,11 @@ void SettingsDialog::testToken() {
             const QMap<QString, QVariant> result = client->validateApiKey(candidate);
             return QVariant::fromValue(result);
         },
-        [self](const QVariant& raw) {
-            if (!self) return;
+        [self, seq, candidate](const QVariant& raw) {
+            if (!self || seq != self->tokenTestSeq_ ||
+                self->token_->text().trimmed() != candidate) return;
             self->testButton_->setEnabled(true);
+            self->status_->show();
             const QMap<QString, QVariant> result = raw.toMap();
             if (result.value(QStringLiteral("valid")).toBool()) {
                 styleStatusBanner(self->status_, QStringLiteral("success"));
@@ -842,9 +854,11 @@ void SettingsDialog::testToken() {
                 self->status_->setText(tr("Error: %1").arg(displayError));
             }
         },
-        [self](const backend::Failure& failure) {
-            if (!self) return;
+        [self, seq, candidate](const backend::Failure& failure) {
+            if (!self || seq != self->tokenTestSeq_ ||
+                self->token_->text().trimmed() != candidate) return;
             self->testButton_->setEnabled(true);
+            self->status_->show();
             styleStatusBanner(self->status_, QStringLiteral("danger"));
             self->status_->setText(tr("Connection error: %1").arg(backend::failureLine(failure)));
         });
