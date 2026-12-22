@@ -34,6 +34,7 @@
 
 #include "Anime4K.hpp"
 #include "CompareWindow.hpp"
+#include "CompareWindow.hpp"
 #include "native/components/AnimeJanaiRuntime.hpp"
 #include "PlayerController.hpp"
 #include "PlayerMenuModel.hpp"
@@ -581,7 +582,6 @@ int main(int argc, char** argv) {
                   .toUtf8().constData());
         check(chainSettlesTo(session, info.id),
               (QStringLiteral("mpv runs ordered preset chain: ") + info.id).toUtf8().constData());
-Need tool write commentary. 
     }
 
     check(choose(QLatin1String(kExperiment)) && chainSettlesTo(session, QLatin1String(kExperiment)),
@@ -590,7 +590,8 @@ Need tool write commentary.
     const QString idBeforeCompare = controller->anime4kChainId();
     controller->openCompare();
     pump(300);
-    CompareWindow* compare = controller->findChild<CompareWindow*>();
+    mplayer::shell::CompareWindow* compare =
+        controller->findChild<mplayer::shell::CompareWindow*>();
     check(compare != nullptr && compare->isVisible(), "the controller opens the legitimate Compare window");
     if (compare != nullptr) {
         const QString compareShot = QDir::current().filePath(

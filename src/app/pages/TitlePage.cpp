@@ -1368,24 +1368,24 @@ void TitlePage::refreshDetailTexts() {
         rows.append({tr("Type"), formatText, criteria});
     }
     if (episodes.duration_min.value_or(0) > 0)
-        rows.append({tr("Duration"), tr("%1 min").arg(*episodes.duration_min), {}});
+        rows.append(DetailRow{tr("Duration"), tr("%1 min").arg(*episodes.duration_min), {}});
     if (!statusText.isEmpty()) {
         backend::AnimeQuery criteria;
         criteria.statuses = {detail_.status};
         rows.append({tr("Status"), statusText, criteria});
     }
-    if (!seasonText.isEmpty()) rows.append({tr("Season"), seasonText, {}});
+    if (!seasonText.isEmpty()) rows.append(DetailRow{tr("Season"), seasonText, {}});
     if (!detail_.source.isEmpty())
-        rows.append({tr("Original source"), labels::source(detail_.source), {}});
+        rows.append(DetailRow{tr("Original source"), labels::source(detail_.source), {}});
     if (!detail_.studio.isEmpty()) {
         backend::AnimeQuery criteria;
         criteria.studios = {detail_.studio};
         rows.append({tr("Studio"), detail_.studio, criteria});
     }
     if (!detail_.country.isEmpty())
-        rows.append({tr("Country"), labels::country(detail_.country), {}});
+        rows.append(DetailRow{tr("Country"), labels::country(detail_.country), {}});
     if (!detail_.age_rating.isEmpty())
-        rows.append({tr("Age rating"), labels::ageRating(detail_.age_rating), {}});
+        rows.append(DetailRow{tr("Age rating"), labels::ageRating(detail_.age_rating), {}});
 
     // Two facts per row, label above value, all of them built from the model.
     auto* gridHost = new QWidget(detailsFactsHost_);

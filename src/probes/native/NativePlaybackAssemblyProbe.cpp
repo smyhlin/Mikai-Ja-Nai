@@ -41,6 +41,7 @@
 #include <QtGui/QWindow>
 #include <QtWidgets/QApplication>
 
+#include <quick/MpvVideoItem.hpp>
 #include <quick/PlayerController.hpp>
 #include <quick/PlayerWindow.hpp>
 #include <quick/PreparationWindow.hpp>

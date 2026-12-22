@@ -39,6 +39,17 @@ QString execArgument(const QString& path) {
     return result + QLatin1Char('"');
 }
 
+QString desktopExecutablePath() {
+#ifdef Q_OS_LINUX
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    if (!appImage.isEmpty() && QDir::isAbsolutePath(appImage)) {
+        const QFileInfo info(appImage);
+        if (info.isFile() && info.isExecutable()) return info.canonicalFilePath();
+    }
+#endif
+    return QCoreApplication::applicationFilePath();
+}
+
 void refreshMimeCache(Entry entry, const QString& path) {
 #ifdef Q_OS_LINUX
     if (entry != Entry::VideoPlayer) return;
@@ -68,12 +79,20 @@ QString desktopContents(Entry entry, const QString& executable) {
     QString text = QStringLiteral("[Desktop Entry]\nType=Application\nVersion=1.0\nName=Mikai Ja Nai\nX-Mikai-Managed=true\nX-Mikai-Executable=")
         + QString::fromLatin1(executable.toUtf8().toBase64()) + QStringLiteral("\nExec=") + exec;
     if (entry == Entry::Startup) return text + QStringLiteral("\nTerminal=false\n");
-    return text + QStringLiteral(" --open-video %u\nIcon=mikai\nTerminal=false\nCategories=AudioVideo;Video;Player;\nMimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;x-scheme-handler/mikai-janai;\nStartupNotify=true\nStartupWMClass=mikai\n");
+    return text + QStringLiteral(" -- %u\nIcon=mikai\nTerminal=false\nCategories=AudioVideo;Video;Player;\nMimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;x-scheme-handler/mikai-janai;\nStartupNotify=true\nStartupWMClass=mikai\n");
 }
 
 namespace {
 // Recognize only the exact older generated forms when upgrading registration.
+QString legacyOpenVideoContents(QString contents) {
+    contents.replace(QStringLiteral(" -- %u\n"),
+                     QStringLiteral(" --open-video %u\n"));
+    return contents;
+}
+
 QString fileOnlyContents(QString contents) {
+    contents.replace(QStringLiteral(" -- %u\n"),
+                     QStringLiteral(" --open-video %f\n"));
     contents.replace(QStringLiteral(" --open-video %u\n"),
                      QStringLiteral(" --open-video %f\n"));
     contents.remove(QStringLiteral("x-scheme-handler/mikai-janai;"));
@@ -130,18 +149,19 @@ ManagedEntry managedEntry(Entry entry, const QByteArray& bytes) {
     if (::lstat(oldPath.constData(), &status) != 0) {
         if (errno != ENOENT) return ManagedEntry::Foreign;
     } else if (QFileInfo(executable).canonicalFilePath() !=
-               QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath()) {
+               QFileInfo(desktopExecutablePath()).canonicalFilePath()) {
         return ManagedEntry::Foreign;
     }
 #else
     const QFileInfo oldExecutable(executable);
     if (oldExecutable.exists() || oldExecutable.isSymLink()) {
         if (oldExecutable.canonicalFilePath() !=
-            QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath())
+            QFileInfo(desktopExecutablePath()).canonicalFilePath())
             return ManagedEntry::Foreign;
     }
 #endif
     for (const QString& base : {currentBase, legacyBase,
+                                 legacyOpenVideoContents(currentBase), legacyOpenVideoContents(legacyBase),
                                  fileOnlyContents(currentBase), fileOnlyContents(legacyBase)}) {
         if (bytes == base.toUtf8()) return ManagedEntry::Ordinary;
         if (entry != Entry::VideoPlayer) continue;
@@ -172,14 +192,14 @@ bool packagedEntry(const QByteArray& bytes) {
         bytes != fileOnlyContents(QString::fromUtf8(legacyPackaged)).toUtf8()) return false;
     const QString executable = QStandardPaths::findExecutable(QStringLiteral("mikai"));
     const QString actual = QFileInfo(executable).canonicalFilePath();
-    return !actual.isEmpty() && actual == QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath();
+    return !actual.isEmpty() && actual == QFileInfo(desktopExecutablePath()).canonicalFilePath();
 }
 
 enum class Action { Enable, Disable, RegisterDefault };
 bool change(Entry entry, Action action, QString* error) {
     if (error) error->clear();
     const QString path = entryPath(entry);
-    const QString expected = desktopContents(entry, QCoreApplication::applicationFilePath());
+    const QString expected = desktopContents(entry, desktopExecutablePath());
     if (expected.isEmpty()) return fail(error, QCoreApplication::translate("XdgDesktopIntegration", "The application executable path is unavailable or invalid"), path);
     const QByteArray ordinary = expected.toUtf8();
     const QByteArray retained = retainedContents(expected, true).toUtf8();
@@ -245,7 +265,7 @@ bool enabled(Entry entry) {
     const QFileInfo info(entryPath(entry));
     if (info.isSymLink() || !info.isFile()) return false;
     QFile file(info.filePath());
-    const QString expected = desktopContents(entry, QCoreApplication::applicationFilePath());
+    const QString expected = desktopContents(entry, desktopExecutablePath());
     if (expected.isEmpty() || !file.open(QIODevice::ReadOnly)) return false;
     const QByteArray bytes = file.readAll();
     if (entry == Entry::VideoPlayer && packagedEntry(bytes)) return true;

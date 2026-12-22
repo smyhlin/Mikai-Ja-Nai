@@ -8,6 +8,7 @@
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLFunctions>
 #include <QOpenGLWidget>
+#include <QRegularExpression>
 #include <QTimer>
 
 #include <algorithm>
@@ -60,17 +61,12 @@ QImage readCurrentFramebuffer(mplayer::VideoSurface& surface) {
 
 bool isTenBitOrHigherFormat(const QString& value) {
     const QString format = value.trimmed().toLower();
-    return format.contains(QStringLiteral("p010")) ||
-           format.contains(QStringLiteral("p012")) ||
-           format.contains(QStringLiteral("p016")) ||
-           format.contains(QStringLiteral("10le")) ||
-           format.contains(QStringLiteral("10be")) ||
-           format.contains(QStringLiteral("12le")) ||
-           format.contains(QStringLiteral("12be")) ||
-           format.contains(QStringLiteral("14le")) ||
-           format.contains(QStringLiteral("14be")) ||
-           format.contains(QStringLiteral("16le")) ||
-           format.contains(QStringLiteral("16be"));
+    if (format.isEmpty()) return false;
+    static const QRegularExpression kExactTenBitOrHigher(QStringLiteral(
+        "(?:^|[^a-z0-9])(?:p010|p012|p016|p210|p216|p410|p416|yuv4[24][024]p1[0246](?:le|be)?|"
+        "gbrp1[0246](?:le|be)?|gray1[0246](?:le|be)?|yuva4[24][024]p1[0246](?:le|be)?|"
+        "ayuv64(?:le|be)?|xyz12(?:le|be)?|rgb48(?:le|be)?|rgba64(?:le|be)?)(?:$|[^a-z0-9])"));
+    return kExactTenBitOrHigher.match(format).hasMatch();
 }
 
 bool hasVisibleDarkRange(const QImage& image) {
