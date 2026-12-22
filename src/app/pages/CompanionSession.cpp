@@ -379,7 +379,7 @@ QJsonObject favouriteFor(const QString& ref) {
 QString streamFor(const backend::Release& release, const QString& number, int quality,
                   const QString& provider, QString& resolvedProvider) {
     for (const auto& episode : release.episodes) {
-        if (episode.number.toString() != number) continue;
+        if (labels::episodeIdentifier(episode) != number) continue;
         for (const auto& source : episode.sources) {
             if (!provider.isEmpty() && source.provider != provider) continue;
             try {
